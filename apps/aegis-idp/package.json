@@ -9,7 +9,9 @@
     "test": "bun test",
     "typecheck": "tsc -p .",
     "db:migrate": "prisma migrate deploy",
-    "db:seed": "bun prisma/seed.ts"
+    "db:reset": "prisma migrate reset --force",
+    "db:seed": "bun scripts/seed.ts",
+    "db:studio": "prisma studio"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.3",
