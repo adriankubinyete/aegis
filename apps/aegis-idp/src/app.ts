@@ -91,6 +91,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const passkeys: PasskeysService = new PrismaPasskeysService(db, {
     metrics,
     cache,
+    warn: (msg) => app.log.warn(msg),
     rpId: env.WEBAUTHN_RP_ID || issuer.hostname,
     origins: env.WEBAUTHN_ORIGINS
       ? env.WEBAUTHN_ORIGINS.split(",")
