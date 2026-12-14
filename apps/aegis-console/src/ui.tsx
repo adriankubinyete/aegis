@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
-import { ApiError } from "./api";
+import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { ApiError } from "./api";
 
 export function toErr(e: unknown): ApiError {
   return e instanceof ApiError ? e : new ApiError(e instanceof Error ? e.message : String(e), "client_error", 0);
@@ -21,7 +21,10 @@ export function ErrorBanner({ error }: { error: unknown }) {
       {det.length > 0 && (
         <ul className="list-disc pl-5">
           {det.map((d, i) => (
-            <li key={i}>{String(d.path ?? "")}: {d.message}</li>
+            // biome-ignore lint/suspicious/noArrayIndexKey: static list from one error, never reordered
+            <li key={i}>
+              {String(d.path ?? "")}: {d.message}
+            </li>
           ))}
         </ul>
       )}
@@ -36,8 +39,9 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
   const [error, setError] = useState<unknown>();
   const [loading, setLoading] = useState(true);
   const [n, setN] = useState(0);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the caller passes the deps of fn
   const load = useCallback(fn, deps);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: n is the reload trigger
   useEffect(() => {
     let live = true;
     setLoading(true);
@@ -72,7 +76,9 @@ export function useAct() {
 }
 
 export const Loading = ({ what }: { what: string }) => (
-  <p role="status" className="py-4 text-muted-foreground">Loading {what}…</p>
+  <p role="status" className="py-4 text-muted-foreground">
+    Loading {what}…
+  </p>
 );
 export const Empty = ({ children }: { children: ReactNode }) => <p className="py-4 text-muted-foreground">{children}</p>;
 
@@ -103,13 +109,24 @@ export function Secret({ label, value, onDismiss }: { label: string; value: stri
   const [copied, setCopied] = useState(false);
   return (
     <div role="alert" className="my-3 grid gap-2 rounded-md border p-3">
-      <p><strong>{label}</strong> This is the only time it is shown. Store it now.</p>
+      <p>
+        <strong>{label}</strong> This is the only time it is shown. Store it now.
+      </p>
       <Input readOnly aria-label={label} value={value} onFocus={(e) => e.currentTarget.select()} className="font-mono" />
       <div className="flex gap-2">
-        <Button onClick={() => navigator.clipboard.writeText(value).then(() => setCopied(true), () => setCopied(false))}>
+        <Button
+          onClick={() =>
+            navigator.clipboard.writeText(value).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            )
+          }
+        >
           {copied ? "Copied" : "Copy"}
         </Button>
-        <Button variant="ghost" onClick={onDismiss}>I have saved it</Button>
+        <Button variant="ghost" onClick={onDismiss}>
+          I have saved it
+        </Button>
       </div>
     </div>
   );
@@ -154,7 +171,9 @@ export function FormDialog({
             <DialogClose asChild>
               <Button variant="ghost">Cancel</Button>
             </DialogClose>
-            <Button type="submit" variant="default" disabled={act.busy}>{submitLabel}</Button>
+            <Button type="submit" variant="default" disabled={act.busy}>
+              {submitLabel}
+            </Button>
           </div>
         </form>
       </DialogContent>
@@ -163,24 +182,52 @@ export function FormDialog({
 }
 
 /** Labeled checkbox. */
-export function Check({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+export function Check({
+  label,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+}) {
   const id = useId();
   return (
     <div className="flex items-center gap-2">
       <Checkbox id={id} checked={checked} disabled={disabled} onCheckedChange={(v) => onChange(v === true)} />
-      <Label htmlFor={id} className="text-sm font-normal text-foreground">{label}</Label>
+      <Label htmlFor={id} className="text-sm font-normal text-foreground">
+        {label}
+      </Label>
     </div>
   );
 }
 
-export const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
+export const lines = (s: string) =>
+  s
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean);
 
-export const SwitchRow = ({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) => {
+export const SwitchRow = ({
+  label,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+}) => {
   const id = useId();
   return (
     <div className="flex items-center gap-2">
       <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
-      <Label htmlFor={id} className="text-sm font-normal text-foreground">{label}</Label>
+      <Label htmlFor={id} className="text-sm font-normal text-foreground">
+        {label}
+      </Label>
     </div>
   );
 };

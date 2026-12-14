@@ -26,7 +26,7 @@ export type Env = z.infer<typeof EnvSchema>;
 
 export function loadEnv(src: Record<string, string | undefined> = process.env): Env {
   const r = EnvSchema.safeParse(src);
-  if (!r.success) throw new Error("Invalid environment:\n" + r.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n"));
+  if (!r.success) throw new Error(`Invalid environment:\n${r.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n")}`);
   if (r.data.NODE_ENV === "production" && !r.data.METRICS_TOKEN) throw new Error("METRICS_TOKEN is required in production");
   return r.data;
 }

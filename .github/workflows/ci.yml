@@ -19,6 +19,10 @@ jobs:
       - name: Generated contracts match the OpenAPI spec
         run: bun run check:contracts
       - run: bun run typecheck
+      - name: Lint and format (Biome)
+        run: bunx biome ci .
+      - name: Architecture rules (dependency-cruiser)
+        run: bun run lint:deps
       - run: bun test
         working-directory: apps/aegis-idp
       - run: bun run --cwd apps/aegis-console build

@@ -1,6 +1,6 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
 const idp = "http://localhost:3000";
 const proxied = ["/admin", "/readyz", "/healthz", "/login", "/me", "/auth", "/static"];

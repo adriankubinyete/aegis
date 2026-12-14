@@ -1,7 +1,7 @@
-import { client, unwrap } from "../api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { client, unwrap } from "../api";
 import { Empty, ErrorBanner, Loading, PageTitle, useAct, useLoad, when } from "../ui";
 
 export default function Users() {
@@ -30,7 +30,16 @@ export default function Users() {
       ) : (
         <Table>
           <TableHeader>
-            <TableRow><TableHead>Email</TableHead><TableHead>Name</TableHead><TableHead>Kind</TableHead><TableHead>Status</TableHead><TableHead>Created</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow>
+            <TableRow>
+              <TableHead>Email</TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead>Kind</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Created</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
           </TableHeader>
           <TableBody>
             {users.data?.map((u) => (
@@ -38,7 +47,9 @@ export default function Users() {
                 <TableCell>{u.email}</TableCell>
                 <TableCell>{u.name}</TableCell>
                 <TableCell>{u.kind}</TableCell>
-                <TableCell><Badge variant={u.status === "ACTIVE" ? "outline" : "destructive"}>{u.status}</Badge></TableCell>
+                <TableCell>
+                  <Badge variant={u.status === "ACTIVE" ? "outline" : "destructive"}>{u.status}</Badge>
+                </TableCell>
                 <TableCell>{when(u.createdAt)}</TableCell>
                 <TableCell>
                   <Button size="sm" variant="ghost" disabled={act.busy} onClick={() => toggle(u.id, u.status === "SUSPENDED")}>

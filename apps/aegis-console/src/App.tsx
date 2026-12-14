@@ -1,14 +1,14 @@
-import { client, unwrap } from "./api";
-import { useHash } from "./router";
 import { Button } from "@/components/ui/button";
-import { ErrorBanner, Loading, useAct, useLoad } from "./ui";
-import Orgs from "./pages/Orgs";
-import OrgDetail from "./pages/OrgDetail";
-import Apps from "./pages/Apps";
+import { client, unwrap } from "./api";
 import AppDetail from "./pages/AppDetail";
-import Users from "./pages/Users";
+import Apps from "./pages/Apps";
 import Health from "./pages/Health";
+import OrgDetail from "./pages/OrgDetail";
+import Orgs from "./pages/Orgs";
 import Security from "./pages/Security";
+import Users from "./pages/Users";
+import { useHash } from "./router";
+import { ErrorBanner, Loading, useAct, useLoad } from "./ui";
 
 const NAV = [
   ["/orgs", "Organizations"],
@@ -56,7 +56,9 @@ export default function App() {
         </nav>
         <div className="grid gap-2 md:mt-auto">
           <span className="truncate px-2 text-xs text-muted-foreground">{session.data?.email}</span>
-          <Button variant="ghost" onClick={signOut} disabled={out.busy}>Sign out</Button>
+          <Button variant="ghost" onClick={signOut} disabled={out.busy}>
+            Sign out
+          </Button>
         </div>
       </aside>
       <main className="min-w-0 flex-1 p-4 md:p-6">

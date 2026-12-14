@@ -12,11 +12,19 @@
     "typecheck": "bun --filter '*' typecheck",
     "generate": "bun run --cwd packages/contracts generate",
     "check:contracts": "bun run --cwd packages/contracts check",
-    "bootstrap:enroll": "bun --cwd apps/aegis-idp scripts/bootstrap-enroll.ts"
+    "bootstrap:enroll": "bun --cwd apps/aegis-idp scripts/bootstrap-enroll.ts",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "lint:deps": "depcruise apps/aegis-idp/src --config .dependency-cruiser.cjs",
+    "prepare": "lefthook install"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@swc/core": "^1.16.30",
     "@types/node": "^26.6.5",
     "bun-types": "^1.4.4",
+    "dependency-cruiser": "^18.9.1",
+    "lefthook": "^2.3.3",
     "typescript": "^7.0.2"
   }
 }

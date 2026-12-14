@@ -60,7 +60,10 @@ Implicit and hybrid flows, \`response_mode\` other than \`query\`, \`plain\` PKC
 `;
 
 const ADMIN_TAGS = [
-  { name: "Session", description: "Create, inspect and end a management session (cookie + CSRF token). Platform members must use a passkey." },
+  {
+    name: "Session",
+    description: "Create, inspect and end a management session (cookie + CSRF token). Platform members must use a passkey.",
+  },
   { name: "Organizations", description: "Client organizations (and the single PLATFORM org). Suspension, MFA policy." },
   { name: "Members", description: "Memberships, organization roles, per-application access, suspension, invitations." },
   { name: "Users", description: "Global user identities (one identity, many organizations). Global suspension." },
@@ -73,7 +76,10 @@ const ADMIN_TAGS = [
 ];
 const INTEGRATION_TAGS = [
   { name: "OIDC", description: "Discovery, JWKS, authorize, token, userinfo, logout." },
-  { name: "Authentication", description: "First-party login, passkey, Google, password reset and verification endpoints used by the Aegis UI." },
+  {
+    name: "Authentication",
+    description: "First-party login, passkey, Google, password reset and verification endpoints used by the Aegis UI.",
+  },
   { name: "Account security", description: "First-party self-service: passkeys, recovery codes, sessions." },
   { name: "Recovery", description: "Account recovery and enrollment flows." },
   { name: "Invitations", description: "Redeeming invitations." },
@@ -83,7 +89,9 @@ const INTEGRATION_TAGS = [
 export function docSpecs(app: FastifyInstance) {
   const full = app.swagger() as { paths: Record<string, unknown>; info: Record<string, unknown>; tags?: unknown[] };
   const slice = (admin: boolean, title: string, description: string, tags: { name: string }[]) => ({
-    ...full, info: { ...full.info, title, description }, tags,
+    ...full,
+    info: { ...full.info, title, description },
+    tags,
     paths: Object.fromEntries(Object.entries(full.paths).filter(([p]) => p.startsWith("/admin") === admin)),
   });
   return {
@@ -95,21 +103,44 @@ export function docSpecs(app: FastifyInstance) {
 
 export async function registerDocs(app: FastifyInstance) {
   // Scalar needs inline scripts/styles: relax CSP on /docs only.
-  app.addHook("onRoute", (o) => { if (o.url.startsWith("/docs")) o.config = { ...(o.config as object), helmet: { contentSecurityPolicy: false } } as typeof o.config; });
+  app.addHook("onRoute", (o) => {
+    if (o.url.startsWith("/docs")) o.config = { ...(o.config as object), helmet: { contentSecurityPolicy: false } } as typeof o.config;
+  });
   await app.register(swagger, {
     openapi: {
-      openapi: "3.0.3", info: { title: "Aegis", version: "1.0.0" },
+      openapi: "3.0.3",
+      info: { title: "Aegis", version: "1.0.0" },
       tags: [...ADMIN_TAGS, ...INTEGRATION_TAGS],
-      components: { schemas: {
-        AccessTokenClaims: z.toJSONSchema(accessTokenClaims, { target: "draft-7" }) as never,
-        TokenResponse: z.toJSONSchema(tokenResponse, { target: "draft-7" }) as never,
-      }, securitySchemes: {
-        cookieAuth: { type: "apiKey", in: "cookie", name: "__Host-aegis_sid", description: "Session cookie set by `POST /admin/session` or the Aegis login page." },
-        csrfHeader: { type: "apiKey", in: "header", name: "x-csrf-token", description: "CSRF token, required on POST/PUT/PATCH/DELETE. Returned by `POST /admin/session` and `GET /admin/session`." },
-      } },
+      components: {
+        schemas: {
+          AccessTokenClaims: z.toJSONSchema(accessTokenClaims, { target: "draft-7" }) as never,
+          TokenResponse: z.toJSONSchema(tokenResponse, { target: "draft-7" }) as never,
+        },
+        securitySchemes: {
+          cookieAuth: {
+            type: "apiKey",
+            in: "cookie",
+            name: "__Host-aegis_sid",
+            description: "Session cookie set by `POST /admin/session` or the Aegis login page.",
+          },
+          csrfHeader: {
+            type: "apiKey",
+            in: "header",
+            name: "x-csrf-token",
+            description: "CSRF token, required on POST/PUT/PATCH/DELETE. Returned by `POST /admin/session` and `GET /admin/session`.",
+          },
+        },
+      },
     },
-    transform: jsonSchemaTransform, transformObject: jsonSchemaTransformObject,
+    transform: jsonSchemaTransform,
+    transformObject: jsonSchemaTransformObject,
   });
-  await app.register(scalar, { routePrefix: "/docs/admin", configuration: { title: "Aegis Management API", content: () => docSpecs(app).admin } });
-  await app.register(scalar, { routePrefix: "/docs", configuration: { title: "Aegis Integration API", content: () => docSpecs(app).integration } });
+  await app.register(scalar, {
+    routePrefix: "/docs/admin",
+    configuration: { title: "Aegis Management API", content: () => docSpecs(app).admin },
+  });
+  await app.register(scalar, {
+    routePrefix: "/docs",
+    configuration: { title: "Aegis Integration API", content: () => docSpecs(app).integration },
+  });
 }

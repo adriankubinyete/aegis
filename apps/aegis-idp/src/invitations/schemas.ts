@@ -2,11 +2,18 @@ import { z } from "zod";
 import { email, uuid } from "../common/schemas";
 
 export const invitationDto = z.object({
-  id: uuid, orgId: uuid, email: z.string(), orgRole: z.enum(["OWNER", "ADMIN", "MEMBER"]), roleIds: z.array(uuid),
-  expiresAt: z.date(), acceptedAt: z.date().nullable(),
+  id: uuid,
+  orgId: uuid,
+  email: z.string(),
+  orgRole: z.enum(["OWNER", "ADMIN", "MEMBER"]),
+  roleIds: z.array(uuid),
+  expiresAt: z.date(),
+  acceptedAt: z.date().nullable(),
 });
 export const createInvitationBody = z.object({
-  email, orgRole: z.enum(["OWNER", "ADMIN", "MEMBER"]).default("MEMBER"), roleIds: z.array(uuid).max(100).default([]),
+  email,
+  orgRole: z.enum(["OWNER", "ADMIN", "MEMBER"]).default("MEMBER"),
+  roleIds: z.array(uuid).max(100).default([]),
 });
 export const createdInvitation = invitationDto.extend({ token: z.string().describe("shown once; deliver to the invitee out-of-band") });
 export const acceptBody = z.object({

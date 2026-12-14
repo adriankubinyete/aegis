@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 
+const get = () => location.hash.replace(/^#/, "") || "/orgs";
+
 export function useHash(): string {
-  const get = () => location.hash.replace(/^#/, "") || "/orgs";
   const [h, setH] = useState(get);
   useEffect(() => {
     const f = () => setH(get());

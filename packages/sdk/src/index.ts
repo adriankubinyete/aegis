@@ -1,9 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
-import { createRemoteJWKSet, jwtVerify } from "jose";
 import type { AccessTokenClaims, TokenResponse } from "@aegis/contracts";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 
 export type AegisConfig = {
-  issuer: string; clientId: string; redirectUri: string; clientSecret?: string;
+  issuer: string;
+  clientId: string;
+  redirectUri: string;
+  clientSecret?: string;
   /** default: openid profile email offline_access */ scope?: string;
 };
 
@@ -15,7 +18,8 @@ export function createAegis(cfg: AegisConfig) {
   async function token(form: Record<string, string>) {
     const body = new URLSearchParams({ client_id: cfg.clientId, ...form });
     const headers: Record<string, string> = { "content-type": "application/x-www-form-urlencoded" };
-    if (cfg.clientSecret) headers.authorization = "Basic " + Buffer.from(`${encodeURIComponent(cfg.clientId)}:${encodeURIComponent(cfg.clientSecret)}`).toString("base64");
+    if (cfg.clientSecret)
+      headers.authorization = `Basic ${Buffer.from(`${encodeURIComponent(cfg.clientId)}:${encodeURIComponent(cfg.clientSecret)}`).toString("base64")}`;
     const res = await fetch(`${issuer}/token`, { method: "POST", headers, body });
     const json = await res.json();
     if (!res.ok) throw new Error(`aegis token error: ${json.error} ${json.error_description ?? ""}`);
@@ -26,10 +30,17 @@ export function createAegis(cfg: AegisConfig) {
     /** Returns the URL to redirect the browser to, plus the values you must keep (session) for the callback. */
     authorizeUrl(opts: { org?: string } = {}) {
       const verifier = randomBytes(32).toString("base64url");
-      const state = randomBytes(16).toString("base64url"), nonce = randomBytes(16).toString("base64url");
+      const state = randomBytes(16).toString("base64url"),
+        nonce = randomBytes(16).toString("base64url");
       const q = new URLSearchParams({
-        response_type: "code", client_id: cfg.clientId, redirect_uri: cfg.redirectUri, scope: cfg.scope ?? "openid profile email offline_access",
-        state, nonce, code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256",
+        response_type: "code",
+        client_id: cfg.clientId,
+        redirect_uri: cfg.redirectUri,
+        scope: cfg.scope ?? "openid profile email offline_access",
+        state,
+        nonce,
+        code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+        code_challenge_method: "S256",
       });
       if (opts.org) q.set("org", opts.org);
       return { url: `${issuer}/authorize?${q}`, state, nonce, verifier };
@@ -39,7 +50,12 @@ export function createAegis(cfg: AegisConfig) {
       if (params.get("error")) throw new Error(`aegis authorize error: ${params.get("error")} ${params.get("error_description") ?? ""}`);
       if (params.get("state") !== saved.state) throw new Error("state mismatch");
       if (params.get("iss") !== issuer) throw new Error("issuer mismatch");
-      const tokens = await token({ grant_type: "authorization_code", code: params.get("code")!, redirect_uri: cfg.redirectUri, code_verifier: saved.verifier });
+      const tokens = await token({
+        grant_type: "authorization_code",
+        code: params.get("code")!,
+        redirect_uri: cfg.redirectUri,
+        code_verifier: saved.verifier,
+      });
       if (tokens.id_token) {
         const { payload } = await jwtVerify(tokens.id_token, jwks, { issuer, audience: cfg.clientId });
         if (payload.nonce !== saved.nonce) throw new Error("nonce mismatch");

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import { readyz } from "../api";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { readyz } from "../api";
 import { ErrorBanner, Loading, PageTitle, useLoad } from "../ui";
 
 export default function Health() {
@@ -24,13 +24,20 @@ export default function Health() {
           </p>
           <Table>
             <TableHeader>
-              <TableRow><TableHead>Check</TableHead><TableHead>Status</TableHead><TableHead>Latency</TableHead><TableHead>Error</TableHead></TableRow>
+              <TableRow>
+                <TableHead>Check</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Latency</TableHead>
+                <TableHead>Error</TableHead>
+              </TableRow>
             </TableHeader>
             <TableBody>
               {Object.entries(h.data.checks ?? {}).map(([k, c]) => (
                 <TableRow key={k}>
                   <TableCell>{k}</TableCell>
-                  <TableCell><Badge variant={c.ok ? "outline" : "destructive"}>{c.ok ? "ok" : "failing"}</Badge></TableCell>
+                  <TableCell>
+                    <Badge variant={c.ok ? "outline" : "destructive"}>{c.ok ? "ok" : "failing"}</Badge>
+                  </TableCell>
                   <TableCell>{c.ms} ms</TableCell>
                   <TableCell className="text-destructive">{c.error}</TableCell>
                 </TableRow>

@@ -4,8 +4,8 @@ export type OrgRole = "OWNER" | "ADMIN" | "MEMBER";
 /** Facts about the actor relative to ONE target org. Roles are ACTIVE memberships only (null = none/suspended). */
 export type PolicyActor = {
   platformRole: OrgRole | null; // actor's role in the PLATFORM org
-  orgRole: OrgRole | null;      // actor's role in the target org
-  targetIsPlatform: boolean;    // is the target org the PLATFORM org
+  orgRole: OrgRole | null; // actor's role in the target org
+  targetIsPlatform: boolean; // is the target org the PLATFORM org
 };
 export type PolicyTarget = { orgRole: OrgRole; activeOwners: number };
 export type RoleChange = { delegable: boolean; entitled: boolean };
@@ -34,7 +34,8 @@ export class PolicyService {
   /** Global user suspend/unsuspend. Staff only; platform OWNER/ADMIN accounts can only be touched by a platform OWNER. */
   suspendUser(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision {
     if (!this.isStaff(a)) return no("not_platform_staff");
-    if ((targetPlatformRole === "OWNER" || targetPlatformRole === "ADMIN") && a.platformRole !== "OWNER") return no("admin_cannot_touch_platform_staff");
+    if ((targetPlatformRole === "OWNER" || targetPlatformRole === "ADMIN") && a.platformRole !== "OWNER")
+      return no("admin_cannot_touch_platform_staff");
     return ok;
   }
 

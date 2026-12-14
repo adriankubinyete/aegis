@@ -1,6 +1,10 @@
 import { cn } from "@/lib/utils";
 
-export function Badge({ className, variant = "outline", ...p }: React.ComponentProps<"span"> & { variant?: "outline" | "solid" | "destructive" }) {
+export function Badge({
+  className,
+  variant = "outline",
+  ...p
+}: React.ComponentProps<"span"> & { variant?: "outline" | "solid" | "destructive" }) {
   return (
     <span
       className={cn(

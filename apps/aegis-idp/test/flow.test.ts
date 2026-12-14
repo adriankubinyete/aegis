@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
-import { Client, pkce, setup, type Ctx } from "./helpers";
+import { Client, type Ctx, pkce, setup } from "./helpers";
 
 let c: Ctx;
 const PW = "correct-horse-battery-1";
@@ -10,21 +10,42 @@ const f: Record<string, string> = {}; // fixture ids
 
 let owner: Client, alice: Client, bob: Client, carol: Client, dave: Client;
 const newClient = () => new Client(c.app);
-const ok = (r: { statusCode: number; body: string }, code = 200) => { expect(r.statusCode, r.body).toBe(code); };
+const ok = (r: { statusCode: number; body: string }, code = 200) => {
+  expect(r.statusCode, r.body).toBe(code);
+};
 
 async function mkUser(email: string, orgId: string, role: "OWNER" | "ADMIN" | "MEMBER") {
   const u = await c.services.users.create({ email, name: email.split("@")[0]! });
   await c.services.credentials.setPassword(u.id, PW);
   const m = await c.services.orgs.addMember(orgId, u.id, role);
-  f[email.split("@")[0]! + "User"] = u.id; f[email.split("@")[0]!] = m.id;
+  f[`${email.split("@")[0]!}User`] = u.id;
+  f[email.split("@")[0]!] = m.id;
   return u;
 }
 
 /** Runs /authorize with the client's cookie and returns the redirect URL (or the response when not a redirect). */
-async function authorize(cl: Client, o: { challenge: string; org?: string; scope?: string; clientId?: string; redirect?: string; method?: string; nonce?: string; prompt?: string }) {
+async function authorize(
+  cl: Client,
+  o: {
+    challenge: string;
+    org?: string;
+    scope?: string;
+    clientId?: string;
+    redirect?: string;
+    method?: string;
+    nonce?: string;
+    prompt?: string;
+  },
+) {
   const q = new URLSearchParams({
-    client_id: o.clientId ?? f.clientId!, redirect_uri: o.redirect ?? CB, response_type: "code", scope: o.scope ?? "openid profile email offline_access",
-    state: "st8", code_challenge: o.challenge, code_challenge_method: o.method ?? "S256", nonce: o.nonce ?? "n0nce",
+    client_id: o.clientId ?? f.clientId!,
+    redirect_uri: o.redirect ?? CB,
+    response_type: "code",
+    scope: o.scope ?? "openid profile email offline_access",
+    state: "st8",
+    code_challenge: o.challenge,
+    code_challenge_method: o.method ?? "S256",
+    nonce: o.nonce ?? "n0nce",
   });
   if (o.org) q.set("org", o.org);
   if (o.prompt) q.set("prompt", o.prompt);
@@ -32,8 +53,11 @@ async function authorize(cl: Client, o: { challenge: string; org?: string; scope
   return { r, url: r.headers.location ? new URL(String(r.headers.location), "http://x") : null };
 }
 const tokenReq = (code: string, verifier: string, extra: Record<string, string> = {}) =>
-  newClient().req("POST", "/token", { form: { grant_type: "authorization_code", code, redirect_uri: CB, code_verifier: verifier, client_id: f.clientId!, ...extra } });
-const refreshReq = (rt: string) => newClient().req("POST", "/token", { form: { grant_type: "refresh_token", refresh_token: rt, client_id: f.clientId! } });
+  newClient().req("POST", "/token", {
+    form: { grant_type: "authorization_code", code, redirect_uri: CB, code_verifier: verifier, client_id: f.clientId!, ...extra },
+  });
+const refreshReq = (rt: string) =>
+  newClient().req("POST", "/token", { form: { grant_type: "refresh_token", refresh_token: rt, client_id: f.clientId! } });
 
 /** Full login -> code -> tokens for a user. */
 async function getTokens(cl: Client, org?: string) {
@@ -53,35 +77,69 @@ beforeAll(async () => {
   c = await setup();
   owner = await newClient().login("owner@falevox.com.br", "owner-password-123");
 
-  const app = await owner.req("POST", "/admin/apps", { json: { slug: "uoe", name: "UOE", redirectUris: [CB], postLogoutRedirectUris: [BYE] } });
-  ok(app, 201); f.appId = app.json().id; f.clientId = app.json().clientId;
+  const app = await owner.req("POST", "/admin/apps", {
+    json: { slug: "uoe", name: "UOE", redirectUris: [CB], postLogoutRedirectUris: [BYE] },
+  });
+  ok(app, 201);
+  f.appId = app.json().id;
+  f.clientId = app.json().clientId;
   const conf = await owner.req("POST", "/admin/apps", { json: { slug: "crm", name: "CRM", confidential: true, redirectUris: [CB] } });
-  ok(conf, 201); f.confId = conf.json().id; f.confClient = conf.json().clientId; f.confSecret = conf.json().clientSecret;
+  ok(conf, 201);
+  f.confId = conf.json().id;
+  f.confClient = conf.json().clientId;
+  f.confSecret = conf.json().clientSecret;
 
-  const mkRole = async (name: string, delegable: boolean) => { const r = await owner.req("POST", `/admin/apps/${f.appId}/roles`, { json: { name, delegable } }); ok(r, 201); return r.json().id as string; };
-  f.viewer = await mkRole("viewer", true); f.admin = await mkRole("admin", false);
-  const mkPerm = async (resource: string, action: string) => { const r = await owner.req("POST", `/admin/apps/${f.appId}/permissions`, { json: { resource, action } }); ok(r, 201); return r.json() as { id: string; key: string }; };
-  const read = await mkPerm("users", "read"), write = await mkPerm("users", "write");
+  const mkRole = async (name: string, delegable: boolean) => {
+    const r = await owner.req("POST", `/admin/apps/${f.appId}/roles`, { json: { name, delegable } });
+    ok(r, 201);
+    return r.json().id as string;
+  };
+  f.viewer = await mkRole("viewer", true);
+  f.admin = await mkRole("admin", false);
+  const mkPerm = async (resource: string, action: string) => {
+    const r = await owner.req("POST", `/admin/apps/${f.appId}/permissions`, { json: { resource, action } });
+    ok(r, 201);
+    return r.json() as { id: string; key: string };
+  };
+  const read = await mkPerm("users", "read"),
+    write = await mkPerm("users", "write");
   expect(write.key).toBe("uoe:users:write");
-  for (const [role, perm] of [[f.viewer, read.id], [f.admin, read.id], [f.admin, write.id]] as const) ok(await owner.req("PUT", `/admin/roles/${role}/permissions/${perm}`));
+  for (const [role, perm] of [
+    [f.viewer, read.id],
+    [f.admin, read.id],
+    [f.admin, write.id],
+  ] as const)
+    ok(await owner.req("PUT", `/admin/roles/${role}/permissions/${perm}`));
 
-  const acme = await owner.req("POST", "/admin/orgs", { json: { slug: "acme", name: "Acme" } }); ok(acme, 201); f.acme = acme.json().id;
-  const globex = await owner.req("POST", "/admin/orgs", { json: { slug: "globex", name: "Globex" } }); ok(globex, 201); f.globex = globex.json().id;
+  const acme = await owner.req("POST", "/admin/orgs", { json: { slug: "acme", name: "Acme" } });
+  ok(acme, 201);
+  f.acme = acme.json().id;
+  const globex = await owner.req("POST", "/admin/orgs", { json: { slug: "globex", name: "Globex" } });
+  ok(globex, 201);
+  f.globex = globex.json().id;
   ok(await owner.req("PUT", `/admin/orgs/${f.acme}/apps/${f.appId}`));
 
-  await mkUser("alice@acme.test", f.acme!, "OWNER"); await mkUser("bob@acme.test", f.acme!, "ADMIN");
-  await mkUser("carol@acme.test", f.acme!, "MEMBER"); await mkUser("dave@globex.test", f.globex!, "OWNER");
-  alice = await newClient().login("alice@acme.test", PW); bob = await newClient().login("bob@acme.test", PW);
-  carol = await newClient().login("carol@acme.test", PW); dave = await newClient().login("dave@globex.test", PW);
+  await mkUser("alice@acme.test", f.acme!, "OWNER");
+  await mkUser("bob@acme.test", f.acme!, "ADMIN");
+  await mkUser("carol@acme.test", f.acme!, "MEMBER");
+  await mkUser("dave@globex.test", f.globex!, "OWNER");
+  alice = await newClient().login("alice@acme.test", PW);
+  bob = await newClient().login("bob@acme.test", PW);
+  carol = await newClient().login("carol@acme.test", PW);
+  dave = await newClient().login("dave@globex.test", PW);
 
   ok(await alice.req("PUT", `/admin/orgs/${f.acme}/members/${f.carol}/apps/${f.appId}`, { json: { roleIds: [f.viewer] } }));
 });
-afterAll(async () => { await c.app.close(); });
+afterAll(async () => {
+  await c.app.close();
+});
 
 describe("management API: delegation over HTTP", () => {
   test("unauthenticated and missing CSRF are rejected", async () => {
     ok(await newClient().req("GET", "/admin/orgs"), 401);
-    const noCsrf = newClient(); await noCsrf.login("alice@acme.test", PW); noCsrf.csrf = "";
+    const noCsrf = newClient();
+    await noCsrf.login("alice@acme.test", PW);
+    noCsrf.csrf = "";
     expect((await noCsrf.req("POST", "/admin/orgs", { json: { slug: "zzz", name: "Z" } })).statusCode).toBe(403);
   });
   test("responses use the uniform error shape without stack traces", async () => {
@@ -138,7 +196,8 @@ describe("management API: delegation over HTTP", () => {
     const token = inv.json().token;
     ok(await newClient().req("POST", "/invitations/accept", { json: { token } }), 400); // new account needs name + password
     const acc = await newClient().req("POST", "/invitations/accept", { json: { token, name: "Erin", password: "erin-password-123" } });
-    ok(acc); f.erinUser = acc.json().userId;
+    ok(acc);
+    f.erinUser = acc.json().userId;
     ok(await newClient().req("POST", "/invitations/accept", { json: { token, name: "Erin", password: "erin-password-123" } }), 410);
     const erin = await newClient().login("erin@acme.test", "erin-password-123");
     const t = await getTokens(erin);
@@ -169,29 +228,56 @@ describe("OIDC", () => {
     const at = await claims(t.access_token);
     expect(decodeProtectedHeader(t.access_token)).toMatchObject({ alg: "RS256", typ: "at+jwt" });
     expect(decodeProtectedHeader(t.access_token).kid).toBeTruthy();
-    expect(at).toMatchObject({ iss: "https://auth.test", sub: f.carolUser, aud: f.clientId, org_id: f.acme, org_slug: "acme", org_role: "MEMBER", roles: ["viewer"], permissions: ["uoe:users:read"], amr: ["pwd"] });
-    expect(at.sid).toBeTruthy(); expect(at.acr).toBeTruthy();
+    expect(at).toMatchObject({
+      iss: "https://auth.test",
+      sub: f.carolUser,
+      aud: f.clientId,
+      org_id: f.acme,
+      org_slug: "acme",
+      org_role: "MEMBER",
+      roles: ["viewer"],
+      permissions: ["uoe:users:read"],
+      amr: ["pwd"],
+    });
+    expect(at.sid).toBeTruthy();
+    expect(at.acr).toBeTruthy();
     expect(at.exp - at.iat).toBe(c.env.ACCESS_TOKEN_TTL);
     const id = await claims(t.id_token);
     expect(id).toMatchObject({ nonce: "abc", aud: f.clientId, sub: f.carolUser, name: "carol", email: "carol@acme.test" });
     expect(id.permissions).toBeUndefined();
     const ui = await newClient().req("GET", "/userinfo", { headers: { authorization: `Bearer ${t.access_token}` } });
-    ok(ui); expect(ui.json()).toMatchObject({ sub: f.carolUser, org_slug: "acme" });
+    ok(ui);
+    expect(ui.json()).toMatchObject({ sub: f.carolUser, org_slug: "acme" });
     ok(await newClient().req("GET", "/userinfo"), 401);
   });
 
   test("authorize never redirects for a bad client or redirect_uri", async () => {
     const { challenge } = pkce();
-    for (const o of [{ redirect: "http://localhost:4000/cb/" }, { redirect: "http://localhost:4000/cb?x=1" }, { redirect: "http://evil.test/cb" }, { clientId: "nope" }]) {
+    for (const o of [
+      { redirect: "http://localhost:4000/cb/" },
+      { redirect: "http://localhost:4000/cb?x=1" },
+      { redirect: "http://evil.test/cb" },
+      { clientId: "nope" },
+    ]) {
       const { r } = await authorize(carol, { challenge, ...o });
-      expect(r.statusCode).toBe(400); expect(r.headers.location).toBeUndefined();
+      expect(r.statusCode).toBe(400);
+      expect(r.headers.location).toBeUndefined();
     }
   });
   test("POST /authorize works like GET (OIDC Core 3.1.2.1); prompt=login is refused with login_required", async () => {
     const { challenge } = pkce();
-    const form = { client_id: f.clientId!, redirect_uri: CB, response_type: "code", scope: "openid", state: "p", code_challenge: challenge, code_challenge_method: "S256" };
+    const form = {
+      client_id: f.clientId!,
+      redirect_uri: CB,
+      response_type: "code",
+      scope: "openid",
+      state: "p",
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+    };
     const r = await carol.req("POST", "/authorize", { form });
-    ok(r, 303); expect(new URL(String(r.headers.location)).searchParams.get("code")).toBeTruthy();
+    ok(r, 303);
+    expect(new URL(String(r.headers.location)).searchParams.get("code")).toBeTruthy();
     const anon = await newClient().req("POST", "/authorize", { form });
     expect(String(anon.headers.location)).toStartWith("/login?return_to=%2Fauthorize%3F"); // replayable as GET
     expect((await authorize(carol, { challenge, prompt: "login" })).url!.searchParams.get("error")).toBe("login_required");
@@ -223,28 +309,36 @@ describe("OIDC", () => {
     const csrf = /name="_csrf" value="([^"]+)"/.exec(page.body)![1]!;
     expect(cl.jar.has("__Host-aegis_csrf")).toBe(true);
     cl.csrf = "";
-    const post = (extra: Record<string, string>) => cl.req("POST", "/login", { form: { email: "carol@acme.test", password: PW, ...extra } });
+    const post = (extra: Record<string, string>) =>
+      cl.req("POST", "/login", { form: { email: "carol@acme.test", password: PW, ...extra } });
     ok(await post({ return_to: "/x" }), 403); // no token
     ok(await post({ _csrf: csrf, return_to: "//evil.test" }), 400);
     const good = await post({ _csrf: csrf, return_to: "/authorize?x=1" });
-    ok(good, 303); expect(good.headers.location).toBe("/authorize?x=1");
+    ok(good, 303);
+    expect(good.headers.location).toBe("/authorize?x=1");
     expect(cl.jar.has("__Host-aegis_sid")).toBe(true);
     const sc = String(good.headers["set-cookie"]);
-    expect(sc).toMatch(/Secure/); expect(sc).toMatch(/HttpOnly/); expect(sc).not.toMatch(/Domain=/);
+    expect(sc).toMatch(/Secure/);
+    expect(sc).toMatch(/HttpOnly/);
+    expect(sc).not.toMatch(/Domain=/);
     const bad = await post({ _csrf: csrf, password: "wrong" });
-    ok(bad, 401); expect(bad.body).toContain("Invalid email or password");
+    ok(bad, 401);
+    expect(bad.body).toContain("Invalid email or password");
   });
 
   test("auth code is single use; replay revokes the tokens it produced", async () => {
     const { challenge, verifier } = pkce();
     const code = (await authorize(carol, { challenge })).url!.searchParams.get("code")!;
-    const first = await tokenReq(code, verifier); ok(first);
+    const first = await tokenReq(code, verifier);
+    ok(first);
     const replay = await tokenReq(code, verifier);
-    ok(replay, 400); expect(replay.json().error).toBe("invalid_grant");
+    ok(replay, 400);
+    expect(replay.json().error).toBe("invalid_grant");
     expect((await refreshReq(first.json().refresh_token)).json().error).toBe("invalid_grant");
   });
   test("PKCE verifier, redirect_uri and client are bound to the code", async () => {
-    const a = pkce(), b = pkce();
+    const a = pkce(),
+      b = pkce();
     const code = () => authorize(carol, { challenge: a.challenge }).then((x) => x.url!.searchParams.get("code")!);
     expect((await tokenReq(await code(), b.verifier)).json().error).toBe("invalid_grant");
     expect((await tokenReq(await code(), a.verifier, { redirect_uri: "http://localhost:4000/other" })).json().error).toBe("invalid_grant");
@@ -266,21 +360,31 @@ describe("OIDC", () => {
     const { challenge, verifier } = pkce();
     const code = (await authorize(carol, { challenge, clientId: f.confClient })).url; // carol has no access to crm
     expect(code!.searchParams.get("error")).toBe("access_denied");
-    const r = await newClient().req("POST", "/token", { form: { grant_type: "authorization_code", code: "x", redirect_uri: CB, code_verifier: verifier, client_id: f.confClient! } });
-    ok(r, 401); expect(r.json().error).toBe("invalid_client");
-    const basic = "Basic " + Buffer.from(`${f.confClient}:${f.confSecret}`).toString("base64");
-    const r2 = await newClient().req("POST", "/token", { form: { grant_type: "authorization_code", code: "x", redirect_uri: CB, code_verifier: verifier }, headers: { authorization: basic } });
+    const r = await newClient().req("POST", "/token", {
+      form: { grant_type: "authorization_code", code: "x", redirect_uri: CB, code_verifier: verifier, client_id: f.confClient! },
+    });
+    ok(r, 401);
+    expect(r.json().error).toBe("invalid_client");
+    const basic = `Basic ${Buffer.from(`${f.confClient}:${f.confSecret}`).toString("base64")}`;
+    const r2 = await newClient().req("POST", "/token", {
+      form: { grant_type: "authorization_code", code: "x", redirect_uri: CB, code_verifier: verifier },
+      headers: { authorization: basic },
+    });
     expect(r2.json().error).toBe("invalid_grant"); // authenticated, then the bogus code is refused
-    expect((await newClient().req("POST", "/token", { form: { grant_type: "password" }, headers: { authorization: basic } })).json().error).toBe("unsupported_grant_type");
+    expect(
+      (await newClient().req("POST", "/token", { form: { grant_type: "password" }, headers: { authorization: basic } })).json().error,
+    ).toBe("unsupported_grant_type");
   });
 
   test("refresh rotates; reusing a rotated token revokes the whole family", async () => {
     const t = await getTokens(carol);
-    const r1 = await refreshReq(t.refresh_token); ok(r1);
+    const r1 = await refreshReq(t.refresh_token);
+    ok(r1);
     expect(r1.json().refresh_token).not.toBe(t.refresh_token);
     expect((await claims(r1.json().access_token)).permissions).toEqual(["uoe:users:read"]);
     const reuse = await refreshReq(t.refresh_token);
-    ok(reuse, 400); expect(reuse.json().error).toBe("invalid_grant");
+    ok(reuse, 400);
+    expect(reuse.json().error).toBe("invalid_grant");
     expect((await refreshReq(r1.json().refresh_token)).json().error).toBe("invalid_grant"); // family dead
     const metrics = (await newClient().req("GET", "/metrics", { headers: { authorization: "Bearer test-metrics-token-1234" } })).body;
     expect(metrics).toMatch(/aegis_refresh_token_reuse_total \d+/);
@@ -294,7 +398,8 @@ describe("OIDC", () => {
   test("role changes take effect on refresh", async () => {
     const t = await getTokens(carol);
     ok(await owner.req("PUT", `/admin/orgs/${f.acme}/members/${f.carol}/apps/${f.appId}`, { json: { roleIds: [f.viewer, f.admin] } }));
-    const r = await refreshReq(t.refresh_token); ok(r);
+    const r = await refreshReq(t.refresh_token);
+    ok(r);
     expect((await claims(r.json().access_token)).permissions).toEqual(["uoe:users:read", "uoe:users:write"]);
     ok(await owner.req("PUT", `/admin/orgs/${f.acme}/members/${f.carol}/apps/${f.appId}`, { json: { roleIds: [f.viewer] } }));
   });
@@ -317,13 +422,16 @@ describe("OIDC", () => {
     ok(await owner.req("PUT", `/admin/orgs/${f.globex}/apps/${f.appId}`));
     const u = await c.services.users.create({ email: "eve@multi.test", name: "Eve" });
     await c.services.credentials.setPassword(u.id, PW);
-    const ma = await c.services.orgs.addMember(f.acme!, u.id, "MEMBER"), mg = await c.services.orgs.addMember(f.globex!, u.id, "MEMBER");
+    const ma = await c.services.orgs.addMember(f.acme!, u.id, "MEMBER"),
+      mg = await c.services.orgs.addMember(f.globex!, u.id, "MEMBER");
     ok(await owner.req("PUT", `/admin/orgs/${f.acme}/members/${ma.id}/apps/${f.appId}`, { json: { roleIds: [f.viewer] } }));
     ok(await owner.req("PUT", `/admin/orgs/${f.globex}/members/${mg.id}/apps/${f.appId}`, { json: { roleIds: [f.admin] } }));
     const eve = await newClient().login("eve@multi.test", PW);
     const { challenge } = pkce();
     const picker = await authorize(eve, { challenge });
-    ok(picker.r); expect(picker.r.body).toContain("Choose an organization"); expect(picker.r.body).toContain("org=globex");
+    ok(picker.r);
+    expect(picker.r.body).toContain("Choose an organization");
+    expect(picker.r.body).toContain("org=globex");
     expect((await authorize(eve, { challenge, prompt: "none" })).url!.searchParams.get("error")).toBe("interaction_required");
     expect((await authorize(eve, { challenge, org: "nope" })).url!.searchParams.get("error")).toBe("access_denied");
     const t = await getTokens(eve, "globex");
@@ -335,12 +443,17 @@ describe("OIDC", () => {
   test("RP-initiated logout: exact post_logout_redirect_uri only, session revoked", async () => {
     const cl = await newClient().login("carol@acme.test", PW);
     const t = await getTokens(cl);
-    const bad = await cl.req("GET", `/logout?id_token_hint=${t.id_token}&post_logout_redirect_uri=${encodeURIComponent("http://evil.test/")}`);
-    ok(bad); expect(bad.headers.location).toBeUndefined();
+    const bad = await cl.req(
+      "GET",
+      `/logout?id_token_hint=${t.id_token}&post_logout_redirect_uri=${encodeURIComponent("http://evil.test/")}`,
+    );
+    ok(bad);
+    expect(bad.headers.location).toBeUndefined();
     const cl2 = await newClient().login("carol@acme.test", PW);
     const t2 = await getTokens(cl2);
     const good = await cl2.req("GET", `/logout?id_token_hint=${t2.id_token}&post_logout_redirect_uri=${encodeURIComponent(BYE)}&state=xyz`);
-    ok(good, 303); expect(good.headers.location).toBe(`${BYE}?state=xyz`);
+    ok(good, 303);
+    expect(good.headers.location).toBe(`${BYE}?state=xyz`);
     expect((await refreshReq(t2.refresh_token)).json().error).toBe("invalid_grant");
     ok(await cl2.req("GET", "/admin/orgs"), 401);
   });
@@ -391,9 +504,11 @@ describe("suspension revokes sessions and refresh families", () => {
   });
   test("a globally suspended owner does not count for last-owner protection", async () => {
     const org = (await owner.req("POST", "/admin/orgs", { json: { slug: "twoown", name: "Two" } })).json();
-    const o1 = await c.services.users.create({ email: "o1@two.test", name: "o1" }), o2 = await c.services.users.create({ email: "o2@two.test", name: "o2" });
+    const o1 = await c.services.users.create({ email: "o1@two.test", name: "o1" }),
+      o2 = await c.services.users.create({ email: "o2@two.test", name: "o2" });
     for (const u of [o1, o2]) await c.services.credentials.setPassword(u.id, PW);
-    const m1 = await c.services.orgs.addMember(org.id, o1.id, "OWNER"); await c.services.orgs.addMember(org.id, o2.id, "OWNER");
+    const m1 = await c.services.orgs.addMember(org.id, o1.id, "OWNER");
+    await c.services.orgs.addMember(org.id, o2.id, "OWNER");
     ok(await owner.req("POST", `/admin/users/${o2.id}/suspend`));
     const cl = await newClient().login("o1@two.test", PW);
     ok(await cl.req("PATCH", `/admin/orgs/${org.id}/members/${m1.id}`, { json: { orgRole: "MEMBER" } }), 403);
@@ -419,7 +534,9 @@ describe("suspended org: no new tokens", () => {
       expect((await refreshReq(t.refresh_token)).json().error).toBe("invalid_grant");
       const ui = await newClient().req("GET", "/userinfo", { headers: { authorization: `Bearer ${t.access_token}` } });
       ok(ui, 401);
-    } finally { ok(await owner.req("POST", `/admin/orgs/${f.acme}/unsuspend`)); }
+    } finally {
+      ok(await owner.req("POST", `/admin/orgs/${f.acme}/unsuspend`));
+    }
   });
 });
 
@@ -433,35 +550,53 @@ describe("token forgery and misuse", () => {
     ok(await bearer(t.access_token));
     ok(await bearer(`${h}.${b64({ ...payload, org_slug: "globex", sub: f.daveUser })}.${sig}`), 401); // tampered claims
     ok(await bearer(`${b64({ alg: "none", typ: "at+jwt" })}.${p}.`), 401); // alg none
-    ok(await bearer(`${b64({ alg: "HS256", typ: "at+jwt", kid: JSON.parse(Buffer.from(h, "base64url").toString()).kid })}.${p}.${sig}`), 401); // alg confusion
+    ok(
+      await bearer(`${b64({ alg: "HS256", typ: "at+jwt", kid: JSON.parse(Buffer.from(h, "base64url").toString()).kid })}.${p}.${sig}`),
+      401,
+    ); // alg confusion
     const { SignJWT, generateKeyPair } = await import("jose");
     const { privateKey } = await generateKeyPair("RS256");
-    const sign = (claims: object, typ = "at+jwt", exp = "5m") => new SignJWT(claims as any).setProtectedHeader({ alg: "RS256", typ, kid: "evil" }).setIssuer("https://auth.test").setExpirationTime(exp).sign(privateKey);
+    const sign = (claims: object, typ = "at+jwt", exp = "5m") =>
+      new SignJWT(claims as any)
+        .setProtectedHeader({ alg: "RS256", typ, kid: "evil" })
+        .setIssuer("https://auth.test")
+        .setExpirationTime(exp)
+        .sign(privateKey);
     ok(await bearer(await sign({ sub: f.carolUser, org_id: f.acme })), 401); // signed by an unknown key
     ok(await bearer(t.id_token), 401); // id_token is not an access token (typ JWT)
   });
   test("an access token is issued for exactly one application audience", async () => {
     const t = await getTokens(await newClient().login("carol@acme.test", PW));
     const at = await claims(t.access_token);
-    expect(at.aud).toBe(f.clientId); expect(at.aud).not.toBe(f.confClient);
+    expect(at.aud).toBe(f.clientId);
+    expect(at.aud).not.toBe(f.confClient);
   });
   test("user-controlled values are HTML-escaped on the picker and error pages", async () => {
     const { challenge } = pkce();
-    const evil = await owner.req("POST", "/admin/orgs", { json: { slug: "xss", name: "<script>alert(1)</script>" } }); ok(evil, 201);
+    const evil = await owner.req("POST", "/admin/orgs", { json: { slug: "xss", name: "<script>alert(1)</script>" } });
+    ok(evil, 201);
     ok(await owner.req("PUT", `/admin/orgs/${evil.json().id}/apps/${f.appId}`));
-    const u = await c.services.users.create({ email: "xss@multi.test", name: "X" }); await c.services.credentials.setPassword(u.id, PW);
-    const m1 = await c.services.orgs.addMember(evil.json().id, u.id, "MEMBER"), m2 = await c.services.orgs.addMember(f.acme!, u.id, "MEMBER");
-    for (const [o, m] of [[evil.json().id, m1.id], [f.acme, m2.id]]) ok(await owner.req("PUT", `/admin/orgs/${o}/members/${m}/apps/${f.appId}`, { json: { roleIds: [] } }));
+    const u = await c.services.users.create({ email: "xss@multi.test", name: "X" });
+    await c.services.credentials.setPassword(u.id, PW);
+    const m1 = await c.services.orgs.addMember(evil.json().id, u.id, "MEMBER"),
+      m2 = await c.services.orgs.addMember(f.acme!, u.id, "MEMBER");
+    for (const [o, m] of [
+      [evil.json().id, m1.id],
+      [f.acme, m2.id],
+    ])
+      ok(await owner.req("PUT", `/admin/orgs/${o}/members/${m}/apps/${f.appId}`, { json: { roleIds: [] } }));
     const cl = await newClient().login("xss@multi.test", PW);
     const page = await authorize(cl, { challenge });
-    expect(page.r.body).not.toContain("<script>alert(1)"); expect(page.r.body).toContain("&lt;script&gt;");
+    expect(page.r.body).not.toContain("<script>alert(1)");
+    expect(page.r.body).toContain("&lt;script&gt;");
   });
 });
 
 describe("observability", () => {
   test("/healthz is dependency-free; /readyz reports per-check status", async () => {
     ok(await newClient().req("GET", "/healthz"));
-    const r = await newClient().req("GET", "/readyz"); ok(r);
+    const r = await newClient().req("GET", "/readyz");
+    ok(r);
     expect(Object.keys(r.json().checks).sort()).toEqual(["database", "migrations", "signing_key"]);
     expect(r.json().checks.database.ms).toBeGreaterThanOrEqual(0);
   });
@@ -478,9 +613,11 @@ describe("observability", () => {
     expect(body).toMatch(/aegis_db_query_duration_seconds_bucket/);
     expect(body).toMatch(/aegis_db_pool_connections\{state="total"\}/);
     expect(body).toContain("process_cpu_user_seconds_total");
-    expect(body).not.toContain(f.acme!); expect(body).not.toContain(f.carolUser!);
+    expect(body).not.toContain(f.acme!);
+    expect(body).not.toContain(f.carolUser!);
     expect(body).toContain('route="unmatched"');
-    expect(body).toMatch(/status="401"/); expect(body).toMatch(/status="403"/); // login failures vs denials stay distinguishable
+    expect(body).toMatch(/status="401"/);
+    expect(body).toMatch(/status="403"/); // login failures vs denials stay distinguishable
   });
   test("x-request-id is propagated when sane, regenerated otherwise", async () => {
     const good = await newClient().req("GET", "/healthz", { headers: { "x-request-id": "trace-abc-12345" } });
@@ -489,9 +626,20 @@ describe("observability", () => {
     expect(bad.headers["x-request-id"]).not.toContain("injected");
   });
   test("audit log records business events separately from app logs", async () => {
-    const a = await owner.req("GET", "/admin/audit?limit=200"); ok(a);
+    const a = await owner.req("GET", "/admin/audit?limit=200");
+    ok(a);
     const actions = a.json().map((e: any) => e.action);
-    for (const x of ["application.create", "auth.login", "auth.login_failed", "user.suspend", "org.suspend", "oidc.authorize", "invitation.accept", "signing_key.rotate"]) expect(actions).toContain(x);
+    for (const x of [
+      "application.create",
+      "auth.login",
+      "auth.login_failed",
+      "user.suspend",
+      "org.suspend",
+      "oidc.authorize",
+      "invitation.accept",
+      "signing_key.rotate",
+    ])
+      expect(actions).toContain(x);
     expect(JSON.stringify(a.json())).not.toMatch(/aegis_(cs|inv|rt)_/); // no secrets in audit metadata
     ok(await alice.req("GET", "/admin/audit"), 403);
   });
@@ -505,7 +653,8 @@ describe("observability", () => {
     const limited = await setup({ RATE_LIMIT_MAX: "3" });
     const cl = new Client(limited.app);
     const codes: number[] = [];
-    for (let i = 0; i < 5; i++) codes.push((await cl.req("POST", "/admin/session", { json: { email: "nobody@x.test", password: "wrong-password" } })).statusCode);
+    for (let i = 0; i < 5; i++)
+      codes.push((await cl.req("POST", "/admin/session", { json: { email: "nobody@x.test", password: "wrong-password" } })).statusCode);
     expect(codes).toEqual([401, 401, 401, 429, 429]);
     const m = (await cl.req("GET", "/metrics", { headers: { authorization: "Bearer test-metrics-token-1234" } })).body;
     expect(m).toMatch(/aegis_rate_limit_hits_total\{route="\/admin\/session"\} 2/);
@@ -513,7 +662,8 @@ describe("observability", () => {
   }, 30_000); // creates and migrates its own database
   test("helmet headers and uniform 404", async () => {
     const r = await newClient().req("GET", "/nope");
-    ok(r, 404); expect(r.json().error.code).toBe("not_found");
+    ok(r, 404);
+    expect(r.json().error.code).toBe("not_found");
     expect(r.headers["x-content-type-options"]).toBe("nosniff");
   });
 });
@@ -521,31 +671,79 @@ describe("observability", () => {
 describe("leakage: secrets never reach logs or metrics", () => {
   test("a full login/token/refresh/reset cycle leaves no secret in log lines or /metrics", async () => {
     const lines: string[] = [];
-    const lc = await setup({ LOG_LEVEL: "info" }, { write: (l) => { lines.push(l); } });
+    const lc = await setup(
+      { LOG_LEVEL: "info" },
+      {
+        write: (l) => {
+          lines.push(l);
+        },
+      },
+    );
     try {
       const o = await new Client(lc.app).login("owner@falevox.com.br", "owner-password-123");
-      const app = (await o.req("POST", "/admin/apps", { json: { slug: "leak", name: "L", confidential: true, redirectUris: [CB] } })).json();
+      const app = (
+        await o.req("POST", "/admin/apps", { json: { slug: "leak", name: "L", confidential: true, redirectUris: [CB] } })
+      ).json();
       const org = (await o.req("POST", "/admin/orgs", { json: { slug: "leakorg", name: "L" } })).json();
       await o.req("PUT", `/admin/orgs/${org.id}/apps/${app.id}`);
-      const u = await lc.services.users.create({ email: "leaky@leak.test", name: "Leaky" }); await lc.services.credentials.setPassword(u.id, "leaky-secret-password-1");
+      const u = await lc.services.users.create({ email: "leaky@leak.test", name: "Leaky" });
+      await lc.services.credentials.setPassword(u.id, "leaky-secret-password-1");
       const m = await lc.services.orgs.addMember(org.id, u.id, "MEMBER");
       await o.req("PUT", `/admin/orgs/${org.id}/members/${m.id}/apps/${app.id}`, { json: { roleIds: [] } });
       const cl = await new Client(lc.app).login("leaky@leak.test", "leaky-secret-password-1");
       const { challenge, verifier } = pkce();
-      const q = new URLSearchParams({ client_id: app.clientId, redirect_uri: CB, response_type: "code", scope: "openid offline_access", state: "S", code_challenge: challenge, code_challenge_method: "S256" });
+      const q = new URLSearchParams({
+        client_id: app.clientId,
+        redirect_uri: CB,
+        response_type: "code",
+        scope: "openid offline_access",
+        state: "S",
+        code_challenge: challenge,
+        code_challenge_method: "S256",
+      });
       const code = new URL(String((await cl.req("GET", `/authorize?${q}`)).headers.location)).searchParams.get("code")!;
-      const basic = "Basic " + Buffer.from(`${app.clientId}:${app.clientSecret}`).toString("base64");
-      const tok = (await new Client(lc.app).req("POST", "/token", { form: { grant_type: "authorization_code", code, redirect_uri: CB, code_verifier: verifier }, headers: { authorization: basic } })).json();
-      await new Client(lc.app).req("POST", "/token", { form: { grant_type: "refresh_token", refresh_token: tok.refresh_token }, headers: { authorization: basic } });
+      const basic = `Basic ${Buffer.from(`${app.clientId}:${app.clientSecret}`).toString("base64")}`;
+      const tok = (
+        await new Client(lc.app).req("POST", "/token", {
+          form: { grant_type: "authorization_code", code, redirect_uri: CB, code_verifier: verifier },
+          headers: { authorization: basic },
+        })
+      ).json();
+      await new Client(lc.app).req("POST", "/token", {
+        form: { grant_type: "refresh_token", refresh_token: tok.refresh_token },
+        headers: { authorization: basic },
+      });
       await new Client(lc.app).req("POST", "/admin/session", { json: { email: "leaky@leak.test", password: "wrong-password-xyz" } });
-      const metrics = (await new Client(lc.app).req("GET", "/metrics", { headers: { authorization: "Bearer test-metrics-token-1234" } })).body;
-      const secrets = [tok.access_token, tok.id_token, tok.refresh_token, code, verifier, challenge, app.clientSecret, "leaky-secret-password-1", "wrong-password-xyz",
-        [...cl.jar.values()][0]!, cl.csrf];
+      const metrics = (await new Client(lc.app).req("GET", "/metrics", { headers: { authorization: "Bearer test-metrics-token-1234" } }))
+        .body;
+      const secrets = [
+        tok.access_token,
+        tok.id_token,
+        tok.refresh_token,
+        code,
+        verifier,
+        challenge,
+        app.clientSecret,
+        "leaky-secret-password-1",
+        "wrong-password-xyz",
+        [...cl.jar.values()][0]!,
+        cl.csrf,
+      ];
       const hay = lines.join("\n");
       expect(lines.length).toBeGreaterThan(5);
-      for (const s of secrets) { expect(s?.length).toBeGreaterThan(5); expect(hay.includes(s!), `log leaked ${s!.slice(0, 8)}…`).toBe(false); expect(metrics.includes(s!)).toBe(false); }
-      expect(hay).not.toContain("leaky@leak.test"); expect(metrics).not.toContain("leaky@leak.test");
-      for (const l of lines) { const j = JSON.parse(l); if (j.msg === "request") expect(j.route).not.toMatch(/\?|[0-9a-f]{8}-[0-9a-f]{4}/); } // templates only, no query/uuid
-    } finally { await lc.app.close(); }
+      for (const s of secrets) {
+        expect(s?.length).toBeGreaterThan(5);
+        expect(hay.includes(s!), `log leaked ${s!.slice(0, 8)}…`).toBe(false);
+        expect(metrics.includes(s!)).toBe(false);
+      }
+      expect(hay).not.toContain("leaky@leak.test");
+      expect(metrics).not.toContain("leaky@leak.test");
+      for (const l of lines) {
+        const j = JSON.parse(l);
+        if (j.msg === "request") expect(j.route).not.toMatch(/\?|[0-9a-f]{8}-[0-9a-f]{4}/);
+      } // templates only, no query/uuid
+    } finally {
+      await lc.app.close();
+    }
   }, 30_000);
 });

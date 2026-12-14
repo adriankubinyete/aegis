@@ -1,0 +1,18 @@
+# Git hooks (installed by `bun install` through the "prepare" script). Skip once with LEFTHOOK=0 git commit ...
+# Tests are not here: they need PostgreSQL; CI runs them.
+pre-commit:
+  parallel: true
+  commands:
+    biome:
+      glob: "*.{js,ts,tsx,json,jsonc,css}"
+      run: bunx biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      stage_fixed: true
+    architecture:
+      glob: "apps/aegis-idp/src/**/*.ts"
+      run: bun run lint:deps
+    typecheck:
+      glob: "*.{ts,tsx}"
+      run: bun run typecheck
+    contracts:
+      glob: "apps/aegis-idp/src/**/*.ts"
+      run: bun run check:contracts

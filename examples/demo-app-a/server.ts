@@ -1,4 +1,4 @@
-import { createAegis, can } from "@aegis/sdk";
+import { can, createAegis } from "@aegis/sdk";
 
 // Register this app in Aegis first (see README): slug "demo-a", redirect URI http://localhost:4000/callback
 const aegis = createAegis({
@@ -28,12 +28,24 @@ Bun.serve({
         const claims = await aegis.verifyAccessToken(tokens.access_token);
         const id = crypto.randomUUID();
         sessions.set(id, claims);
-        return new Response(null, { status: 303, headers: { location: "/", "set-cookie": `demo_sid=${id}; HttpOnly; SameSite=Lax; Path=/` } });
-      } catch (e) { return new Response(String(e), { status: 400 }); }
+        return new Response(null, {
+          status: 303,
+          headers: { location: "/", "set-cookie": `demo_sid=${id}; HttpOnly; SameSite=Lax; Path=/` },
+        });
+      } catch (e) {
+        return new Response(String(e), { status: 400 });
+      }
     }
     const claims = sessions.get(sid(req) ?? "");
     if (!claims) return new Response('<a href="/login">Sign in with Aegis</a>', { headers: { "content-type": "text/html" } });
-    return Response.json({ app: "demo-a", org: claims.org_slug, role: claims.org_role, roles: claims.roles, permissions: claims.permissions, canRead: can(claims, "demo-a:items:read") });
+    return Response.json({
+      app: "demo-a",
+      org: claims.org_slug,
+      role: claims.org_role,
+      roles: claims.roles,
+      permissions: claims.permissions,
+      canRead: can(claims, "demo-a:items:read"),
+    });
   },
 });
 console.log("demo-app-a on http://localhost:4000");

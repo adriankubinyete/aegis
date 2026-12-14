@@ -28,6 +28,12 @@ First boot is idempotent: creates the signing key, the single PLATFORM org (`fal
 - Management API auth: `POST /admin/session {email,password}` sets `__Host-aegis_sid` and returns `csrfToken`; send it as `x-csrf-token` on POST/PUT/PATCH/DELETE (the CSRF cookie is `__Host-aegis_csrf`). Don't send `content-type: application/json` on body-less requests.
 - `__Host-` cookies require `Secure`; Chrome accepts them on `http://localhost`, Safari does not. Use Chrome (or https) for local browser logins.
 
+## Tooling
+
+- `bun run lint` (Biome: lint + format, cognitive complexity max 15 per function), `bun run lint:fix`.
+- `bun run lint:deps` (dependency-cruiser, `.dependency-cruiser.cjs`): no runtime import cycles; a module imports another only through its `index.ts`; `common/` never reaches into modules.
+- Pre-commit hook (Lefthook, `lefthook.yml`, installed by `bun install`): Biome on staged files (auto-fixed and re-staged), architecture rules, typecheck, contracts in sync. Tests run in CI (they need PostgreSQL). Skip once with `LEFTHOOK=0`.
+
 ## Architecture rules
 
 Each module in `apps/aegis-idp/src/<module>`: `index.ts` (only public surface: service + plugin), `service.ts` (logic + own Prisma access), `routes.ts` (thin), `schemas.ts` (Zod). `src/app.ts` is the composition root (plain constructor injection). Modules import each other only through `index.ts` and never touch another module's tables. Cross-cutting pieces live in `src/common` (request id, `requireAuth`, `requirePermission`, uniform errors) and `observability`.

@@ -1,14 +1,19 @@
 import { z } from "zod";
 
 /** The uniform error body returned by every non-OAuth route. */
-export const errorBody = z.object({
-  error: z.object({
-    code: z.string().meta({ examples: ["forbidden"] }),
-    message: z.string(),
-    details: z.unknown().optional().describe("validation issues: [{ path, message }]"),
-    requestId: z.string().describe("echo of x-request-id, quote it in support requests"),
-  }),
-}).meta({ id: "ErrorResponse", examples: [{ error: { code: "forbidden", message: "Forbidden", requestId: "9d1c0a52-2f64-4b7e-8a0e-5f3a0f7f3b11" } }] });
+export const errorBody = z
+  .object({
+    error: z.object({
+      code: z.string().meta({ examples: ["forbidden"] }),
+      message: z.string(),
+      details: z.unknown().optional().describe("validation issues: [{ path, message }]"),
+      requestId: z.string().describe("echo of x-request-id, quote it in support requests"),
+    }),
+  })
+  .meta({
+    id: "ErrorResponse",
+    examples: [{ error: { code: "forbidden", message: "Forbidden", requestId: "9d1c0a52-2f64-4b7e-8a0e-5f3a0f7f3b11" } }],
+  });
 
 const STD: Record<number, string> = {
   400: "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
@@ -21,9 +26,12 @@ const STD: Record<number, string> = {
 };
 
 export type Meta = {
-  tag: string; summary: string; description: string;
+  tag: string;
+  summary: string;
+  description: string;
   /** who may call it */ who: string;
-  effects?: string; audit?: string;
+  effects?: string;
+  audit?: string;
   /** extra status codes this route can return besides the automatic ones */ errors?: number[];
   /** default "session" (cookie + CSRF); "none" for public endpoints */ auth?: "session" | "none";
   hide?: boolean;
@@ -32,25 +40,50 @@ export type Parts = { params?: z.ZodType; body?: z.ZodType; querystring?: z.ZodT
 
 /** Builds the route `schema`: docs text, security, and the full error-response set. Used by every documented route.
  *  Types of params/body/querystring/response are preserved so handlers stay typed. */
-export function op<P extends Parts = Record<never, never>>(m: Meta, parts: P = {} as P) {
-  const auth = m.auth ?? "session";
+/** Status codes a route documents: its own extras, 400 when it validates input, 401/403 when it needs a session. */
+function errorCodes(m: Meta, parts: Parts) {
   const codes = new Set<number>(m.errors ?? []);
   if (parts.params || parts.body || parts.querystring) codes.add(400);
-  if (auth === "session") { codes.add(401); codes.add(403); }
+  if ((m.auth ?? "session") === "session") {
+    codes.add(401);
+    codes.add(403);
+  }
+  return codes;
+}
+
+export function op<P extends Parts = Record<never, never>>(m: Meta, parts: P = {} as P) {
+  const auth = m.auth ?? "session";
+  const codes = errorCodes(m, parts);
   const response: Record<number, z.ZodType> = { ...(parts.response ?? {}) };
   for (const c of [...codes].sort()) if (!response[c]) response[c] = errorBody.describe(STD[c] ?? "Error");
   const description = [
-    m.description, `**Who may call:** ${m.who}`,
-    m.effects && `**Side effects:** ${m.effects}`, m.audit && `**Audit event:** \`${m.audit}\``,
-    `**Errors:** ${[...codes].sort().map((c) => `\`${c}\``).join(", ") || "none"}; all use the uniform error body (\`ErrorResponse\`).`,
-  ].filter(Boolean).join("\n\n");
+    m.description,
+    `**Who may call:** ${m.who}`,
+    m.effects && `**Side effects:** ${m.effects}`,
+    m.audit && `**Audit event:** \`${m.audit}\``,
+    `**Errors:** ${
+      [...codes]
+        .sort()
+        .map((c) => `\`${c}\``)
+        .join(", ") || "none"
+    }; all use the uniform error body (\`ErrorResponse\`).`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   return {
-    tags: [m.tag], summary: m.summary, description, hide: m.hide,
+    tags: [m.tag],
+    summary: m.summary,
+    description,
+    hide: m.hide,
     ...(auth === "session" ? { security: [{ cookieAuth: [], csrfHeader: [] }] } : {}),
-    ...(parts.params ? { params: parts.params } : {}), ...(parts.body ? { body: parts.body } : {}),
-    ...(parts.querystring ? { querystring: parts.querystring } : {}), response,
-  } as { tags: string[]; summary: string; description: string; hide?: boolean; security?: { [k: string]: string[] }[] }
-    & Pick<P, Extract<keyof P, "params" | "body" | "querystring">> & { response: NonNullable<P["response"]> };
+    ...(parts.params ? { params: parts.params } : {}),
+    ...(parts.body ? { body: parts.body } : {}),
+    ...(parts.querystring ? { querystring: parts.querystring } : {}),
+    response,
+  } as { tags: string[]; summary: string; description: string; hide?: boolean; security?: { [k: string]: string[] }[] } & Pick<
+    P,
+    Extract<keyof P, "params" | "body" | "querystring">
+  > & { response: NonNullable<P["response"]> };
 }
 
 export const ex = <T extends z.ZodType>(schema: T, example: unknown) => schema.meta({ examples: [example] });

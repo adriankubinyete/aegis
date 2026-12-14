@@ -1,11 +1,23 @@
-import { beforeAll, afterAll, expect, test } from "bun:test";
-import { setup, type Ctx } from "./helpers";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { type Ctx, setup } from "./helpers";
 
 let c: Ctx;
-beforeAll(async () => { c = await setup(); });
-afterAll(async () => { await c.app.close(); });
+beforeAll(async () => {
+  c = await setup();
+});
+afterAll(async () => {
+  await c.app.close();
+});
 
-const fails = async (p: Promise<unknown>, re: RegExp) => { try { await p; } catch (e) { expect(String(e)).toMatch(re); return; } throw new Error("expected failure"); };
+const fails = async (p: Promise<unknown>, re: RegExp) => {
+  try {
+    await p;
+  } catch (e) {
+    expect(String(e)).toMatch(re);
+    return;
+  }
+  throw new Error("expected failure");
+};
 
 async function fixture() {
   const { db } = c.services;

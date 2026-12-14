@@ -23,5 +23,11 @@
   --color-destructive: var(--destructive);
   --color-ring: var(--ring);
 }
-body { @apply bg-background text-foreground text-sm antialiased; }
-*, ::before, ::after { border-color: var(--border); }
+body {
+  @apply bg-background text-foreground text-sm antialiased;
+}
+*,
+::before,
+::after {
+  border-color: var(--border);
+}

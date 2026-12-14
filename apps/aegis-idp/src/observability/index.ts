@@ -1,9 +1,9 @@
-import { readdirSync } from "node:fs";
 import { timingSafeEqual } from "node:crypto";
-import fp from "fastify-plugin";
+import { readdirSync } from "node:fs";
 import type { FastifyPluginAsync } from "fastify";
-import { type Metrics } from "./metrics";
+import fp from "fastify-plugin";
 import { notFound, unauthorized } from "../common/errors";
+import type { Metrics } from "./metrics";
 
 export { createMetrics, type Metrics } from "./metrics";
 
@@ -25,7 +25,9 @@ export const observabilityPlugin = (deps: ObservabilityDeps): FastifyPluginAsync
     app.decorateRequest("logOrgId", undefined);
     app.decorateRequest("logActorId", undefined);
 
-    app.addHook("onRequest", async (req, reply) => { reply.header("x-request-id", req.id); });
+    app.addHook("onRequest", async (req, reply) => {
+      reply.header("x-request-id", req.id);
+    });
     app.addHook("onResponse", async (req, reply) => {
       const route = req.routeOptions?.url ?? "unmatched"; // template, never the raw URL
       const sc = statusClass(reply.statusCode);
@@ -35,9 +37,14 @@ export const observabilityPlugin = (deps: ObservabilityDeps): FastifyPluginAsync
         metrics.httpTotal.inc({ method: req.method, route, status_class: sc, status: String(reply.statusCode) });
       }
       req.log.info(
-        { method: req.method, route, status: reply.statusCode, durationMs: Math.round(reply.elapsedTime * 100) / 100,
+        {
+          method: req.method,
+          route,
+          status: reply.statusCode,
+          durationMs: Math.round(reply.elapsedTime * 100) / 100,
           actorId: req.logActorId ?? req.actor?.userId,
-          orgId: req.logOrgId ?? (route.startsWith("/admin/orgs/:id") ? (req.params as { id?: string }).id : undefined) },
+          orgId: req.logOrgId ?? (route.startsWith("/admin/orgs/:id") ? (req.params as { id?: string }).id : undefined),
+        },
         "request",
       );
     });
@@ -46,11 +53,17 @@ export const observabilityPlugin = (deps: ObservabilityDeps): FastifyPluginAsync
 
     app.get("/readyz", { schema: { hide: true } }, async (_req, reply) => {
       const checks: Record<string, { ok: boolean; ms: number; error?: string }> = {};
-      await Promise.all(deps.checks.map(async (c) => {
-        const t = performance.now();
-        try { await c.run(); checks[c.name] = { ok: true, ms: Math.round(performance.now() - t) }; }
-        catch (e) { checks[c.name] = { ok: false, ms: Math.round(performance.now() - t), error: e instanceof Error ? e.message : "failed" }; }
-      }));
+      await Promise.all(
+        deps.checks.map(async (c) => {
+          const t = performance.now();
+          try {
+            await c.run();
+            checks[c.name] = { ok: true, ms: Math.round(performance.now() - t) };
+          } catch (e) {
+            checks[c.name] = { ok: false, ms: Math.round(performance.now() - t), error: e instanceof Error ? e.message : "failed" };
+          }
+        }),
+      );
       for (const [name, c] of Object.entries(checks)) metrics.readiness.set({ check: name }, c.ok ? 1 : 0);
       const ok = Object.values(checks).every((c) => c.ok);
       return reply.status(ok ? 200 : 503).send({ status: ok ? "ready" : "not_ready", checks });

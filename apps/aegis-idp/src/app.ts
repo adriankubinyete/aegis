@@ -1,4 +1,4 @@
-import Fastify, { LogController } from "fastify";
+import { fileURLToPath } from "node:url";
 import cookie from "@fastify/cookie";
 import csrf from "@fastify/csrf-protection";
 import formbody from "@fastify/formbody";
@@ -6,39 +6,52 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import view from "@fastify/view";
 import { Eta } from "eta";
+import Fastify, { LogController } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
-import { fileURLToPath } from "node:url";
-import type { Env } from "./env";
-import { createDb } from "./database";
-import { genReqId } from "./common/request-id";
-import { installErrorHandler } from "./common/errors";
+import { ApplicationsService, applicationsPlugin } from "./applications";
+import { AuditService, auditPlugin } from "./audit";
+import { AuthService, authPlugin, SID_COOKIE } from "./auth";
+import { AuthorizationService, authorizationPlugin, PolicyService } from "./authorization";
 import { makeRequireAuth, makeRequirePermission } from "./common/auth";
 import { registerDocs } from "./common/docs";
-import { registerStatic } from "./common/static";
+import { installErrorHandler, mfaRequired } from "./common/errors";
 import type { Guards, Hook } from "./common/guards";
-import { createMetrics, countMigrationsOnDisk, observabilityPlugin } from "./observability";
-import { UsersService, usersPlugin } from "./users";
+import { genReqId } from "./common/request-id";
+import { registerStatic } from "./common/static";
 import { CredentialsService } from "./credentials";
-import { AuthService, SID_COOKIE, authPlugin } from "./auth";
-import { ApplicationsService, applicationsPlugin } from "./applications";
-import { OrganizationsService, organizationsPlugin } from "./organizations";
-import { AuthorizationService, PolicyService, authorizationPlugin } from "./authorization";
+import { createDb } from "./database";
+import type { Env } from "./env";
 import { InvitationsService, invitationsPlugin } from "./invitations";
-import { AuditService, auditPlugin } from "./audit";
-import { OidcService, oidcPlugin } from "./oidc";
 import { managementPlugin } from "./management";
+import { countMigrationsOnDisk, createMetrics, observabilityPlugin } from "./observability";
+import { OidcService, oidcPlugin } from "./oidc";
+import { OrganizationsService, organizationsPlugin } from "./organizations";
 import { PasskeysService, passkeysPlugin } from "./passkeys";
-import { mfaRequired } from "./common/errors";
+import { UsersService, usersPlugin } from "./users";
 
 const REDACT = [
-  "req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]',
-  "*.password", "*.token", "*.access_token", "*.refresh_token", "*.id_token", "*.code", "*.code_verifier", "*.client_secret", "*.api_key", "*.authorization", "*.cookie",
+  "req.headers.authorization",
+  "req.headers.cookie",
+  'res.headers["set-cookie"]',
+  "*.password",
+  "*.token",
+  "*.access_token",
+  "*.refresh_token",
+  "*.id_token",
+  "*.code",
+  "*.code_verifier",
+  "*.client_secret",
+  "*.api_key",
+  "*.authorization",
+  "*.cookie",
 ];
 
 /** Composition root: plain constructor injection, no container. */
 export async function buildApp(env: Env, opts: { logStream?: { write(line: string): void } } = {}) {
   const metrics = createMetrics();
-  const { db, pool, close } = createDb(env.DATABASE_URL, { onQuery: (model, operation, s) => metrics.dbDuration.observe({ model, operation }, s) });
+  const { db, pool, close } = createDb(env.DATABASE_URL, {
+    onQuery: (model, operation, s) => metrics.dbDuration.observe({ model, operation }, s),
+  });
   metrics.watchPool(pool);
 
   // ---- services
@@ -51,11 +64,19 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const authz = new AuthorizationService(db, { orgs, apps, policy });
   const issuer = new URL(env.ISSUER);
   const passkeys = new PasskeysService(db, {
-    metrics, rpId: env.WEBAUTHN_RP_ID || issuer.hostname,
-    origins: env.WEBAUTHN_ORIGINS ? env.WEBAUTHN_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean) : [issuer.origin],
+    metrics,
+    rpId: env.WEBAUTHN_RP_ID || issuer.hostname,
+    origins: env.WEBAUTHN_ORIGINS
+      ? env.WEBAUTHN_ORIGINS.split(",")
+          .map((o) => o.trim())
+          .filter(Boolean)
+      : [issuer.origin],
   });
   const auth = new AuthService(db, {
-    users, credentials, metrics, sessionTtl: env.SESSION_TTL,
+    users,
+    credentials,
+    metrics,
+    sessionTtl: env.SESSION_TTL,
     passwordBlocked: async (userId) => (await orgs.isPlatformMember(userId)) && (await passkeys.count(userId)) > 0,
   });
   const oidc = new OidcService(db, { env, users, orgs, apps, authz, auth, metrics });
@@ -63,8 +84,13 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const services = { db, users, credentials, audit, apps, orgs, authz, auth, oidc, invitations, policy, metrics, passkeys };
 
   const app = Fastify({
-    logger: { level: env.LOG_LEVEL, redact: { paths: REDACT, censor: "[redacted]" }, ...(opts.logStream ? { stream: opts.logStream } : {}) },
-    genReqId, logController: new LogController({ disableRequestLogging: true }), // we write one access line ourselves
+    logger: {
+      level: env.LOG_LEVEL,
+      redact: { paths: REDACT, censor: "[redacted]" },
+      ...(opts.logStream ? { stream: opts.logStream } : {}),
+    },
+    genReqId,
+    logController: new LogController({ disableRequestLogging: true }), // we write one access line ourselves
     trustProxy: (env.TRUST_PROXY > 0 ? env.TRUST_PROXY : false) as boolean, // Fastify accepts a hop count; its typings only list boolean
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
@@ -72,11 +98,20 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   installErrorHandler(app);
 
   await registerDocs(app);
-  await app.register(helmet, { contentSecurityPolicy: { directives: { "form-action": null as never,  "style-src": ["'self'", "'unsafe-inline'"], "upgrade-insecure-requests": env.NODE_ENV === "production" ? [] : null } } });
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      directives: {
+        "form-action": null as never,
+        "style-src": ["'self'", "'unsafe-inline'"],
+        "upgrade-insecure-requests": env.NODE_ENV === "production" ? [] : null,
+      },
+    },
+  });
   await app.register(cookie);
   await app.register(formbody);
   await app.register(csrf, {
-    cookieKey: "__Host-aegis_csrf", cookieOpts: { path: "/", secure: true, httpOnly: true, sameSite: "strict" },
+    cookieKey: "__Host-aegis_csrf",
+    cookieOpts: { path: "/", secure: true, httpOnly: true, sameSite: "strict" },
     getToken: (req) => (req.headers["x-csrf-token"] as string | undefined) ?? (req.body as { _csrf?: string } | undefined)?._csrf,
   });
   await registerStatic(app);
@@ -87,18 +122,27 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const viewsDir = fileURLToPath(new URL("./views", import.meta.url));
   await app.register(view, { engine: { eta: new Eta({ views: viewsDir }) }, root: viewsDir });
 
-  await app.register(observabilityPlugin({
-    metrics, metricsToken: env.METRICS_TOKEN,
-    checks: [
-      { name: "database", run: () => db.$queryRaw`SELECT 1` },
-      { name: "migrations", run: async () => {
-        const r = await db.$queryRaw<{ applied: bigint; pending: bigint }[]>`SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS applied, count(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL) AS pending FROM _prisma_migrations`;
-        const { applied, pending } = r[0]!;
-        if (pending > 0n || Number(applied) !== countMigrationsOnDisk()) throw new Error(`migrations not up to date (applied ${applied}, expected ${countMigrationsOnDisk()})`);
-      } },
-      { name: "signing_key", run: () => oidc.hasActiveKey() },
-    ],
-  }));
+  await app.register(
+    observabilityPlugin({
+      metrics,
+      metricsToken: env.METRICS_TOKEN,
+      checks: [
+        { name: "database", run: () => db.$queryRaw`SELECT 1` },
+        {
+          name: "migrations",
+          run: async () => {
+            const r = await db.$queryRaw<
+              { applied: bigint; pending: bigint }[]
+            >`SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS applied, count(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL) AS pending FROM _prisma_migrations`;
+            const { applied, pending } = r[0]!;
+            if (pending > 0n || Number(applied) !== countMigrationsOnDisk())
+              throw new Error(`migrations not up to date (applied ${applied}, expected ${countMigrationsOnDisk()})`);
+          },
+        },
+        { name: "signing_key", run: () => oidc.hasActiveKey() },
+      ],
+    }),
+  );
 
   // ---- guards
   const requireAuth = makeRequireAuth(async (req) => {
@@ -121,8 +165,11 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     session: [requireAuth, csrfHook, mfaGate],
     staff: [requireAuth, csrfHook, mfaGate, requirePermission("platform_staff", (a) => orgs.isStaff(a.userId))],
   };
-  const mfaState = async (userId: string, amr: string[]) =>
-    ({ required: await orgs.isPlatformMember(userId), satisfied: amr.includes("hwk"), passkeys: await passkeys.count(userId) });
+  const mfaState = async (userId: string, amr: string[]) => ({
+    required: await orgs.isPlatformMember(userId),
+    satisfied: amr.includes("hwk"),
+    passkeys: await passkeys.count(userId),
+  });
   const sessionUser = async (cookieValue: string | undefined) => (await auth.resolve(cookieValue))?.userId ?? null;
 
   // ---- modules

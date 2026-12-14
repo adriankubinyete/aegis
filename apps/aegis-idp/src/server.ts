@@ -1,6 +1,6 @@
-import { loadEnv } from "./env";
 import { buildApp } from "./app";
 import { bootstrap } from "./bootstrap";
+import { loadEnv } from "./env";
 
 const env = loadEnv();
 const { app, services } = await buildApp(env);

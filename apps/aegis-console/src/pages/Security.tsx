@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { client, unwrap } from "../api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { client, unwrap } from "../api";
 import { Empty, ErrorBanner, FormDialog, Loading, PageTitle, TextField, useAct, useLoad, when } from "../ui";
 
 /** Native WebAuthn JSON helpers (Chrome 129+, Safari 18.4+, Firefox 119+); no client library. */
@@ -35,12 +35,15 @@ export default function Security() {
     <>
       <PageTitle>Security</PageTitle>
       <p className="mb-4 max-w-prose text-sm text-muted-foreground">
-        Passkeys sign you in with your device's screen lock or a security key. Platform staff must use one. Adding or removing a passkey needs a session that was signed in with a passkey; you may be asked to confirm.
+        Passkeys sign you in with your device's screen lock or a security key. Platform staff must use one. Adding or removing a passkey
+        needs a session that was signed in with a passkey; you may be asked to confirm.
       </p>
       <ErrorBanner error={passkeys.error} />
       <ErrorBanner error={act.error} />
       {!supported ? (
-        <p role="status" className="my-3 text-sm">This browser cannot create passkeys.</p>
+        <p role="status" className="my-3 text-sm">
+          This browser cannot create passkeys.
+        </p>
       ) : (
         <FormDialog trigger="Add passkey" title="Add a passkey" submitLabel="Create passkey" submit={add} onDone={passkeys.reload}>
           <TextField label="Name" value={label} maxLength={64} placeholder="e.g. Work laptop" onChange={(e) => setLabel(e.target.value)} />
@@ -53,17 +56,35 @@ export default function Security() {
       ) : (
         <Table>
           <TableHeader>
-            <TableRow><TableHead>Name</TableHead><TableHead>Type</TableHead><TableHead>Added</TableHead><TableHead>Last used</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead>Added</TableHead>
+              <TableHead>Last used</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
           </TableHeader>
           <TableBody>
             {passkeys.data?.map((p) => (
               <TableRow key={p.id}>
                 <TableCell className="max-w-48 truncate">{p.label}</TableCell>
-                <TableCell><Badge variant="outline">{p.deviceType === "multiDevice" ? "Synced" : "This device"}</Badge></TableCell>
+                <TableCell>
+                  <Badge variant="outline">{p.deviceType === "multiDevice" ? "Synced" : "This device"}</Badge>
+                </TableCell>
                 <TableCell>{when(p.createdAt)}</TableCell>
                 <TableCell>{p.lastUsedAt ? when(p.lastUsedAt) : "Never"}</TableCell>
                 <TableCell>
-                  <Button size="sm" variant="ghost" disabled={act.busy} onClick={() => remove(p.id, p.label)} aria-label={`Remove passkey ${p.label}`}>Remove</Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={act.busy}
+                    onClick={() => remove(p.id, p.label)}
+                    aria-label={`Remove passkey ${p.label}`}
+                  >
+                    Remove
+                  </Button>
                 </TableCell>
               </TableRow>
             ))}

@@ -1,18 +1,25 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Db } from "../database";
 import type { AuthorizationService, OrgRole, PolicyService } from "../authorization";
+import { AppError, badRequest, forbidden, notFound } from "../common/errors";
 import type { CredentialsService } from "../credentials";
+import type { Db } from "../database";
 import type { OrganizationsService } from "../organizations";
 import type { UsersService } from "../users";
-import { AppError, badRequest, forbidden, notFound } from "../common/errors";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const TTL_MS = 7 * 24 * 3600 * 1000;
 
 export class InvitationsService {
-  constructor(private db: Db, private d: {
-    orgs: OrganizationsService; authz: AuthorizationService; users: UsersService; credentials: CredentialsService; policy: PolicyService;
-  }) {}
+  constructor(
+    private db: Db,
+    private d: {
+      orgs: OrganizationsService;
+      authz: AuthorizationService;
+      users: UsersService;
+      credentials: CredentialsService;
+      policy: PolicyService;
+    },
+  ) {}
 
   async create(actorId: string, orgId: string, i: { email: string; orgRole: OrgRole; roleIds: string[] }) {
     const { orgs, authz, policy } = this.d;
@@ -22,7 +29,15 @@ export class InvitationsService {
     if (i.roleIds.length) await authz.checkInviteRoles(actorId, orgId, i.orgRole, i.roleIds);
     const token = `aegis_inv_${randomBytes(32).toString("base64url")}`;
     const inv = await this.db.invitation.create({
-      data: { orgId, email: i.email, orgRole: i.orgRole, roleIds: i.roleIds, tokenHash: sha(token), invitedById: actorId, expiresAt: new Date(Date.now() + TTL_MS) },
+      data: {
+        orgId,
+        email: i.email,
+        orgRole: i.orgRole,
+        roleIds: i.roleIds,
+        tokenHash: sha(token),
+        invitedById: actorId,
+        expiresAt: new Date(Date.now() + TTL_MS),
+      },
     });
     return { inv, token };
   }
@@ -49,7 +64,10 @@ export class InvitationsService {
     } else if (!body.name || !body.password) throw badRequest("name and password are required for a new account");
 
     // single use: only one caller wins the claim
-    const claimed = await this.db.invitation.updateMany({ where: { id: inv.id, acceptedAt: null, expiresAt: { gt: new Date() } }, data: { acceptedAt: new Date() } });
+    const claimed = await this.db.invitation.updateMany({
+      where: { id: inv.id, acceptedAt: null, expiresAt: { gt: new Date() } },
+      data: { acceptedAt: new Date() },
+    });
     if (claimed.count !== 1) throw gone;
 
     if (!user) {
@@ -60,5 +78,12 @@ export class InvitationsService {
     await authz.grantApproved(inv.orgId, member.id, inv.roleIds);
     return { orgId: inv.orgId, userId: user.id, inviteId: inv.id };
   }
-  async mustGet(id: string) { return (await this.db.invitation.findUnique({ where: { id } })) ?? (() => { throw notFound("Invitation"); })(); }
+  async mustGet(id: string) {
+    return (
+      (await this.db.invitation.findUnique({ where: { id } })) ??
+      (() => {
+        throw notFound("Invitation");
+      })()
+    );
+  }
 }

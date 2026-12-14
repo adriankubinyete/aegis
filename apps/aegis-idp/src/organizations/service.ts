@@ -1,21 +1,35 @@
-import type { Db } from "../database";
+import type { OrgRole, PolicyActor, PolicyService } from "../authorization";
 import { conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
-import { type OrgRole, type PolicyActor, type PolicyService } from "../authorization";
+import type { Db } from "../database";
 
 type Status = "ACTIVE" | "SUSPENDED";
-export const memberView = (m: { id: string; orgId: string; userId: string; orgRole: OrgRole; status: Status; user: { email: string; name: string } }) =>
-  ({ id: m.id, orgId: m.orgId, userId: m.userId, email: m.user.email, name: m.user.name, orgRole: m.orgRole, status: m.status });
+export const memberView = (m: {
+  id: string;
+  orgId: string;
+  userId: string;
+  orgRole: OrgRole;
+  status: Status;
+  user: { email: string; name: string };
+}) => ({ id: m.id, orgId: m.orgId, userId: m.userId, email: m.user.email, name: m.user.name, orgRole: m.orgRole, status: m.status });
 const withUser = { user: { select: { email: true, name: true } } } as const;
 
 export class OrganizationsService {
-  constructor(private db: Db, private policy: PolicyService) {}
+  constructor(
+    private db: Db,
+    private policy: PolicyService,
+  ) {}
 
   // ---- facts for the PolicyService
   /** Actor relative to one org; null orgId = facts about platform only (e.g. "is staff?"). */
   async facts(userId: string, org: { id: string; kind: string }): Promise<PolicyActor> {
     const rows = await this.db.orgMember.findMany({
-      where: { userId, status: "ACTIVE", org: { status: "ACTIVE", OR: [{ kind: "PLATFORM" }, { id: org.id }] }, user: { status: "ACTIVE" } },
+      where: {
+        userId,
+        status: "ACTIVE",
+        org: { status: "ACTIVE", OR: [{ kind: "PLATFORM" }, { id: org.id }] },
+        user: { status: "ACTIVE" },
+      },
       include: { org: { select: { kind: true } } },
     });
     return {
@@ -24,7 +38,9 @@ export class OrganizationsService {
       targetIsPlatform: org.kind === "PLATFORM",
     };
   }
-  async actorFacts(userId: string, orgId: string) { return this.facts(userId, await this.mustGet(orgId)); }
+  async actorFacts(userId: string, orgId: string) {
+    return this.facts(userId, await this.mustGet(orgId));
+  }
   /** Facts for platform-wide actions (no target org). */
   async platformFacts(userId: string): Promise<PolicyActor> {
     const m = await this.db.orgMember.findFirst({
@@ -32,9 +48,13 @@ export class OrganizationsService {
     });
     return { platformRole: m?.orgRole ?? null, orgRole: null, targetIsPlatform: false };
   }
-  async isStaff(userId: string) { return this.policy.isStaff(await this.platformFacts(userId)); }
+  async isStaff(userId: string) {
+    return this.policy.isStaff(await this.platformFacts(userId));
+  }
   /** Any active role in the PLATFORM org (MEMBER included): these users must use a passkey. */
-  async isPlatformMember(userId: string) { return (await this.platformFacts(userId)).platformRole !== null; }
+  async isPlatformMember(userId: string) {
+    return (await this.platformFacts(userId)).platformRole !== null;
+  }
   /** Reads: staff or active member, else 404 (don't reveal other tenants). */
   async assertCanRead(userId: string, orgId: string) {
     const f = await this.actorFacts(userId, orgId);
@@ -45,15 +65,30 @@ export class OrganizationsService {
   // ---- orgs
   async create(userId: string, i: { slug: string; name: string }) {
     this.policy.assert(this.policy.createOrg(await this.platformFacts(userId)));
-    try { return await this.db.organization.create({ data: { ...i, kind: "CLIENT" } }); }
-    catch (e) { throw isUniqueViolation(e) ? conflict("Organization slug already exists") : e; }
+    try {
+      return await this.db.organization.create({ data: { ...i, kind: "CLIENT" } });
+    } catch (e) {
+      throw isUniqueViolation(e) ? conflict("Organization slug already exists") : e;
+    }
   }
   /** Seed-only: the single PLATFORM org. */
   async ensurePlatform(i: { slug: string; name: string }) {
-    return (await this.db.organization.findFirst({ where: { kind: "PLATFORM" } })) ?? this.db.organization.create({ data: { ...i, kind: "PLATFORM" } });
+    return (
+      (await this.db.organization.findFirst({ where: { kind: "PLATFORM" } })) ??
+      this.db.organization.create({ data: { ...i, kind: "PLATFORM" } })
+    );
   }
-  getById(id: string) { return this.db.organization.findUnique({ where: { id } }); }
-  async mustGet(id: string) { return (await this.getById(id)) ?? (() => { throw notFound("Organization"); })(); }
+  getById(id: string) {
+    return this.db.organization.findUnique({ where: { id } });
+  }
+  async mustGet(id: string) {
+    return (
+      (await this.getById(id)) ??
+      (() => {
+        throw notFound("Organization");
+      })()
+    );
+  }
   async list(userId: string) {
     if (await this.isStaff(userId)) return this.db.organization.findMany({ orderBy: { slug: "asc" } });
     return this.db.organization.findMany({ where: { members: { some: { userId, status: "ACTIVE" } } }, orderBy: { slug: "asc" } });
@@ -102,16 +137,24 @@ export class OrganizationsService {
       const { m, t } = await this.target(tx, orgId, memberId);
       if (action !== "ACTIVE") this.policy.assert(this.policy.disableMember(f, t));
       else this.policy.assert(this.policy.inviteMember(f, m.orgRole)); // re-activating needs the power to grant that role
-      if (action === "REMOVED") { await tx.orgMember.delete({ where: { id: m.id } }); return { ...memberView(m), status: "SUSPENDED" as Status }; }
+      if (action === "REMOVED") {
+        await tx.orgMember.delete({ where: { id: m.id } });
+        return { ...memberView(m), status: "SUSPENDED" as Status };
+      }
       return memberView(await tx.orgMember.update({ where: { id: m.id }, data: { status: action }, include: withUser }));
     });
   }
   /** Used by invitations after policy was checked at invite time. */
   async addMember(orgId: string, userId: string, orgRole: OrgRole) {
-    try { return await this.db.orgMember.create({ data: { orgId, userId, orgRole } }); }
-    catch (e) { throw isUniqueViolation(e) ? conflict("Already a member") : e; }
+    try {
+      return await this.db.orgMember.create({ data: { orgId, userId, orgRole } });
+    } catch (e) {
+      throw isUniqueViolation(e) ? conflict("Already a member") : e;
+    }
   }
-  getMember(orgId: string, userId: string) { return this.db.orgMember.findUnique({ where: { orgId_userId: { orgId, userId } } }); }
+  getMember(orgId: string, userId: string) {
+    return this.db.orgMember.findUnique({ where: { orgId_userId: { orgId, userId } } });
+  }
   async getMemberById(orgId: string, memberId: string) {
     const m = await this.db.orgMember.findFirst({ where: { id: memberId, orgId } });
     if (!m) throw notFound("Member");
@@ -119,9 +162,19 @@ export class OrganizationsService {
   }
   /** Orgs the user can log in to: ACTIVE member of an ACTIVE org. */
   async activeMemberships(userId: string) {
-    const rows = await this.db.orgMember.findMany({ where: { userId, status: "ACTIVE", org: { status: "ACTIVE" } }, include: { org: true } });
-    return rows.map((m) => ({ memberId: m.id, orgId: m.orgId, orgSlug: m.org.slug, orgName: m.org.name, orgRole: m.orgRole as OrgRole,
-      requireMfa: m.org.requireMfa, platform: m.org.kind === "PLATFORM" }));
+    const rows = await this.db.orgMember.findMany({
+      where: { userId, status: "ACTIVE", org: { status: "ACTIVE" } },
+      include: { org: true },
+    });
+    return rows.map((m) => ({
+      memberId: m.id,
+      orgId: m.orgId,
+      orgSlug: m.org.slug,
+      orgName: m.org.name,
+      orgRole: m.orgRole as OrgRole,
+      requireMfa: m.org.requireMfa,
+      platform: m.org.kind === "PLATFORM",
+    }));
   }
 
   // ---- entitlements (org <-> application)
@@ -134,7 +187,12 @@ export class OrganizationsService {
   }
   async setEntitlement(userId: string, orgId: string, applicationId: string, on: boolean) {
     this.policy.assert(this.policy.manageEntitlements(await this.actorFacts(userId, orgId)));
-    if (on) await this.db.orgApplication.upsert({ where: { orgId_applicationId: { orgId, applicationId } }, create: { orgId, applicationId }, update: {} });
+    if (on)
+      await this.db.orgApplication.upsert({
+        where: { orgId_applicationId: { orgId, applicationId } },
+        create: { orgId, applicationId },
+        update: {},
+      });
     else await this.db.orgApplication.deleteMany({ where: { orgId, applicationId } }); // cascades AppAccess
   }
 }

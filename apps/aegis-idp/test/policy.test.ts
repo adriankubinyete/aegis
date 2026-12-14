@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { PolicyService, type OrgRole, type PolicyActor } from "../src/authorization/policy";
+import { type OrgRole, type PolicyActor, PolicyService } from "../src/authorization/policy";
 
 const p = new PolicyService();
-const A = (orgRole: OrgRole | null, o: Partial<PolicyActor> = {}): PolicyActor => ({ platformRole: null, orgRole, targetIsPlatform: false, ...o });
+const A = (orgRole: OrgRole | null, o: Partial<PolicyActor> = {}): PolicyActor => ({
+  platformRole: null,
+  orgRole,
+  targetIsPlatform: false,
+  ...o,
+});
 const staff = (r: OrgRole = "ADMIN") => A(null, { platformRole: r });
 const deny = (d: { allow: boolean }) => expect(d.allow).toBe(false);
 const allow = (d: { allow: boolean }) => expect(d.allow).toBe(true);
@@ -11,12 +16,17 @@ const rule = (d: any) => d.rule;
 describe("org-level catalog", () => {
   test("only platform staff create/suspend orgs, entitlements, catalog", () => {
     for (const f of [p.createOrg, p.suspendOrg, p.manageEntitlements, p.manageCatalog]) {
-      allow(f(staff("OWNER"))); allow(f(staff("ADMIN")));
-      deny(f(staff("MEMBER"))); deny(f(A("OWNER"))); deny(f(A(null)));
+      allow(f(staff("OWNER")));
+      allow(f(staff("ADMIN")));
+      deny(f(staff("MEMBER")));
+      deny(f(A("OWNER")));
+      deny(f(A(null)));
     }
   });
   test("org OWNER may update own org, ADMIN may not", () => {
-    allow(p.updateOrg(A("OWNER"))); deny(p.updateOrg(A("ADMIN"))); deny(p.updateOrg(A("MEMBER")));
+    allow(p.updateOrg(A("OWNER")));
+    deny(p.updateOrg(A("ADMIN")));
+    deny(p.updateOrg(A("MEMBER")));
   });
 });
 
@@ -36,14 +46,18 @@ describe("tenant isolation", () => {
 });
 
 describe("invitations / no escalation", () => {
-  test("OWNER can grant any role", () => { for (const r of ["OWNER", "ADMIN", "MEMBER"] as const) allow(p.inviteMember(A("OWNER"), r)); });
+  test("OWNER can grant any role", () => {
+    for (const r of ["OWNER", "ADMIN", "MEMBER"] as const) allow(p.inviteMember(A("OWNER"), r));
+  });
   test("ADMIN can only invite MEMBER", () => {
     allow(p.inviteMember(A("ADMIN"), "MEMBER"));
     expect(rule(p.inviteMember(A("ADMIN"), "ADMIN"))).toBe("admin_cannot_grant_admin_or_owner");
     deny(p.inviteMember(A("ADMIN"), "OWNER"));
   });
   test("MEMBER cannot invite", () => deny(p.inviteMember(A("MEMBER"), "MEMBER")));
-  test("platform staff act as OWNER in client orgs", () => { allow(p.inviteMember(staff("ADMIN"), "OWNER")); });
+  test("platform staff act as OWNER in client orgs", () => {
+    allow(p.inviteMember(staff("ADMIN"), "OWNER"));
+  });
 });
 
 describe("role changes and last-owner protection", () => {
@@ -63,7 +77,8 @@ describe("suspend / remove", () => {
     deny(p.disableMember(A("ADMIN"), t("ADMIN")));
   });
   test("OWNER can suspend anyone but the last owner (incl. self)", () => {
-    allow(p.disableMember(A("OWNER"), t("ADMIN"))); allow(p.disableMember(A("OWNER"), t("OWNER", 2)));
+    allow(p.disableMember(A("OWNER"), t("ADMIN")));
+    allow(p.disableMember(A("OWNER"), t("OWNER", 2)));
     expect(rule(p.disableMember(A("OWNER"), t("OWNER", 1)))).toBe("last_owner");
   });
   test("MEMBER cannot", () => deny(p.disableMember(A("MEMBER"), t("MEMBER"))));
@@ -98,13 +113,16 @@ describe("app role assignment", () => {
 
 describe("global user suspension", () => {
   test("platform ADMIN can suspend ordinary users but not platform staff", () => {
-    allow(p.suspendUser(staff("ADMIN"), null)); allow(p.suspendUser(staff("ADMIN"), "MEMBER"));
+    allow(p.suspendUser(staff("ADMIN"), null));
+    allow(p.suspendUser(staff("ADMIN"), "MEMBER"));
     expect(rule(p.suspendUser(staff("ADMIN"), "OWNER"))).toBe("admin_cannot_touch_platform_staff");
     deny(p.suspendUser(staff("ADMIN"), "ADMIN"));
   });
   test("platform OWNER can suspend anyone; non-staff nobody", () => {
-    allow(p.suspendUser(staff("OWNER"), "OWNER")); allow(p.suspendUser(staff("OWNER"), "ADMIN"));
-    deny(p.suspendUser(A("OWNER"), null)); deny(p.suspendUser(staff("MEMBER"), null));
+    allow(p.suspendUser(staff("OWNER"), "OWNER"));
+    allow(p.suspendUser(staff("OWNER"), "ADMIN"));
+    deny(p.suspendUser(A("OWNER"), null));
+    deny(p.suspendUser(staff("MEMBER"), null));
   });
 });
 

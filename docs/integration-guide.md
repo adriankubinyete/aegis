@@ -14,15 +14,24 @@ A user can only sign in to your app if their org is entitled to it **and** they 
 
 ```ts
 import { createHash, randomBytes } from "node:crypto";
-const verifier = randomBytes(32).toString("base64url");           // keep in the user's server-side session
+const verifier = randomBytes(32).toString("base64url"); // keep in the user's server-side session
 const challenge = createHash("sha256").update(verifier).digest("base64url");
-const state = randomBytes(16).toString("base64url"), nonce = randomBytes(16).toString("base64url");
-redirect(`${ISSUER}/authorize?` + new URLSearchParams({
-  response_type: "code", client_id: CLIENT_ID, redirect_uri: REDIRECT_URI,   // must match a registered URI exactly
-  scope: "openid profile email offline_access", state, nonce,
-  code_challenge: challenge, code_challenge_method: "S256",
-  // org: "acme",   // optional: pick the organization (slug) when the user belongs to several
-}));
+const state = randomBytes(16).toString("base64url"),
+  nonce = randomBytes(16).toString("base64url");
+redirect(
+  `${ISSUER}/authorize?` +
+    new URLSearchParams({
+      response_type: "code",
+      client_id: CLIENT_ID,
+      redirect_uri: REDIRECT_URI, // must match a registered URI exactly
+      scope: "openid profile email offline_access",
+      state,
+      nonce,
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+      // org: "acme",   // optional: pick the organization (slug) when the user belongs to several
+    }),
+);
 ```
 
 If the user belongs to several eligible orgs and you did not pass `org`, Aegis shows an organization picker. The chosen org is bound to the token and to the refresh-token family.
@@ -32,10 +41,18 @@ On the callback (`redirect_uri?code=…&state=…&iss=…`): check `state`, chec
 ```ts
 const res = await fetch(`${ISSUER}/token`, {
   method: "POST",
-  headers: { "content-type": "application/x-www-form-urlencoded",
-             // confidential clients only:
-             authorization: "Basic " + btoa(`${CLIENT_ID}:${CLIENT_SECRET}`) },
-  body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: REDIRECT_URI, code_verifier: verifier, client_id: CLIENT_ID }),
+  headers: {
+    "content-type": "application/x-www-form-urlencoded",
+    // confidential clients only:
+    authorization: "Basic " + btoa(`${CLIENT_ID}:${CLIENT_SECRET}`),
+  },
+  body: new URLSearchParams({
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: REDIRECT_URI,
+    code_verifier: verifier,
+    client_id: CLIENT_ID,
+  }),
 });
 const { access_token, id_token, refresh_token, expires_in } = await res.json();
 ```
@@ -46,10 +63,12 @@ Codes are single use and expire after 60 s. Errors follow RFC 6749 (`{error, err
 
 ```ts
 import { createRemoteJWKSet, jwtVerify } from "jose";
-const JWKS = createRemoteJWKSet(new URL(`${ISSUER}/jwks.json`));    // caches, refetches on unknown kid (key rotation)
+const JWKS = createRemoteJWKSet(new URL(`${ISSUER}/jwks.json`)); // caches, refetches on unknown kid (key rotation)
 
 const { payload, protectedHeader } = await jwtVerify(access_token, JWKS, {
-  issuer: ISSUER, audience: CLIENT_ID, algorithms: ["RS256"],
+  issuer: ISSUER,
+  audience: CLIENT_ID,
+  algorithms: ["RS256"],
 });
 if (protectedHeader.typ !== "at+jwt") throw new Error("not an access token");
 ```
@@ -58,15 +77,15 @@ Always verify `aud` (= your `client_id`): tokens for other apps must not work on
 
 ## 4. Claims
 
-| claim | meaning |
-|---|---|
-| `sub` | user id (stable, global across orgs) |
-| `org_id`, `org_slug`, `org_role` | the one active org, and the user's role in it (`OWNER`/`ADMIN`/`MEMBER`) |
-| `roles` | role names the user holds **in your app** |
-| `permissions` | full keys `<app-slug>:<resource>:<action>` of **your app only**. No wildcards. Aegis does not interpret them; you do |
-| `sid` | Aegis SSO session id |
-| `amr`, `acr` | how the user authenticated: `["pwd"]` + `urn:aegis:acr:password`, or with a passkey `hwk`,`user` + `urn:aegis:acr:mfa` |
-| `scope`, `client_id`, `jti`, `iat`, `exp` | usual |
+| claim                                     | meaning                                                                                                                |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `sub`                                     | user id (stable, global across orgs)                                                                                   |
+| `org_id`, `org_slug`, `org_role`          | the one active org, and the user's role in it (`OWNER`/`ADMIN`/`MEMBER`)                                               |
+| `roles`                                   | role names the user holds **in your app**                                                                              |
+| `permissions`                             | full keys `<app-slug>:<resource>:<action>` of **your app only**. No wildcards. Aegis does not interpret them; you do   |
+| `sid`                                     | Aegis SSO session id                                                                                                   |
+| `amr`, `acr`                              | how the user authenticated: `["pwd"]` + `urn:aegis:acr:password`, or with a passkey `hwk`,`user` + `urn:aegis:acr:mfa` |
+| `scope`, `client_id`, `jti`, `iat`, `exp` | usual                                                                                                                  |
 
 Authorize with a plain membership check: `claims.permissions.includes("uoe:users:write")`.
 
@@ -79,7 +98,7 @@ Access tokens live 5 minutes by default. Roles and permissions are fixed at issu
 Request `offline_access` to receive a refresh token. Rotate on every use:
 
 ```ts
-body: new URLSearchParams({ grant_type: "refresh_token", refresh_token, client_id: CLIENT_ID })
+body: new URLSearchParams({ grant_type: "refresh_token", refresh_token, client_id: CLIENT_ID });
 ```
 
 Each response carries a **new** refresh token; store it and discard the old one. Using an old one again (or two requests racing with the same token) is treated as theft: the whole token family is revoked and the user must sign in again. So serialize refreshes per session. `invalid_grant` means: send the user through login.

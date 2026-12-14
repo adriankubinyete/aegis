@@ -1,5 +1,5 @@
-import createClient, { type Middleware } from "openapi-fetch";
 import type { paths } from "@aegis/contracts";
+import createClient, { type Middleware } from "openapi-fetch";
 
 export class ApiError extends Error {
   constructor(
@@ -41,7 +41,10 @@ const mw: Middleware = {
   },
   async onResponse({ request, response }) {
     if (response.status === 401) {
-      const body: unknown = await response.clone().json().catch(() => null);
+      const body: unknown = await response
+        .clone()
+        .json()
+        .catch(() => null);
       const code = (body as { error?: { code?: string } } | null)?.error?.code;
       toLogin(code === "mfa_required" ? "/login/stepup" : "/login");
     } else if (response.status === 403 && UNSAFE.has(request.method)) {

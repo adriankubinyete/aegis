@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import fastifyStatic from "@fastify/static";
 import type { FastifyInstance } from "fastify";
-import { fileURLToPath } from "node:url";
 
 const dir = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 

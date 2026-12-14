@@ -1,12 +1,15 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createLocalJWKSet, jwtVerify } from "jose";
-import { Client, authenticators, newAuthenticator, pkce, setup, type Ctx } from "./helpers";
+import { authenticators, Client, type Ctx, newAuthenticator, pkce, setup } from "./helpers";
 
 let c: Ctx, owner: Client;
-const PW = "correct-horse-battery-1", CB = "http://localhost:4000/cb";
+const PW = "correct-horse-battery-1",
+  CB = "http://localhost:4000/cb";
 const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
 const f: Record<string, string> = {};
-const ok = (r: { statusCode: number; body: string }, code = 200) => { expect(r.statusCode, r.body).toBe(code); };
+const ok = (r: { statusCode: number; body: string }, code = 200) => {
+  expect(r.statusCode, r.body).toBe(code);
+};
 const newClient = () => new Client(c.app);
 const errCode = (r: { json(): any }) => r.json().error.code;
 
@@ -27,7 +30,16 @@ async function pwSession(email: string) {
 }
 async function authorize(cl: Client, extra: Record<string, string> = {}) {
   const { challenge, verifier } = pkce();
-  const q = new URLSearchParams({ client_id: f.clientId!, redirect_uri: CB, response_type: "code", scope: "openid offline_access", state: "s", code_challenge: challenge, code_challenge_method: "S256", ...extra });
+  const q = new URLSearchParams({
+    client_id: f.clientId!,
+    redirect_uri: CB,
+    response_type: "code",
+    scope: "openid offline_access",
+    state: "s",
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    ...extra,
+  });
   const r = await cl.req("GET", `/authorize?${q}`);
   return { r, verifier, url: r.headers.location ? new URL(String(r.headers.location), "https://auth.test") : null };
 }
@@ -35,24 +47,38 @@ async function tokens(cl: Client, extra: Record<string, string> = {}) {
   const { url, verifier } = await authorize(cl, extra);
   const code = url!.searchParams.get("code");
   expect(code, String(url)).toBeTruthy();
-  const r = await newClient().req("POST", "/token", { form: { grant_type: "authorization_code", code: code!, redirect_uri: CB, code_verifier: verifier, client_id: f.clientId! } });
+  const r = await newClient().req("POST", "/token", {
+    form: { grant_type: "authorization_code", code: code!, redirect_uri: CB, code_verifier: verifier, client_id: f.clientId! },
+  });
   ok(r);
   const jwks = (await newClient().req("GET", "/jwks.json")).json();
-  const at = (await jwtVerify(r.json().access_token, createLocalJWKSet(jwks), { issuer: "https://auth.test" })).payload as Record<string, any>;
+  const at = (await jwtVerify(r.json().access_token, createLocalJWKSet(jwks), { issuer: "https://auth.test" })).payload as Record<
+    string,
+    any
+  >;
   return { ...r.json(), at };
 }
-const refresh = (rt: string) => newClient().req("POST", "/token", { form: { grant_type: "refresh_token", refresh_token: rt, client_id: f.clientId! } });
+const refresh = (rt: string) =>
+  newClient().req("POST", "/token", { form: { grant_type: "refresh_token", refresh_token: rt, client_id: f.clientId! } });
 
 beforeAll(async () => {
   c = await setup();
   owner = await newClient().login(...OWNER);
-  const app = await owner.req("POST", "/admin/apps", { json: { slug: "pkapp", name: "PK App", redirectUris: [CB] } }); ok(app, 201);
-  f.appId = app.json().id; f.clientId = app.json().clientId;
-  const role = await owner.req("POST", `/admin/apps/${f.appId}/roles`, { json: { name: "user", delegable: true } }); ok(role, 201); f.role = role.json().id;
-  const org = await owner.req("POST", "/admin/orgs", { json: { slug: "pkorg", name: "PK Org" } }); ok(org, 201); f.org = org.json().id;
+  const app = await owner.req("POST", "/admin/apps", { json: { slug: "pkapp", name: "PK App", redirectUris: [CB] } });
+  ok(app, 201);
+  f.appId = app.json().id;
+  f.clientId = app.json().clientId;
+  const role = await owner.req("POST", `/admin/apps/${f.appId}/roles`, { json: { name: "user", delegable: true } });
+  ok(role, 201);
+  f.role = role.json().id;
+  const org = await owner.req("POST", "/admin/orgs", { json: { slug: "pkorg", name: "PK Org" } });
+  ok(org, 201);
+  f.org = org.json().id;
   ok(await owner.req("PUT", `/admin/orgs/${f.org}/apps/${f.appId}`));
 });
-afterAll(async () => { await c.app.close(); });
+afterAll(async () => {
+  await c.app.close();
+});
 
 describe("platform members must use a passkey", () => {
   test("a password-only staff session is restricted until a passkey is enrolled", async () => {
@@ -63,30 +89,37 @@ describe("platform members must use a passkey", () => {
     await c.services.orgs.addMember(platform.id, u.id, "MEMBER"); // MEMBER role is enough to require MFA
 
     const cl = newClient();
-    const s = await cl.req("POST", "/admin/session", { json: { email, password: PW } }); ok(s);
+    const s = await cl.req("POST", "/admin/session", { json: { email, password: PW } });
+    ok(s);
     expect(s.json().mfa).toEqual({ required: true, satisfied: false, passkeys: 0 });
     cl.csrf = s.json().csrfToken;
     const blocked = await cl.req("GET", `/admin/orgs/${platform.id}`);
-    expect(blocked.statusCode).toBe(401); expect(errCode(blocked)).toBe("mfa_required");
+    expect(blocked.statusCode).toBe(401);
+    expect(errCode(blocked)).toBe("mfa_required");
     ok(await cl.req("GET", "/admin/session")); // own session still readable
 
     const a = newAuthenticator();
     await cl.stepUp(a); // registers the first passkey and upgrades the session
-    const me = await cl.req("GET", "/admin/session"); ok(me);
+    const me = await cl.req("GET", "/admin/session");
+    ok(me);
     expect(me.json().mfa).toEqual({ required: true, satisfied: true, passkeys: 1 });
     ok(await cl.req("GET", `/admin/orgs/${platform.id}`));
 
     // from now on the password alone is refused, on both the JSON and the SSR login
     const again = await newClient().req("POST", "/admin/session", { json: { email, password: PW } });
-    expect(again.statusCode).toBe(403); expect(errCode(again)).toBe("mfa_required");
-    const ssr = newClient(); await ssr.pageCsrf();
+    expect(again.statusCode).toBe(403);
+    expect(errCode(again)).toBe("mfa_required");
+    const ssr = newClient();
+    await ssr.pageCsrf();
     const page = await ssr.req("POST", "/login", { form: { email, password: PW, _csrf: ssr.csrf } });
-    expect(page.statusCode).toBe(403); expect(page.body).toContain("must sign in with a passkey");
+    expect(page.statusCode).toBe(403);
+    expect(page.body).toContain("must sign in with a passkey");
     // wrong password still looks like a wrong password (no account probing through mfa_required)
     expect((await newClient().req("POST", "/admin/session", { json: { email, password: "nope-nope-nope" } })).statusCode).toBe(401);
 
     const pk = await newClient().passkeyLogin(a);
-    const pm = await pk.req("GET", "/admin/session"); ok(pm);
+    const pm = await pk.req("GET", "/admin/session");
+    ok(pm);
     expect(pm.json().mfa.satisfied).toBe(true);
     // the last passkey cannot be removed (that would reopen enroll-on-password)
     const only = (await pk.req("GET", "/me/passkeys")).json()[0].id;
@@ -94,7 +127,8 @@ describe("platform members must use a passkey", () => {
   });
 
   test("staff session from the test helper went through the passkey path", async () => {
-    const s = await owner.req("GET", "/admin/session"); ok(s);
+    const s = await owner.req("GET", "/admin/session");
+    ok(s);
     expect(s.json().mfa).toMatchObject({ required: true, satisfied: true });
     expect(authenticators.has(OWNER[0])).toBe(true);
   });
@@ -117,23 +151,28 @@ describe("passkey sign-in", () => {
     await mkUser("replay@pk.test");
     const a = newAuthenticator();
     await (await pwSession("replay@pk.test")).stepUp(a);
-    const cl = newClient(); await cl.pageCsrf();
+    const cl = newClient();
+    await cl.pageCsrf();
 
     const opts = (await cl.req("POST", "/auth/passkey/options")).json();
     const resp = a.get(opts);
     ok(await cl.req("POST", "/auth/passkey/verify", { json: { response: resp } }));
     const replay = await cl.req("POST", "/auth/passkey/verify", { json: { response: resp } });
-    expect(replay.statusCode).toBe(400); expect(errCode(replay)).toBe("passkey_failed");
+    expect(replay.statusCode).toBe(400);
+    expect(errCode(replay)).toBe("passkey_failed");
 
     const o2 = (await cl.req("POST", "/auth/passkey/options")).json();
-    expect((await cl.req("POST", "/auth/passkey/verify", { json: { response: a.get(o2, { origin: "https://evil.test" }) } })).statusCode).toBe(400);
+    expect(
+      (await cl.req("POST", "/auth/passkey/verify", { json: { response: a.get(o2, { origin: "https://evil.test" }) } })).statusCode,
+    ).toBe(400);
 
     const forged = a.get((await cl.req("POST", "/auth/passkey/options")).json());
     forged.response.userHandle = Buffer.from("someone-else").toString("base64url");
     expect((await cl.req("POST", "/auth/passkey/verify", { json: { response: forged } })).statusCode).toBe(400);
 
     // a step-up challenge of one session cannot be answered from another session
-    const s1 = await pwSession("replay@pk.test"), s2 = await pwSession("replay@pk.test");
+    const s1 = await pwSession("replay@pk.test"),
+      s2 = await pwSession("replay@pk.test");
     const so = (await s1.req("POST", "/auth/stepup/options")).json();
     expect(so.mode).toBe("authenticate");
     expect((await s2.req("POST", "/auth/stepup/verify", { json: { response: a.get(so.options) } })).statusCode).toBe(400);
@@ -169,7 +208,8 @@ describe("passkey sign-in", () => {
 
 describe("MFA policy on /authorize and refresh", () => {
   test("requireMfa on the application sends password sessions to step-up", async () => {
-    const app = await owner.req("POST", "/admin/apps", { json: { slug: "strict", name: "Strict", redirectUris: [CB], requireMfa: true } }); ok(app, 201);
+    const app = await owner.req("POST", "/admin/apps", { json: { slug: "strict", name: "Strict", redirectUris: [CB], requireMfa: true } });
+    ok(app, 201);
     const strictRole = (await owner.req("POST", `/admin/apps/${app.json().id}/roles`, { json: { name: "u", delegable: true } })).json().id;
     ok(await owner.req("PUT", `/admin/orgs/${f.org}/apps/${app.json().id}`));
     const { memberId } = await mkUser("strict@pk.test");
@@ -184,7 +224,9 @@ describe("MFA policy on /authorize and refresh", () => {
     const back = r.url!.searchParams.get("return_to")!;
     expect(back.startsWith("/authorize?")).toBe(true);
     const page = await cl.req("GET", r.url!.pathname + r.url!.search);
-    ok(page); expect(page.body).toContain("Set up a passkey"); expect(page.body).toContain("/static/passkey.js");
+    ok(page);
+    expect(page.body).toContain("Set up a passkey");
+    expect(page.body).toContain("/static/passkey.js");
 
     await cl.stepUp(newAuthenticator());
     const done = await cl.req("GET", back);
@@ -200,14 +242,17 @@ describe("MFA policy on /authorize and refresh", () => {
   });
 
   test("turning requireMfa on for the org stops password refresh tokens at the next refresh", async () => {
-    const org = await owner.req("POST", "/admin/orgs", { json: { slug: "flip", name: "Flip" } }); ok(org, 201);
+    const org = await owner.req("POST", "/admin/orgs", { json: { slug: "flip", name: "Flip" } });
+    ok(org, 201);
     ok(await owner.req("PUT", `/admin/orgs/${org.json().id}/apps/${f.appId}`));
     await mkUser("flip@pk.test", "MEMBER", org.json().id);
     const t = await tokens(await pwSession("flip@pk.test"));
-    const r1 = await refresh(t.refresh_token); ok(r1);
+    const r1 = await refresh(t.refresh_token);
+    ok(r1);
     ok(await owner.req("PATCH", `/admin/orgs/${org.json().id}`, { json: { requireMfa: true } }));
     const r2 = await refresh(r1.json().refresh_token);
-    expect(r2.statusCode).toBe(400); expect(r2.json().error).toBe("invalid_grant");
+    expect(r2.statusCode).toBe(400);
+    expect(r2.json().error).toBe("invalid_grant");
     expect(r2.json().error_description).toContain("Multi-factor");
   });
 });
@@ -218,9 +263,11 @@ describe("/me/passkeys", () => {
     const pw = await pwSession("me@pk.test");
     pw.csrf = (await pw.req("GET", "/admin/session")).json().csrfToken;
     // first passkey: a password session may enroll it
-    const o = await pw.req("POST", "/me/passkeys/options"); ok(o);
+    const o = await pw.req("POST", "/me/passkeys/options");
+    ok(o);
     const a = newAuthenticator();
-    const add = await pw.req("POST", "/me/passkeys", { json: { response: a.create(o.json()), label: "Laptop" } }); ok(add, 201);
+    const add = await pw.req("POST", "/me/passkeys", { json: { response: a.create(o.json()), label: "Laptop" } });
+    ok(add, 201);
     expect(add.json()).toMatchObject({ label: "Laptop", backedUp: false });
     expect(JSON.stringify(add.json())).not.toContain("publicKey");
     // second passkey or removal: a password session is not enough any more
@@ -228,17 +275,22 @@ describe("/me/passkeys", () => {
     expect(errCode(await pw.req("DELETE", `/me/passkeys/${add.json().id}`))).toBe("mfa_required");
 
     const pk = await newClient().passkeyLogin(a);
-    const o2 = await pk.req("POST", "/me/passkeys/options"); ok(o2);
+    const o2 = await pk.req("POST", "/me/passkeys/options");
+    ok(o2);
     expect(o2.json().excludeCredentials.map((x: any) => x.id)).toEqual([a.id]);
     const b = newAuthenticator();
     ok(await pk.req("POST", "/me/passkeys", { json: { response: b.create(o2.json()), label: "Phone" } }), 201);
-    const dup = await pk.req("POST", "/me/passkeys", { json: { response: b.create((await pk.req("POST", "/me/passkeys/options")).json()), label: "Again" } });
+    const dup = await pk.req("POST", "/me/passkeys", {
+      json: { response: b.create((await pk.req("POST", "/me/passkeys/options")).json()), label: "Again" },
+    });
     expect(dup.statusCode).toBe(409);
 
-    const ren = await pk.req("PATCH", `/me/passkeys/${add.json().id}`, { json: { label: "Work laptop" } }); ok(ren);
+    const ren = await pk.req("PATCH", `/me/passkeys/${add.json().id}`, { json: { label: "Work laptop" } });
+    ok(ren);
     expect(ren.json().label).toBe("Work laptop");
     ok(await pk.req("DELETE", `/me/passkeys/${add.json().id}`), 204);
-    const list = await pk.req("GET", "/me/passkeys"); ok(list);
+    const list = await pk.req("GET", "/me/passkeys");
+    ok(list);
     expect(list.json().map((p: any) => p.label)).toEqual(["Phone"]);
     // another user's passkey is invisible
     const other = await newClient().login(...OWNER);
@@ -247,7 +299,8 @@ describe("/me/passkeys", () => {
 
   test("the browser script is served as JavaScript (module scripts need a JS MIME type)", async () => {
     const r = await newClient().req("GET", "/static/passkey.js");
-    ok(r); expect(String(r.headers["content-type"])).toContain("javascript");
+    ok(r);
+    expect(String(r.headers["content-type"])).toContain("javascript");
     expect(r.body).toContain("parseRequestOptionsFromJSON");
   });
 

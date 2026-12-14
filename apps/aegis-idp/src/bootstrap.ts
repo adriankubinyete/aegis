@@ -1,5 +1,5 @@
-import type { Env } from "./env";
 import type { Services } from "./app";
+import type { Env } from "./env";
 
 /** Idempotent first-run setup: signing key, the PLATFORM org (Falevox), and the first owner if SEED_* is set. */
 export async function bootstrap(s: Services, env: Env, log: { info: (o: object, m: string) => void }) {

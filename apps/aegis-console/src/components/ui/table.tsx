@@ -11,4 +11,6 @@ export const TableRow = (p: React.ComponentProps<"tr">) => <tr {...p} />;
 export const TableHead = ({ className, ...p }: React.ComponentProps<"th">) => (
   <th className={cn("h-9 px-2 text-xs font-medium text-muted-foreground", className)} {...p} />
 );
-export const TableCell = ({ className, ...p }: React.ComponentProps<"td">) => <td className={cn("px-2 py-2 align-middle", className)} {...p} />;
+export const TableCell = ({ className, ...p }: React.ComponentProps<"td">) => (
+  <td className={cn("px-2 py-2 align-middle", className)} {...p} />
+);
