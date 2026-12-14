@@ -8,7 +8,7 @@ export const loginForm = z.object({
   email: z.string().max(254),
   password: z.string().min(1).max(256),
   return_to: returnTo.optional(),
-  _csrf: z.string().optional(),
+  _csrf: z.string().max(200).optional(),
 });
 export const sessionBody = z.object({ email: z.string().max(254), password: z.string().min(1).max(256) });
 export const sessionDto = z.object({

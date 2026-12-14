@@ -70,6 +70,7 @@ function ColorInput({ label, value, onChange }: { label: string; value: string; 
       />
       <input
         aria-label={`${label} (hex)`}
+        maxLength={7}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}

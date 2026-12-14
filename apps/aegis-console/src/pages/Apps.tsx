@@ -3,7 +3,20 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { client, unwrap } from "../api";
-import { Empty, ErrorBanner, Field, FormDialog, Loading, lines, PageTitle, Secret, SwitchRow, TextField, useLoad } from "../ui";
+import {
+  Empty,
+  ErrorBanner,
+  Field,
+  FormDialog,
+  Loading,
+  lines,
+  PageTitle,
+  Secret,
+  SwitchRow,
+  TextField,
+  URI_LIST_MAX,
+  useLoad,
+} from "../ui";
 
 export default function Apps() {
   const apps = useLoad(() => unwrap(client.GET("/admin/apps")), []);
@@ -43,10 +56,12 @@ export default function Apps() {
           />
           <TextField label="Name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
           <Field label="Redirect URIs (one per line)">
-            {(id) => <Textarea id={id} required value={redirects} onChange={(e) => setRedirects(e.target.value)} />}
+            {(id) => (
+              <Textarea id={id} required maxLength={URI_LIST_MAX} value={redirects} onChange={(e) => setRedirects(e.target.value)} />
+            )}
           </Field>
           <Field label="Post-logout redirect URIs (one per line)">
-            {(id) => <Textarea id={id} value={logout} onChange={(e) => setLogout(e.target.value)} />}
+            {(id) => <Textarea id={id} maxLength={URI_LIST_MAX} value={logout} onChange={(e) => setLogout(e.target.value)} />}
           </Field>
           <SwitchRow label="Confidential client (has a secret)" checked={confidential} onChange={setConfidential} />
           <SwitchRow label="Require MFA" checked={mfa} onChange={setMfa} />

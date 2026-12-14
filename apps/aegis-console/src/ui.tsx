@@ -204,6 +204,8 @@ export function Check({
   );
 }
 
+/** up to 20 URIs of up to 2000 characters, one per line (the API's limits) */
+export const URI_LIST_MAX = 20 * 2001;
 export const lines = (s: string) =>
   s
     .split("\n")

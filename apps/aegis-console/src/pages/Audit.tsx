@@ -27,8 +27,8 @@ function Filters({ orgs, onApply }: { orgs: { id: string; slug: string }[]; onAp
   };
   return (
     <form onSubmit={submit} className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
-      <TextField label="Action starts with" name="action" placeholder="auth. or user.suspend" />
-      <TextField label="Actor email" name="actor" type="email" />
+      <TextField label="Action starts with" name="action" maxLength={64} placeholder="auth. or user.suspend" />
+      <TextField label="Actor email" name="actor" type="email" maxLength={254} />
       <Field label="Organization">
         {(id) => (
           <select id={id} name="orgId" className="h-9 rounded-md border bg-transparent px-2 text-sm">

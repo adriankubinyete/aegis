@@ -17,6 +17,7 @@ import {
   Section,
   SwitchRow,
   TextField,
+  URI_LIST_MAX,
   useAct,
   useLoad,
 } from "../ui";
@@ -44,10 +45,10 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
     >
       <TextField label="Name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
       <Field label="Redirect URIs (one per line)">
-        {(id) => <Textarea id={id} required value={redirects} onChange={(e) => setRedirects(e.target.value)} />}
+        {(id) => <Textarea id={id} required maxLength={URI_LIST_MAX} value={redirects} onChange={(e) => setRedirects(e.target.value)} />}
       </Field>
       <Field label="Post-logout redirect URIs (one per line)">
-        {(id) => <Textarea id={id} value={logout} onChange={(e) => setLogout(e.target.value)} />}
+        {(id) => <Textarea id={id} maxLength={URI_LIST_MAX} value={logout} onChange={(e) => setLogout(e.target.value)} />}
       </Field>
       <SwitchRow label="Require MFA" checked={mfa} onChange={setMfa} />
     </FormDialog>
