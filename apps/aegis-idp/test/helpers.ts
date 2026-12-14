@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { buildApp } from "../src/app";
 import { bootstrap } from "../src/bootstrap";
 import { memoryCache } from "../src/common/cache";
+import type { Mailer } from "../src/common/mailer";
 import { loadEnv } from "../src/env";
 import { SoftAuthenticator } from "./soft-authenticator";
 
@@ -17,7 +18,11 @@ export const TEST_URL = urlFor("aegis_test");
 
 /** Fresh database + migrations + app, once per test file. */
 let n = 0;
-export async function setup(overrides: Record<string, string> = {}, logStream?: { write(line: string): void }) {
+export async function setup(
+  overrides: Record<string, string> = {},
+  logStream?: { write(line: string): void },
+  extra: { mailer?: Mailer | null } = {},
+) {
   const dbName = n++ === 0 ? "aegis_test" : `aegis_test_${n}`,
     url = urlFor(dbName);
   const admin = new Pool({ connectionString: ADMIN_URL });
@@ -44,7 +49,7 @@ export async function setup(overrides: Record<string, string> = {}, logStream?: 
   });
   // every suite runs through a JSON-serializing cache (like Redis): a missed invalidation or a lost Date fails the tests
   const cache = memoryCache();
-  const { app, services } = await buildApp(env, { logStream, cache });
+  const { app, services } = await buildApp(env, { logStream, cache, mailer: extra.mailer });
   await bootstrap(services, env, app.log);
   await app.ready();
   return { app, services, env, cache };

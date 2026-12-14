@@ -16,6 +16,9 @@ export const EnvSchema = z.object({
   KEY_ENCRYPTION_KEY: b64Key, // wraps private signing JWKs at rest
   METRICS_TOKEN: z.string().min(16).optional(),
   /** optional: shared rate-limit counters across replicas (in-memory per instance without it) */
+  /** optional: send invitation emails. Without it the console shows the link to deliver by hand. */
+  SMTP_URL: z.preprocess((v) => (v === "" ? undefined : v), z.string().url().optional()),
+  MAIL_FROM: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(3).optional()),
   REDIS_URL: z.preprocess((v) => (v === "" ? undefined : v), z.string().url().optional()), // empty = unset (docker-compose passthrough)
   ACCESS_TOKEN_TTL: z.coerce.number().default(300),
   REFRESH_TOKEN_TTL: z.coerce.number().default(60 * 60 * 24 * 30),
@@ -30,5 +33,6 @@ export function loadEnv(src: Record<string, string | undefined> = process.env): 
   const r = EnvSchema.safeParse(src);
   if (!r.success) throw new Error(`Invalid environment:\n${r.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n")}`);
   if (r.data.NODE_ENV === "production" && !r.data.METRICS_TOKEN) throw new Error("METRICS_TOKEN is required in production");
+  if (r.data.SMTP_URL && !r.data.MAIL_FROM) throw new Error("MAIL_FROM is required with SMTP_URL");
   return r.data;
 }

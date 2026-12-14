@@ -4640,7 +4640,7 @@ export interface paths {
         put?: never;
         /**
          * Invite a member
-         * @description Creates an invitation.
+         * @description Creates an invitation and emails the link when SMTP is set up (`emailed`). Otherwise deliver `link` yourself: it is shown once.
          *
          *     **Who may call:** Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.
          *
@@ -4692,8 +4692,12 @@ export interface paths {
                             expiresAt: string;
                             /** Format: date-time */
                             acceptedAt: string | null;
-                            /** @description shown once; deliver to the invitee out-of-band */
+                            /** @description shown once */
                             token: string;
+                            /** @description invite page for the invitee (token in the URL fragment, never sent to servers); shown once */
+                            link: string;
+                            /** @description true: the link was emailed (SMTP_URL set and the send worked). false: deliver the link yourself */
+                            emailed: boolean;
                         };
                     };
                 };
@@ -4809,6 +4813,100 @@ export interface paths {
                 };
                 /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look at an invitation
+         * @description Organization, invited email and whether to create an account or sign in. Used by the invite page.
+         *
+         *     **Who may call:** Public; the token is the credential.
+         *
+         *     **Errors:** `400`, `410`, `422`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        token: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            orgName: string;
+                            email: string;
+                            /** @enum {string} */
+                            orgRole: "OWNER" | "ADMIN" | "MEMBER";
+                            /** @description the invited email already has an Aegis account: sign in as it to accept */
+                            hasAccount: boolean;
+                            /** @description email of this browser's session (with its second factor done), if any */
+                            signedInAs: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };

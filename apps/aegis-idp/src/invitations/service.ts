@@ -9,6 +9,7 @@ import type { InvitationsService } from "./contract";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const TTL_MS = 7 * 24 * 3600 * 1000;
+const gone = () => new AppError(410, "invitation_invalid", "Invitation is invalid, expired or already used");
 
 export class PrismaInvitationsService implements InvitationsService {
   constructor(
@@ -40,7 +41,7 @@ export class PrismaInvitationsService implements InvitationsService {
         expiresAt: new Date(Date.now() + TTL_MS),
       },
     });
-    return { inv, token };
+    return { inv, token, orgName: org.name };
   }
 
   async list(actorId: string, orgId: string) {
@@ -49,14 +50,31 @@ export class PrismaInvitationsService implements InvitationsService {
     return this.db.invitation.findMany({ where: { orgId }, orderBy: { createdAt: "desc" }, take: 200 });
   }
 
+  /** The invitation behind a token, only while it can still be accepted. */
+  private async live(token: string) {
+    const inv = await this.db.invitation.findUnique({ where: { tokenHash: sha(token) } });
+    if (!inv || inv.acceptedAt || inv.expiresAt <= new Date()) throw gone();
+    const org = await this.d.orgs.mustGet(inv.orgId);
+    if (org.status !== "ACTIVE") throw gone();
+    return { inv, org };
+  }
+
+  async preview(token: string, sessionUserId: string | null) {
+    const { inv, org } = await this.live(token);
+    const me = sessionUserId ? await this.d.users.mustGet(sessionUserId) : null;
+    return {
+      orgName: org.name,
+      email: inv.email,
+      orgRole: inv.orgRole as OrgRole,
+      hasAccount: (await this.d.users.byEmail(inv.email)) !== null,
+      signedInAs: me?.email ?? null,
+    };
+  }
+
   /** `sessionUserId`: the signed-in user, required when the invited email already has an account. */
   async accept(token: string, body: { name?: string; password?: string }, sessionUserId: string | null) {
     const { users, orgs, credentials, authz } = this.d;
-    const inv = await this.db.invitation.findUnique({ where: { tokenHash: sha(token) } });
-    const gone = new AppError(410, "invitation_invalid", "Invitation is invalid, expired or already used");
-    if (!inv || inv.acceptedAt || inv.expiresAt <= new Date()) throw gone;
-    const org = await orgs.mustGet(inv.orgId);
-    if (org.status !== "ACTIVE") throw gone;
+    const { inv } = await this.live(token);
 
     let user = await users.byEmail(inv.email);
     if (user) {
@@ -69,7 +87,7 @@ export class PrismaInvitationsService implements InvitationsService {
       where: { id: inv.id, acceptedAt: null, expiresAt: { gt: new Date() } },
       data: { acceptedAt: new Date() },
     });
-    if (claimed.count !== 1) throw gone;
+    if (claimed.count !== 1) throw gone();
 
     if (!user) {
       user = await users.create({ email: inv.email, name: body.name! });

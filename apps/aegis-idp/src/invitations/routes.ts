@@ -3,11 +3,20 @@ import { z } from "zod";
 import type { AuditService } from "../audit";
 import { actorOf } from "../common/auth";
 import type { Guards } from "../common/guards";
+import type { Mailer } from "../common/mailer";
 import { op } from "../common/openapi";
 import { idParam } from "../common/schemas";
 import type { Env } from "../env";
 import type { InvitationsService } from "./contract";
-import { acceptBody, acceptResponse, createdInvitation, createInvitationBody, invitationDto } from "./schemas";
+import {
+  acceptBody,
+  acceptResponse,
+  createdInvitation,
+  createInvitationBody,
+  invitationDto,
+  previewBody,
+  previewResponse,
+} from "./schemas";
 
 export const invitationsRoutes =
   (
@@ -15,9 +24,26 @@ export const invitationsRoutes =
     audit: AuditService,
     g: Guards,
     sessionUser: (cookie: string | undefined) => Promise<string | null>,
-    env: Pick<Env, "RATE_LIMIT_MAX">,
+    env: Pick<Env, "RATE_LIMIT_MAX" | "ISSUER">,
+    mailer: Mailer | null,
   ): FastifyPluginAsyncZod =>
   async (app) => {
+    const limited = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
+    /** Never throws: a failed send leaves the link for the admin to deliver. The link is never logged. */
+    const email = async (to: string, orgName: string, link: string) => {
+      if (!mailer) return false;
+      try {
+        await mailer.send({
+          to,
+          subject: `Invitation to ${orgName}`,
+          text: `You were invited to join ${orgName}.\n\nOpen this link to accept (valid for 7 days, works once):\n${link}\n\nIf you did not expect this invitation, ignore this email.`,
+        });
+        return true;
+      } catch (e) {
+        app.log.warn({ err: (e as Error).message }, "invitation email failed");
+        return false;
+      }
+    };
     const view = <T extends { tokenHash: unknown; invitedById: unknown; createdAt: unknown }>({
       tokenHash: _t,
       invitedById: _i,
@@ -33,7 +59,8 @@ export const invitationsRoutes =
           {
             tag: "Members",
             summary: "Invite a member",
-            description: "Creates an invitation.",
+            description:
+              "Creates an invitation and emails the link when SMTP is set up (`emailed`). Otherwise deliver `link` yourself: it is shown once.",
             who: "Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.",
             audit: "invitation.create",
             errors: [404, 422],
@@ -42,15 +69,17 @@ export const invitationsRoutes =
         ),
       },
       async (req, reply) => {
-        const { inv: i, token } = await inv.create(actorOf(req).userId, req.params.id, req.body);
+        const { inv: i, token, orgName } = await inv.create(actorOf(req).userId, req.params.id, req.body);
+        const link = `${env.ISSUER}/invite#${token}`;
+        const emailed = await email(i.email, orgName, link);
         await audit.recordFrom(req, {
           action: "invitation.create",
           orgId: i.orgId,
           targetType: "invitation",
           targetId: i.id,
-          metadata: { orgRole: i.orgRole },
+          metadata: { orgRole: i.orgRole, emailed },
         });
-        return reply.status(201).send({ ...view(i), token });
+        return reply.status(201).send({ ...view(i), token, link, emailed });
       },
     );
     app.get(
@@ -86,7 +115,7 @@ export const invitationsRoutes =
           },
           { body: acceptBody, response: { 200: acceptResponse } },
         ),
-        config: { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } },
+        config: limited,
       },
       async (req) => {
         const r = await inv.accept(req.body.token, req.body, await sessionUser(req.cookies["__Host-aegis_sid"]));
@@ -100,5 +129,27 @@ export const invitationsRoutes =
         });
         return { orgId: r.orgId, userId: r.userId };
       },
+    );
+
+    // The page the emailed link opens. The token stays in the URL fragment (never reaches servers or proxy logs):
+    // static/invite.js reads it and calls the two public endpoints.
+    app.get("/invite", { schema: { hide: true } }, async (_req, reply) => reply.view("invite.eta", { csrf: await reply.generateCsrf() }));
+    app.post(
+      "/invitations/preview",
+      {
+        schema: op(
+          {
+            tag: "Invitations",
+            summary: "Look at an invitation",
+            description: "Organization, invited email and whether to create an account or sign in. Used by the invite page.",
+            who: "Public; the token is the credential.",
+            auth: "none",
+            errors: [410, 422, 429],
+          },
+          { body: previewBody, response: { 200: previewResponse } },
+        ),
+        config: limited,
+      },
+      async (req) => inv.preview(req.body.token, await sessionUser(req.cookies["__Host-aegis_sid"])),
     );
   };

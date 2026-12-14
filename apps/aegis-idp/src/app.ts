@@ -24,6 +24,7 @@ import { type Cache, noCache, redisCache } from "./common/cache";
 import { registerDocs } from "./common/docs";
 import { installErrorHandler, mfaRequired } from "./common/errors";
 import type { Guards, Hook } from "./common/guards";
+import { type Mailer, smtpMailer } from "./common/mailer";
 import { genReqId } from "./common/request-id";
 import { sealer } from "./common/seal";
 import { registerStatic } from "./common/static";
@@ -66,7 +67,7 @@ const REDACT = [
 ];
 
 /** Composition root: plain constructor injection, no container. */
-export async function buildApp(env: Env, opts: { logStream?: { write(line: string): void }; cache?: Cache } = {}) {
+export async function buildApp(env: Env, opts: { logStream?: { write(line: string): void }; cache?: Cache; mailer?: Mailer | null } = {}) {
   const metrics = createMetrics();
   // optional Redis (REDIS_URL): shared rate-limit counters and the read cache. Without it: in-memory limits, no cache.
   const redis = env.REDIS_URL
@@ -232,7 +233,14 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     const required = hasFactor(f) || (await orgs.isPlatformMember(userId));
     return { required, satisfied: atLeast(amr, "mfa"), ...f, recoveryCodes: await recovery.remaining(userId) };
   };
-  const sessionUser = async (cookieValue: string | undefined) => (await auth.resolve(cookieValue))?.userId ?? null;
+  // a session still waiting for its second factor is not "signed in" for invitations
+  const sessionUser = async (cookieValue: string | undefined) => {
+    const s = await auth.resolve(cookieValue);
+    if (!s) return null;
+    const m = await mfaState(s.userId, s.amr);
+    return !m.required || m.satisfied ? s.userId : null;
+  };
+  const mailer = opts.mailer !== undefined ? opts.mailer : env.SMTP_URL ? smtpMailer(env.SMTP_URL, env.MAIL_FROM!) : null;
 
   // ---- modules
   await app.register(authPlugin(auth, users, audit, guards, env, mfaState));
@@ -244,7 +252,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   await app.register(applicationsPlugin(apps, audit, guards));
   await app.register(organizationsPlugin(orgs, audit, guards));
   await app.register(authorizationPlugin(authz, audit, guards));
-  await app.register(invitationsPlugin(invitations, audit, guards, sessionUser, env));
+  await app.register(invitationsPlugin(invitations, audit, guards, sessionUser, env, mailer));
   await app.register(auditPlugin(audit, users, guards));
   await app.register(managementPlugin({ policy, users, orgs, auth, oidc, audit, clearFactors }, guards));
 

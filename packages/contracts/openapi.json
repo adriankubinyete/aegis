@@ -7084,7 +7084,7 @@
         "tags": [
           "Members"
         ],
-        "description": "Creates an invitation.\n\n**Who may call:** Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.\n\n**Audit event:** `invitation.create`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Creates an invitation and emails the link when SMTP is set up (`emailed`). Otherwise deliver `link` yourself: it is shown once.\n\n**Who may call:** Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.\n\n**Audit event:** `invitation.create`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -7191,7 +7191,15 @@
                     },
                     "token": {
                       "type": "string",
-                      "description": "shown once; deliver to the invitee out-of-band"
+                      "description": "shown once"
+                    },
+                    "link": {
+                      "type": "string",
+                      "description": "invite page for the invitee (token in the URL fragment, never sent to servers); shown once"
+                    },
+                    "emailed": {
+                      "type": "boolean",
+                      "description": "true: the link was emailed (SMTP_URL set and the send worked). false: deliver the link yourself"
                     }
                   },
                   "required": [
@@ -7202,7 +7210,9 @@
                     "roleIds",
                     "expiresAt",
                     "acceptedAt",
-                    "token"
+                    "token",
+                    "link",
+                    "emailed"
                   ],
                   "additionalProperties": false
                 }
@@ -7523,6 +7533,140 @@
               "application/json": {
                 "schema": {
                   "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Error",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per instance, per client IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per instance, per client IP).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invitations/preview": {
+      "post": {
+        "summary": "Look at an invitation",
+        "tags": [
+          "Invitations"
+        ],
+        "description": "Organization, invited email and whether to create an account or sign in. Used by the invite page.\n\n**Who may call:** Public; the token is the credential.\n\n**Errors:** `400`, `410`, `422`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orgName": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "orgRole": {
+                      "type": "string",
+                      "enum": [
+                        "OWNER",
+                        "ADMIN",
+                        "MEMBER"
+                      ]
+                    },
+                    "hasAccount": {
+                      "type": "boolean",
+                      "description": "the invited email already has an Aegis account: sign in as it to accept"
+                    },
+                    "signedInAs": {
+                      "nullable": true,
+                      "description": "email of this browser's session (with its second factor done), if any",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "orgName",
+                    "email",
+                    "orgRole",
+                    "hasAccount",
+                    "signedInAs"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
                   "allOf": [
                     {
                       "$ref": "#/components/schemas/ErrorResponse"

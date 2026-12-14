@@ -3,7 +3,21 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { client, type Res, unwrap } from "../api";
-import { Check, Empty, ErrorBanner, FormDialog, Loading, PageTitle, Section, SwitchRow, TextField, useAct, useLoad, when } from "../ui";
+import {
+  Check,
+  Empty,
+  ErrorBanner,
+  FormDialog,
+  Loading,
+  PageTitle,
+  Secret,
+  Section,
+  SwitchRow,
+  TextField,
+  useAct,
+  useLoad,
+  when,
+} from "../ui";
 
 type Role = Res<"/admin/apps/{id}/roles", "get">[number];
 type Member = Res<"/admin/orgs/{id}/members", "get">[number];
@@ -136,61 +150,69 @@ function Invite({
   const [email, setEmail] = useState("");
   const [orgRole, setOrgRole] = useState<OrgRole>("MEMBER");
   const [sel, setSel] = useState<string[]>([]);
-  const [sent, setSent] = useState(false);
+  const [created, setCreated] = useState<{ email: string; link: string; emailed: boolean } | null>(null);
   return (
-    <FormDialog
-      trigger="Invite member"
-      title="Invite member"
-      submitLabel="Send invitation"
-      submit={async () => {
-        // The response carries a one-time token; the UI deliberately does not display it.
-        await unwrap(
-          client.POST("/admin/orgs/{id}/invitations", { params: { path: { id: orgId } }, body: { email, orgRole, roleIds: sel } }),
-        );
-        setSent(true);
-      }}
-      onDone={() => (setEmail(""), setSel([]), onDone())}
-    >
-      <TextField
-        label="Email"
-        type="email"
-        required
-        maxLength={254}
-        value={email}
-        onChange={(e) => (setSent(false), setEmail(e.target.value))}
-      />
-      <div className="grid gap-1">
-        <label htmlFor="inv-role" className="text-xs font-medium text-muted-foreground">
-          Organization role
-        </label>
-        <select
-          id="inv-role"
-          className="h-8 rounded-md border bg-background px-2"
-          value={orgRole}
-          onChange={(e) => setOrgRole(e.target.value as OrgRole)}
-        >
-          {ORG_ROLES.map((r) => (
-            <option key={r}>{r}</option>
-          ))}
-        </select>
-      </div>
-      {appIds.map((a) => (
-        <fieldset key={a}>
-          <legend className="mb-1 text-xs font-medium text-muted-foreground">{appName(a)} roles</legend>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {(roles[a] ?? []).map((r) => (
-              <Check
-                key={r.id}
-                label={r.name}
-                checked={sel.includes(r.id)}
-                onChange={(v) => setSel((s) => (v ? [...s, r.id] : s.filter((x) => x !== r.id)))}
-              />
+    <>
+      <FormDialog
+        trigger="Invite member"
+        title="Invite member"
+        submitLabel="Send invitation"
+        submit={async () => {
+          const r = await unwrap(
+            client.POST("/admin/orgs/{id}/invitations", { params: { path: { id: orgId } }, body: { email, orgRole, roleIds: sel } }),
+          );
+          setCreated({ email: r.email, link: r.link, emailed: r.emailed });
+        }}
+        onDone={() => (setEmail(""), setSel([]), onDone())}
+      >
+        <TextField label="Email" type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <div className="grid gap-1">
+          <label htmlFor="inv-role" className="text-xs font-medium text-muted-foreground">
+            Organization role
+          </label>
+          <select
+            id="inv-role"
+            className="h-8 rounded-md border bg-background px-2"
+            value={orgRole}
+            onChange={(e) => setOrgRole(e.target.value as OrgRole)}
+          >
+            {ORG_ROLES.map((r) => (
+              <option key={r}>{r}</option>
             ))}
-          </div>
-        </fieldset>
-      ))}
-      {sent && <p role="status">Invitation sent</p>}
-    </FormDialog>
+          </select>
+        </div>
+        {appIds.map((a) => (
+          <fieldset key={a}>
+            <legend className="mb-1 text-xs font-medium text-muted-foreground">{appName(a)} roles</legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {(roles[a] ?? []).map((r) => (
+                <Check
+                  key={r.id}
+                  label={r.name}
+                  checked={sel.includes(r.id)}
+                  onChange={(v) => setSel((s) => (v ? [...s, r.id] : s.filter((x) => x !== r.id)))}
+                />
+              ))}
+            </div>
+          </fieldset>
+        ))}
+      </FormDialog>
+      {created &&
+        (created.emailed ? (
+          <p role="status" className="my-3 rounded-md border p-3">
+            Invitation emailed to <strong>{created.email}</strong>.{" "}
+            <Button size="sm" variant="ghost" onClick={() => setCreated(null)}>
+              Dismiss
+            </Button>
+          </p>
+        ) : (
+          <Secret
+            label={`Invite link for ${created.email}. No email was sent: send it yourself (valid 7 days, works once).`}
+            value={created.link}
+            onDismiss={() => setCreated(null)}
+          />
+        ))}
+    </>
   );
 }
 

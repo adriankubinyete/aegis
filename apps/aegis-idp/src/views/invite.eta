@@ -1,0 +1,21 @@
+<% layout("./layout", it) %>
+<div data-invite data-csrf="<%= it.csrf %>">
+  <h1 data-invite-title>Invitation</h1>
+  <p class="muted" data-invite-status role="status">Loading the invitation…</p>
+
+  <form data-invite-new hidden>
+    <label for="name">Your name</label><input id="name" name="name" autocomplete="name" maxlength="120" required>
+    <label for="password">Password (at least 12 characters)</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+    <label for="password2">Password again</label>
+    <input id="password2" name="password2" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+    <button type="submit">Create account and join</button>
+  </form>
+
+  <button type="button" data-invite-accept hidden>Accept invitation</button>
+  <a class="btn" data-invite-signin href="/login?return_to=%2Finvite" hidden>Sign in to accept</a>
+  <button type="button" class="secondary" data-invite-switch hidden>Sign out and continue</button>
+
+  <p class="err" role="alert" data-invite-error hidden></p>
+</div>
+<script type="module" src="/static/invite.js"></script>
