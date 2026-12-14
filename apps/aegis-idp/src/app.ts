@@ -245,7 +245,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   await app.register(organizationsPlugin(orgs, audit, guards));
   await app.register(authorizationPlugin(authz, audit, guards));
   await app.register(invitationsPlugin(invitations, audit, guards, sessionUser, env));
-  await app.register(auditPlugin(audit, guards));
+  await app.register(auditPlugin(audit, users, guards));
   await app.register(managementPlugin({ policy, users, orgs, auth, oidc, audit, clearFactors }, guards));
 
   app.addHook("onClose", close);

@@ -1,12 +1,12 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { z } from "zod";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
+import type { UsersService } from "../users";
 import type { AuditService } from "./contract";
-import { auditDto, auditQuery } from "./schemas";
+import { auditPage, auditQuery } from "./schemas";
 
 export const auditRoutes =
-  (audit: AuditService, g: Guards): FastifyPluginAsyncZod =>
+  (audit: AuditService, users: UsersService, g: Guards): FastifyPluginAsyncZod =>
   async (app) => {
     app.get(
       "/admin/audit",
@@ -17,12 +17,24 @@ export const auditRoutes =
             tag: "Audit",
             summary: "List audit events",
             description:
-              "Business events recorded in the database (not application logs), newest first. Optionally filter by `orgId`. Metadata never contains secrets or tokens.",
+              "Business events recorded in the database (not application logs), newest first. Filters: `orgId`, `actor` (email), `action` (prefix), `from`/`to` (ISO dates). Pages: pass `nextCursor` back as `cursor`. Metadata never contains secrets or tokens.",
             who: "Platform OWNER or ADMIN only.",
+            errors: [400],
           },
-          { querystring: auditQuery, response: { 200: z.array(auditDto) } },
+          { querystring: auditQuery, response: { 200: auditPage } },
         ),
       },
-      (req) => audit.list(req.query),
+      async (req) => {
+        const { actor, ...q } = req.query;
+        let actorId: string | undefined;
+        if (actor) {
+          const u = await users.byEmail(actor);
+          if (!u) return { items: [], nextCursor: null };
+          actorId = u.id;
+        }
+        const page = await audit.list({ ...q, actorId });
+        const emails = await users.emailsOf(page.items.flatMap((e) => (e.actorId ? [e.actorId] : [])));
+        return { ...page, items: page.items.map((e) => ({ ...e, actorEmail: e.actorId ? (emails[e.actorId] ?? null) : null })) };
+      },
     );
   };

@@ -75,7 +75,7 @@ Two deliberate details: `authorization/policy.ts` (`RulesPolicyService`) is pure
 - One JSON access-log line per request (pino): request id, method, route **template**, status, duration, actor id, org id. Incoming `x-request-id` is kept only if it is short and clean. Authorization/cookies/passwords/tokens/codes/secrets are redacted; no request bodies or query strings are logged.
 - `GET /metrics` (bearer `METRICS_TOKEN`, or private network when unset; required in production): `http_request_duration_seconds` (5 ms to 5 s buckets), `http_requests_total{status_class,status}`, `aegis_logins_total{method,result}`, `aegis_tokens_issued_total`, `aegis_refresh_token_reuse_total`, `aegis_rate_limit_hits_total`, `aegis_passkey_ceremonies_total` (Phase 2), `aegis_authz_denied_total{rule}`, `aegis_db_query_duration_seconds`, `aegis_db_pool_connections`, `aegis_readiness{check}`, default process metrics. Percentiles come from `histogram_quantile`.
 - `GET /healthz` (liveness, no deps) and `GET /readyz` (database, migrations applied, active signing key; per-check status and latency). The image HEALTHCHECK uses `/readyz`.
-- Business audit log is a DB table (`AuditEvent`, `GET /admin/audit`), separate from logs.
+- Business audit log is a DB table (`AuditEvent`), separate from logs. Staff read it in the console (Audit page) or with `GET /admin/audit`: filters by organization, actor email, action prefix and dates; cursor pages of up to 200 (`{ items, nextCursor }`).
 - Optional stack: `docker compose -f docker-compose.observability.yml up -d` (Prometheus :9090, Grafana :3001, dashboard "Aegis Overview" provisioned, 3 alert rules in `observability/alerts.yml`: down/not-ready, 5xx rate, refresh-token reuse).
 
 ## Deploy (Dokploy)

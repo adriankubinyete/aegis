@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { client, unwrap } from "./api";
 import AppDetail from "./pages/AppDetail";
 import Apps from "./pages/Apps";
+import Audit from "./pages/Audit";
 import Health from "./pages/Health";
 import OrgDetail from "./pages/OrgDetail";
 import Orgs from "./pages/Orgs";
@@ -14,6 +15,7 @@ const NAV = [
   ["/orgs", "Organizations"],
   ["/apps", "Applications"],
   ["/users", "Users"],
+  ["/audit", "Audit"],
   ["/health", "Health"],
   ["/security", "Security"],
 ] as const;
@@ -23,6 +25,7 @@ function Route({ path }: { path: string }) {
   if (section === "orgs") return id ? <OrgDetail id={id} /> : <Orgs />;
   if (section === "apps") return id ? <AppDetail id={id} /> : <Apps />;
   if (section === "users") return <Users />;
+  if (section === "audit") return <Audit />;
   if (section === "health") return <Health />;
   if (section === "security") return <Security />;
   return <p>Not found.</p>;

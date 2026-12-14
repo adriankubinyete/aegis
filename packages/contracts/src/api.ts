@@ -4860,7 +4860,7 @@ export interface paths {
         };
         /**
          * List audit events
-         * @description Business events recorded in the database (not application logs), newest first. Optionally filter by `orgId`. Metadata never contains secrets or tokens.
+         * @description Business events recorded in the database (not application logs), newest first. Filters: `orgId`, `actor` (email), `action` (prefix), `from`/`to` (ISO dates). Pages: pass `nextCursor` back as `cursor`. Metadata never contains secrets or tokens.
          *
          *     **Who may call:** Platform OWNER or ADMIN only.
          *
@@ -4870,6 +4870,14 @@ export interface paths {
             parameters: {
                 query?: {
                     orgId?: string;
+                    /** @description email of the user who acted */
+                    actor?: string;
+                    /** @description prefix, e.g. `auth.` or `user.suspend` */
+                    action?: string;
+                    from?: unknown;
+                    to?: unknown;
+                    /** @description `nextCursor` of the previous page */
+                    cursor?: string;
                     limit?: number;
                 };
                 header?: never;
@@ -4885,20 +4893,24 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            /** Format: uuid */
-                            id: string;
-                            /** Format: date-time */
-                            at: string;
-                            /** Format: uuid */
-                            actorId: string | null;
-                            /** Format: uuid */
-                            orgId: string | null;
-                            action: string;
-                            targetType: string | null;
-                            targetId: string | null;
-                            metadata: unknown;
-                            requestId: string | null;
-                        }[];
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date-time */
+                                at: string;
+                                /** Format: uuid */
+                                actorId: string | null;
+                                /** Format: uuid */
+                                orgId: string | null;
+                                action: string;
+                                targetType: string | null;
+                                targetId: string | null;
+                                metadata: unknown;
+                                requestId: string | null;
+                                actorEmail: string | null;
+                            }[];
+                            nextCursor: string | null;
+                        };
                     };
                 };
                 /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */

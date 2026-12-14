@@ -12,4 +12,16 @@ export const auditDto = z.object({
   metadata: z.unknown(),
   requestId: z.string().nullable(),
 });
-export const auditQuery = z.object({ orgId: uuid.optional(), limit: z.coerce.number().int().min(1).max(200).default(50) });
+export const auditQuery = z.object({
+  orgId: uuid.optional(),
+  actor: z.string().email().max(254).optional().describe("email of the user who acted"),
+  action: z.string().max(64).optional().describe("prefix, e.g. `auth.` or `user.suspend`"),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  cursor: z.string().max(200).optional().describe("`nextCursor` of the previous page"),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+export const auditPage = z.object({
+  items: z.array(auditDto.extend({ actorEmail: z.string().nullable() })),
+  nextCursor: z.string().nullable(),
+});

@@ -11,10 +11,22 @@ export type AuditInput = {
   requestId?: string;
 };
 
+export type AuditFilter = {
+  orgId?: string;
+  actorId?: string;
+  /** prefix: `auth.` matches auth.login, auth.stepup... */
+  action?: string;
+  from?: Date;
+  to?: Date;
+  cursor?: string;
+  limit: number;
+};
+
 /** Business events, separate from application logs. */
 export interface AuditService {
   record(e: AuditInput): Promise<void>;
   /** Fills actor and request id from the request. */
   recordFrom(req: FastifyRequest, e: Omit<AuditInput, "actorId" | "requestId">): Promise<void>;
-  list(q: { orgId?: string; limit: number }): Promise<AuditEvent[]>;
+  /** Newest first. `cursor` is the previous page's `nextCursor` (null when there is no more). */
+  list(q: AuditFilter): Promise<{ items: AuditEvent[]; nextCursor: string | null }>;
 }

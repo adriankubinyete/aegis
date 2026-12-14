@@ -1,0 +1,126 @@
+import { type FormEvent, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { client, type Res, unwrap } from "../api";
+import { Empty, ErrorBanner, Field, Loading, PageTitle, TextField, useAct, useLoad, when } from "../ui";
+
+type Page = Res<"/admin/audit", "get">;
+type Event = Page["items"][number];
+type Filter = { action?: string; actor?: string; orgId?: string; from?: string; to?: string };
+
+/** `<input type="date">` gives a local day: from = its start, to = its end. */
+const day = (d: string, end: boolean) => (d ? new Date(`${d}T${end ? "23:59:59.999" : "00:00:00"}`).toISOString() : undefined);
+const fetchPage = (f: Filter, cursor?: string) => unwrap(client.GET("/admin/audit", { params: { query: { ...f, cursor, limit: 50 } } }));
+
+function Filters({ orgs, onApply }: { orgs: { id: string; slug: string }[]; onApply: (f: Filter) => void }) {
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    onApply({
+      action: v.action?.trim() || undefined,
+      actor: v.actor?.trim() || undefined,
+      orgId: v.orgId || undefined,
+      from: day(v.from ?? "", false),
+      to: day(v.to ?? "", true),
+    });
+  };
+  return (
+    <form onSubmit={submit} className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
+      <TextField label="Action starts with" name="action" placeholder="auth. or user.suspend" />
+      <TextField label="Actor email" name="actor" type="email" />
+      <Field label="Organization">
+        {(id) => (
+          <select id={id} name="orgId" className="h-9 rounded-md border bg-transparent px-2 text-sm">
+            <option value="">All</option>
+            {orgs.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.slug}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <TextField label="From" name="from" type="date" />
+      <TextField label="To" name="to" type="date" />
+      <Button type="submit">Filter</Button>
+    </form>
+  );
+}
+
+function Row({ e, org }: { e: Event; org?: string }) {
+  const meta = e.metadata && typeof e.metadata === "object" && Object.keys(e.metadata).length ? JSON.stringify(e.metadata) : "";
+  return (
+    <TableRow>
+      <TableCell className="whitespace-nowrap">{when(e.at)}</TableCell>
+      <TableCell>
+        <Badge variant={/failed|reuse|reset|suspend|remove|delete/.test(e.action) ? "destructive" : "outline"}>{e.action}</Badge>
+      </TableCell>
+      <TableCell>{e.actorEmail ?? (e.actorId ? e.actorId : <span className="text-muted-foreground">system</span>)}</TableCell>
+      <TableCell>{e.orgId ? (org ?? e.orgId) : ""}</TableCell>
+      <TableCell className="break-all">{e.targetType ? `${e.targetType} ${e.targetId ?? ""}` : ""}</TableCell>
+      <TableCell className="max-w-xs break-all font-mono text-xs">{meta}</TableCell>
+    </TableRow>
+  );
+}
+
+export default function Audit() {
+  const orgs = useLoad(() => unwrap(client.GET("/admin/orgs")), []);
+  const [filter, setFilter] = useState<Filter>({});
+  const first = useLoad(() => fetchPage(filter), [filter]);
+  const [more, setMore] = useState<{ items: Event[]; cursor: string | null } | null>(null);
+  const act = useAct();
+  const items = [...(first.data?.items ?? []), ...(more?.items ?? [])];
+  const cursor = more ? more.cursor : (first.data?.nextCursor ?? null);
+  const slugs = Object.fromEntries((orgs.data ?? []).map((o) => [o.id, o.slug]));
+  const apply = (f: Filter) => {
+    setMore(null);
+    setFilter(f);
+  };
+  const loadMore = () =>
+    act.run(async () => {
+      if (!cursor) return;
+      const p = await fetchPage(filter, cursor);
+      setMore((m) => ({ items: [...(m?.items ?? []), ...p.items], cursor: p.nextCursor }));
+    });
+
+  return (
+    <>
+      <PageTitle>Audit</PageTitle>
+      <p className="mb-4 text-sm text-muted-foreground">Business events, newest first. Secrets and tokens are never recorded.</p>
+      <Filters orgs={orgs.data ?? []} onApply={apply} />
+      <ErrorBanner error={first.error} />
+      <ErrorBanner error={act.error} />
+      {first.loading ? (
+        <Loading what="events" />
+      ) : items.length === 0 ? (
+        <Empty>No events match these filters.</Empty>
+      ) : (
+        <>
+          <Table className="min-w-[56rem]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>When</TableHead>
+                <TableHead>Action</TableHead>
+                <TableHead>Actor</TableHead>
+                <TableHead>Organization</TableHead>
+                <TableHead>Target</TableHead>
+                <TableHead>Details</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.map((e) => (
+                <Row key={e.id} e={e} org={e.orgId ? slugs[e.orgId] : undefined} />
+              ))}
+            </TableBody>
+          </Table>
+          {cursor && (
+            <Button variant="outline" className="mt-4" disabled={act.busy} onClick={loadMore}>
+              {act.busy ? "Loading…" : "Load more"}
+            </Button>
+          )}
+        </>
+      )}
+    </>
+  );
+}

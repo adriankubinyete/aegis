@@ -628,7 +628,7 @@ describe("observability", () => {
   test("audit log records business events separately from app logs", async () => {
     const a = await owner.req("GET", "/admin/audit?limit=200");
     ok(a);
-    const actions = a.json().map((e: any) => e.action);
+    const actions = a.json().items.map((e: any) => e.action);
     for (const x of [
       "application.create",
       "auth.login",
@@ -642,6 +642,32 @@ describe("observability", () => {
       expect(actions).toContain(x);
     expect(JSON.stringify(a.json())).not.toMatch(/aegis_(cs|inv|rt)_/); // no secrets in audit metadata
     ok(await alice.req("GET", "/admin/audit"), 403);
+  });
+  test("audit list: filters by action prefix, actor email and dates, pages with a cursor, shows actor emails", async () => {
+    const logins = (await owner.req("GET", "/admin/audit?action=auth.&actor=owner%40falevox.com.br&limit=200")).json();
+    expect(logins.items.length).toBeGreaterThan(0);
+    for (const e of logins.items) {
+      expect(e.action.startsWith("auth.")).toBe(true);
+      expect(e.actorEmail).toBe("owner@falevox.com.br");
+    }
+    expect((await owner.req("GET", "/admin/audit?actor=nobody%40x.test")).json()).toEqual({ items: [], nextCursor: null });
+
+    // walk all events 3 by 3: no duplicates, no gaps, newest first
+    const all = (await owner.req("GET", "/admin/audit?limit=200")).json().items.map((e: any) => e.id);
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const r = await owner.req("GET", `/admin/audit?limit=3${cursor ? `&cursor=${cursor}` : ""}`);
+      ok(r);
+      seen.push(...r.json().items.map((e: any) => e.id));
+      cursor = r.json().nextCursor;
+    } while (cursor && seen.length < 400);
+    expect(seen.slice(0, all.length)).toEqual(all);
+    expect(new Set(seen).size).toBe(seen.length);
+
+    const future = new Date(Date.now() + 3600_000).toISOString();
+    expect((await owner.req("GET", `/admin/audit?from=${future}`)).json().items).toEqual([]);
+    expect((await owner.req("GET", "/admin/audit?cursor=garbage")).statusCode).toBe(400);
   });
   test("docs are split into two specs", async () => {
     const spec = (c.app as any).swagger();

@@ -1,6 +1,15 @@
 import type { FastifyRequest } from "fastify";
+import { badRequest } from "../common/errors";
 import type { Db, Prisma } from "../database";
-import type { AuditInput, AuditService } from "./contract";
+import type { AuditFilter, AuditInput, AuditService } from "./contract";
+
+const encodeCursor = (e: { at: Date; id: string }) => Buffer.from(`${e.at.toISOString()}|${e.id}`).toString("base64url");
+const decodeCursor = (s: string) => {
+  const [at, id] = Buffer.from(s, "base64url").toString().split("|");
+  const d = new Date(at ?? "");
+  if (!id || Number.isNaN(d.getTime())) throw badRequest("Invalid cursor");
+  return { at: d, id };
+};
 
 /** Business events (DB). Separate from application logs. */
 export class PrismaAuditService implements AuditService {
@@ -22,7 +31,22 @@ export class PrismaAuditService implements AuditService {
   recordFrom(req: FastifyRequest, e: Omit<AuditInput, "actorId" | "requestId">) {
     return this.record({ ...e, actorId: req.actor?.userId, requestId: req.id });
   }
-  list(q: { orgId?: string; limit: number }) {
-    return this.db.auditEvent.findMany({ where: { orgId: q.orgId }, orderBy: { at: "desc" }, take: q.limit });
+  async list(q: AuditFilter) {
+    const c = q.cursor ? decodeCursor(q.cursor) : null;
+    const rows = await this.db.auditEvent.findMany({
+      where: {
+        orgId: q.orgId,
+        actorId: q.actorId,
+        action: q.action ? { startsWith: q.action } : undefined,
+        at: q.from || q.to ? { gte: q.from, lte: q.to } : undefined,
+        // keyset pagination on (at, id): stable while new events keep arriving
+        ...(c ? { OR: [{ at: { lt: c.at } }, { at: c.at, id: { lt: c.id } }] } : {}),
+      },
+      orderBy: [{ at: "desc" }, { id: "desc" }],
+      take: q.limit + 1,
+    });
+    const items = rows.slice(0, q.limit);
+    const last = items.at(-1);
+    return { items, nextCursor: rows.length > q.limit && last ? encodeCursor(last) : null };
   }
 }
