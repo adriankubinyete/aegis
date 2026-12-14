@@ -1,5 +1,6 @@
 {
   "name": "aegis",
+  "version": "0.2.0-alpha.0",
   "private": true,
   "workspaces": [
     "apps/*",
@@ -16,13 +17,16 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "lint:deps": "depcruise apps/aegis-idp/src --config .dependency-cruiser.cjs",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "release": "commit-and-tag-version --prerelease alpha",
+    "release:dry": "commit-and-tag-version --prerelease alpha --dry-run"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@swc/core": "^1.16.30",
     "@types/node": "^26.6.5",
     "bun-types": "^1.4.4",
+    "commit-and-tag-version": "^13.6.0",
     "dependency-cruiser": "^18.9.1",
     "lefthook": "^2.3.3",
     "typescript": "^7.0.2"

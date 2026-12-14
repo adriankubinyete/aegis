@@ -1,3 +1,5 @@
 For unfamiliar features, don't write from scratch - first search Github for open-source projects with some stars, compare approaches, then get started.
 
 Commits: Conventional Commits (`type: short description`, no scope, lowercase, no final period), in Portuguese. Body: one short bullet per change, starting lowercase, ASD-STE100 style, never an em-dash. Footer is exactly `(generated with claude)`. Never add a `Co-Authored-By` trailer or any other co-author/attribution line; the `commit-msg` hook in `lefthook.yml` rejects it.
+
+Versioning: one SemVer version for the whole system (root `package.json`, mirrored in `apps/aegis-idp`, `apps/aegis-console`, `packages/contracts`, `packages/sdk`). Never edit it by hand: `bun run release` (commit-and-tag-version, `.versionrc.json`) computes the bump from the commits since the last tag, updates every `package.json` and `CHANGELOG.md`, commits and tags `vX.Y.Z-alpha.N`. Release only when the user asks; `bun run release:dry` previews it. While in `-alpha`, each release bumps the counter (`alpha.1` -> `alpha.2`); leaving alpha (`--release-as 0.2.0`) is the user's decision.

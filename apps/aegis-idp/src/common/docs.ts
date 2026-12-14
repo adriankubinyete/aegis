@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { jsonSchemaTransform, jsonSchemaTransformObject } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { accessTokenClaims, tokenResponse } from "../oidc";
+import { VERSION } from "./version";
 
 const ADMIN_INTRO = `
 The Management API administers organizations, members, applications, roles, permissions and entitlements. It is what the Aegis console uses.
@@ -109,7 +110,7 @@ export async function registerDocs(app: FastifyInstance) {
   await app.register(swagger, {
     openapi: {
       openapi: "3.0.3",
-      info: { title: "Aegis", version: "1.0.0" },
+      info: { title: "Aegis", version: VERSION },
       tags: [...ADMIN_TAGS, ...INTEGRATION_TAGS],
       components: {
         schemas: {

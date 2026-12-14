@@ -3,6 +3,7 @@ import { readdirSync } from "node:fs";
 import type { FastifyPluginAsync } from "fastify";
 import fp from "fastify-plugin";
 import { notFound, unauthorized } from "../common/errors";
+import { VERSION } from "../common/version";
 import type { Metrics } from "./metrics";
 
 export { createMetrics, type Metrics } from "./metrics";
@@ -49,7 +50,7 @@ export const observabilityPlugin = (deps: ObservabilityDeps): FastifyPluginAsync
       );
     });
 
-    app.get("/healthz", { schema: { hide: true } }, async () => ({ status: "ok" }));
+    app.get("/healthz", { schema: { hide: true } }, async () => ({ status: "ok", version: VERSION }));
 
     app.get("/readyz", { schema: { hide: true } }, async (_req, reply) => {
       const checks: Record<string, { ok: boolean; ms: number; error?: string }> = {};

@@ -1,0 +1,25 @@
+{
+  "tagPrefix": "v",
+  "header": "# Changelog\n\nGerado por `bun run release` a partir dos commits (Conventional Commits).\n",
+  "releaseCommitMessageFormat": "chore: lanca versao {{currentTag}}\n\n(generated with claude)",
+  "packageFiles": [{ "filename": "package.json", "type": "json" }],
+  "bumpFiles": [
+    { "filename": "package.json", "type": "json" },
+    { "filename": "apps/aegis-idp/package.json", "type": "json" },
+    { "filename": "apps/aegis-console/package.json", "type": "json" },
+    { "filename": "packages/contracts/package.json", "type": "json" },
+    { "filename": "packages/sdk/package.json", "type": "json" }
+  ],
+  "types": [
+    { "type": "feat", "section": "Funcionalidades" },
+    { "type": "fix", "section": "Correções" },
+    { "type": "perf", "section": "Desempenho" },
+    { "type": "refactor", "section": "Refatoração" },
+    { "type": "build", "section": "Build e ferramentas" },
+    { "type": "docs", "section": "Documentação" },
+    { "type": "test", "hidden": true },
+    { "type": "ci", "hidden": true },
+    { "type": "chore", "hidden": true },
+    { "type": "style", "hidden": true }
+  ]
+}

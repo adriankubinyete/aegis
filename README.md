@@ -30,6 +30,7 @@ First boot is idempotent: creates the signing key, the single PLATFORM org (`fal
 
 ## Tooling
 
+- Version: one SemVer for the whole system (root `package.json`), shown in `/healthz` and the OpenAPI `info.version`. `bun run release` bumps it from the Conventional Commits since the last tag, updates every `package.json` and `CHANGELOG.md`, commits and tags (`bun run release:dry` to preview). Optional: run it when you want a release, nothing runs it automatically.
 - `bun run lint` (Biome: lint + format, cognitive complexity max 15 per function), `bun run lint:fix`.
 - `bun run lint:deps` (dependency-cruiser, `.dependency-cruiser.cjs`): no runtime import cycles; a module imports another only through its `index.ts`; `common/` never reaches into modules; an `index.ts` never exports the implementation; only `src/app.ts` imports a `service.ts`/`policy.ts` from outside its module; services and contracts use other modules with type-only imports (dependency inversion).
 - Pre-commit hook (Lefthook, `lefthook.yml`, installed by `bun install`): Biome on staged files (auto-fixed and re-staged), architecture rules, typecheck, contracts in sync. Tests run in CI (they need PostgreSQL). Skip once with `LEFTHOOK=0`.
