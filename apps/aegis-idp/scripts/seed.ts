@@ -9,7 +9,7 @@ const env = loadEnv();
 if (env.NODE_ENV === "production") throw new Error("db:seed is for development only");
 if (!env.SEED_OWNER_EMAIL || !env.SEED_OWNER_PASSWORD) throw new Error("set SEED_OWNER_EMAIL and SEED_OWNER_PASSWORD in .env");
 
-const { app, services: s } = await buildApp({ ...env, LOG_LEVEL: "warn" });
+const { app, services: s } = await buildApp({ ...env, CONSOLE_LOG_LEVEL: "warn", LOG_FILE: false });
 await bootstrap(s, env, app.log);
 const owner = (await s.users.byEmail(env.SEED_OWNER_EMAIL))!;
 const MEMBER = { email: "jane@demo.test", password: "jane-password-123" };

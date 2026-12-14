@@ -6,7 +6,7 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import view from "@fastify/view";
 import { Eta } from "eta";
-import Fastify, { LogController } from "fastify";
+import Fastify, { type FastifyBaseLogger, LogController } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import Redis from "ioredis";
 import { type ApplicationsService, applicationsPlugin } from "./applications";
@@ -24,6 +24,7 @@ import { type Cache, noCache, redisCache } from "./common/cache";
 import { registerDocs } from "./common/docs";
 import { installErrorHandler, mfaRequired } from "./common/errors";
 import type { Guards, Hook } from "./common/guards";
+import { createLogger } from "./common/logger";
 import { type Mailer, smtpMailer } from "./common/mailer";
 import { genReqId } from "./common/request-id";
 import { sealer } from "./common/seal";
@@ -49,23 +50,6 @@ import { PrismaTotpService } from "./totp/service";
 import { type UsersService, usersPlugin } from "./users";
 import { PrismaUsersService } from "./users/service";
 
-const REDACT = [
-  "req.headers.authorization",
-  "req.headers.cookie",
-  'res.headers["set-cookie"]',
-  "*.password",
-  "*.token",
-  "*.access_token",
-  "*.refresh_token",
-  "*.id_token",
-  "*.code",
-  "*.code_verifier",
-  "*.client_secret",
-  "*.api_key",
-  "*.authorization",
-  "*.cookie",
-];
-
 /** Composition root: plain constructor injection, no container. */
 export async function buildApp(env: Env, opts: { logStream?: { write(line: string): void }; cache?: Cache; mailer?: Mailer | null } = {}) {
   const metrics = createMetrics();
@@ -73,7 +57,8 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const redis = env.REDIS_URL
     ? new Redis(env.REDIS_URL, { connectTimeout: 1000, maxRetriesPerRequest: 1, enableOfflineQueue: false })
     : null;
-  const cache = opts.cache ?? (redis ? redisCache(redis, (msg, err) => app.log.warn({ err: (err as Error).message }, msg)) : noCache);
+  const cache =
+    opts.cache ?? (redis ? redisCache(redis, (msg, err) => app.log.warn({ ns: "cache", err: (err as Error).message }, msg)) : noCache);
   const { db, pool, close } = createDb(env.DATABASE_URL, {
     onQuery: (model, operation, s) => metrics.dbDuration.observe({ model, operation }, s),
   });
@@ -91,7 +76,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const passkeys: PasskeysService = new PrismaPasskeysService(db, {
     metrics,
     cache,
-    warn: (msg) => app.log.warn(msg),
+    warn: (msg) => app.log.warn({ ns: "passkeys" }, msg),
     rpId: env.WEBAUTHN_RP_ID || issuer.hostname,
     origins: env.WEBAUTHN_ORIGINS
       ? env.WEBAUTHN_ORIGINS.split(",")
@@ -135,12 +120,9 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     recovery,
   };
 
+  const logger = await createLogger(env, { logStream: opts.logStream });
   const app = Fastify({
-    logger: {
-      level: env.LOG_LEVEL,
-      redact: { paths: REDACT, censor: "[redacted]" },
-      ...(opts.logStream ? { stream: opts.logStream } : {}),
-    },
+    loggerInstance: logger as FastifyBaseLogger, // keep the default logger type every plugin is typed against
     genReqId,
     logController: new LogController({ disableRequestLogging: true }), // we write one access line ourselves
     trustProxy: (env.TRUST_PROXY > 0 ? env.TRUST_PROXY : false) as boolean, // Fastify accepts a hop count; its typings only list boolean
@@ -168,7 +150,9 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   });
   await registerStatic(app);
   if (redis) {
-    redis.on("error", (e) => app.log.warn({ err: e.message }, "redis unavailable: rate limiting and cache are off until it is back"));
+    redis.on("error", (e) =>
+      app.log.warn({ ns: "redis", err: e.message }, "redis unavailable: rate limiting and cache are off until it is back"),
+    );
     app.addHook("onClose", async () => void (await redis.quit().catch(() => undefined)));
   }
   // REDIS_URL: one counter for all replicas. If Redis is down, requests are let through (skipOnError) rather than refused.

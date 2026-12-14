@@ -40,6 +40,8 @@ export async function setup(
     DATABASE_URL: url,
     ISSUER: "https://auth.test",
     LOG_LEVEL: process.env.TEST_LOG ?? "silent",
+    CONSOLE_LOG_LEVEL: process.env.TEST_LOG ?? "silent", // TEST_LOG=debug shows logs on the console
+    LOG_FILE: "false", // tests never write log files
     RATE_LIMIT_MAX: "1000",
     KEY_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
     METRICS_TOKEN: "test-metrics-token-1234",

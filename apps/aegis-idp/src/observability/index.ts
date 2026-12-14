@@ -39,6 +39,7 @@ export const observabilityPlugin = (deps: ObservabilityDeps): FastifyPluginAsync
       }
       req.log.info(
         {
+          ns: "http",
           method: req.method,
           route,
           status: reply.statusCode,

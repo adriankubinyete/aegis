@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+const logLevel = z.enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"]);
 const b64Key = z.string().refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64");
 
 export const EnvSchema = z.object({
@@ -7,7 +8,19 @@ export const EnvSchema = z.object({
   PORT: z.coerce.number().default(3000),
   HOST: z.string().default("0.0.0.0"),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0), // number of trusted proxy hops (1 behind Traefik/Dokploy); never `true`: that trusts a spoofable X-Forwarded-For
-  LOG_LEVEL: z.string().default("info"),
+  // logs: readable lines on stdout, JSON lines in a rotated file (logs/aegis.<date>.<n>.log); each has its own level
+  LOG_LEVEL: logLevel.default("debug"), // file
+  CONSOLE_LOG_LEVEL: logLevel.default("info"),
+  LOG_FILE: z.preprocess((v) => v !== "false" && v !== false, z.boolean()),
+  LOG_DIR: z.string().min(1).default("logs"),
+  LOG_RETENTION_DAYS: z.coerce.number().int().min(1).default(14), // files kept; one per day unless LOG_MAX_SIZE rotates earlier
+  LOG_MAX_SIZE: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z
+      .string()
+      .regex(/^\d+[kmg]$/, "e.g. 20m")
+      .optional(),
+  ),
   DATABASE_URL: z.string().url(),
   ISSUER: z.string().url().default("https://auth.aegis.falevox.com.br"),
   // WebAuthn rpID: passkeys are bound to it forever, changing it invalidates every passkey. Default: ISSUER's hostname.

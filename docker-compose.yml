@@ -31,8 +31,16 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-1} # hops of trusted proxies in front (Traefik = 1)
       SEED_OWNER_EMAIL: ${SEED_OWNER_EMAIL:-}
       SEED_OWNER_PASSWORD: ${SEED_OWNER_PASSWORD:-}
+      # logs: readable lines on stdout (what Dokploy shows), JSON lines in /app/apps/aegis-idp/logs
+      CONSOLE_LOG_LEVEL: ${CONSOLE_LOG_LEVEL:-info}
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-14}
+      LOG_MAX_SIZE: ${LOG_MAX_SIZE:-}
+    # named volume, not a bind mount: Dokploy checks out the project dir fresh on every deploy and would wipe it
+    volumes: ["aegis-idp-logs:/app/apps/aegis-idp/logs"]
     expose: ["3000"]
     # HEALTHCHECK (/readyz) is baked into the image. /healthz is the cheap liveness endpoint for external probes.
 
 volumes:
   aegis-db-data:
+  aegis-idp-logs:

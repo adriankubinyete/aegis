@@ -6,6 +6,8 @@ import { loadEnv } from "../src/env";
 const env = loadEnv({
   NODE_ENV: "test",
   LOG_LEVEL: "silent",
+  CONSOLE_LOG_LEVEL: "silent", // stdout is the JSON document
+  LOG_FILE: "false",
   DATABASE_URL: "postgresql://none:none@localhost:1/none",
   KEY_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
   METRICS_TOKEN: "x".repeat(16),

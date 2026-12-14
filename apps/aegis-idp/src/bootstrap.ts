@@ -10,7 +10,7 @@ export async function bootstrap(s: Services, env: Env, log: { info: (o: object, 
     if (!u) {
       u = await s.users.create({ email: env.SEED_OWNER_EMAIL, name: "Platform Owner" });
       await s.credentials.setPassword(u.id, env.SEED_OWNER_PASSWORD);
-      log.info({ email: u.email }, "seeded platform owner");
+      log.info({ ns: "boot", email: u.email }, "seeded platform owner");
     }
     if (!(await s.orgs.getMember(platform.id, u.id))) await s.orgs.addMember(platform.id, u.id, "OWNER");
   }

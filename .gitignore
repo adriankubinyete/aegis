@@ -4,3 +4,5 @@ generated
 examples/.e2e-owner-passkey.json
 dist
 .DS_Store
+logs
+.superpowers

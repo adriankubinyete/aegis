@@ -37,7 +37,7 @@ export function uniformErrorHandler(err: FastifyError | AppError, req: FastifyRe
       code = (err.code ?? "bad_request").toLowerCase();
       message = err.message;
     }
-    if (status >= 500) req.log.error({ err }, "unhandled error");
+    if (status >= 500) req.log.error({ ns: "http", err }, "unhandled error");
     return reply.status(status).send({ error: { code, message, details, requestId: req.id } });
   }
 }

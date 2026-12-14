@@ -40,7 +40,7 @@ export const invitationsRoutes =
         });
         return true;
       } catch (e) {
-        app.log.warn({ err: (e as Error).message }, "invitation email failed");
+        app.log.warn({ ns: "mail", err: (e as Error).message }, "invitation email failed");
         return false;
       }
     };
