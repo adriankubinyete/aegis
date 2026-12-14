@@ -4,29 +4,20 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
 import { type AuthService, cookieOpts, SID_COOKIE } from "../auth";
+import { AMR, atLeast, type Factors, manageLevel } from "../common/acr";
 import { actorOf } from "../common/auth";
 import { conflict, mfaRequired, notFound } from "../common/errors";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
-import { idParam } from "../common/schemas";
+import { idParam, redirectDto } from "../common/schemas";
 import type { Env } from "../env";
 import type { Metrics } from "../observability";
 import type { UsersService } from "../users";
 import type { PasskeysService } from "./contract";
-import {
-  loginVerifyBody,
-  optionsJson,
-  passkeyDto,
-  redirectDto,
-  registerBody,
-  renameBody,
-  stepupOptions,
-  stepupQuery,
-  stepupVerifyBody,
-} from "./schemas";
+import { loginVerifyBody, optionsJson, passkeyDto, registerBody, renameBody, stepupOptions, stepupVerifyBody } from "./schemas";
 import { passkeyFailed } from "./service";
 
-const PASSKEY_AMR = ["hwk", "user"];
+const PASSKEY_AMR = [...AMR.passkey];
 const reg = (r: unknown) => r as RegistrationResponseJSON;
 const asn = (r: unknown) => r as AuthenticationResponseJSON;
 
@@ -39,17 +30,15 @@ export const passkeyRoutes =
     metrics: Metrics,
     g: Guards,
     env: Pick<Env, "RATE_LIMIT_MAX">,
+    factors: (userId: string) => Promise<Factors>,
     isPlatformMember: (userId: string) => Promise<boolean>,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
-    /** Once a user has a passkey, adding one needs a passkey session: a leaked password must not be able to enroll the attacker's key. */
-    const passkeySessionIfAny = async (req: FastifyRequest) => {
+    /** A first passkey may be enrolled at step-up only by a session allowed to add factors (see `manageLevel`). */
+    const mayEnroll = async (req: FastifyRequest) => {
       const a = actorOf(req);
-      if (!a.amr.includes("hwk") && (await pk.count(a.userId)) > 0) throw mfaRequired();
-    };
-    const passkeySession = async (req: FastifyRequest) => {
-      if (!actorOf(req).amr.includes("hwk")) throw mfaRequired();
+      return atLeast(a.amr, manageLevel(await factors(a.userId)));
     };
     const bindOf = (req: FastifyRequest) => {
       const a = actorOf(req);
@@ -118,15 +107,7 @@ export const passkeyRoutes =
       },
     );
 
-    // ---- step-up: a password session confirms with a passkey, or enrolls its first one
-    app.get("/login/stepup", { schema: { hide: true, querystring: stepupQuery } }, async (req, reply) => {
-      const returnTo = req.query.return_to ?? "/";
-      const s = await auth.resolve(req.cookies[SID_COOKIE]);
-      if (!s)
-        return reply.redirect(`/login?return_to=${encodeURIComponent(`/login/stepup?return_to=${encodeURIComponent(returnTo)}`)}`, 303);
-      return reply.view("stepup.eta", { csrf: await reply.generateCsrf(), returnTo, enroll: (await pk.count(s.userId)) === 0 });
-    });
-
+    // ---- step-up: a password session confirms with a passkey, or enrolls its first one (page: GET /login/stepup)
     app.post(
       "/auth/stepup/options",
       {
@@ -136,7 +117,7 @@ export const passkeyRoutes =
             tag: "Authentication",
             summary: "Step-up: options",
             description:
-              "For the current session: authentication options bound to the user's passkeys, or, when the user has none, registration options to enroll the first one.",
+              "For the current session: authentication options bound to the user's passkeys, or, when the user has none, registration options to enroll the first one. Enrolling needs a session allowed to add factors: a user with an authenticator app must confirm a code first (`401 mfa_required`).",
             who: "Any authenticated user, including a restricted session.",
           },
           { response: { 200: stepupOptions } },
@@ -146,6 +127,7 @@ export const passkeyRoutes =
         const a = actorOf(req);
         if ((await pk.count(a.userId)) > 0)
           return { mode: "authenticate" as const, options: await pk.authenticationOptions("stepup", bindOf(req)) };
+        if (!(await mayEnroll(req))) throw mfaRequired();
         return { mode: "register" as const, options: await pk.registrationOptions(await users.mustGet(a.userId), a.sid) };
       },
     );
@@ -172,10 +154,11 @@ export const passkeyRoutes =
       async (req, reply) => {
         const bind = bindOf(req);
         if ((await pk.count(bind.userId)) === 0) {
+          if (!(await mayEnroll(req))) throw mfaRequired();
           const p = await pk.register(bind, reg(req.body.response), req.body.label ?? "Passkey");
           await audit.recordFrom(req, { action: "passkey.register", targetType: "passkey", targetId: p.id });
         } else await pk.authenticate("stepup", asn(req.body.response), bind);
-        await audit.recordFrom(req, { action: "auth.stepup" });
+        await audit.recordFrom(req, { action: "auth.stepup", metadata: { method: "passkey" } });
         return done(reply, await auth.elevate(bind.sessionId, PASSKEY_AMR), req.body.return_to);
       },
     );
@@ -202,13 +185,13 @@ export const passkeyRoutes =
     app.post(
       "/me/passkeys/options",
       {
-        preHandler: [...g.account, passkeySessionIfAny],
+        preHandler: g.factors,
         schema: op(
           {
             tag,
             summary: "Add a passkey: options",
             description: "Registration options (resident key, user verification required) excluding the user's existing passkeys.",
-            who: "Any authenticated user. Once the user has a passkey, the session must have been authenticated with one (`401 mfa_required` otherwise).",
+            who: "Any authenticated user. Once the user has a second factor, the session must have proven the strongest one: a passkey if they have one, else an authenticator code (`401 mfa_required` otherwise).",
           },
           { response: { 200: optionsJson } },
         ),
@@ -220,12 +203,13 @@ export const passkeyRoutes =
       "/me/passkeys",
       {
         config: limit,
-        preHandler: [...g.account, passkeySessionIfAny],
+        preHandler: g.factors,
         schema: op(
           {
             tag,
             summary: "Add a passkey",
-            description: "Verifies the attestation response for the challenge from `/me/passkeys/options` and stores the passkey.",
+            description:
+              "Verifies the attestation response for the challenge from `/me/passkeys/options`, stores the passkey and upgrades the session with it (`hwk`, rotates the session cookie).",
             who: "Same as the options call. Rate limited.",
             audit: "passkey.register",
             errors: [409, 429],
@@ -236,6 +220,9 @@ export const passkeyRoutes =
       async (req, reply) => {
         const p = await pk.register(bindOf(req), reg(req.body.response), req.body.label);
         await audit.recordFrom(req, { action: "passkey.register", targetType: "passkey", targetId: p.id });
+        // the new passkey is now a factor: without this, the user's next request would hit the MFA gate
+        const s = await auth.elevate(bindOf(req).sessionId, PASSKEY_AMR);
+        reply.setCookie(SID_COOKIE, s.token, cookieOpts(s.expiresAt));
         return reply.status(201).send(p);
       },
     );
@@ -261,13 +248,13 @@ export const passkeyRoutes =
     app.delete(
       "/me/passkeys/:id",
       {
-        preHandler: [...g.account, passkeySession],
+        preHandler: g.factors,
         schema: op(
           {
             tag,
             summary: "Remove a passkey",
             description: "Deletes one of the user's passkeys. Requires a session authenticated with a passkey.",
-            who: "The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members cannot remove their last passkey (`409`): add another first.",
+            who: "The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members cannot remove their last second factor (`409`).",
             audit: "passkey.delete",
             errors: [404, 409],
           },
@@ -276,11 +263,12 @@ export const passkeyRoutes =
       },
       async (req, reply) => {
         const userId = actorOf(req).userId;
-        // without a passkey a platform member falls back to enroll-on-password, which would let a password holder enroll their own key
+        // without any factor a platform member falls back to enroll-on-password, which would let a password holder enroll their own
         const mine = await pk.list(userId);
         if (!mine.some((p) => p.id === req.params.id)) throw notFound("Passkey");
-        if (mine.length === 1 && (await isPlatformMember(userId)))
-          throw conflict("Platform members must keep at least one passkey; add another before removing this one");
+        const f = await factors(userId);
+        if (f.passkeys === 1 && !f.totp && (await isPlatformMember(userId)))
+          throw conflict("Platform members must keep a second factor; add another before removing this one");
         await pk.remove(userId, req.params.id);
         await audit.recordFrom(req, { action: "passkey.delete", targetType: "passkey", targetId: req.params.id });
         return reply.status(204).send(null);

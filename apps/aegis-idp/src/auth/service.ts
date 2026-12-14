@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { AMR } from "../common/acr";
 import type { CredentialsService } from "../credentials";
 import type { Db } from "../database";
 import type { Metrics } from "../observability";
@@ -16,26 +17,18 @@ export class PrismaAuthService implements AuthService {
       credentials: CredentialsService;
       metrics: Metrics;
       sessionTtl: number;
-      /** true when this user may no longer sign in with a password alone (platform member who has a passkey) */
-      passwordBlocked: (userId: string) => Promise<boolean>;
     },
   ) {}
 
-  /** Returns a new session, or the reason there is none. Unknown email and wrong password give the same result;
-   *  `mfa_required` is only returned after the password was verified. */
+  /** Returns a new password session (amr `pwd`), or the reason there is none. Unknown email, wrong password and a
+   *  suspended account give the same result. A user with a second factor must still step up before the session is useful. */
   async loginWithPassword(email: string, password: string) {
     const user = await this.d.users.byEmail(email);
     const okPw = await this.d.credentials.verifyPassword(user?.id ?? null, password);
-    const result = !okPw
-      ? "bad_credentials"
-      : user!.status !== "ACTIVE"
-        ? "suspended"
-        : (await this.d.passwordBlocked(user!.id))
-          ? "mfa_required"
-          : "success";
+    const result = !okPw ? "bad_credentials" : user!.status !== "ACTIVE" ? "suspended" : "success";
     this.d.metrics.logins.inc({ method: "password", result });
-    if (result !== "success") return { error: result === "mfa_required" ? ("mfa_required" as const) : ("bad_credentials" as const) };
-    return { user: user!, ...(await this.createSession(user!.id, ["pwd"])) };
+    if (result !== "success") return { error: "bad_credentials" as const };
+    return { user: user!, ...(await this.createSession(user!.id, [...AMR.password])) };
   }
   /** After a step-up: adds amr values, resets auth_time and rotates the cookie token (same session id, so `sid` claims stay valid). */
   async elevate(sid: string, amr: string[]) {

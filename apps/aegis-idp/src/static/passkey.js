@@ -1,18 +1,9 @@
 // Browser half of the passkey ceremonies on the Aegis SSR pages (/login, /login/stepup).
 // External file because the CSP forbids inline scripts. Uses the native WebAuthn JSON helpers (no library).
+import { post } from "./http.js";
+
 const supported = window.PublicKeyCredential && PublicKeyCredential.parseRequestOptionsFromJSON;
 
-async function post(url, csrf, body) {
-  const r = await fetch(url, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "x-csrf-token": csrf, ...(body ? { "content-type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(data?.error?.message ?? `Request failed (${r.status})`);
-  return data;
-}
 const create = async (options) =>
   (await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })).toJSON();
 const get = async (options) =>

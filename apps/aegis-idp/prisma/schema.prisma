@@ -37,6 +37,7 @@ model User {
   memberships OrgMember[]
   sessions    Session[]
   passkeys    PasskeyCredential[]
+  totp        TotpCredential?
   tokens      OneTimeToken[]
   recoveryCodes RecoveryCode[]
   federated   FederatedIdentity[]
@@ -364,4 +365,20 @@ model FederationFlow {
   returnTo        String
   expiresAt       DateTime
   usedAt          DateTime?
+}
+
+/// Authenticator app (RFC 6238, SHA-1, 6 digits, 30 s). One per user. Pending (confirmedAt null) until the first code
+/// is verified in the session that started the enrollment; only a confirmed row is a second factor.
+model TotpCredential {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @unique @db.Uuid
+  secretEnc   String // AES-GCM with KEY_ENCRYPTION_KEY
+  sessionId   String?   @db.Uuid // pending only: the session that started the enrollment
+  confirmedAt DateTime?
+  lastStep    Int? // last accepted time step: a code is accepted once (replay)
+  failures    Int       @default(0)
+  lockedUntil DateTime?
+  createdAt   DateTime  @default(now())
+  lastUsedAt  DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

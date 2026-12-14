@@ -12,7 +12,7 @@ export class AppError extends Error {
   }
 }
 export const unauthorized = (m = "Authentication required") => new AppError(401, "unauthorized", m);
-export const mfaRequired = () => new AppError(401, "mfa_required", "A passkey sign-in is required");
+export const mfaRequired = () => new AppError(401, "mfa_required", "Confirm with a second factor (passkey or authenticator app) first");
 export const forbidden = (m = "Forbidden") => new AppError(403, "forbidden", m);
 export const notFound = (what = "Resource") => new AppError(404, "not_found", `${what} not found`);
 export const unprocessable = (m: string, details?: unknown) => new AppError(422, "unprocessable_entity", m, details);

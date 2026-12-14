@@ -5,10 +5,11 @@ import { z } from "zod";
 import type { ApplicationsService } from "../applications";
 import type { AuditService } from "../audit";
 import { type AuthService, type ResolvedSession, SID_COOKIE } from "../auth";
+import { atLeast, type Level, maxLevel, requestedLevel } from "../common/acr";
 import { uniformErrorHandler } from "../common/errors";
 import { op, type Parts } from "../common/openapi";
 import type { Env } from "../env";
-import { ACR_MFA, type OidcService, SCOPES } from "./contract";
+import { type OidcService, SCOPES } from "./contract";
 import { OAuthError } from "./errors";
 import { authorizeQuery, logoutQuery, oauthError, tokenBody, tokenResponse, userinfoResponse } from "./schemas";
 
@@ -92,10 +93,12 @@ const issue = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyRequest, r
   });
   return reply.redirect(withParams(q.redirect_uri!, { code, state: q.state, iss: d.oidc.issuer }), 303);
 };
-/** A passkey is needed when the RP asks for it (acr_values) or the app/org/platform policy requires it. */
-const needsStepUp = async (d: AuthorizeDeps, q: AuthorizeQuery, g: Grant) =>
-  !g.session.amr.includes("hwk") &&
-  ((q.acr_values ?? "").split(" ").includes(ACR_MFA) || (await d.oidc.mfaRequired(g.session.userId, g.client, g.orgId)));
+/** The level the session lacks, or null: the RP asks for it (`acr_values`) or the app/org/platform/user policy needs mfa. */
+const stepUpLevel = async (d: AuthorizeDeps, q: AuthorizeQuery, g: Grant): Promise<Level | null> => {
+  const policy = (await d.oidc.mfaRequired(g.session.userId, g.client, g.orgId)) ? "mfa" : "password";
+  const need = maxLevel(requestedLevel(q.acr_values), policy);
+  return atLeast(g.session.amr, need) ? null : need;
+};
 
 // Steps: client + redirect URI (else error page), parameters, session (else login), org (else picker), MFA (else step-up), code.
 const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyRequest, reply: FastifyReply) => {
@@ -128,10 +131,11 @@ const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyReques
   req.logOrgId = picked.org.orgId;
 
   const grant = { client, session, orgId: picked.org.orgId, scope: params.scope };
-  if (await needsStepUp(d, q, grant))
+  const need = await stepUpLevel(d, q, grant);
+  if (need)
     return silent
-      ? fail({ error: "interaction_required", description: "A passkey sign-in is required" })
-      : reply.redirect(`/login/stepup?return_to=${encodeURIComponent(selfUrl(q, { org: picked.org.orgSlug }))}`, 303);
+      ? fail({ error: "interaction_required", description: "A stronger sign-in is required" })
+      : reply.redirect(`/login/stepup?level=${need}&return_to=${encodeURIComponent(selfUrl(q, { org: picked.org.orgSlug }))}`, 303);
   return issue(d, q, req, reply, grant);
 };
 

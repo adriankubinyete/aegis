@@ -9,7 +9,7 @@ const ADMIN_INTRO = `
 The Management API administers organizations, members, applications, roles, permissions and entitlements. It is what the Aegis console uses.
 
 ## Authentication
-1. \`POST /admin/session\` with \`{ email, password }\` sets the \`__Host-aegis_sid\` cookie and returns a \`csrfToken\`. **Platform members** (Falevox staff, any role) need a passkey: once they have one, a password alone answers \`403 mfa_required\` and they sign in with the passkey on the Aegis login page; before that, the password gives a restricted session whose only use is enrolling the first passkey at \`/login/stepup\`. Every other management route answers \`401 mfa_required\` to a session without a passkey.
+1. \`POST /admin/session\` with \`{ email, password }\` sets the \`__Host-aegis_sid\` cookie and returns a \`csrfToken\`. **Platform members** (Falevox staff, any role) and every user who enrolled a second factor get a restricted session from the password alone: it must step up at \`/login/stepup\` (passkey, or a code from the authenticator app). A platform member without any factor enrolls the first one there. Every other management route answers \`401 mfa_required\` to a restricted session.
 2. Send the cookie on every request, and the CSRF token in the **\`x-csrf-token\`** header on every POST, PUT, PATCH and DELETE (the matching \`__Host-aegis_csrf\` cookie is set when the token is issued).
 3. Do not send \`content-type: application/json\` on requests without a body.
 

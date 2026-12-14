@@ -1,16 +1,26 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
+import { AMR, atLeast, hasFactor, manageLevel } from "../common/acr";
 import { actorOf } from "../common/auth";
-import { AppError, unauthorized } from "../common/errors";
+import { unauthorized } from "../common/errors";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import type { Env } from "../env";
 import type { UsersService } from "../users";
 import { type AuthService, SID_COOKIE } from "./contract";
-import { loginForm, loginQuery, sessionBody, sessionDto } from "./schemas";
+import { loginForm, loginQuery, sessionBody, sessionDto, stepupQuery } from "./schemas";
 
-export type MfaState = { required: boolean; satisfied: boolean; passkeys: number };
+/** `required`: the user may not use a password-only session (platform member, or has a factor); `satisfied`: this session is at level mfa or above. */
+export type MfaState = { required: boolean; satisfied: boolean; passkeys: number; totp: boolean };
+
+/** What the step-up page offers. A passkey: confirm one, or enroll the first if this session may add factors. A code:
+ *  confirm the enrolled app (unless a passkey is asked for and exists), or enroll one when the user has no factor at all. */
+export const stepupChoices = (m: MfaState, amr: readonly string[], phr: boolean) => {
+  const passkey = m.passkeys > 0 ? "authenticate" : atLeast(amr, manageLevel(m)) ? "register" : null;
+  if (m.totp) return { passkey, totp: !atLeast(amr, "mfa") && !(phr && m.passkeys > 0) ? "verify" : null };
+  return { passkey, totp: !hasFactor(m) && !phr ? "enroll" : null };
+};
 
 export const cookieOpts = (expires?: Date) => ({ httpOnly: true, secure: true, sameSite: "lax" as const, path: "/", expires });
 
@@ -21,7 +31,7 @@ export const authRoutes =
     audit: AuditService,
     g: Guards,
     env: Pick<Env, "RATE_LIMIT_MAX">,
-    mfaState: (userId: string, amr: string[]) => Promise<MfaState>,
+    mfaState: (userId: string, amr: readonly string[]) => Promise<MfaState>,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
@@ -33,15 +43,25 @@ export const authRoutes =
 
     app.post("/login", { schema: { hide: true, body: loginForm }, config: limit, preHandler: g.csrf }, async (req, reply) => {
       const r = await auth.loginWithPassword(req.body.email, req.body.password);
+      const returnTo = req.body.return_to ?? "/";
       if ("error" in r) {
         await audit.record({ action: "auth.login_failed", requestId: req.id, metadata: { reason: r.error } });
-        const error = r.error === "mfa_required" ? "This account must sign in with a passkey." : "Invalid email or password";
-        return reply
-          .status(r.error === "mfa_required" ? 403 : 401)
-          .view("login.eta", { csrf: await reply.generateCsrf(), returnTo: req.body.return_to ?? "/", error });
+        return reply.status(401).view("login.eta", { csrf: await reply.generateCsrf(), returnTo, error: "Invalid email or password" });
       }
       await audit.record({ action: "auth.login", actorId: r.user.id, requestId: req.id, metadata: { method: "password" } });
-      return reply.setCookie(SID_COOKIE, r.token, cookieOpts(r.expiresAt)).redirect(req.body.return_to ?? "/", 303);
+      reply.setCookie(SID_COOKIE, r.token, cookieOpts(r.expiresAt));
+      const mfa = await mfaState(r.user.id, AMR.password);
+      return reply.redirect(mfa.required ? `/login/stepup?return_to=${encodeURIComponent(returnTo)}` : returnTo, 303);
+    });
+
+    // ---- step-up page: confirm a second factor, or enroll a first one. Which options show depends on the user's factors,
+    // the session's level and what /authorize asked for (level=phr: a passkey only).
+    app.get("/login/stepup", { schema: { hide: true, querystring: stepupQuery } }, async (req, reply) => {
+      const returnTo = req.query.return_to ?? "/";
+      const s = await auth.resolve(req.cookies[SID_COOKIE]);
+      if (!s) return reply.redirect(`/login?return_to=${encodeURIComponent(req.url)}`, 303);
+      const options = stepupChoices(await mfaState(s.userId, s.amr), s.amr, req.query.level === "phr");
+      return reply.view("stepup.eta", { csrf: await reply.generateCsrf(), returnTo, ...options });
     });
 
     // ---- JSON session for the Management API (console / scripts)
@@ -53,11 +73,11 @@ export const authRoutes =
             tag: "Session",
             summary: "Sign in (email + password)",
             description:
-              "Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. A **platform member** who has a passkey gets `403 mfa_required` and must sign in with the passkey. A platform member without a passkey gets a restricted session (`mfa.required` and not `mfa.satisfied`): it can only register a first passkey (`/login/stepup`); every other route answers `401 mfa_required`.",
+              "Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when a platform member has none; every other route answers `401 mfa_required`. This applies to platform members and to every user who has enrolled a second factor.",
             who: "Anyone with valid credentials. Rate limited. The response is identical for unknown accounts and wrong passwords.",
             audit: "auth.login / auth.login_failed",
             auth: "none",
-            errors: [401, 403, 429],
+            errors: [401, 429],
           },
           { body: sessionBody, response: { 200: sessionDto } },
         ),
@@ -67,7 +87,6 @@ export const authRoutes =
         const r = await auth.loginWithPassword(req.body.email, req.body.password);
         if ("error" in r) {
           await audit.record({ action: "auth.login_failed", requestId: req.id, metadata: { reason: r.error } });
-          if (r.error === "mfa_required") throw new AppError(403, "mfa_required", "This account must sign in with a passkey");
           throw unauthorized("Invalid email or password");
         }
         await audit.record({ action: "auth.login", actorId: r.user.id, requestId: req.id, metadata: { method: "password" } });
@@ -77,7 +96,7 @@ export const authRoutes =
           email: r.user.email,
           name: r.user.name,
           csrfToken: await reply.generateCsrf(),
-          mfa: await mfaState(r.user.id, ["pwd"]),
+          mfa: await mfaState(r.user.id, AMR.password),
         };
       },
     );

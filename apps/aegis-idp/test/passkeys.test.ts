@@ -80,7 +80,7 @@ afterAll(async () => {
   await c.app.close();
 });
 
-describe("platform members must use a passkey", () => {
+describe("platform members need a second factor", () => {
   test("a password-only staff session is restricted until a passkey is enrolled", async () => {
     const email = "staff@falevox.com.br";
     const u = await c.services.users.create({ email, name: "staff" });
@@ -91,7 +91,7 @@ describe("platform members must use a passkey", () => {
     const cl = newClient();
     const s = await cl.req("POST", "/admin/session", { json: { email, password: PW } });
     ok(s);
-    expect(s.json().mfa).toEqual({ required: true, satisfied: false, passkeys: 0 });
+    expect(s.json().mfa).toEqual({ required: true, satisfied: false, passkeys: 0, totp: false });
     cl.csrf = s.json().csrfToken;
     const blocked = await cl.req("GET", `/admin/orgs/${platform.id}`);
     expect(blocked.statusCode).toBe(401);
@@ -102,18 +102,27 @@ describe("platform members must use a passkey", () => {
     await cl.stepUp(a); // registers the first passkey and upgrades the session
     const me = await cl.req("GET", "/admin/session");
     ok(me);
-    expect(me.json().mfa).toEqual({ required: true, satisfied: true, passkeys: 1 });
+    expect(me.json().mfa).toEqual({ required: true, satisfied: true, passkeys: 1, totp: false });
     ok(await cl.req("GET", `/admin/orgs/${platform.id}`));
 
-    // from now on the password alone is refused, on both the JSON and the SSR login
-    const again = await newClient().req("POST", "/admin/session", { json: { email, password: PW } });
-    expect(again.statusCode).toBe(403);
-    expect(errCode(again)).toBe("mfa_required");
+    // from now on the password alone gives a restricted session that must confirm with the passkey (it cannot enroll another)
+    const again = newClient();
+    const s2 = await again.req("POST", "/admin/session", { json: { email, password: PW } });
+    ok(s2);
+    expect(s2.json().mfa).toMatchObject({ required: true, satisfied: false, passkeys: 1 });
+    again.csrf = s2.json().csrfToken;
+    expect(errCode(await again.req("GET", `/admin/orgs/${platform.id}`))).toBe("mfa_required");
+    expect((await again.req("POST", "/auth/stepup/options")).json().mode).toBe("authenticate");
+    expect(errCode(await again.req("POST", "/me/passkeys/options"))).toBe("mfa_required");
+    expect(errCode(await again.req("POST", "/me/totp/setup"))).toBe("mfa_required");
     const ssr = newClient();
     await ssr.pageCsrf();
-    const page = await ssr.req("POST", "/login", { form: { email, password: PW, _csrf: ssr.csrf } });
-    expect(page.statusCode).toBe(403);
-    expect(page.body).toContain("must sign in with a passkey");
+    const page = await ssr.req("POST", "/login", { form: { email, password: PW, _csrf: ssr.csrf, return_to: "/console/" } });
+    expect(page.statusCode).toBe(303);
+    expect(page.headers.location).toBe("/login/stepup?return_to=%2Fconsole%2F");
+    const stepPage = await ssr.req("GET", page.headers.location as string);
+    expect(stepPage.body).toContain("Use passkey");
+    expect(stepPage.body).not.toContain("data-totp");
     // wrong password still looks like a wrong password (no account probing through mfa_required)
     expect((await newClient().req("POST", "/admin/session", { json: { email, password: "nope-nope-nope" } })).statusCode).toBe(401);
 
@@ -135,7 +144,7 @@ describe("platform members must use a passkey", () => {
 });
 
 describe("passkey sign-in", () => {
-  test("tokens from a passkey session carry amr hwk and acr mfa", async () => {
+  test("tokens from a passkey session carry amr hwk and acr phr", async () => {
     const { userId } = await mkUser("pk-user@pk.test");
     const cl = await pwSession("pk-user@pk.test");
     const pw = await tokens(cl);
@@ -144,7 +153,7 @@ describe("passkey sign-in", () => {
     const a = newAuthenticator();
     await cl.stepUp(a); // non-staff may enroll too
     const pk = await tokens(await newClient().passkeyLogin(a));
-    expect(pk.at).toMatchObject({ sub: userId, amr: ["hwk", "user"], acr: "urn:aegis:acr:mfa" });
+    expect(pk.at).toMatchObject({ sub: userId, amr: ["hwk", "user"], acr: "urn:aegis:acr:phr" });
   });
 
   test("assertions are single use and bound to origin, challenge kind and user handle", async () => {
@@ -225,7 +234,8 @@ describe("MFA policy on /authorize and refresh", () => {
     expect(back.startsWith("/authorize?")).toBe(true);
     const page = await cl.req("GET", r.url!.pathname + r.url!.search);
     ok(page);
-    expect(page.body).toContain("Set up a passkey");
+    expect(page.body).toContain("Set up a second factor");
+    expect(page.body).toContain("data-totp-setup");
     expect(page.body).toContain("/static/passkey.js");
 
     await cl.stepUp(newAuthenticator());
@@ -233,7 +243,7 @@ describe("MFA policy on /authorize and refresh", () => {
     expect(new URL(String(done.headers.location)).searchParams.get("code")).toBeTruthy();
   });
 
-  test("acr_values=urn:aegis:acr:mfa asks for a passkey even when no policy does", async () => {
+  test("acr_values=urn:aegis:acr:mfa asks for a second factor even when no policy does", async () => {
     await mkUser("acr@pk.test");
     const cl = await pwSession("acr@pk.test");
     const r = await authorize(cl, { acr_values: "urn:aegis:acr:mfa" });
@@ -270,9 +280,13 @@ describe("/me/passkeys", () => {
     ok(add, 201);
     expect(add.json()).toMatchObject({ label: "Laptop", backedUp: false });
     expect(JSON.stringify(add.json())).not.toContain("publicKey");
-    // second passkey or removal: a password session is not enough any more
-    expect(errCode(await pw.req("POST", "/me/passkeys/options"))).toBe("mfa_required");
-    expect(errCode(await pw.req("DELETE", `/me/passkeys/${add.json().id}`))).toBe("mfa_required");
+    // enrolling upgraded that session; a new password session is restricted now and cannot add or remove passkeys
+    expect((await pw.req("GET", "/admin/session")).json().mfa).toMatchObject({ required: true, satisfied: true, passkeys: 1 });
+    const pw2 = await pwSession("me@pk.test");
+    pw2.csrf = (await pw2.req("GET", "/admin/session")).json().csrfToken;
+    expect(errCode(await pw2.req("POST", "/me/passkeys/options"))).toBe("mfa_required");
+    expect(errCode(await pw2.req("DELETE", `/me/passkeys/${add.json().id}`))).toBe("mfa_required");
+    expect(errCode(await pw2.req("GET", "/admin/orgs"))).toBe("mfa_required");
 
     const pk = await newClient().passkeyLogin(a);
     const o2 = await pk.req("POST", "/me/passkeys/options");

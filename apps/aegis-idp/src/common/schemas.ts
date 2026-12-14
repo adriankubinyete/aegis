@@ -15,6 +15,8 @@ export const email = z
 export const page = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) });
 export const okSchema = z.object({ ok: z.literal(true) });
 export const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string(), requestId: z.string().optional() }) });
+/** A browser step finished: where to go next, and a fresh CSRF token. */
+export const redirectDto = z.object({ redirect: z.string(), csrfToken: z.string() });
 /** Only same-origin relative paths: blocks open redirects through return_to. */
 export const returnTo = z
   .string()

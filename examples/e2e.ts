@@ -41,7 +41,7 @@ async function api(jar: Jar, csrf: string, method: string, path: string, body?: 
 }
 
 // The owner is a platform member, so the console needs a passkey session. A software passkey stands in for the
-// owner's device; it is saved locally (gitignored) because after the first run the password alone is refused.
+// owner's device; it is saved locally (gitignored) because after the first run the password alone only gives a restricted session.
 const PASSKEY_FILE = new URL("./.e2e-owner-passkey.json", import.meta.url);
 const saved = await Bun.file(PASSKEY_FILE)
   .json()
@@ -60,23 +60,15 @@ const post = async (path: string, csrf: string, body?: unknown) => {
 };
 const csrfToken: string = await (async () => {
   const s = await post("/admin/session", "", OWNER);
-  if (s.ok && s.json.mfa.satisfied) return s.json.csrfToken;
-  if (s.ok) {
-    // restricted session: enroll the first passkey through step-up
-    const o = await post("/auth/stepup/options", s.json.csrfToken);
-    const v = await post("/auth/stepup/verify", s.json.csrfToken, { response: passkey.create(o.json.options) });
-    if (!v.ok) throw new Error(`passkey enrollment failed ${JSON.stringify(v.json)}`);
-    await Bun.write(PASSKEY_FILE, JSON.stringify(passkey.save()));
-    return v.json.csrfToken;
-  }
-  if (s.json?.error?.code !== "mfa_required" || !saved)
-    throw new Error(`owner sign-in failed (${s.status}). If the owner enrolled a passkey elsewhere, this script cannot use it.`);
-  const page = await fetch(`${AEGIS}/login`);
-  jar.add(page);
-  const csrf = /name="_csrf" value="([^"]+)"/.exec(await page.text())![1]!;
-  const o = await post("/auth/passkey/options", csrf);
-  const v = await post("/auth/passkey/verify", csrf, { response: passkey.get(o.json) });
-  if (!v.ok) throw new Error(`passkey sign-in failed ${JSON.stringify(v.json)}`);
+  if (!s.ok) throw new Error(`owner sign-in failed (${s.status})`);
+  if (s.json.mfa.satisfied) return s.json.csrfToken;
+  // restricted session: confirm with the saved passkey, or enroll it on the first run
+  const o = await post("/auth/stepup/options", s.json.csrfToken);
+  if (o.json?.mode !== "register" && !saved)
+    throw new Error("The owner has a second factor this script does not hold (enrolled elsewhere); use a throwaway database.");
+  const response = o.json.mode === "register" ? passkey.create(o.json.options) : passkey.get(o.json.options);
+  const v = await post("/auth/stepup/verify", s.json.csrfToken, { response });
+  if (!v.ok) throw new Error(`passkey step-up failed ${JSON.stringify(v.json)}`);
   await Bun.write(PASSKEY_FILE, JSON.stringify(passkey.save()));
   return v.json.csrfToken;
 })();

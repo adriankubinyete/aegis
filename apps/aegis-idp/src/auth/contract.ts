@@ -4,11 +4,11 @@ export const SID_COOKIE = "__Host-aegis_sid";
 
 export type ResolvedSession = { sid: string; userId: string; amr: string[]; authTime: Date };
 export type SessionToken = { token: string; expiresAt: Date };
-export type PasswordLogin = { error: "bad_credentials" | "mfa_required" } | ({ error?: undefined; user: User } & SessionToken);
+export type PasswordLogin = { error: "bad_credentials" } | ({ error?: undefined; user: User } & SessionToken);
 
 /** Browser SSO sessions (the cookie holds a random token; only its hash is stored). */
 export interface AuthService {
-  /** Unknown email and wrong password give the same result; `mfa_required` only after the password was verified. */
+  /** A password session (amr `pwd`). Unknown email, wrong password and a suspended account give the same result. */
   loginWithPassword(email: string, password: string): Promise<PasswordLogin>;
   /** After a step-up: adds amr values, resets auth_time and rotates the cookie token (same session id). */
   elevate(sid: string, amr: string[]): Promise<SessionToken>;

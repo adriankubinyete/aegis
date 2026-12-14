@@ -26,10 +26,8 @@ export const stepupOptions = z.object({
   options: optionsJson,
 });
 export const stepupVerifyBody = z.object({ response: credentialJson, label: label.optional(), return_to: returnTo.optional() });
-export const redirectDto = z.object({ redirect: z.string(), csrfToken: z.string() });
 export const registerBody = z.object({ response: credentialJson, label });
 export const renameBody = z.object({ label });
-export const stepupQuery = z.object({ return_to: returnTo.optional() });
 export const passkeyDto = z.object({
   id: uuid,
   label: z.string(),

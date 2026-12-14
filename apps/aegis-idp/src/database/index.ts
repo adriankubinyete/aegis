@@ -43,5 +43,6 @@ export type {
   Permission,
   Role,
   RolePermission,
+  TotpCredential,
   User,
 } from "./generated/client";

@@ -3,16 +3,16 @@ import { createLocalJWKSet, type JWTPayload, jwtVerify, SignJWT } from "jose";
 import type { ApplicationsService } from "../applications";
 import type { AuthService } from "../auth";
 import type { AuthorizationService } from "../authorization";
+import { ACR, acrOf, atLeast } from "../common/acr";
 import type { Application, Db } from "../database";
 import type { Env } from "../env";
 import type { Metrics } from "../observability";
-import type { OrganizationsService } from "../organizations";
+import type { Membership, OrganizationsService } from "../organizations";
 import type { UsersService } from "../users";
-import { ACR_MFA, ACR_PASSWORD, type Grant, type OidcService, SCOPES, type TokenBody } from "./contract";
+import { type Grant, type OidcService, SCOPES, type TokenBody } from "./contract";
 import { OAuthError } from "./errors";
 import { KeyStore } from "./keys";
 
-const hasPasskey = (amr: string[]) => amr.includes("hwk");
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const rand = (prefix: string) => `${prefix}${randomBytes(32).toString("base64url")}`;
 const VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
@@ -31,6 +31,8 @@ export class PrismaOidcService implements OidcService {
       authz: AuthorizationService;
       auth: AuthService;
       metrics: Metrics;
+      /** the user has enrolled a second factor (passkey or TOTP) */
+      hasSecondFactor: (userId: string) => Promise<boolean>;
     },
   ) {
     this.keys = new KeyStore(db, d.env.KEY_ENCRYPTION_KEY, d.env.ACCESS_TOKEN_TTL + 300);
@@ -71,6 +73,7 @@ export class PrismaOidcService implements OidcService {
       token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
       code_challenge_methods_supported: ["S256"],
       authorization_response_iss_parameter_supported: true,
+      acr_values_supported: Object.values(ACR),
       claims_supported: [
         "sub",
         "iss",
@@ -93,12 +96,12 @@ export class PrismaOidcService implements OidcService {
     };
   }
 
-  /** Passkey policy: the application or the organization requires it, or the user belongs to the platform org. */
   async mfaRequired(userId: string, app: App, orgId: string) {
-    return this.mfaPolicy(app, orgId, await this.d.orgs.activeMemberships(userId));
+    return this.mfaPolicy(userId, app, orgId, await this.d.orgs.activeMemberships(userId));
   }
-  private mfaPolicy(app: App, orgId: string, ms: Awaited<ReturnType<OrganizationsService["activeMemberships"]>>) {
-    return app.requireMfa || !!ms.find((m) => m.orgId === orgId)?.requireMfa || ms.some((m) => m.platform);
+  private async mfaPolicy(userId: string, app: App, orgId: string, ms: Membership[]) {
+    const policy = app.requireMfa || !!ms.find((m) => m.orgId === orgId)?.requireMfa || ms.some((m) => m.platform);
+    return policy || (await this.d.hasSecondFactor(userId));
   }
 
   // ---- /authorize helpers
@@ -217,7 +220,7 @@ export class PrismaOidcService implements OidcService {
     const claims = m && user?.status === "ACTIVE" ? await this.d.authz.claimsFor(m.memberId, app) : null;
     if (!user || !m || !claims) throw new OAuthError("invalid_grant", "Access is no longer granted");
     // a policy switched on after sign-in applies at the next refresh
-    if (!hasPasskey(g.amr) && this.mfaPolicy(app, g.orgId, ms))
+    if (!atLeast(g.amr, "mfa") && (await this.mfaPolicy(g.userId, app, g.orgId, ms)))
       throw new OAuthError("invalid_grant", "Multi-factor authentication is now required; sign in again");
     return { user, m, claims };
   }
@@ -243,7 +246,7 @@ export class PrismaOidcService implements OidcService {
       org_slug: ctx.m.orgSlug,
       org_role: ctx.m.orgRole,
       amr: g.amr,
-      acr: hasPasskey(g.amr) ? ACR_MFA : ACR_PASSWORD,
+      acr: acrOf(g.amr),
     };
     const access = await this.sign(
       {

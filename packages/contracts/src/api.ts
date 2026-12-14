@@ -42,12 +42,14 @@ export interface paths {
                             name: string;
                             csrfToken: string;
                             mfa: {
-                                /** @description the user is a platform member: every management route needs a passkey session */
+                                /** @description a password-only session is restricted: the user is a platform member or has enrolled a second factor */
                                 required: boolean;
-                                /** @description this session was authenticated with a passkey (amr contains hwk) */
+                                /** @description this session proved a second factor (level mfa or phr: amr contains otp or hwk) */
                                 satisfied: boolean;
                                 /** @description number of registered passkeys */
                                 passkeys: number;
+                                /** @description an authenticator app (TOTP) is enrolled */
+                                totp: boolean;
                             };
                         };
                     };
@@ -75,13 +77,13 @@ export interface paths {
         put?: never;
         /**
          * Sign in (email + password)
-         * @description Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. A **platform member** who has a passkey gets `403 mfa_required` and must sign in with the passkey. A platform member without a passkey gets a restricted session (`mfa.required` and not `mfa.satisfied`): it can only register a first passkey (`/login/stepup`); every other route answers `401 mfa_required`.
+         * @description Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when a platform member has none; every other route answers `401 mfa_required`. This applies to platform members and to every user who has enrolled a second factor.
          *
          *     **Who may call:** Anyone with valid credentials. Rate limited. The response is identical for unknown accounts and wrong passwords.
          *
          *     **Audit event:** `auth.login / auth.login_failed`
          *
-         *     **Errors:** `400`, `401`, `403`, `429`; all use the uniform error body (`ErrorResponse`).
+         *     **Errors:** `400`, `401`, `429`; all use the uniform error body (`ErrorResponse`).
          */
         post: {
             parameters: {
@@ -112,12 +114,14 @@ export interface paths {
                             name: string;
                             csrfToken: string;
                             mfa: {
-                                /** @description the user is a platform member: every management route needs a passkey session */
+                                /** @description a password-only session is restricted: the user is a platform member or has enrolled a second factor */
                                 required: boolean;
-                                /** @description this session was authenticated with a passkey (amr contains hwk) */
+                                /** @description this session proved a second factor (level mfa or phr: amr contains otp or hwk) */
                                 satisfied: boolean;
                                 /** @description number of registered passkeys */
                                 passkeys: number;
+                                /** @description an authenticator app (TOTP) is enrolled */
+                                totp: boolean;
                             };
                         };
                     };
@@ -133,15 +137,6 @@ export interface paths {
                 };
                 /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
                 401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
-                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -377,7 +372,7 @@ export interface paths {
         put?: never;
         /**
          * Step-up: options
-         * @description For the current session: authentication options bound to the user's passkeys, or, when the user has none, registration options to enroll the first one.
+         * @description For the current session: authentication options bound to the user's passkeys, or, when the user has none, registration options to enroll the first one. Enrolling needs a session allowed to add factors: a user with an authenticator app must confirm a code first (`401 mfa_required`).
          *
          *     **Who may call:** Any authenticated user, including a restricted session.
          *
@@ -622,7 +617,7 @@ export interface paths {
         put?: never;
         /**
          * Add a passkey
-         * @description Verifies the attestation response for the challenge from `/me/passkeys/options` and stores the passkey.
+         * @description Verifies the attestation response for the challenge from `/me/passkeys/options`, stores the passkey and upgrades the session with it (`hwk`, rotates the session cookie).
          *
          *     **Who may call:** Same as the options call. Rate limited.
          *
@@ -747,7 +742,7 @@ export interface paths {
          * Add a passkey: options
          * @description Registration options (resident key, user verification required) excluding the user's existing passkeys.
          *
-         *     **Who may call:** Any authenticated user. Once the user has a passkey, the session must have been authenticated with one (`401 mfa_required` otherwise).
+         *     **Who may call:** Any authenticated user. Once the user has a second factor, the session must have proven the strongest one: a passkey if they have one, else an authenticator code (`401 mfa_required` otherwise).
          *
          *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
@@ -811,7 +806,7 @@ export interface paths {
          * Remove a passkey
          * @description Deletes one of the user's passkeys. Requires a session authenticated with a passkey.
          *
-         *     **Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members cannot remove their last passkey (`409`): add another first.
+         *     **Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members cannot remove their last second factor (`409`).
          *
          *     **Audit event:** `passkey.delete`
          *
@@ -969,6 +964,257 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/me/totp/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set up an authenticator app
+         * @description Creates a new TOTP secret (SHA-1, 6 digits, 30 s) bound to this session and returns it as an `otpauth://` URI and a QR code. It is pending until the first code is confirmed with `POST /auth/stepup/totp` in the same session, within 10 minutes.
+         *
+         *     **Who may call:** Any authenticated user. Once the user has a second factor, the session must have proven the strongest one (`401 mfa_required` otherwise).
+         *
+         *     **Errors:** `401`, `403`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description base32 secret, for manual entry */
+                            secret: string;
+                            /** @description otpauth:// URI */
+                            uri: string;
+                            /** @description the URI as a QR code (SVG markup) */
+                            qrSvg: string;
+                        };
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/stepup/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step-up: authenticator code
+         * @description Checks a code of the enrolled authenticator app, or confirms the enrollment started with `/me/totp/setup` in this session. Then upgrades the session: adds `otp` to `amr` (level `urn:aegis:acr:mfa`), resets `auth_time` and rotates the session cookie; the session id does not change. A code is accepted once; 5 wrong codes in a row lock the authenticator for 15 minutes (`429 totp_locked`).
+         *
+         *     **Who may call:** Any authenticated user, including a restricted session. Rate limited.
+         *
+         *     **Side effects:** Replaces the `__Host-aegis_sid` cookie value.
+         *
+         *     **Audit event:** `auth.stepup (and totp.enroll on confirmation)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: string;
+                        return_to?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            redirect: string;
+                            csrfToken: string;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove the authenticator app
+         * @description Deletes the user's authenticator app.
+         *
+         *     **Who may call:** The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). Platform members cannot remove their last second factor (`409`).
+         *
+         *     **Audit event:** `totp.delete`
+         *
+         *     **Errors:** `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description no content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": null;
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/.well-known/openid-configuration": {

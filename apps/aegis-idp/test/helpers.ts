@@ -70,11 +70,10 @@ export class Client {
     }
     return res;
   }
-  /** Password sign-in. Platform members are taken through the passkey path like a browser would:
-   *  a restricted session enrolls a software passkey via step-up; a member who already has one signs in with it. */
+  /** Password sign-in. A restricted session (platform member, or a user with a passkey) steps up like a browser would:
+   *  with the user's software passkey, enrolled on first use. */
   async login(email: string, password: string) {
     const r = await this.req("POST", "/admin/session", { json: { email, password } });
-    if (r.statusCode === 403 && r.json().error.code === "mfa_required") return this.passkeyLogin(authenticators.get(email)!);
     if (r.statusCode !== 200) throw new Error(`login failed ${r.body}`);
     this.csrf = r.json().csrfToken;
     const { mfa } = r.json();

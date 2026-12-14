@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { returnTo, uuid } from "../common/schemas";
 
+/** `level`: what /authorize needs (phr = passkey only). */
+export const stepupQuery = z.object({ return_to: returnTo.optional(), level: z.enum(["mfa", "phr"]).default("mfa") });
 export const loginQuery = z.object({ return_to: returnTo.optional() });
 export const loginForm = z.object({
   email: z.string().max(254),
@@ -15,8 +17,9 @@ export const sessionDto = z.object({
   name: z.string(),
   csrfToken: z.string(),
   mfa: z.object({
-    required: z.boolean().describe("the user is a platform member: every management route needs a passkey session"),
-    satisfied: z.boolean().describe("this session was authenticated with a passkey (amr contains hwk)"),
+    required: z.boolean().describe("a password-only session is restricted: the user is a platform member or has enrolled a second factor"),
+    satisfied: z.boolean().describe("this session proved a second factor (level mfa or phr: amr contains otp or hwk)"),
     passkeys: z.number().int().describe("number of registered passkeys"),
+    totp: z.boolean().describe("an authenticator app (TOTP) is enrolled"),
   }),
 });

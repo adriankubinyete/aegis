@@ -3,8 +3,6 @@ import type { Application } from "../database";
 import type { Membership } from "../organizations";
 
 export const SCOPES = ["openid", "profile", "email", "offline_access"] as const;
-export const ACR_PASSWORD = "urn:aegis:acr:password";
-export const ACR_MFA = "urn:aegis:acr:mfa";
 
 /** What a code or refresh-token family was issued for. */
 export type Grant = { userId: string; orgId: string; sid: string; scope: string; amr: string[]; authTime: Date };
@@ -37,7 +35,8 @@ export interface OidcService {
   hasActiveKey(): Promise<void>;
   jwks(): Promise<{ keys: JWK[] }>;
   discovery(): { issuer: string } & Record<string, unknown>;
-  /** Passkey policy: the application or the organization requires it, or the user belongs to the platform org. */
+  /** A second factor (level mfa) is required: the application or the organization requires it, the user belongs to the
+   *  platform org, or the user has enrolled one (a password alone never signs in a user who has a factor). */
   mfaRequired(userId: string, app: Application, orgId: string): Promise<boolean>;
   /** The client, only when the redirect URI matches one registered exactly. */
   clientForAuthorize(clientId: string | undefined, redirectUri: string | undefined): Promise<Application | null>;

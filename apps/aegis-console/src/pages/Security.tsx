@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { client, unwrap } from "../api";
-import { Empty, ErrorBanner, FormDialog, Loading, PageTitle, TextField, useAct, useLoad, when } from "../ui";
+import { Empty, ErrorBanner, FormDialog, Loading, PageTitle, Section, TextField, useAct, useLoad, when } from "../ui";
 
 /** Native WebAuthn JSON helpers (Chrome 129+, Safari 18.4+, Firefox 119+); no client library. */
 async function createPasskey(options: unknown) {
@@ -12,6 +12,75 @@ async function createPasskey(options: unknown) {
   })) as PublicKeyCredential | null;
   if (!cred) throw new Error("No passkey was created");
   return cred.toJSON();
+}
+
+/** Authenticator app (TOTP): set up with a QR code, confirmed by the first code; that code also upgrades this session. */
+function AuthenticatorApp() {
+  const session = useLoad(() => unwrap(client.GET("/admin/session")), []);
+  const act = useAct();
+  const [setup, setSetup] = useState<{ qrSvg: string; secret: string } | null>(null);
+  const [code, setCode] = useState("");
+
+  const start = () => act.run(async () => setSetup(await unwrap(client.POST("/me/totp/setup"))));
+  const confirmCode = (e: FormEvent) => {
+    e.preventDefault();
+    act.run(
+      () => unwrap(client.POST("/auth/stepup/totp", { body: { code } })),
+      () => (setSetup(null), setCode(""), session.reload()),
+    );
+  };
+  const remove = () => {
+    if (!confirm("Remove the authenticator app? Its codes will no longer work for this account.")) return;
+    act.run(() => unwrap(client.DELETE("/me/totp")), session.reload);
+  };
+
+  return (
+    <Section title="Authenticator app">
+      <p className="mb-3 max-w-prose text-sm text-muted-foreground">
+        6-digit codes from an app such as Google Authenticator or Microsoft Authenticator. After your password, the code confirms it is you.
+        A passkey is stronger: some applications ask for one.
+      </p>
+      <ErrorBanner error={session.error} />
+      <ErrorBanner error={act.error} />
+      {session.loading ? (
+        <Loading what="authenticator app" />
+      ) : session.data?.mfa.totp ? (
+        <div className="flex items-center gap-3">
+          <Badge variant="outline">Enabled</Badge>
+          <Button size="sm" variant="ghost" disabled={act.busy} onClick={remove}>
+            Remove
+          </Button>
+        </div>
+      ) : setup ? (
+        <form className="grid max-w-sm gap-3" onSubmit={confirmCode}>
+          <p className="text-sm">Scan the QR code with the app, or type the key. Then enter the code the app shows.</p>
+          <img src={`data:image/svg+xml;base64,${btoa(setup.qrSvg)}`} alt="QR code for the authenticator app" className="size-48 border" />
+          <code className="text-sm break-all">{setup.secret.replace(/(.{4})/g, "$1 ").trim()}</code>
+          <TextField
+            label="Code"
+            value={code}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={7}
+            required
+            onChange={(e) => setCode(e.target.value)}
+          />
+          <div className="flex gap-2">
+            <Button type="submit" disabled={act.busy}>
+              Confirm
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setSetup(null)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <Button disabled={act.busy} onClick={start}>
+          Set up authenticator app
+        </Button>
+      )}
+    </Section>
+  );
 }
 
 export default function Security() {
@@ -35,8 +104,8 @@ export default function Security() {
     <>
       <PageTitle>Security</PageTitle>
       <p className="mb-4 max-w-prose text-sm text-muted-foreground">
-        Passkeys sign you in with your device's screen lock or a security key. Platform staff must use one. Adding or removing a passkey
-        needs a session that was signed in with a passkey; you may be asked to confirm.
+        Passkeys sign you in with your device's screen lock or a security key. Platform staff need a second factor: a passkey or an
+        authenticator app. Adding or removing a factor needs a session that proved your strongest one; you may be asked to confirm.
       </p>
       <ErrorBanner error={passkeys.error} />
       <ErrorBanner error={act.error} />
@@ -91,6 +160,7 @@ export default function Security() {
           </TableBody>
         </Table>
       )}
+      <AuthenticatorApp />
     </>
   );
 }

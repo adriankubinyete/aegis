@@ -77,19 +77,19 @@ Always verify `aud` (= your `client_id`): tokens for other apps must not work on
 
 ## 4. Claims
 
-| claim                                     | meaning                                                                                                                |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `sub`                                     | user id (stable, global across orgs)                                                                                   |
-| `org_id`, `org_slug`, `org_role`          | the one active org, and the user's role in it (`OWNER`/`ADMIN`/`MEMBER`)                                               |
-| `roles`                                   | role names the user holds **in your app**                                                                              |
-| `permissions`                             | full keys `<app-slug>:<resource>:<action>` of **your app only**. No wildcards. Aegis does not interpret them; you do   |
-| `sid`                                     | Aegis SSO session id                                                                                                   |
-| `amr`, `acr`                              | how the user authenticated: `["pwd"]` + `urn:aegis:acr:password`, or with a passkey `hwk`,`user` + `urn:aegis:acr:mfa` |
-| `scope`, `client_id`, `jti`, `iat`, `exp` | usual                                                                                                                  |
+| claim                                     | meaning                                                                                                                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sub`                                     | user id (stable, global across orgs)                                                                                                                          |
+| `org_id`, `org_slug`, `org_role`          | the one active org, and the user's role in it (`OWNER`/`ADMIN`/`MEMBER`)                                                                                      |
+| `roles`                                   | role names the user holds **in your app**                                                                                                                     |
+| `permissions`                             | full keys `<app-slug>:<resource>:<action>` of **your app only**. No wildcards. Aegis does not interpret them; you do                                          |
+| `sid`                                     | Aegis SSO session id                                                                                                                                          |
+| `amr`, `acr`                              | how the user authenticated: `pwd` → `urn:aegis:acr:password`; + `otp` (authenticator app) → `urn:aegis:acr:mfa`; `hwk`,`user` (passkey) → `urn:aegis:acr:phr` |
+| `scope`, `client_id`, `jti`, `iat`, `exp` | usual                                                                                                                                                         |
 
 Authorize with a plain membership check: `claims.permissions.includes("uoe:users:write")`.
 
-Need a passkey for a sensitive app? Set `requireMfa` on the app (admin), or send `acr_values=urn:aegis:acr:mfa` on `/authorize`; then check `acr === "urn:aegis:acr:mfa"` in the token. With `prompt=none` a missing passkey answers `interaction_required`.
+Levels, lowest to highest: `urn:aegis:acr:password` < `urn:aegis:acr:mfa` (password + authenticator code) < `urn:aegis:acr:phr` (passkey, phishing-resistant). Need a second factor for a sensitive app? Set `requireMfa` on the app (admin; mfa or phr both satisfy it) or send `acr_values=urn:aegis:acr:mfa`. Need a passkey specifically? Send `acr_values=urn:aegis:acr:phr`. Either way, check `acr` in the token (a higher level satisfies a lower one). With `prompt=none` a missing step answers `interaction_required`.
 
 Access tokens live 5 minutes by default. Roles and permissions are fixed at issue/refresh time; changes apply on the next refresh.
 

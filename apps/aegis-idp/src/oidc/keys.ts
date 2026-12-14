@@ -1,30 +1,22 @@
 import { calculateJwkThumbprint, exportJWK, generateKeyPair, importJWK, type JWK } from "jose";
 import { isUniqueViolation } from "../common/guards";
+import { type Sealer, sealer } from "../common/seal";
 import type { Db } from "../database";
-
-const b64 = (b: ArrayBuffer | Uint8Array) => Buffer.from(b instanceof Uint8Array ? b : new Uint8Array(b)).toString("base64");
 
 /** Signing keys in DB. Private JWK is AES-GCM encrypted with an env KEK. RS256 (the OIDC-mandatory alg). */
 export class KeyStore {
-  private kek: Promise<CryptoKey>;
+  private sealer: Sealer;
   private cache: { at: number; kid: string; key: CryptoKey } | null = null;
   constructor(
     private db: Db,
     kekB64: string,
     /** seconds a token signed by a retired key can still be alive */ private retireGrace: number,
   ) {
-    this.kek = crypto.subtle.importKey("raw", Buffer.from(kekB64, "base64"), "AES-GCM", false, ["encrypt", "decrypt"]);
+    this.sealer = sealer(kekB64);
   }
 
-  private async seal(jwk: JWK) {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await this.kek, new TextEncoder().encode(JSON.stringify(jwk)));
-    return `${b64(iv)}.${b64(ct)}`;
-  }
-  private async unseal(s: string): Promise<JWK> {
-    const [iv, ct] = s.split(".").map((p) => Buffer.from(p, "base64"));
-    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await this.kek, ct!)));
-  }
+  private seal = (jwk: JWK) => this.sealer.seal(JSON.stringify(jwk));
+  private unseal = async (s: string): Promise<JWK> => JSON.parse(await this.sealer.unseal(s));
 
   private async generate() {
     const { publicKey, privateKey } = await generateKeyPair("RS256", { extractable: true, modulusLength: 2048 });
