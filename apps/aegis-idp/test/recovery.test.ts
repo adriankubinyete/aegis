@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { Secret, TOTP } from "otpauth";
 import { Client, type Ctx, newAuthenticator, pkce, setup } from "./helpers";
 
@@ -104,7 +105,8 @@ describe("recovery codes", () => {
     ok(g1);
     const codes: string[] = g1.json().codes;
     expect(codes).toHaveLength(10);
-    for (const code of codes) expect(code).toMatch(/^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/);
+    // Crockford base32 (no I, L, O, U): 12 characters, 60 random bits
+    for (const code of codes) expect(code).toMatch(/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
     expect(new Set(codes).size).toBe(10);
     expect((await cl.req("GET", "/me/recovery-codes")).json()).toEqual({ remaining: 10 });
     const rows = await c.services.db.recoveryCode.findMany({ where: { codeHash: { in: codes } } });
@@ -132,8 +134,10 @@ describe("recovery codes", () => {
     const cl = await pwSession("lost@rec.test");
     const page = await cl.req("GET", "/login/stepup");
     expect(page.body).toContain("data-recovery-form");
-    expect(errCode(await useCode(cl, "0000-0000-0000-0000"))).toBe("recovery_failed");
-    const r = await useCode(cl, codes[3]!.toUpperCase().replaceAll("-", " "));
+    expect(errCode(await useCode(cl, "0000-0000-0000"))).toBe("recovery_failed");
+    // typed carelessly: lower case, spaces, and the look-alike letters O / I / L for 0 / 1
+    const typed = codes[3]!.toLowerCase().replaceAll("-", " ").replaceAll("0", "o").replaceAll("1", "l");
+    const r = await useCode(cl, typed);
     ok(r);
     cl.csrf = r.json().csrfToken;
     expect((await cl.req("GET", "/admin/session")).json().mfa).toMatchObject({ satisfied: true, recoveryCodes: 9 });
@@ -153,6 +157,15 @@ describe("recovery codes", () => {
 
     const actions = (await c.services.db.auditEvent.findMany({ where: { action: "recovery.used" } })).map((e) => e.metadata);
     expect(actions).toContainEqual({ remaining: 9 });
+  });
+
+  test("a code saved in the old hex format still works", async () => {
+    const userId = await mkUser("hex@rec.test");
+    await enrollTotp("hex@rec.test");
+    const old = "3f9a-0c1e-b27d-84e0";
+    const codeHash = createHash("sha256").update(old.replaceAll("-", "")).digest("hex");
+    await c.services.db.recoveryCode.create({ data: { userId, codeHash } });
+    ok(await useCode(await pwSession("hex@rec.test"), old.toUpperCase()));
   });
 });
 

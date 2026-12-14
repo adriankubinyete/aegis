@@ -2100,7 +2100,7 @@
                 "properties": {
                   "code": {
                     "type": "string",
-                    "minLength": 16,
+                    "minLength": 12,
                     "maxLength": 64
                   },
                   "return_to": {
