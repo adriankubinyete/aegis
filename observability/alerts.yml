@@ -1,0 +1,18 @@
+groups:
+  - name: aegis
+    rules:
+      - alert: AegisReadyzFailing
+        expr: up{job="aegis-idp"} == 0 or min(aegis_readiness) == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "Aegis is down or /readyz is failing (database, migrations or signing key)" }
+      - alert: AegisHigh5xxRate
+        expr: sum(rate(http_requests_total{status_class="5xx"}[5m])) / sum(rate(http_requests_total[5m])) > 0.02
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "More than 2% of Aegis requests are failing with 5xx" }
+      - alert: AegisHighP99Latency
+        expr: histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Aegis p99 request latency is above 1s" }

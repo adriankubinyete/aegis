@@ -1,0 +1,24 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: aegis, POSTGRES_PASSWORD: aegis, POSTGRES_DB: postgres }
+        ports: ["5433:5432"]
+        options: --health-cmd "pg_isready -U aegis" --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - run: bun install --frozen-lockfile
+      - run: DATABASE_URL=postgresql://x bunx prisma generate
+        working-directory: apps/aegis-idp
+      - name: Generated contracts match the OpenAPI spec
+        run: bun run check:contracts
+      - run: bun run typecheck
+      - run: bun test
+        working-directory: apps/aegis-idp
+      - run: bun run --cwd apps/aegis-console build

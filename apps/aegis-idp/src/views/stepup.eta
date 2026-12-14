@@ -1,0 +1,13 @@
+<% layout("./layout", it) %>
+<% if (it.enroll) { %>
+<h1>Set up a passkey</h1>
+<p class="muted">This account needs a passkey. Create one with your device's screen lock or a security key. You will use it to sign in from now on.</p>
+<label for="label">Passkey name</label><input id="label" maxlength="64" value="My passkey">
+<button type="button" data-passkey="stepup" data-label-input="label" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Create passkey</button>
+<% } else { %>
+<h1>Confirm with your passkey</h1>
+<p class="muted">This step needs a passkey. Use the passkey registered for this account.</p>
+<button type="button" data-passkey="stepup" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Use passkey</button>
+<% } %>
+<p class="err" role="alert" data-passkey-error hidden></p>
+<script type="module" src="/static/passkey.js"></script>

@@ -1,0 +1,95 @@
+# Integrating an app with Aegis (no registry, plain `jose`)
+
+For apps outside this monorepo. You need `jose` and nothing else. (Inside the monorepo you can use `@aegis/sdk` via `"workspace:*"`; it is this guide in ~80 lines.)
+
+Issuer: `https://auth.aegis.falevox.com.br` (`ISSUER` env). Discovery: `{issuer}/.well-known/openid-configuration`.
+
+## 1. Register the app (platform admin)
+
+Done once, with the Management API (`/docs/admin`). In short: create the app (`POST /admin/apps`, exact redirect URIs; `confidential: true` for server-side apps, which returns a `clientSecret` once), create its permissions (`POST /admin/apps/:id/permissions`, `{resource, action}`; the full key is `<slug>:<resource>:<action>`), create roles and attach permissions, entitle client orgs (`PUT /admin/orgs/:id/apps/:appId`), then org owners/admins assign roles to members.
+
+A user can only sign in to your app if their org is entitled to it **and** they have an `AppAccess` (roles may be empty). Platform admins get no automatic access.
+
+## 2. Login: Authorization Code + PKCE (S256 only)
+
+```ts
+import { createHash, randomBytes } from "node:crypto";
+const verifier = randomBytes(32).toString("base64url");           // keep in the user's server-side session
+const challenge = createHash("sha256").update(verifier).digest("base64url");
+const state = randomBytes(16).toString("base64url"), nonce = randomBytes(16).toString("base64url");
+redirect(`${ISSUER}/authorize?` + new URLSearchParams({
+  response_type: "code", client_id: CLIENT_ID, redirect_uri: REDIRECT_URI,   // must match a registered URI exactly
+  scope: "openid profile email offline_access", state, nonce,
+  code_challenge: challenge, code_challenge_method: "S256",
+  // org: "acme",   // optional: pick the organization (slug) when the user belongs to several
+}));
+```
+
+If the user belongs to several eligible orgs and you did not pass `org`, Aegis shows an organization picker. The chosen org is bound to the token and to the refresh-token family.
+
+On the callback (`redirect_uri?code=…&state=…&iss=…`): check `state`, check `iss === ISSUER`, then:
+
+```ts
+const res = await fetch(`${ISSUER}/token`, {
+  method: "POST",
+  headers: { "content-type": "application/x-www-form-urlencoded",
+             // confidential clients only:
+             authorization: "Basic " + btoa(`${CLIENT_ID}:${CLIENT_SECRET}`) },
+  body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: REDIRECT_URI, code_verifier: verifier, client_id: CLIENT_ID }),
+});
+const { access_token, id_token, refresh_token, expires_in } = await res.json();
+```
+
+Codes are single use and expire after 60 s. Errors follow RFC 6749 (`{error, error_description}`).
+
+## 3. Verify tokens with JWKS
+
+```ts
+import { createRemoteJWKSet, jwtVerify } from "jose";
+const JWKS = createRemoteJWKSet(new URL(`${ISSUER}/jwks.json`));    // caches, refetches on unknown kid (key rotation)
+
+const { payload, protectedHeader } = await jwtVerify(access_token, JWKS, {
+  issuer: ISSUER, audience: CLIENT_ID, algorithms: ["RS256"],
+});
+if (protectedHeader.typ !== "at+jwt") throw new Error("not an access token");
+```
+
+Always verify `aud` (= your `client_id`): tokens for other apps must not work on yours. For the id_token also check `nonce` equals the one you sent.
+
+## 4. Claims
+
+| claim | meaning |
+|---|---|
+| `sub` | user id (stable, global across orgs) |
+| `org_id`, `org_slug`, `org_role` | the one active org, and the user's role in it (`OWNER`/`ADMIN`/`MEMBER`) |
+| `roles` | role names the user holds **in your app** |
+| `permissions` | full keys `<app-slug>:<resource>:<action>` of **your app only**. No wildcards. Aegis does not interpret them; you do |
+| `sid` | Aegis SSO session id |
+| `amr`, `acr` | how the user authenticated: `["pwd"]` + `urn:aegis:acr:password`, or with a passkey `hwk`,`user` + `urn:aegis:acr:mfa` |
+| `scope`, `client_id`, `jti`, `iat`, `exp` | usual |
+
+Authorize with a plain membership check: `claims.permissions.includes("uoe:users:write")`.
+
+Need a passkey for a sensitive app? Set `requireMfa` on the app (admin), or send `acr_values=urn:aegis:acr:mfa` on `/authorize`; then check `acr === "urn:aegis:acr:mfa"` in the token. With `prompt=none` a missing passkey answers `interaction_required`.
+
+Access tokens live 5 minutes by default. Roles and permissions are fixed at issue/refresh time; changes apply on the next refresh.
+
+## 5. Refresh
+
+Request `offline_access` to receive a refresh token. Rotate on every use:
+
+```ts
+body: new URLSearchParams({ grant_type: "refresh_token", refresh_token, client_id: CLIENT_ID })
+```
+
+Each response carries a **new** refresh token; store it and discard the old one. Using an old one again (or two requests racing with the same token) is treated as theft: the whole token family is revoked and the user must sign in again. So serialize refreshes per session. `invalid_grant` means: send the user through login.
+
+## 6. Logout
+
+`GET {issuer}/logout?id_token_hint=<id_token>&post_logout_redirect_uri=<registered URI>&state=…`. The redirect URI must be pre-registered (exact match). This ends the Aegis session and revokes its refresh tokens; access tokens already issued live until `exp`.
+
+`GET {issuer}/userinfo` with the access token returns `sub`, org claims and (by scope) `name`/`email`.
+
+## Not supported (v1)
+
+Implicit/hybrid flows, `response_mode` other than `query`, `plain` PKCE, `prompt=login|consent|select_account`, `max_age`, request objects (`request`, `request_uri`), dynamic client registration, token introspection/revocation endpoints (RFC 7662/7009), `client_secret_jwt`/`private_key_jwt`, client credentials grant, device flow, front/back-channel logout, `at_hash`/`c_hash`, claims parameter, pairwise subjects, encrypted tokens, alg other than RS256, SCIM/provisioning. Unknown scopes are ignored. `email_verified` is always `false`.

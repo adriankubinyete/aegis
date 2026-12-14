@@ -1,0 +1,202 @@
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { SignJWT, createLocalJWKSet, jwtVerify, type JWTPayload } from "jose";
+import type { Db } from "../database";
+import type { Env } from "../env";
+import type { ApplicationsService } from "../applications";
+import type { AuthService } from "../auth";
+import type { AuthorizationService } from "../authorization";
+import type { OrganizationsService } from "../organizations";
+import type { Metrics } from "../observability";
+import type { UsersService } from "../users";
+import { OAuthError } from "./errors";
+import { KeyStore } from "./keys";
+
+export const SCOPES = ["openid", "profile", "email", "offline_access"] as const;
+export const ACR_PASSWORD = "urn:aegis:acr:password", ACR_MFA = "urn:aegis:acr:mfa";
+const hasPasskey = (amr: string[]) => amr.includes("hwk");
+const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+const rand = (prefix: string) => `${prefix}${randomBytes(32).toString("base64url")}`;
+const VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
+
+type App = NonNullable<Awaited<ReturnType<ApplicationsService["getById"]>>>;
+type Grant = { userId: string; orgId: string; sid: string; scope: string; amr: string[]; authTime: Date };
+
+export class OidcService {
+  readonly keys: KeyStore;
+  constructor(private db: Db, private d: {
+    env: Env; users: UsersService; orgs: OrganizationsService; apps: ApplicationsService;
+    authz: AuthorizationService; auth: AuthService; metrics: Metrics;
+  }) {
+    this.keys = new KeyStore(db, d.env.KEY_ENCRYPTION_KEY, d.env.ACCESS_TOKEN_TTL + 300);
+  }
+  get issuer() { return this.d.env.ISSUER.replace(/\/$/, ""); }
+  rotateKey() { return this.keys.rotate(); }
+  hasActiveKey() { return this.keys.hasActive().then((ok) => { if (!ok) throw new Error("no active signing key"); }); }
+
+  discovery() {
+    const i = this.issuer;
+    return {
+      issuer: i, authorization_endpoint: `${i}/authorize`, token_endpoint: `${i}/token`, userinfo_endpoint: `${i}/userinfo`,
+      jwks_uri: `${i}/jwks.json`, end_session_endpoint: `${i}/logout`,
+      response_types_supported: ["code"], response_modes_supported: ["query"], grant_types_supported: ["authorization_code", "refresh_token"],
+      subject_types_supported: ["public"], id_token_signing_alg_values_supported: ["RS256"],
+      scopes_supported: [...SCOPES], token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
+      code_challenge_methods_supported: ["S256"], authorization_response_iss_parameter_supported: true,
+      claims_supported: ["sub", "iss", "aud", "exp", "iat", "auth_time", "nonce", "sid", "amr", "acr", "name", "email", "org_id", "org_slug", "org_role", "roles", "permissions"],
+    };
+  }
+
+  /** Passkey policy: the application or the organization requires it, or the user belongs to the platform org. */
+  async mfaRequired(userId: string, app: App, orgId: string) {
+    return this.mfaPolicy(app, orgId, await this.d.orgs.activeMemberships(userId));
+  }
+  private mfaPolicy(app: App, orgId: string, ms: Awaited<ReturnType<OrganizationsService["activeMemberships"]>>) {
+    return app.requireMfa || !!ms.find((m) => m.orgId === orgId)?.requireMfa || ms.some((m) => m.platform);
+  }
+
+  // ---- /authorize helpers
+  async clientForAuthorize(clientId: string | undefined, redirectUri: string | undefined) {
+    const app = clientId ? await this.d.apps.getByClientId(clientId) : null;
+    if (!app || !redirectUri || !app.redirectUris.includes(redirectUri)) return null; // exact match only
+    return app;
+  }
+  /** Orgs the user may sign in to for this app: active membership + AppAccess. */
+  async eligibleOrgs(userId: string, app: App) {
+    const out = [];
+    for (const m of await this.d.orgs.activeMemberships(userId)) if (await this.d.authz.claimsFor(m.memberId, app)) out.push(m);
+    return out;
+  }
+  async issueCode(i: Grant & { applicationId: string; redirectUri: string; nonce?: string; codeChallenge: string }) {
+    const code = rand("");
+    await this.db.authCode.create({
+      data: { codeHash: sha(code), userId: i.userId, orgId: i.orgId, applicationId: i.applicationId, sid: i.sid, redirectUri: i.redirectUri,
+        scope: i.scope, nonce: i.nonce, codeChallenge: i.codeChallenge, amr: i.amr, authTime: i.authTime, expiresAt: new Date(Date.now() + 60_000) },
+    });
+    return code;
+  }
+
+  // ---- /token
+  async authenticateClient(basic: { id: string; secret: string } | null, body: { client_id?: string; client_secret?: string }) {
+    if (basic && body.client_secret) throw new OAuthError("invalid_request", "Multiple client authentication methods");
+    const clientId = basic?.id ?? body.client_id;
+    const app = clientId ? await this.d.apps.getByClientId(clientId) : null;
+    if (!app || !this.d.apps.checkSecret(app, basic?.secret ?? body.client_secret))
+      throw new OAuthError("invalid_client", "Client authentication failed", 401);
+    return app;
+  }
+
+  async exchangeCode(app: App, p: { code?: string; redirect_uri?: string; code_verifier?: string }) {
+    if (!p.code || !p.redirect_uri || !p.code_verifier) throw new OAuthError("invalid_request", "code, redirect_uri and code_verifier are required");
+    const codeHash = sha(p.code), now = new Date();
+    // single use: only one caller can flip usedAt
+    const claimed = await this.db.authCode.updateMany({ where: { codeHash, usedAt: null, expiresAt: { gt: now } }, data: { usedAt: now } });
+    if (claimed.count !== 1) {
+      const prior = await this.db.authCode.findUnique({ where: { codeHash } });
+      if (prior?.usedAt && prior.familyId) await this.revoke({ familyId: prior.familyId }); // replay: kill what the code produced
+      throw new OAuthError("invalid_grant", "Invalid or expired code");
+    }
+    const c = (await this.db.authCode.findUnique({ where: { codeHash } }))!;
+    if (c.applicationId !== app.id || c.redirectUri !== p.redirect_uri) throw new OAuthError("invalid_grant", "Code was not issued to this client or redirect_uri");
+    const challenge = createHash("sha256").update(p.code_verifier).digest("base64url");
+    const a = Buffer.from(challenge), b = Buffer.from(c.codeChallenge);
+    if (!VERIFIER.test(p.code_verifier) || a.length !== b.length || !timingSafeEqual(a, b)) throw new OAuthError("invalid_grant", "PKCE verification failed");
+
+    const grant: Grant = { userId: c.userId, orgId: c.orgId, sid: c.sid, scope: c.scope, amr: c.amr, authTime: c.authTime };
+    const ctx = await this.currentAccess(grant, app);
+    const family = await this.db.refreshFamily.create({ data: { userId: grant.userId, orgId: grant.orgId, applicationId: app.id, sid: grant.sid, scope: grant.scope, amr: grant.amr, authTime: grant.authTime } });
+    await this.db.authCode.update({ where: { codeHash }, data: { familyId: family.id } });
+    this.d.metrics.tokensIssued.inc({ grant_type: "authorization_code" });
+    return { body: await this.respond(app, grant, ctx, family.id, c.nonce ?? undefined), orgId: grant.orgId, userId: grant.userId };
+  }
+
+  async refresh(app: App, p: { refresh_token?: string }) {
+    if (!p.refresh_token) throw new OAuthError("invalid_request", "refresh_token is required");
+    const hash = sha(p.refresh_token), now = new Date();
+    const tok = await this.db.refreshToken.findUnique({ where: { tokenHash: hash }, include: { family: true } });
+    if (!tok || tok.family.applicationId !== app.id) throw new OAuthError("invalid_grant", "Invalid refresh token");
+    const reuse = async () => {
+      await this.revoke({ familyId: tok.familyId });
+      this.d.metrics.refreshReuse.inc();
+      throw new OAuthError("invalid_grant", "Refresh token reuse detected; session revoked");
+    };
+    if (tok.usedAt) return reuse();
+    if (tok.family.revokedAt || tok.expiresAt <= now) throw new OAuthError("invalid_grant", "Invalid refresh token");
+    const claimed = await this.db.refreshToken.updateMany({ where: { id: tok.id, usedAt: null }, data: { usedAt: now } });
+    if (claimed.count !== 1) return reuse(); // lost a race with a concurrent use of the same token
+
+    const f = tok.family;
+    const grant: Grant = { userId: f.userId, orgId: f.orgId, sid: f.sid, scope: f.scope, amr: f.amr, authTime: f.authTime };
+    let ctx;
+    try { ctx = await this.currentAccess(grant, app); }
+    catch (e) { await this.revoke({ familyId: f.id }); throw e; }
+    this.d.metrics.tokensIssued.inc({ grant_type: "refresh_token" });
+    return { body: await this.respond(app, grant, ctx, f.id), orgId: grant.orgId, userId: grant.userId };
+  }
+
+  /** Re-reads live state so suspensions and role changes take effect at issue/refresh time. */
+  private async currentAccess(g: Grant, app: App) {
+    const user = await this.d.users.byId(g.userId);
+    const ms = await this.d.orgs.activeMemberships(g.userId), m = ms.find((x) => x.orgId === g.orgId);
+    const claims = m && user?.status === "ACTIVE" ? await this.d.authz.claimsFor(m.memberId, app) : null;
+    if (!user || !m || !claims) throw new OAuthError("invalid_grant", "Access is no longer granted");
+    // a policy switched on after sign-in applies at the next refresh
+    if (!hasPasskey(g.amr) && this.mfaPolicy(app, g.orgId, ms)) throw new OAuthError("invalid_grant", "Multi-factor authentication is now required; sign in again");
+    return { user, m, claims };
+  }
+
+  private async respond(app: App, g: Grant, ctx: Awaited<ReturnType<OidcService["currentAccess"]>>, familyId: string, nonce?: string) {
+    const { env } = this.d, now = Math.floor(Date.now() / 1000), scopes = g.scope.split(" ");
+    const base = {
+      iss: this.issuer, sub: ctx.user.id, aud: app.clientId, iat: now, exp: now + env.ACCESS_TOKEN_TTL, sid: g.sid,
+      org_id: ctx.m.orgId, org_slug: ctx.m.orgSlug, org_role: ctx.m.orgRole, amr: g.amr, acr: hasPasskey(g.amr) ? ACR_MFA : ACR_PASSWORD,
+    };
+    const access = await this.sign({ ...base, jti: crypto.randomUUID(), client_id: app.clientId, scope: g.scope, roles: ctx.claims.roles, permissions: ctx.claims.permissions }, "at+jwt");
+    const out: Record<string, unknown> = { access_token: access, token_type: "Bearer", expires_in: env.ACCESS_TOKEN_TTL, scope: g.scope };
+    if (scopes.includes("openid")) {
+      out.id_token = await this.sign({
+        ...base, auth_time: Math.floor(g.authTime.getTime() / 1000), ...(nonce ? { nonce } : {}),
+        ...(scopes.includes("profile") ? { name: ctx.user.name } : {}), ...(scopes.includes("email") ? { email: ctx.user.email, email_verified: false } : {}),
+      }, "JWT");
+    }
+    if (scopes.includes("offline_access")) {
+      const rt = rand("aegis_rt_");
+      await this.db.refreshToken.create({ data: { familyId, tokenHash: sha(rt), expiresAt: new Date(Date.now() + env.REFRESH_TOKEN_TTL * 1000) } });
+      out.refresh_token = rt; // ponytail: sliding expiry, no absolute family lifetime cap; add one if policy needs it
+    }
+    return out as { access_token: string; token_type: "Bearer"; expires_in: number; scope: string; id_token?: string; refresh_token?: string };
+  }
+
+  private async sign(payload: JWTPayload, typ: string) {
+    const { kid, key } = await this.keys.signer();
+    return new SignJWT(payload).setProtectedHeader({ alg: "RS256", kid, typ }).sign(key);
+  }
+
+  // ---- /userinfo, logout
+  async verify(token: string, opts: { typ?: string; ignoreExpiry?: boolean } = {}) {
+    const { payload, protectedHeader } = await jwtVerify(token, createLocalJWKSet(await this.keys.jwks()), {
+      issuer: this.issuer, algorithms: ["RS256"], clockTolerance: opts.ignoreExpiry ? 315_360_000 : 5,
+    });
+    if (opts.typ && protectedHeader.typ !== opts.typ) throw new Error("wrong token type");
+    return payload;
+  }
+  async userinfo(token: string) {
+    let p: JWTPayload;
+    try { p = await this.verify(token, { typ: "at+jwt" }); } catch { throw new OAuthError("invalid_token", "Invalid access token", 401); }
+    const user = await this.d.users.byId(p.sub!);
+    const m = (await this.d.orgs.activeMemberships(p.sub!)).find((x) => x.orgId === p.org_id);
+    if (!user || user.status !== "ACTIVE" || !m) throw new OAuthError("invalid_token", "Access revoked", 401);
+    const scopes = String(p.scope ?? "").split(" ");
+    return {
+      sub: user.id, org_id: m.orgId, org_slug: m.orgSlug, org_role: m.orgRole,
+      ...(scopes.includes("profile") ? { name: user.name } : {}), ...(scopes.includes("email") ? { email: user.email, email_verified: false } : {}),
+    };
+  }
+
+  /** Revokes refresh-token families. Access tokens die by TTL (<= ACCESS_TOKEN_TTL). */
+  async revoke(w: { familyId?: string; userId?: string; orgId?: string; sid?: string }) {
+    const { familyId, ...rest } = w;
+    await this.db.refreshFamily.updateMany({ where: { revokedAt: null, ...rest, ...(familyId ? { id: familyId } : {}) }, data: { revokedAt: new Date() } });
+  }
+  /** org + user pair: a member suspended/removed from one org */
+  revokeUserInOrg = (userId: string, orgId: string) => this.revoke({ userId, orgId });
+}

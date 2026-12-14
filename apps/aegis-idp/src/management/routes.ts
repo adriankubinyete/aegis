@@ -1,0 +1,89 @@
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { z } from "zod";
+import type { AuditService } from "../audit";
+import type { AuthService } from "../auth";
+import { actorOf } from "../common/auth";
+import { AppError } from "../common/errors";
+import type { Guards } from "../common/guards";
+import { op } from "../common/openapi";
+import { idParam, okSchema, uuid } from "../common/schemas";
+import type { PolicyService } from "../authorization";
+import type { OidcService } from "../oidc";
+import type { OrganizationsService } from "../organizations";
+import type { UsersService } from "../users";
+
+type Deps = { policy: PolicyService; users: UsersService; orgs: OrganizationsService; auth: AuthService; oidc: OidcService; audit: AuditService };
+const memberParams = z.object({ id: uuid, memberId: uuid });
+
+/**
+ * Thin composition: admin actions that touch several modules. Every suspension revokes
+ * sessions (auth) and refresh-token families (oidc) through those modules' public services.
+ */
+export const managementRoutes = (d: Deps, g: Guards): FastifyPluginAsyncZod => async (app) => {
+  const { policy, users, orgs, auth, oidc, audit } = d;
+
+  for (const [path, status] of [["suspend", "SUSPENDED"], ["unsuspend", "ACTIVE"]] as const) {
+    const sus = status === "SUSPENDED";
+    app.post(`/admin/users/:id/${path}`, { preHandler: g.staff, schema: op({
+      tag: "Users", summary: sus ? "Suspend a user" : "Unsuspend a user",
+      description: sus ? "Globally disables the account in every organization." : "Re-enables a suspended account. Revoked sessions and tokens are not restored.",
+      who: "Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be touched by a platform OWNER. You cannot suspend yourself.",
+      effects: sus ? "Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL." : undefined,
+      audit: `user.${path}`, errors: [404, 409],
+    }, { params: idParam, response: { 200: okSchema } }) }, async (req) => {
+      const actor = actorOf(req);
+      if (sus && req.params.id === actor.userId) throw new AppError(409, "conflict", "You cannot suspend yourself");
+      await users.mustGet(req.params.id);
+      policy.assert(policy.suspendUser(await orgs.platformFacts(actor.userId), (await orgs.platformFacts(req.params.id)).platformRole));
+      await users.setStatus(req.params.id, status);
+      if (sus) await Promise.all([auth.revokeUserSessions(req.params.id), oidc.revoke({ userId: req.params.id })]);
+      await audit.recordFrom(req, { action: `user.${path}`, targetType: "user", targetId: req.params.id });
+      return { ok: true as const };
+    });
+
+    app.post(`/admin/orgs/:id/${path}`, { preHandler: g.session, schema: op({
+      tag: "Organizations", summary: sus ? "Suspend an organization" : "Unsuspend an organization",
+      description: sus ? "Blocks the organization: its members can no longer obtain tokens for it, and org OWNERs lose management rights over it. The PLATFORM org cannot be suspended."
+        : "Re-enables the organization. Previously revoked refresh families stay revoked.",
+      who: "Platform OWNER or ADMIN only.", effects: sus ? "Revokes every refresh-token family of the org and blocks /authorize for it. Sessions are user-level, so members' sessions for other orgs are unaffected." : undefined,
+      audit: `org.${path}`, errors: [404, 409],
+    }, { params: idParam, response: { 200: okSchema } }) }, async (req) => {
+      await orgs.setStatus(actorOf(req).userId, req.params.id, status);
+      if (sus) await oidc.revoke({ orgId: req.params.id });
+      await audit.recordFrom(req, { action: `org.${path}`, orgId: req.params.id, targetType: "organization", targetId: req.params.id });
+      return { ok: true as const };
+    });
+
+    app.post(`/admin/orgs/:id/members/:memberId/${path}`, { preHandler: g.session, schema: op({
+      tag: "Members", summary: sus ? "Suspend a member" : "Unsuspend a member",
+      description: sus ? "Disables one membership. The user keeps their account and other memberships." : "Re-enables a suspended membership.",
+      who: "Org OWNER (not the last owner), org ADMIN (MEMBERs only), platform staff.", effects: sus ? "Revokes the user's refresh-token families for this org." : undefined,
+      audit: `org.member.${path}`, errors: [404],
+    }, { params: memberParams, response: { 200: okSchema } }) }, async (req) => {
+      const m = await orgs.disableMember(actorOf(req).userId, req.params.id, req.params.memberId, status);
+      if (sus) await oidc.revokeUserInOrg(m.userId, m.orgId);
+      await audit.recordFrom(req, { action: `org.member.${path}`, orgId: m.orgId, targetType: "org_member", targetId: m.id });
+      return { ok: true as const };
+    });
+  }
+
+  app.delete("/admin/orgs/:id/members/:memberId", { preHandler: g.session, schema: op({
+    tag: "Members", summary: "Remove a member", description: "Deletes the membership and all of its application access. The user account remains.",
+    who: "Org OWNER (not the last owner), org ADMIN (MEMBERs only), platform staff.", effects: "Revokes the user's refresh-token families for this org.", audit: "org.member.remove", errors: [404],
+  }, { params: memberParams, response: { 200: okSchema } }) }, async (req) => {
+    const m = await orgs.disableMember(actorOf(req).userId, req.params.id, req.params.memberId, "REMOVED");
+    await oidc.revokeUserInOrg(m.userId, m.orgId);
+    await audit.recordFrom(req, { action: "org.member.remove", orgId: m.orgId, targetType: "org_member", targetId: m.id });
+    return { ok: true as const };
+  });
+
+  app.post("/admin/signing-keys/rotate", { preHandler: g.staff, schema: op({
+    tag: "Signing keys", summary: "Rotate the signing key",
+    description: "Generates a new RS256 key and makes it the active signer. The previous key stays in `/jwks.json` until its tokens expire (`ACCESS_TOKEN_TTL` + 5 min).",
+    who: "Platform OWNER or ADMIN only.", audit: "signing_key.rotate",
+  }, { response: { 200: z.object({ kid: z.string() }) } }) }, async (req) => {
+    const kid = await oidc.rotateKey();
+    await audit.recordFrom(req, { action: "signing_key.rotate", targetType: "signing_key", targetId: kid });
+    return { kid };
+  });
+};

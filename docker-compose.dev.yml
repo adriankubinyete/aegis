@@ -1,0 +1,15 @@
+# Local development only: Postgres published on :5433 with a throwaway password.
+#   docker compose -f docker-compose.dev.yml up -d
+services:
+  aegis-db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: aegis, POSTGRES_PASSWORD: aegis, POSTGRES_DB: aegis }
+    ports: ["5433:5432"]
+    volumes: [aegis-db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aegis -d aegis"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  aegis-db-data:

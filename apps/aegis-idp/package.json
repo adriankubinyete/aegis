@@ -1,0 +1,42 @@
+{
+  "name": "aegis-idp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/server.ts",
+    "start": "bun src/server.ts",
+    "test": "bun test",
+    "typecheck": "tsc -p .",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "bun prisma/seed.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.3",
+    "@fastify/csrf-protection": "^8.0.2",
+    "@fastify/formbody": "^9.0.1",
+    "@fastify/helmet": "^13.2.0",
+    "@fastify/rate-limit": "^11.2.1",
+    "@fastify/static": "^10.1.7",
+    "@fastify/swagger": "^9.9.2",
+    "@fastify/view": "^12.0.1",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "@scalar/fastify-api-reference": "^1.76.0",
+    "@simplewebauthn/server": "^14.0.3",
+    "eta": "^4.6.0",
+    "fastify": "^5.12.7",
+    "fastify-plugin": "^6.0.1",
+    "fastify-type-provider-zod": "^7.0.0",
+    "jose": "^6.2.13",
+    "pg": "^8.23.1",
+    "prom-client": "^15.1.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "bun-types": "^1.4.4",
+    "openapi-fetch": "^0.17.0",
+    "prisma": "7.10.1",
+    "typescript": "^7.0.2"
+  }
+}

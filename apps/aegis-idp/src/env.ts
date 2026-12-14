@@ -1,0 +1,32 @@
+import { z } from "zod";
+
+const b64Key = z.string().refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64");
+
+export const EnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().default(3000),
+  HOST: z.string().default("0.0.0.0"),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0), // number of trusted proxy hops (1 behind Traefik/Dokploy); never `true`: that trusts a spoofable X-Forwarded-For
+  LOG_LEVEL: z.string().default("info"),
+  DATABASE_URL: z.string().url(),
+  ISSUER: z.string().url().default("https://auth.aegis.falevox.com.br"),
+  // WebAuthn rpID: passkeys are bound to it forever, changing it invalidates every passkey. Default: ISSUER's hostname.
+  WEBAUTHN_RP_ID: z.string().optional(),
+  WEBAUTHN_ORIGINS: z.string().optional(), // comma-separated exact origins allowed in ceremonies. Default: ISSUER's origin
+  KEY_ENCRYPTION_KEY: b64Key, // wraps private signing JWKs at rest
+  METRICS_TOKEN: z.string().min(16).optional(),
+  ACCESS_TOKEN_TTL: z.coerce.number().default(300),
+  REFRESH_TOKEN_TTL: z.coerce.number().default(60 * 60 * 24 * 30),
+  SESSION_TTL: z.coerce.number().default(60 * 60 * 8),
+  RATE_LIMIT_MAX: z.coerce.number().default(10), // per minute on login/token routes
+  SEED_OWNER_EMAIL: z.string().email().optional(),
+  SEED_OWNER_PASSWORD: z.string().min(12).optional(),
+});
+export type Env = z.infer<typeof EnvSchema>;
+
+export function loadEnv(src: Record<string, string | undefined> = process.env): Env {
+  const r = EnvSchema.safeParse(src);
+  if (!r.success) throw new Error("Invalid environment:\n" + r.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n"));
+  if (r.data.NODE_ENV === "production" && !r.data.METRICS_TOKEN) throw new Error("METRICS_TOKEN is required in production");
+  return r.data;
+}

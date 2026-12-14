@@ -1,0 +1,2 @@
+{ "name": "demo-app-b", "private": true, "type": "module", "scripts": { "start": "bun server.ts" },
+  "dependencies": { "@aegis/sdk": "workspace:*" } }

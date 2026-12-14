@@ -1,0 +1,367 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/database/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PrincipalKind {
+  HUMAN
+  SERVICE
+}
+enum Status {
+  ACTIVE
+  SUSPENDED
+}
+enum OrgKind {
+  PLATFORM
+  CLIENT
+}
+enum OrgRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+model User {
+  id          String        @id @default(uuid()) @db.Uuid
+  kind        PrincipalKind @default(HUMAN)
+  email       String        @unique
+  name        String
+  status      Status        @default(ACTIVE)
+  createdAt   DateTime      @default(now())
+  emailVerifiedAt DateTime?
+  password    PasswordCredential?
+  memberships OrgMember[]
+  sessions    Session[]
+  passkeys    PasskeyCredential[]
+  tokens      OneTimeToken[]
+  recoveryCodes RecoveryCode[]
+  federated   FederatedIdentity[]
+}
+
+model PasswordCredential {
+  userId    String   @id @db.Uuid
+  hash      String
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Organization {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique
+  name      String
+  kind      OrgKind  @default(CLIENT)
+  status    Status   @default(ACTIVE)
+  requireMfa Boolean  @default(false)
+  createdAt DateTime @default(now())
+  members   OrgMember[]
+  apps      OrgApplication[]
+  invitations Invitation[]
+  // partial unique index (one PLATFORM org) is added in the migration SQL
+}
+
+model OrgMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  orgId     String   @db.Uuid
+  userId    String   @db.Uuid
+  orgRole   OrgRole  @default(MEMBER)
+  status    Status   @default(ACTIVE)
+  createdAt DateTime @default(now())
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  access    AppAccess[]
+
+  @@unique([orgId, userId])
+  @@unique([id, orgId])
+}
+
+model Application {
+  id               String   @id @default(uuid()) @db.Uuid
+  slug             String   @unique // immutable: enforced by a DB trigger
+  name             String
+  clientId         String   @unique
+  clientSecretHash String?  // null = public client (PKCE only)
+  redirectUris     String[]
+  postLogoutRedirectUris String[]
+  requireMfa       Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  orgs             OrgApplication[]
+  roles            Role[]
+  permissions      Permission[]
+}
+
+model OrgApplication {
+  orgId         String   @db.Uuid
+  applicationId String   @db.Uuid
+  createdAt     DateTime @default(now())
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  application   Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  access        AppAccess[]
+
+  @@id([orgId, applicationId])
+}
+
+model Role {
+  id            String  @id @default(uuid()) @db.Uuid
+  applicationId String  @db.Uuid
+  name          String
+  delegable     Boolean @default(false)
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  permissions   RolePermission[]
+  grants        AppAccessRole[]
+
+  @@unique([applicationId, name])
+  @@unique([id, applicationId])
+}
+
+model Permission {
+  id            String @id @default(uuid()) @db.Uuid
+  applicationId String @db.Uuid
+  resource      String
+  action        String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  roles         RolePermission[]
+
+  @@unique([applicationId, resource, action])
+  @@unique([id, applicationId])
+}
+
+// applicationId is carried so a role can only hold permissions of its own app
+model RolePermission {
+  roleId        String @db.Uuid
+  permissionId  String @db.Uuid
+  applicationId String @db.Uuid
+  role          Role       @relation(fields: [roleId, applicationId], references: [id, applicationId], onDelete: Cascade)
+  permission    Permission @relation(fields: [permissionId, applicationId], references: [id, applicationId], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+// (orgId, applicationId) -> OrgApplication: cannot exist for a non-entitled app
+// (orgMemberId, orgId)   -> OrgMember: member must belong to that org
+model AppAccess {
+  id            String @id @default(uuid()) @db.Uuid
+  orgMemberId   String @db.Uuid
+  orgId         String @db.Uuid
+  applicationId String @db.Uuid
+  member        OrgMember      @relation(fields: [orgMemberId, orgId], references: [id, orgId], onDelete: Cascade)
+  entitlement   OrgApplication @relation(fields: [orgId, applicationId], references: [orgId, applicationId], onDelete: Cascade)
+  roles         AppAccessRole[]
+
+  @@unique([orgMemberId, applicationId])
+  @@unique([id, applicationId])
+}
+
+model AppAccessRole {
+  appAccessId   String @db.Uuid
+  roleId        String @db.Uuid
+  applicationId String @db.Uuid
+  access        AppAccess @relation(fields: [appAccessId, applicationId], references: [id, applicationId], onDelete: Cascade)
+  role          Role      @relation(fields: [roleId, applicationId], references: [id, applicationId], onDelete: Cascade)
+
+  @@id([appAccessId, roleId])
+}
+
+model Invitation {
+  id          String    @id @default(uuid()) @db.Uuid
+  orgId       String    @db.Uuid
+  email       String
+  orgRole     OrgRole   @default(MEMBER)
+  roleIds     String[]  @db.Uuid
+  tokenHash   String    @unique
+  invitedById String    @db.Uuid
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  lastSentAt  DateTime?
+  createdAt   DateTime  @default(now())
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+model AuditEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  at         DateTime @default(now())
+  actorId    String?  @db.Uuid
+  orgId      String?  @db.Uuid
+  action     String
+  targetType String?
+  targetId   String?
+  metadata   Json     @default("{}")
+  requestId  String?
+
+  @@index([at])
+  @@index([orgId, at])
+}
+
+// browser SSO session (cookie __Host-aegis_sid); stores hash of the cookie value
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  tokenHash String    @unique
+  userId    String    @db.Uuid
+  amr       String[]
+  authTime  DateTime  @default(now()) // last authentication event (login or step-up)
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model SigningKey {
+  kid           String    @id
+  alg           String    @default("RS256")
+  publicJwk     Json
+  privateJwkEnc String    // AES-GCM(KEK) of the private JWK, base64
+  createdAt     DateTime  @default(now())
+  retiredAt     DateTime? // null = active (signs); after retire, stays in JWKS until notAfter
+  notAfter      DateTime?
+}
+
+// one family = one login grant; reuse of a rotated token revokes the whole family
+model RefreshFamily {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  orgId         String    @db.Uuid // active org is bound to the family
+  applicationId String    @db.Uuid
+  sid           String    @db.Uuid
+  scope         String
+  amr           String[]
+  authTime      DateTime
+  createdAt     DateTime  @default(now())
+  revokedAt     DateTime?
+  tokens        RefreshToken[]
+
+  @@index([userId])
+  @@index([orgId])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  familyId  String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  family    RefreshFamily @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+}
+
+model AuthCode {
+  codeHash      String   @id
+  userId        String   @db.Uuid
+  orgId         String   @db.Uuid
+  applicationId String   @db.Uuid
+  sid           String   @db.Uuid
+  redirectUri   String
+  scope         String
+  nonce         String?
+  codeChallenge String
+  amr           String[]
+  authTime      DateTime
+  expiresAt     DateTime
+  usedAt        DateTime?
+  familyId      String?  @db.Uuid // set once exchanged, to revoke on code replay
+}
+
+model PasskeyCredential {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  credentialId String    @unique // base64url
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String[]
+  deviceType   String
+  backedUp     Boolean
+  label        String
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// server-side, single-use, short-lived WebAuthn challenge bound to a flow (user / session / enrollment token)
+model WebauthnChallenge {
+  id        String    @id @default(uuid()) @db.Uuid
+  kind      String    // register | login | stepup
+  challenge String    @unique
+  userId    String?   @db.Uuid
+  sessionId String?   @db.Uuid
+  tokenId   String?   @db.Uuid
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  @@index([expiresAt])
+}
+
+// EMAIL_VERIFY | PASSWORD_RESET | ENROLLMENT | BOOTSTRAP_ENROLL ; only the SHA-256 hash is stored
+model OneTimeToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  kind      String
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  meta      Json      @default("{}")
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
+}
+
+model RecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// client-user account recovery with a cool-down: complete is refused until activateAt
+model RecoveryRequest {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  requestedById String?  @db.Uuid
+  via           String   // self | org_admin
+  status        String   @default("PENDING") // PENDING | COMPLETED | CANCELLED
+  completeHash  String   @unique
+  cancelHash    String   @unique
+  activateAt    DateTime
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  @@index([userId])
+}
+
+model FederatedIdentity {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  provider  String
+  subject   String
+  email     String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
+  @@index([userId])
+}
+
+model FederationFlow {
+  id              String    @id @default(uuid()) @db.Uuid
+  stateHash       String    @unique
+  nonce           String
+  verifier        String
+  purpose         String    // login | link
+  inviteTokenHash String?
+  linkUserId      String?   @db.Uuid
+  returnTo        String
+  expiresAt       DateTime
+  usedAt          DateTime?
+}

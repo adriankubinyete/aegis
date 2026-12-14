@@ -1,0 +1,4 @@
+<% layout("./layout", it) %>
+<h1>Choose an organization</h1>
+<p class="muted">Continue to <%= it.appName %> as:</p>
+<% it.orgs.forEach(function (o) { %><a class="btn" href="<%= o.href %>"><%= o.name %> (<%= o.orgRole.toLowerCase() %>)</a><% }) %>

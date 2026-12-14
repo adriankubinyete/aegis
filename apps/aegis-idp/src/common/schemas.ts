@@ -1,0 +1,10 @@
+import { z } from "zod";
+
+/** `<app-slug>:<resource>:<action>` segment. */
+export const segment = z.string().regex(/^[a-z][a-z0-9_-]*$/, "must match ^[a-z][a-z0-9_-]*$").max(64);
+export const uuid = z.string().uuid();
+export const idParam = z.object({ id: uuid });
+export const email = z.string().email().max(254).transform((v) => v.toLowerCase());
+export const page = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) });
+export const okSchema = z.object({ ok: z.literal(true) });
+export const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string(), requestId: z.string().optional() }) });
