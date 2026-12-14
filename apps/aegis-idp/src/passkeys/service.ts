@@ -7,6 +7,7 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
+import { type Cache, cached } from "../common/cache";
 import { AppError, conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import type { Db } from "../database";
@@ -25,17 +26,18 @@ export const passkeyView = (p: PasskeyView): PasskeyView => ({
   createdAt: p.createdAt,
   lastUsedAt: p.lastUsedAt,
 });
+const countKey = (userId: string) => `passkeys:count:${userId}`;
 const userHandle = (userId: string) => Buffer.from(userId).toString("base64url");
 
 /** WebAuthn ceremonies (SimpleWebAuthn) and the passkey store. Challenges are server-side, single use, 5 min, bound to user + session when there is one. */
 export class PrismaPasskeysService implements PasskeysService {
   constructor(
     private db: Db,
-    private d: { rpId: string; origins: string[]; metrics: Metrics },
+    private d: { rpId: string; origins: string[]; metrics: Metrics; cache: Cache },
   ) {}
 
   count(userId: string) {
-    return this.db.passkeyCredential.count({ where: { userId } });
+    return cached(this.d.cache, countKey(userId), () => this.db.passkeyCredential.count({ where: { userId } }));
   }
   async list(userId: string) {
     return (await this.db.passkeyCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" } })).map(passkeyView);
@@ -48,9 +50,11 @@ export class PrismaPasskeysService implements PasskeysService {
   async remove(userId: string, id: string) {
     const r = await this.db.passkeyCredential.deleteMany({ where: { id, userId } });
     if (!r.count) throw notFound("Passkey");
+    await this.d.cache.del(countKey(userId));
   }
   async removeAll(userId: string) {
     await this.db.passkeyCredential.deleteMany({ where: { userId } });
+    await this.d.cache.del(countKey(userId));
   }
 
   // ---- registration
@@ -102,6 +106,7 @@ export class PrismaPasskeysService implements PasskeysService {
         },
       });
       this.d.metrics.passkeyCeremonies.inc({ ceremony: "register", result: "success" });
+      await this.d.cache.del(countKey(bind.userId));
       return passkeyView(p);
     } catch (e) {
       if (isUniqueViolation(e)) throw conflict("This passkey is already registered");

@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { type Cache, cached } from "../common/cache";
 import { conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import type { Application, Db } from "../database";
@@ -8,7 +9,12 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 export const toDto = ({ clientSecretHash, ...a }: Application) => ({ ...a, confidential: clientSecretHash !== null });
 
 export class PrismaApplicationsService implements ApplicationsService {
-  constructor(private db: Db) {}
+  constructor(
+    private db: Db,
+    private cache: Cache,
+  ) {}
+  /** both lookups of one app: called after every write */
+  private forget = (a: Application) => this.cache.del(`apps:id:${a.id}`, `apps:client:${a.clientId}`);
 
   async create(i: NewApplication) {
     const clientSecret = i.confidential ? `aegis_cs_${randomBytes(32).toString("base64url")}` : null;
@@ -30,7 +36,7 @@ export class PrismaApplicationsService implements ApplicationsService {
     }
   }
   getById(id: string) {
-    return this.db.application.findUnique({ where: { id } });
+    return cached(this.cache, `apps:id:${id}`, () => this.db.application.findUnique({ where: { id } }));
   }
   async mustGet(id: string) {
     return (
@@ -40,21 +46,25 @@ export class PrismaApplicationsService implements ApplicationsService {
       })()
     );
   }
+  /** every /authorize, /token and refresh. The row holds clientSecretHash: rotateSecret must forget it. */
   getByClientId(clientId: string) {
-    return this.db.application.findUnique({ where: { clientId } });
+    return cached(this.cache, `apps:client:${clientId}`, () => this.db.application.findUnique({ where: { clientId } }));
   }
   list() {
     return this.db.application.findMany({ orderBy: { slug: "asc" } });
   }
   async update(id: string, data: ApplicationChanges) {
-    await this.mustGet(id);
-    return this.db.application.update({ where: { id }, data });
+    const updated = await this.db.application.update({ where: { id: (await this.mustGet(id)).id }, data });
+    await this.forget(updated);
+    return updated;
   }
   async rotateSecret(id: string) {
     const app = await this.mustGet(id);
     if (app.clientSecretHash === null) throw conflict("Public clients have no secret");
     const clientSecret = `aegis_cs_${randomBytes(32).toString("base64url")}`;
-    return { app: await this.db.application.update({ where: { id }, data: { clientSecretHash: sha(clientSecret) } }), clientSecret };
+    const updated = await this.db.application.update({ where: { id }, data: { clientSecretHash: sha(clientSecret) } });
+    await this.forget(updated);
+    return { app: updated, clientSecret };
   }
   /** constant-time compare of the secret hash */
   checkSecret(app: { clientSecretHash: string | null }, presented: string | undefined): boolean {

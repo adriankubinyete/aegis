@@ -20,6 +20,7 @@ import { RulesPolicyService } from "./authorization/policy";
 import { PrismaAuthorizationService } from "./authorization/service";
 import { atLeast, canManageFactors, type Factors, hasFactor } from "./common/acr";
 import { makeRequireAuth, makeRequirePermission } from "./common/auth";
+import { type Cache, noCache, redisCache } from "./common/cache";
 import { registerDocs } from "./common/docs";
 import { installErrorHandler, mfaRequired } from "./common/errors";
 import type { Guards, Hook } from "./common/guards";
@@ -65,8 +66,13 @@ const REDACT = [
 ];
 
 /** Composition root: plain constructor injection, no container. */
-export async function buildApp(env: Env, opts: { logStream?: { write(line: string): void } } = {}) {
+export async function buildApp(env: Env, opts: { logStream?: { write(line: string): void }; cache?: Cache } = {}) {
   const metrics = createMetrics();
+  // optional Redis (REDIS_URL): shared rate-limit counters and the read cache. Without it: in-memory limits, no cache.
+  const redis = env.REDIS_URL
+    ? new Redis(env.REDIS_URL, { connectTimeout: 1000, maxRetriesPerRequest: 1, enableOfflineQueue: false })
+    : null;
+  const cache = opts.cache ?? (redis ? redisCache(redis, (msg, err) => app.log.warn({ err: (err as Error).message }, msg)) : noCache);
   const { db, pool, close } = createDb(env.DATABASE_URL, {
     onQuery: (model, operation, s) => metrics.dbDuration.observe({ model, operation }, s),
   });
@@ -77,12 +83,13 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const users: UsersService = new PrismaUsersService(db);
   const credentials: CredentialsService = new PrismaCredentialsService(db);
   const audit: AuditService = new PrismaAuditService(db);
-  const apps: ApplicationsService = new PrismaApplicationsService(db);
-  const orgs: OrganizationsService = new PrismaOrganizationsService(db, policy);
+  const apps: ApplicationsService = new PrismaApplicationsService(db, cache);
+  const orgs: OrganizationsService = new PrismaOrganizationsService(db, policy, cache);
   const authz: AuthorizationService = new PrismaAuthorizationService(db, { orgs, apps, policy });
   const issuer = new URL(env.ISSUER);
   const passkeys: PasskeysService = new PrismaPasskeysService(db, {
     metrics,
+    cache,
     rpId: env.WEBAUTHN_RP_ID || issuer.hostname,
     origins: env.WEBAUTHN_ORIGINS
       ? env.WEBAUTHN_ORIGINS.split(",")
@@ -96,8 +103,8 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     metrics,
     sessionTtl: env.SESSION_TTL,
   });
-  const totp: TotpService = new PrismaTotpService(db, { sealer: sealer(env.KEY_ENCRYPTION_KEY), issuer: "Falevox", metrics });
-  const recovery: RecoveryCodesService = new PrismaRecoveryCodesService(db, { metrics });
+  const totp: TotpService = new PrismaTotpService(db, { sealer: sealer(env.KEY_ENCRYPTION_KEY), issuer: "Falevox", metrics, cache });
+  const recovery: RecoveryCodesService = new PrismaRecoveryCodesService(db, { metrics, cache });
   const clearFactors = async (userId: string) => {
     await Promise.all([passkeys.removeAll(userId), totp.remove(userId), recovery.removeAll(userId)]);
   };
@@ -158,14 +165,11 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     getToken: (req) => (req.headers["x-csrf-token"] as string | undefined) ?? (req.body as { _csrf?: string } | undefined)?._csrf,
   });
   await registerStatic(app);
-  // REDIS_URL: one counter for all replicas. If Redis is down, requests are let through (skipOnError) rather than refused.
-  const redis = env.REDIS_URL
-    ? new Redis(env.REDIS_URL, { connectTimeout: 1000, maxRetriesPerRequest: 1, enableOfflineQueue: false })
-    : null;
   if (redis) {
-    redis.on("error", (e) => app.log.warn({ err: e.message }, "redis unavailable: rate limiting is off until it is back"));
+    redis.on("error", (e) => app.log.warn({ err: e.message }, "redis unavailable: rate limiting and cache are off until it is back"));
     app.addHook("onClose", async () => void (await redis.quit().catch(() => undefined)));
   }
+  // REDIS_URL: one counter for all replicas. If Redis is down, requests are let through (skipOnError) rather than refused.
   await app.register(rateLimit, {
     global: false,
     ...(redis ? { redis, nameSpace: "aegis-rl:", skipOnError: true } : {}),

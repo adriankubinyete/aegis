@@ -1,5 +1,6 @@
 import { Secret, TOTP } from "otpauth";
 import { renderSVG } from "uqr";
+import { type Cache, cached } from "../common/cache";
 import { AppError, conflict } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import type { Sealer } from "../common/seal";
@@ -11,17 +12,19 @@ const PERIOD = 30; // seconds; SHA-1 and 6 digits (the defaults every authentica
 const MAX_FAILURES = 5;
 const LOCK_MS = 15 * 60_000;
 const PENDING_TTL_MS = 10 * 60_000;
+const enabledKey = (userId: string) => `totp:enabled:${userId}`;
 export const totpFailed = () => new AppError(400, "totp_failed", "The code is not valid");
 const locked = () => new AppError(429, "totp_locked", "Too many wrong codes. Try again in 15 minutes");
 
 export class PrismaTotpService implements TotpService {
   constructor(
     private db: Db,
-    private d: { sealer: Sealer; issuer: string; metrics: Metrics },
+    private d: { sealer: Sealer; issuer: string; metrics: Metrics; cache: Cache },
   ) {}
 
-  async enabled(userId: string) {
-    return (await this.db.totpCredential.count({ where: { userId, confirmedAt: { not: null } } })) > 0;
+  enabled(userId: string) {
+    const load = async () => (await this.db.totpCredential.count({ where: { userId, confirmedAt: { not: null } } })) > 0;
+    return cached(this.d.cache, enabledKey(userId), load, { keepEmpty: true });
   }
 
   async setup(user: { id: string; email: string }, sessionId: string): Promise<TotpSetup> {
@@ -42,6 +45,7 @@ export class PrismaTotpService implements TotpService {
     const pending = t && !t.confirmedAt && t.sessionId === bind.sessionId && Date.now() - t.createdAt.getTime() < PENDING_TTL_MS;
     if (!pending) throw this.result("confirm", "no_enrollment", totpFailed());
     await this.accept(t, code, "confirm", { confirmedAt: null, sessionId: bind.sessionId }, { confirmedAt: new Date(), sessionId: null });
+    await this.d.cache.del(enabledKey(bind.userId));
   }
 
   async verify(userId: string, code: string) {
@@ -52,6 +56,7 @@ export class PrismaTotpService implements TotpService {
 
   async remove(userId: string) {
     await this.db.totpCredential.deleteMany({ where: { userId } });
+    await this.d.cache.del(enabledKey(userId));
   }
 
   /** Validates the code (±1 step for clock drift) and moves `lastStep` forward atomically: a code is accepted once. */

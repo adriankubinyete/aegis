@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Pool } from "pg";
 import { buildApp } from "../src/app";
 import { bootstrap } from "../src/bootstrap";
+import { memoryCache } from "../src/common/cache";
 import { loadEnv } from "../src/env";
 import { SoftAuthenticator } from "./soft-authenticator";
 
@@ -41,10 +42,12 @@ export async function setup(overrides: Record<string, string> = {}, logStream?: 
     SEED_OWNER_PASSWORD: "owner-password-123",
     ...overrides,
   });
-  const { app, services } = await buildApp(env, { logStream });
+  // every suite runs through a JSON-serializing cache (like Redis): a missed invalidation or a lost Date fails the tests
+  const cache = memoryCache();
+  const { app, services } = await buildApp(env, { logStream, cache });
   await bootstrap(services, env, app.log);
   await app.ready();
-  return { app, services, env };
+  return { app, services, env, cache };
 }
 export type Ctx = Awaited<ReturnType<typeof setup>>;
 

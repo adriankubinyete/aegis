@@ -1,4 +1,5 @@
 import type { OrgRole, PolicyActor, PolicyService } from "../authorization";
+import { type Cache, cached } from "../common/cache";
 import { conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import type { Db } from "../database";
@@ -15,10 +16,13 @@ export const memberView = (m: {
 }) => ({ id: m.id, orgId: m.orgId, userId: m.userId, email: m.user.email, name: m.user.name, orgRole: m.orgRole, status: m.status });
 const withUser = { user: { select: { email: true, name: true } } } as const;
 
+const platformKey = (userId: string) => `orgs:platform-role:${userId}`;
+
 export class PrismaOrganizationsService implements OrganizationsService {
   constructor(
     private db: Db,
     private policy: PolicyService,
+    private cache: Cache,
   ) {}
 
   // ---- facts for the PolicyService
@@ -49,12 +53,17 @@ export class PrismaOrganizationsService implements OrganizationsService {
     });
     return { platformRole: m?.orgRole ?? null, orgRole: null, targetIsPlatform: false };
   }
-  async isStaff(userId: string) {
-    return this.policy.isStaff(await this.platformFacts(userId));
+  /** The gates' hot path. Only a platform role is cached, never "none": joining or reactivation counts at once. Member
+   *  writes below forget the key; a suspended user's stale role is harmless (suspension revokes every session). */
+  private platformRole(userId: string) {
+    return cached(this.cache, platformKey(userId), async () => (await this.platformFacts(userId)).platformRole);
   }
-  /** Any active role in the PLATFORM org (MEMBER included): these users must use a passkey. */
+  async isStaff(userId: string) {
+    return this.policy.isStaff({ platformRole: await this.platformRole(userId), orgRole: null, targetIsPlatform: false });
+  }
+  /** Any active role in the PLATFORM org (MEMBER included): these users need a second factor. */
   async isPlatformMember(userId: string) {
-    return (await this.platformFacts(userId)).platformRole !== null;
+    return (await this.platformRole(userId)) !== null;
   }
   /** Reads: staff or active member, else 404 (don't reveal other tenants). */
   async assertCanRead(userId: string, orgId: string) {
@@ -125,16 +134,18 @@ export class PrismaOrganizationsService implements OrganizationsService {
   }
   async changeRole(userId: string, orgId: string, memberId: string, next: OrgRole) {
     const f = await this.actorFacts(userId, orgId);
-    return this.locked(orgId, async (tx) => {
+    const r = await this.locked(orgId, async (tx) => {
       const { m, t } = await this.target(tx, orgId, memberId);
       this.policy.assert(this.policy.changeOrgRole(f, t, next));
       return memberView(await tx.orgMember.update({ where: { id: m.id }, data: { orgRole: next }, include: withUser }));
     });
+    await this.cache.del(platformKey(r.userId)); // after the commit, so a concurrent read cannot re-cache the old role
+    return r;
   }
   /** suspend / unsuspend (`status`) or delete (`"REMOVED"`). Caller revokes tokens afterwards (management). */
   async disableMember(userId: string, orgId: string, memberId: string, action: "SUSPENDED" | "ACTIVE" | "REMOVED") {
     const f = await this.actorFacts(userId, orgId);
-    return this.locked(orgId, async (tx) => {
+    const r = await this.locked(orgId, async (tx) => {
       const { m, t } = await this.target(tx, orgId, memberId);
       if (action !== "ACTIVE") this.policy.assert(this.policy.disableMember(f, t));
       else this.policy.assert(this.policy.inviteMember(f, m.orgRole)); // re-activating needs the power to grant that role
@@ -144,11 +155,15 @@ export class PrismaOrganizationsService implements OrganizationsService {
       }
       return memberView(await tx.orgMember.update({ where: { id: m.id }, data: { status: action }, include: withUser }));
     });
+    await this.cache.del(platformKey(r.userId));
+    return r;
   }
   /** Used by invitations after policy was checked at invite time. */
   async addMember(orgId: string, userId: string, orgRole: OrgRole) {
     try {
-      return await this.db.orgMember.create({ data: { orgId, userId, orgRole } });
+      const m = await this.db.orgMember.create({ data: { orgId, userId, orgRole } });
+      await this.cache.del(platformKey(userId));
+      return m;
     } catch (e) {
       throw isUniqueViolation(e) ? conflict("Already a member") : e;
     }

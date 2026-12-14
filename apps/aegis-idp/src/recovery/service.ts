@@ -1,10 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
+import { type Cache, cached } from "../common/cache";
 import { AppError } from "../common/errors";
 import type { Db } from "../database";
 import type { Metrics } from "../observability";
 import type { RecoveryCodesService } from "./contract";
 
 const COUNT = 10;
+const leftKey = (userId: string) => `recovery:left:${userId}`;
 export const recoveryFailed = () => new AppError(400, "recovery_failed", "The recovery code is not valid or was already used");
 /** `xxxx-xxxx-xxxx-xxxx` hex: 64 random bits, so a plain SHA-256 is enough (no password-style hashing needed). */
 const newCode = () =>
@@ -17,11 +19,11 @@ const hash = (code: string) => createHash("sha256").update(code.toLowerCase().re
 export class PrismaRecoveryCodesService implements RecoveryCodesService {
   constructor(
     private db: Db,
-    private d: { metrics: Metrics },
+    private d: { metrics: Metrics; cache: Cache },
   ) {}
 
   remaining(userId: string) {
-    return this.db.recoveryCode.count({ where: { userId, usedAt: null } });
+    return cached(this.d.cache, leftKey(userId), () => this.db.recoveryCode.count({ where: { userId, usedAt: null } }));
   }
 
   async generate(userId: string) {
@@ -30,6 +32,7 @@ export class PrismaRecoveryCodesService implements RecoveryCodesService {
       this.db.recoveryCode.deleteMany({ where: { userId } }),
       this.db.recoveryCode.createMany({ data: codes.map((c) => ({ userId, codeHash: hash(c) })) }),
     ]);
+    await this.d.cache.del(leftKey(userId));
     return codes;
   }
 
@@ -41,9 +44,11 @@ export class PrismaRecoveryCodesService implements RecoveryCodesService {
     });
     this.d.metrics.recoveryCodes.inc({ result: r.count === 1 ? "success" : "failure" });
     if (r.count !== 1) throw recoveryFailed();
+    await this.d.cache.del(leftKey(userId));
   }
 
   async removeAll(userId: string) {
     await this.db.recoveryCode.deleteMany({ where: { userId } });
+    await this.d.cache.del(leftKey(userId));
   }
 }
