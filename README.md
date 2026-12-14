@@ -82,7 +82,7 @@ Two deliberate details: `authorization/policy.ts` (`RulesPolicyService`) is pure
 
 ## Known limits
 
-- Rate limiting is **per instance** (in-memory store). Behind several replicas the effective limit is multiplied; move to a shared store if that matters.
+- Rate limiting is per instance (in memory) unless `REDIS_URL` is set: then the counters are shared by every replica. If Redis goes down, requests are let through (rate limiting off) and a warning is logged.
 - Expired codes, sessions and refresh tokens are not purged yet (planned maintenance job). Expired WebAuthn challenges are purged when new ones are created.
 - A user who lost every factor and every recovery code needs the staff reset. If no platform staff can sign in at all, the escape hatch is SQL (then sign in with the password and enroll again): `DELETE FROM "PasskeyCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "TotpCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "RecoveryCode" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>');`
 

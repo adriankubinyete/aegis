@@ -15,6 +15,8 @@ export const EnvSchema = z.object({
   WEBAUTHN_ORIGINS: z.string().optional(), // comma-separated exact origins allowed in ceremonies. Default: ISSUER's origin
   KEY_ENCRYPTION_KEY: b64Key, // wraps private signing JWKs at rest
   METRICS_TOKEN: z.string().min(16).optional(),
+  /** optional: shared rate-limit counters across replicas (in-memory per instance without it) */
+  REDIS_URL: z.preprocess((v) => (v === "" ? undefined : v), z.string().url().optional()), // empty = unset (docker-compose passthrough)
   ACCESS_TOKEN_TTL: z.coerce.number().default(300),
   REFRESH_TOKEN_TTL: z.coerce.number().default(60 * 60 * 24 * 30),
   SESSION_TTL: z.coerce.number().default(60 * 60 * 8),

@@ -8,6 +8,7 @@ import view from "@fastify/view";
 import { Eta } from "eta";
 import Fastify, { LogController } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
+import Redis from "ioredis";
 import { type ApplicationsService, applicationsPlugin } from "./applications";
 import { PrismaApplicationsService } from "./applications/service";
 import { type AuditService, auditPlugin } from "./audit";
@@ -157,8 +158,17 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     getToken: (req) => (req.headers["x-csrf-token"] as string | undefined) ?? (req.body as { _csrf?: string } | undefined)?._csrf,
   });
   await registerStatic(app);
+  // REDIS_URL: one counter for all replicas. If Redis is down, requests are let through (skipOnError) rather than refused.
+  const redis = env.REDIS_URL
+    ? new Redis(env.REDIS_URL, { connectTimeout: 1000, maxRetriesPerRequest: 1, enableOfflineQueue: false })
+    : null;
+  if (redis) {
+    redis.on("error", (e) => app.log.warn({ err: e.message }, "redis unavailable: rate limiting is off until it is back"));
+    app.addHook("onClose", async () => void (await redis.quit().catch(() => undefined)));
+  }
   await app.register(rateLimit, {
     global: false,
+    ...(redis ? { redis, nameSpace: "aegis-rl:", skipOnError: true } : {}),
     onExceeded: (req) => metrics.rateLimitHits.inc({ route: req.routeOptions?.url ?? "unmatched" }),
   });
   const viewsDir = fileURLToPath(new URL("./views", import.meta.url));
