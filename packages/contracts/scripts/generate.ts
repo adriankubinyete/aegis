@@ -14,9 +14,13 @@ if (spec.status !== 0) {
   process.exit(1);
 }
 
+// the contract is versioned by the package itself: drop info.version so a release alone does not make it stale
+const parsed = JSON.parse(spec.stdout);
+delete parsed.info.version;
+const specJson = `${JSON.stringify(parsed, null, 2)}\n`;
 const tmp = mkdtempSync(join(tmpdir(), "aegis-contracts-"));
 const specPath = join(tmp, "openapi.json");
-writeFileSync(specPath, spec.stdout);
+writeFileSync(specPath, specJson);
 const ts = spawnSync(join(root, "node_modules/.bin/openapi-typescript"), [specPath, "-o", join(tmp, "api.ts")], { encoding: "utf8" });
 if (ts.status !== 0) {
   console.error(ts.stdout, ts.stderr);
@@ -33,7 +37,7 @@ export type TokenResponse = components["schemas"]["TokenResponse"];
 export type ErrorResponse = components["schemas"]["ErrorResponse"];
 `;
 const files: Record<string, string> = {
-  "openapi.json": spec.stdout,
+  "openapi.json": specJson,
   "src/api.ts": header + readFileSync(join(tmp, "api.ts"), "utf8"),
   "src/index.ts": index,
 };

@@ -1,8 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Aegis",
-    "version": "0.2.0-alpha.0"
+    "title": "Aegis"
   },
   "components": {
     "schemas": {
