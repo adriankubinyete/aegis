@@ -23,10 +23,16 @@ const flows = {
 };
 
 const errorBox = document.querySelector("[data-passkey-error]");
+/** WebAuthn errors come from the browser in English; API errors are already pt-BR (http.js). */
+const browserError = {
+  NotAllowedError: "A chave de acesso foi cancelada ou o tempo acabou.",
+  InvalidStateError: "Esta chave de acesso já está cadastrada neste dispositivo.",
+  SecurityError: "Este endereço não pode usar chaves de acesso.",
+};
 for (const b of document.querySelectorAll("[data-passkey]")) {
   if (!supported) {
     b.disabled = true;
-    b.textContent = "Passkeys are not supported in this browser";
+    b.textContent = "Este navegador não aceita chaves de acesso";
     continue;
   }
   b.addEventListener("click", async () => {
@@ -35,7 +41,7 @@ for (const b of document.querySelectorAll("[data-passkey]")) {
     try {
       location.assign((await flows[b.dataset.passkey](b)).redirect);
     } catch (e) {
-      errorBox.textContent = e.name === "NotAllowedError" ? "The passkey request was cancelled or timed out." : e.message;
+      errorBox.textContent = browserError[e.name] ?? (e instanceof DOMException ? "Não foi possível usar a chave de acesso." : e.message);
       errorBox.hidden = false;
       b.disabled = false;
     }

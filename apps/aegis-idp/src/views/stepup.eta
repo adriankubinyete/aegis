@@ -1,44 +1,46 @@
 <% layout("./layout", it) %>
 <% const enrolling = it.passkey === "register" && it.totp !== "verify" %>
-<h1><%= enrolling ? "Set up a second factor" : "Confirm it's you" %></h1>
-<p class="muted"><%= enrolling
-  ? "This account needs a second factor. Create a passkey with your device's screen lock or a security key, or use an authenticator app."
-  : "This step needs a second factor registered for this account." %></p>
+<div class="head">
+  <h1><%= enrolling ? "Configure um segundo fator" : "Confirme que é você" %></h1>
+  <p class="sub"><%= enrolling
+    ? "Esta conta precisa de um segundo fator. Crie uma chave de acesso com o bloqueio de tela do dispositivo ou uma chave de segurança, ou use um app autenticador."
+    : "Esta etapa precisa de um segundo fator cadastrado nesta conta." %></p>
+</div>
 
 <% if (it.passkey === "authenticate") { %>
-<button type="button" data-passkey="stepup" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Use passkey</button>
+<button type="button" data-passkey="stepup" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Usar chave de acesso</button>
 <% } else if (it.passkey === "register") { %>
-<label for="label">Passkey name</label><input id="label" maxlength="64" value="My passkey">
-<button type="button" data-passkey="stepup" data-label-input="label" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Create passkey</button>
+<label for="label">Nome da chave de acesso</label><input id="label" maxlength="64" value="Minha chave de acesso">
+<button type="button" data-passkey="stepup" data-label-input="label" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Criar chave de acesso</button>
 <% } %>
 
-<% if (it.passkey && it.totp) { %><p class="or muted">or</p><% } %>
+<% if (it.passkey && it.totp) { %><p class="or">ou</p><% } %>
 
 <% if (it.totp === "enroll") { %>
-<button type="button" class="secondary" data-totp-setup data-csrf="<%= it.csrf %>">Use an authenticator app</button>
+<button type="button" class="secondary" data-totp-setup data-csrf="<%= it.csrf %>">Usar um app autenticador</button>
 <div data-totp-enroll hidden>
-  <p class="muted">Scan the code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password...), or type the key.</p>
-  <img class="qr" alt="QR code for the authenticator app" data-totp-qr>
+  <p class="muted">Escaneie o código com um app autenticador (Google Authenticator, Microsoft Authenticator, 1Password...) ou digite a chave.</p>
+  <img class="qr" alt="QR code para o app autenticador" data-totp-qr>
   <code class="secret" data-totp-secret></code>
 </div>
 <% } %>
 <% if (it.totp) { %>
 <form data-totp-form data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>" <%= it.totp === "enroll" ? "hidden" : "" %>>
-  <label for="code">Code from the authenticator app</label>
+  <label for="code">Código do app autenticador</label>
   <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>
-  <button type="submit"><%= it.totp === "enroll" ? "Confirm and continue" : "Verify" %></button>
+  <button type="submit"><%= it.totp === "enroll" ? "Confirmar e continuar" : "Verificar" %></button>
 </form>
 <% } %>
 
 <% if (it.recovery) { %>
-<details class="or">
-  <summary class="muted">Lost your passkey or authenticator app? Use a recovery code</summary>
+<details>
+  <summary class="muted">Perdeu a chave de acesso ou o app autenticador? Use um código de recuperação</summary>
   <form data-recovery-form data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">
-    <label for="rcode">Recovery code</label>
+    <label for="rcode">Código de recuperação</label>
     <input id="rcode" name="code" autocomplete="off" spellcheck="false" maxlength="64" required>
-    <button type="submit" class="secondary">Use recovery code</button>
+    <button type="submit" class="secondary">Usar código de recuperação</button>
   </form>
-  <p class="muted">Then replace the lost factor in the console (Security).</p>
+  <p class="muted">Depois, troque o fator perdido no console, em Segurança.</p>
 </details>
 <% } %>
 

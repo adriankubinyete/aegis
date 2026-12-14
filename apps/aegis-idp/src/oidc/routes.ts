@@ -103,7 +103,10 @@ const stepUpLevel = async (d: AuthorizeDeps, q: AuthorizeQuery, g: Grant): Promi
 // Steps: client + redirect URI (else error page), parameters, session (else login), org (else picker), MFA (else step-up), code.
 const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyRequest, reply: FastifyReply) => {
   const client = await d.oidc.clientForAuthorize(q.client_id, q.redirect_uri);
-  if (!client) return reply.status(400).view("message.eta", { title: "Invalid request", message: "Unknown client or redirect URI." });
+  if (!client)
+    return reply
+      .status(400)
+      .view("message.eta", { title: "Requisição inválida", message: "Aplicativo ou endereço de retorno desconhecido." });
   const fail = (f: Fail) =>
     reply.redirect(
       withParams(q.redirect_uri!, { error: f.error, error_description: f.description, state: q.state, iss: d.oidc.issuer }),
@@ -330,9 +333,7 @@ export const oidcRoutes =
       await auth.revokeToken(cookie);
       const redirect = q.id_token_hint ? await endHintedSession(q.id_token_hint, q, reqId) : undefined;
       reply.clearCookie(SID_COOKIE, { path: "/" });
-      return redirect
-        ? reply.redirect(redirect, 303)
-        : reply.view("message.eta", { title: "Signed out", message: "You have been signed out of Aegis." });
+      return redirect ? reply.redirect(redirect, 303) : reply.view("message.eta", { title: "Você saiu", message: "Você saiu do Aegis." });
     };
     const lo = <P extends Parts>(summary: string, parts: P) =>
       op(

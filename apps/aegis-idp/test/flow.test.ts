@@ -323,7 +323,7 @@ describe("OIDC", () => {
     expect(sc).not.toMatch(/Domain=/);
     const bad = await post({ _csrf: csrf, password: "wrong" });
     ok(bad, 401);
-    expect(bad.body).toContain("Invalid email or password");
+    expect(bad.body).toContain("Usuário ou senha incorretos");
   });
 
   test("auth code is single use; replay revokes the tokens it produced", async () => {
@@ -430,7 +430,7 @@ describe("OIDC", () => {
     const { challenge } = pkce();
     const picker = await authorize(eve, { challenge });
     ok(picker.r);
-    expect(picker.r.body).toContain("Choose an organization");
+    expect(picker.r.body).toContain("Escolha uma organização");
     expect(picker.r.body).toContain("org=globex");
     expect((await authorize(eve, { challenge, prompt: "none" })).url!.searchParams.get("error")).toBe("interaction_required");
     expect((await authorize(eve, { challenge, org: "nope" })).url!.searchParams.get("error")).toBe("access_denied");

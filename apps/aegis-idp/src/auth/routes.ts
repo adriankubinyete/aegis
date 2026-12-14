@@ -35,13 +35,21 @@ export const authRoutes =
     g: Guards,
     env: Pick<Env, "RATE_LIMIT_MAX">,
     mfaState: (userId: string, amr: readonly string[]) => Promise<MfaState>,
+    /** The application a `return_to` leads to (`/authorize?client_id=...`), for "to continue to <app>". */
+    appNameFor: (returnTo: string) => Promise<string | null>,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
 
     // ---- SSR login (browser flow used by /authorize)
+    const loginPage = async (reply: { generateCsrf(): Promise<string> | string }, returnTo: string, error: string | null) => ({
+      csrf: await reply.generateCsrf(),
+      returnTo,
+      appName: (await appNameFor(returnTo)) ?? "Aegis",
+      error,
+    });
     app.get("/login", { schema: { hide: true, querystring: loginQuery } }, async (req, reply) =>
-      reply.view("login.eta", { csrf: await reply.generateCsrf(), returnTo: req.query.return_to ?? "/", error: null }),
+      reply.view("login.eta", await loginPage(reply, req.query.return_to ?? "/", null)),
     );
 
     app.post("/login", { schema: { hide: true, body: loginForm }, config: limit, preHandler: g.csrf }, async (req, reply) => {
@@ -49,7 +57,7 @@ export const authRoutes =
       const returnTo = req.body.return_to ?? "/";
       if ("error" in r) {
         await audit.record({ action: "auth.login_failed", requestId: req.id, metadata: { reason: r.error } });
-        return reply.status(401).view("login.eta", { csrf: await reply.generateCsrf(), returnTo, error: "Invalid email or password" });
+        return reply.status(401).view("login.eta", await loginPage(reply, returnTo, "Usuário ou senha incorretos")); // page text (pt-BR); the JSON API stays in English
       }
       await audit.record({ action: "auth.login", actorId: r.user.id, requestId: req.id, metadata: { method: "password" } });
       reply.setCookie(SID_COOKIE, r.token, cookieOpts(r.expiresAt));

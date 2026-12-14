@@ -228,7 +228,12 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const mailer = opts.mailer !== undefined ? opts.mailer : env.SMTP_URL ? smtpMailer(env.SMTP_URL, env.MAIL_FROM!) : null;
 
   // ---- modules
-  await app.register(authPlugin(auth, users, audit, guards, env, mfaState));
+  const appNameFor = async (returnTo: string) => {
+    const url = new URL(returnTo, issuer);
+    const clientId = url.pathname === "/authorize" ? url.searchParams.get("client_id") : null;
+    return clientId && clientId.length <= 64 ? ((await apps.getByClientId(clientId))?.name ?? null) : null;
+  };
+  await app.register(authPlugin(auth, users, audit, guards, env, mfaState, appNameFor));
   await app.register(passkeysPlugin(passkeys, auth, users, audit, metrics, guards, env, factors, (id) => orgs.isPlatformMember(id)));
   await app.register(totpPlugin(totp, auth, users, audit, guards, env, factors, (id) => orgs.isPlatformMember(id)));
   await app.register(recoveryPlugin(recovery, auth, audit, guards, env, factors));

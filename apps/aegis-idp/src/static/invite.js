@@ -21,7 +21,7 @@ const fail = (msg) => {
 const done = (text) => {
   sessionStorage.removeItem(KEY);
   for (const s of ["new", "accept", "signin", "switch"]) $(s).hidden = true;
-  $("title").textContent = "You're in";
+  $("title").textContent = "Pronto";
   status(text);
 };
 const accept = async (body, button) => {
@@ -39,7 +39,7 @@ const accept = async (body, button) => {
 };
 
 async function main() {
-  if (!token) return status("This link is incomplete. Open the invitation link again, exactly as you received it.");
+  if (!token) return status("Este link está incompleto. Abra o link do convite de novo, exatamente como você recebeu.");
   let p;
   try {
     p = await post("/invitations/preview", csrf, { token });
@@ -47,29 +47,30 @@ async function main() {
     sessionStorage.removeItem(KEY);
     return status(e.message);
   }
-  $("title").textContent = `Join ${p.orgName}`;
-  const as = `${p.email} is invited to ${p.orgName} as ${p.orgRole.toLowerCase()}.`;
+  $("title").textContent = `Entrar em ${p.orgName}`;
+  const ROLE = { OWNER: "dono", ADMIN: "administrador", MEMBER: "membro" };
+  const as = `${p.email} foi convidado para ${p.orgName} como ${ROLE[p.orgRole] ?? p.orgRole.toLowerCase()}.`;
 
   if (!p.hasAccount) {
-    status(`${as} Create your account.`);
+    status(`${as} Crie sua conta.`);
     const form = $("new");
     form.hidden = false;
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const f = new FormData(form);
-      if (f.get("password") !== f.get("password2")) return fail("The passwords are different.");
+      if (f.get("password") !== f.get("password2")) return fail("As senhas não são iguais.");
       const ok = await accept({ name: String(f.get("name")).trim(), password: f.get("password") }, form.querySelector("button"));
-      if (ok) done(`Account created for ${p.email}. Sign in from the application you were invited to.`);
+      if (ok) done(`Conta criada para ${p.email}. Entre pelo aplicativo para o qual você foi convidado.`);
     });
   } else if (p.signedInAs === p.email) {
     status(as);
     const b = $("accept");
     b.hidden = false;
     b.addEventListener("click", async () => {
-      if (await accept({}, b)) done(`${p.email} is now a member of ${p.orgName}.`);
+      if (await accept({}, b)) done(`${p.email} agora faz parte de ${p.orgName}.`);
     });
   } else if (p.signedInAs) {
-    status(`${as} This browser is signed in as ${p.signedInAs}. Sign out, then sign in as ${p.email}.`);
+    status(`${as} Este navegador está conectado como ${p.signedInAs}. Saia e entre como ${p.email}.`);
     const b = $("switch");
     b.hidden = false;
     b.addEventListener("click", async () => {
@@ -78,7 +79,7 @@ async function main() {
       location.assign("/login?return_to=%2Finvite");
     });
   } else {
-    status(`${as} Sign in as ${p.email} to accept.`);
+    status(`${as} Entre como ${p.email} para aceitar.`);
     $("signin").hidden = false;
   }
 }

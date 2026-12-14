@@ -100,6 +100,9 @@ describe("recovery codes", () => {
     ok(page);
     expect(page.body).toContain("/static/recovery.js");
     expect(page.body).toContain('href="/x"');
+    // design A: copy all, download, and "Continuar" locked until "Salvei estes códigos" is ticked
+    for (const t of ["Códigos de recuperação", "Copiar tudo", "Baixar", "Salvei estes códigos"]) expect(page.body).toContain(t);
+    expect(page.body).toMatch(/data-recovery-continue aria-disabled="true">Continuar/);
 
     const g1 = await cl.req("POST", "/me/recovery-codes");
     ok(g1);
@@ -146,7 +149,7 @@ describe("recovery codes", () => {
 
     // replace: register a new passkey at step-up (mode register although a passkey exists), drop the old app
     const after = (await cl.req("GET", "/login/stepup")).body;
-    expect(after).toContain("Create passkey");
+    expect(after).toContain("Criar chave de acesso");
     expect(after).not.toContain("data-recovery-form");
     const o2 = await cl.req("POST", "/auth/stepup/options");
     expect(o2.json().mode).toBe("register");

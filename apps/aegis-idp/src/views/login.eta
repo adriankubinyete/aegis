@@ -1,14 +1,18 @@
 <% layout("./layout", it) %>
-<h1>Sign in to Aegis</h1>
-<% if (it.error) { %><p class="err" role="alert"><%= it.error %></p><% } %>
-<button type="button" data-passkey="login" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Sign in with a passkey</button>
-<p class="err" role="alert" data-passkey-error hidden></p>
-<p class="muted or">or with your password</p>
-<form method="post" action="/login">
+<div class="head">
+  <h1>Entrar</h1>
+  <p class="sub">para continuar em <%= it.appName %></p>
+</div>
+<form method="post" action="/login" data-login-form>
   <input type="hidden" name="_csrf" value="<%= it.csrf %>">
   <input type="hidden" name="return_to" value="<%= it.returnTo %>">
-  <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required>
-  <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
-  <button type="submit" class="secondary">Sign in</button>
+  <label for="email">E-mail ou usuário</label><input id="email" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required autofocus>
+  <label for="password">Senha</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+  <% if (it.error) { %><p class="err" role="alert"><%= it.error %></p><% } %>
+  <button type="submit">Entrar</button>
 </form>
+<p class="or">ou</p>
+<button type="button" class="secondary" data-passkey="login" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Entrar com chave de acesso</button>
+<p class="err" role="alert" data-passkey-error hidden></p>
 <script type="module" src="/static/passkey.js"></script>
+<script type="module" src="/static/login.js"></script>
