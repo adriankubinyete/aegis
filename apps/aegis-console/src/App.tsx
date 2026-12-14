@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { client, unwrap } from "./api";
 import AppDetail from "./pages/AppDetail";
+import Appearance from "./pages/Appearance";
 import Apps from "./pages/Apps";
 import Audit from "./pages/Audit";
 import Health from "./pages/Health";
@@ -18,6 +19,7 @@ const NAV = [
   ["/audit", "Audit"],
   ["/health", "Health"],
   ["/security", "Security"],
+  ["/appearance", "Appearance"],
 ] as const;
 
 function Route({ path }: { path: string }) {
@@ -28,6 +30,7 @@ function Route({ path }: { path: string }) {
   if (section === "audit") return <Audit />;
   if (section === "health") return <Health />;
   if (section === "security") return <Security />;
+  if (section === "appearance") return <Appearance />;
   return <p>Not found.</p>;
 }
 
@@ -51,7 +54,7 @@ export default function App() {
               key={href}
               href={`#${href}`}
               aria-current={path.startsWith(href) ? "page" : undefined}
-              className="rounded-md px-2 py-1.5 hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:font-medium"
+              className="rounded-md px-2 py-1.5 hover:bg-hover hover:text-hover-foreground aria-[current=page]:bg-selected aria-[current=page]:text-selected-foreground aria-[current=page]:font-medium"
             >
               {label}
             </a>

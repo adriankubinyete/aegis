@@ -412,7 +412,7 @@ export default function OrgDetail({ id }: { id: string }) {
   return (
     <>
       <p>
-        <a className="underline" href="#/orgs">
+        <a className="text-link underline" href="#/orgs">
           ← Organizations
         </a>
       </p>

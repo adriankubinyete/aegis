@@ -92,6 +92,8 @@ Two deliberate details: `authorization/policy.ts` (`RulesPolicyService`) is pure
 
 `apps/aegis-console` (React + Vite + Tailwind, shadcn-style components) is built to `dist/` and served by the IdP at `/console/` (same origin, so the session cookie works). `packages/contracts` is **generated** from the OpenAPI spec: `bun run generate`; `bun run check:contracts` (CI and the console build) fails if it is out of sync. `docs/spikes.md` has the Phase 0 spikes (`apps/aegis-idp/spikes/`).
 
+Console appearance (Appearance page, saved in the browser's localStorage only): a **style**, `modern` (default) or `cgit` (flat, monospace, striped tables, after phonevox/upload-only-api), and **colors**: a preset or 4 custom base colors, light/dark/system. `src/theme.ts` derives every color token from the 4 base colors and keeps text at WCAG 4.5:1 (`bun test` in the console checks every preset); components use only the tokens in `src/styles.css`. `public/theme-boot.js` paints the saved choice before React loads (external file: the CSP blocks inline scripts). The IdP's own pages (login, step-up) keep their fixed look.
+
 ## Not done yet
 
 Self-service recovery without staff when every code is lost too, enrollment links, email verification and password reset (tables exist), Google login, API keys, email delivery of invitations (the create call returns the token once; deliver it yourself), `prompt=login` and `max_age` (documented in `/docs` but not implemented), SCIM (never).

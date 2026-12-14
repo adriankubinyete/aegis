@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "dev": "bun --filter aegis-idp dev",
-    "test": "bun --filter aegis-idp test",
+    "test": "bun --filter '*' test",
     "typecheck": "bun --filter '*' typecheck",
     "generate": "bun run --cwd packages/contracts generate",
     "check:contracts": "bun run --cwd packages/contracts check",

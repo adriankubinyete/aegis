@@ -88,7 +88,7 @@ export default function AppDetail({ id }: { id: string }) {
   return (
     <>
       <p>
-        <a className="underline" href="#/apps">
+        <a className="text-link underline" href="#/apps">
           ← Applications
         </a>
       </p>

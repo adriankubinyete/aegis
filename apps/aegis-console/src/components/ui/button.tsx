@@ -9,9 +9,9 @@ const variants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        outline: "border bg-background hover:bg-muted",
-        ghost: "hover:bg-muted",
-        destructive: "text-destructive hover:bg-muted",
+        outline: "border bg-background hover:bg-hover hover:text-hover-foreground",
+        ghost: "hover:bg-hover hover:text-hover-foreground",
+        destructive: "text-destructive hover:bg-hover hover:text-hover-foreground",
       },
       size: { default: "h-8 px-3", sm: "h-7 px-2 text-xs" },
     },

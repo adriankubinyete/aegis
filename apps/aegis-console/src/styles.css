@@ -1,20 +1,34 @@
 @import "tailwindcss";
 
-/* Neutral grayscale shadcn tokens (flat: no shadows, no gradients). */
+/*
+  Color tokens. Defaults = the "aegis" preset (src/theme.ts) for light and dark, so the page is right with no JS.
+  The saved appearance overwrites them on <html> (public/theme-boot.js before React, src/appearance.tsx after).
+  Components use only these names (bg-hover, text-muted-foreground, ...), never a raw color.
+*/
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.45 0 0);
-  --border: oklch(0.922 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.45 0.18 27);
-  --ring: oklch(0.708 0 0);
+  color-scheme: light dark;
+  --background: light-dark(#ffffff, #111213);
+  --foreground: light-dark(#141414, #f4f2ee);
+  --surface: light-dark(#f6f6f6, #1a1b1c);
+  --surface-2: light-dark(#ededed, #222323);
+  --muted: light-dark(#ededed, #222323);
+  --muted-foreground: light-dark(#696969, #a2a19f);
+  --border: light-dark(#d5d5d5, #3a3a3a);
+  --primary: light-dark(#1d4ed8, #1d4ed8);
+  --primary-foreground: light-dark(#f4f2ee, #f4f2ee);
+  --destructive: light-dark(#b4231a, #ff7a6e);
+  --ring: light-dark(#1d4ed8, #1d4ed8);
+  --link: light-dark(#1d4ed8, #7390e1);
+  --hover: light-dark(#f2f5ff, #262934);
+  --hover-foreground: light-dark(#141414, #f4f2ee);
+  --selected: light-dark(#f2f5ff, #262934);
+  --selected-foreground: light-dark(#141414, #f4f2ee);
 }
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
@@ -22,6 +36,11 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-destructive: var(--destructive);
   --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-hover: var(--hover);
+  --color-hover-foreground: var(--hover-foreground);
+  --color-selected: var(--selected);
+  --color-selected-foreground: var(--selected-foreground);
 }
 body {
   @apply bg-background text-foreground text-sm antialiased;
@@ -30,4 +49,43 @@ body {
 ::before,
 ::after {
   border-color: var(--border);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms;
+  }
+}
+
+/*
+  Style "cgit" (look of phonevox/upload-only-api, after cgit): monospace, square corners, flat,
+  zebra tables. "modern" is the default look and needs no rules. Colors come from the same tokens.
+*/
+[data-style="cgit"] body {
+  font-family: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+[data-style="cgit"] *,
+[data-style="cgit"] ::before,
+[data-style="cgit"] ::after {
+  border-radius: 0;
+}
+[data-style="cgit"] tbody tr {
+  border: 0;
+}
+[data-style="cgit"] tbody tr:nth-child(odd) {
+  background: var(--surface);
+}
+[data-style="cgit"] tbody tr:nth-child(even) {
+  background: var(--surface-2);
+}
+[data-style="cgit"] thead {
+  border: 0;
+}
+[data-style="cgit"] th {
+  font-weight: 400;
+}
+[data-style="cgit"] a:hover,
+[data-style="cgit"] button:hover {
+  text-decoration: underline;
 }

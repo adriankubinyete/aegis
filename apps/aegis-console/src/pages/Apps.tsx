@@ -73,7 +73,7 @@ export default function Apps() {
             {apps.data?.map((a) => (
               <TableRow key={a.id}>
                 <TableCell>
-                  <a className="underline" href={`#/apps/${a.id}`}>
+                  <a className="text-link underline" href={`#/apps/${a.id}`}>
                     {a.slug}
                   </a>
                 </TableCell>

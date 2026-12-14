@@ -51,7 +51,7 @@ export default function Orgs() {
             {orgs.data?.map((o) => (
               <TableRow key={o.id}>
                 <TableCell>
-                  <a className="underline" href={`#/orgs/${o.id}`}>
+                  <a className="text-link underline" href={`#/orgs/${o.id}`}>
                     {o.slug}
                   </a>
                 </TableCell>

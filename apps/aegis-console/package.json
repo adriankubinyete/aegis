@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "bun run --cwd ../../packages/contracts check && tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "bun test src"
   },
   "dependencies": {
     "@aegis/contracts": "workspace:*",
