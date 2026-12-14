@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "quickstart": "bun scripts/quickstart.ts",
-    "dev": "bun --filter aegis-idp --filter @aegis/console dev",
+    "dev": "bun scripts/dev.ts",
     "dev:idp": "bun --filter aegis-idp dev",
     "dev:console": "bun --filter @aegis/console dev",
     "build": "bun --filter @aegis/console build",
