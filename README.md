@@ -1,100 +1,155 @@
+<div align="center">
+
 # Aegis
 
-Central Identity Provider for Falevox. OIDC (Authorization Code + PKCE) implemented with `jose`; users are global, access is per organization and per application.
+**The central identity provider for Falevox: one sign-in for every app, with access per organization.**
 
-Bun · Fastify · TypeScript strict · Prisma + PostgreSQL · Zod everywhere (`fastify-type-provider-zod`) · Scalar docs.
+![runtime](https://img.shields.io/badge/runtime-Bun-f9f1e1?logo=bun&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
+![Fastify](https://img.shields.io/badge/Fastify-5-000000?logo=fastify&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169e1?logo=postgresql&logoColor=white)
+![OIDC](https://img.shields.io/badge/OpenID-Connect-f78c40?logo=openid&logoColor=white)
+![lint](https://img.shields.io/badge/lint-Biome-60a5fa?logo=biome&logoColor=white)
 
+</div>
+
+---
+
+## Features
+
+- **OpenID Connect**: Authorization Code + PKCE, refresh tokens with rotation and reuse detection, discovery and JWKS. Any standard OIDC client works.
+- **Multi-tenant**: users are global; access is per organization and per application, with roles and permissions (`<app>:<resource>:<action>`) in the token.
+- **Second factors**: passkeys, authenticator apps and recovery codes. Apps and organizations can require MFA; an app can ask for a passkey (`acr_values`).
+- **Delegation**: a client organization's admins manage their own members, within limits that the server enforces.
+- **Invitations**: link by email (SMTP) or by hand, with a page to create the account or accept with an existing one.
+- **Admin console** at `/console/`: organizations, apps, roles, users, audit log, health, two looks (`modern` and `cgit`) with custom colors.
+- **Operations**: audit log, Prometheus metrics, health checks, JSON logs with secrets redacted, optional Redis for many replicas.
+
+## How an app signs in
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant A as Your app
+  participant I as Aegis
+  U->>A: opens the app
+  A->>I: redirect to /authorize (PKCE)
+  I->>U: login page, second factor if required
+  I->>A: redirect back with a code
+  A->>I: POST /token
+  I->>A: access token (org, roles, permissions)
+  A->>A: verifies the token with the JWKS
 ```
-apps/aegis-idp       the IdP (Fastify)           apps/aegis-console   Phase 3 (SSR admin UI)
-packages/contracts   Zod schemas (token claims)  packages/sdk         tiny OIDC RP helper (workspace:*)
-examples/demo-app-a|b  example RPs               examples/e2e.ts      end-to-end proof against a running IdP
-docs/integration-guide.md   registry-free integration (plain jose + JWKS) and what is NOT supported
-```
 
-## Run
+Your app never sees the password, and it checks tokens on its own: there is no call to Aegis per request.
+
+## Quick start
+
+> [!IMPORTANT]
+> You need [Bun](https://bun.sh) ≥ 1.3 and a PostgreSQL you can reach (`docker compose -f docker-compose.dev.yml up -d` starts one on port 5433).
 
 ```bash
-docker compose -f docker-compose.dev.yml up -d   # Postgres on :5433 (dev only)
-cd apps/aegis-idp && cp .env.example .env       # set KEY_ENCRYPTION_KEY: openssl rand -base64 32
-bun install && bunx prisma migrate deploy && bunx prisma generate
-bun run dev                                    # http://localhost:3000
+bun install
+bun quickstart
 ```
 
-First boot is idempotent: creates the signing key, the single PLATFORM org (`falevox`) and, if `SEED_OWNER_*` are set, its first owner. `/readyz` is green once the key exists.
+`bun quickstart` can run again at any time: each step skips what is already done.
 
-- Docs: `/docs` (**Aegis Integration API**) and `/docs/admin` (**Aegis Management API**)
-- `bun test` (policy unit tests, DB-constraint tests, full OIDC/HTTP flow, observability), `bun run typecheck`
-- Demo (throwaway database only: it enrolls a software passkey for the owner): with the IdP running, `bun examples/e2e.ts` registers an app + org + invited user, starts `demo-app-a`, and drives a real browser-style login.
-- Management API auth: `POST /admin/session {email,password}` sets `__Host-aegis_sid` and returns `csrfToken`; send it as `x-csrf-token` on POST/PUT/PATCH/DELETE (the CSRF cookie is `__Host-aegis_csrf`). Don't send `content-type: application/json` on body-less requests.
-- `__Host-` cookies require `Secure`; Chrome accepts them on `http://localhost`, Safari does not. Use Chrome (or https) for local browser logins.
+1. Creates `apps/aegis-idp/.env` from `.env.example`, with fresh keys. An existing `.env` is never touched.
+2. Applies the database migrations.
+3. Adds demo data: an organization, the `demo-a` app, and a member `jane@demo.test`.
+4. Starts the IdP (`http://localhost:3000`) and the console (`http://localhost:5173/console/`).
 
-## Tooling
+Sign in to the console with `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` from the `.env`. Platform owners need a second factor: the first sign-in asks you to set one up.
 
-- Version: one SemVer for the whole system (root `package.json`), shown in `/healthz` and the OpenAPI `info.version`. `bun run release` bumps it from the Conventional Commits since the last tag, updates every `package.json` and `CHANGELOG.md`, commits and tags (`bun run release:dry` to preview). Optional: run it when you want a release, nothing runs it automatically.
-- `bun run lint` (Biome: lint + format, cognitive complexity max 15 per function), `bun run lint:fix`.
-- `bun run lint:deps` (dependency-cruiser, `.dependency-cruiser.cjs`): no runtime import cycles; a module imports another only through its `index.ts`; `common/` never reaches into modules; an `index.ts` never exports the implementation; only `src/app.ts` imports a `service.ts`/`policy.ts` from outside its module; services and contracts use other modules with type-only imports (dependency inversion).
-- Pre-commit hook (Lefthook, `lefthook.yml`, installed by `bun install`): Biome on staged files (auto-fixed and re-staged), architecture rules, typecheck, contracts in sync. Tests run in CI (they need PostgreSQL). Skip once with `LEFTHOOK=0`.
+> [!TIP]
+> Use Chrome for local logins: the session cookie has the `__Host-` prefix, which Safari refuses on `http://localhost`.
 
-## Architecture rules
+## Integrate an app
 
-Each module in `apps/aegis-idp/src/<module>`: `contract.ts` (the service interface, e.g. `PasskeysService`, plus public types and constants), `service.ts` (the one implementation, e.g. `PrismaPasskeysService implements PasskeysService`, logic + own Prisma access), `index.ts` (only public surface: contract + plugin), `routes.ts` (thin, depends on the interface), `schemas.ts` (Zod). `src/app.ts` is the composition root (plain constructor injection): the only place that names an implementation; `Services` is typed by the interfaces. Modules import each other only through `index.ts` and never touch another module's tables. Cross-cutting pieces live in `src/common` (request id, `requireAuth`, `requirePermission`, uniform errors) and `observability`.
+1. In the console, create the **application** (exact redirect URIs), its **permissions** and **roles**.
+2. **Entitle** an organization to the app and give its members access, or **invite** people.
+3. In your app, use any OIDC library (or [`@aegis/sdk`](packages/sdk), or plain `jose`) against `https://auth.aegis.falevox.com.br`.
 
-**Read cache** (`src/common/cache.ts`, Redis when `REDIS_URL` is set, otherwise off): only hot, rarely written rows: applications (by id and `client_id`), the platform role behind the staff/MFA gates (positive answers only), and each user's factor counts (passkeys, authenticator app, recovery codes left). A key is read and invalidated only by the service that owns the table, right after the write (after the commit); every key also expires in 60 s. Never cached: sessions, refresh tokens and codes, WebAuthn challenges, TOTP and recovery-code use, token claims (roles/permissions), memberships, audit. If Redis fails, reads go to Postgres. The tests run every suite through a JSON-serializing in-memory cache, so a missed invalidation fails them.
+Step by step, with code: [docs/integration-guide.md](docs/integration-guide.md). The API reference is served by the IdP at `/docs` (integration) and `/docs/admin` (management).
 
-Two deliberate details: `authorization/policy.ts` (`RulesPolicyService`) is pure and has no DB access, so `organizations` can use it without a module cycle; `management` holds the cross-module admin actions (suspensions revoke sessions and refresh families).
+## Project layout
 
-## Model and rules
+| Path                 | What it is                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| `apps/aegis-idp`     | The identity provider (Fastify, Prisma). Also serves the console and the login pages. |
+| `apps/aegis-console` | The admin console (React, Vite, Tailwind).                                            |
+| `packages/contracts` | API types, generated from the OpenAPI spec.                                           |
+| `packages/sdk`       | A small OIDC helper for apps.                                                         |
+| `examples/`          | Two demo apps and an end-to-end script.                                               |
+| `docs/`              | Integration guide, architecture, security and operations.                             |
 
-- DB enforces: one PLATFORM org (partial unique index); `Application.slug` immutable (trigger); AppAccess only for entitled apps, only for a member of the same org (composite FKs); a role holds only permissions of its own app, and AppAccess only roles of its own app. All covered by `test/db.test.ts`.
-- Permission key `<app-slug>:<resource>:<action>`, derived from the immutable slug. Roles are per application, with a `delegable` flag.
-- **Invitations**: the org page in the console (or `POST /admin/orgs/:id/invitations`) creates a 7-day, single-use link `ISSUER/invite#<token>`. With `SMTP_URL` + `MAIL_FROM` set it is emailed (plain text); otherwise, or if the send fails, the console shows the link once to send by hand. The token is in the URL fragment, so browsers never send it to the server or a proxy log. The `/invite` page creates the account (name + password) or, for an existing account, asks to sign in as the invited email (a session still waiting for its second factor does not count). Gmail: `SMTP_URL=smtp://user%40gmail.com:<app password>@smtp.gmail.com:587`, with an App Password, never the account password.
-- Delegation (all in `PolicyService`, tested in `test/policy.test.ts`): platform OWNER/ADMIN manage any org, entitlements and the catalog (owner-level power in client orgs; inside the platform org their real role counts). Org OWNER: full control. Org ADMIN: invites MEMBERs only, suspends MEMBERs only, assigns only `delegable` roles of entitled apps, never touches OWNERs. Role assignment is checked on the diff, so an ADMIN cannot strip non-delegable roles either. Last-owner protection is race-safe (org row lock). Non-members get 404 on other tenants.
-- Platform admins get no automatic access inside client apps: tokens depend only on `AppAccess`.
-- Suspension: users (sessions + all refresh families), orgs (all families of the org), members (that user's families in that org). Sessions are user-level, so suspending an org revokes its refresh families and blocks `/authorize` for it rather than killing unrelated sessions. Refresh re-reads live state, so a suspension, removal or role change takes effect at the next refresh at the latest (access tokens live 5 min, `ACCESS_TOKEN_TTL`).
+## Configuration
 
-## Second factors: passkeys and authenticator apps (Phase 2)
+Set in `apps/aegis-idp/.env` (development) or in the deploy environment.
 
-- **Levels** (`src/common/acr.ts`, the only place that reads `amr`): `password` (`pwd`) < `mfa` (`otp`: password + authenticator code, or `rec`: a recovery code; email/SMS codes later) < `phr` (`hwk`+`user`: passkey, phishing-resistant). Tokens carry `acr` `urn:aegis:acr:password|mfa|phr`; discovery lists them in `acr_values_supported`.
-- **When a second factor is required** (level mfa, so a passkey or a code): the application or the organization sets `requireMfa`, the user belongs to the platform org (any role), the user has enrolled any factor (a password alone never signs in a user who has one), or the RP sends `acr_values=urn:aegis:acr:mfa`. `acr_values=urn:aegis:acr:phr` asks for a passkey specifically. A session below the level goes to `/login/stepup` (`prompt=none` gets `interaction_required`); refresh re-checks the policy, so switching `requireMfa` on or enrolling a factor stops password refresh tokens at the next refresh. Step-up keeps the session id (`sid`), rotates the cookie and resets `auth_time`.
-- **Adding or removing a factor** needs the strongest factor the user already has: a passkey session if they have a passkey, else a code. So a leaked password (or password + code) cannot plant the attacker's own factor. Platform members with no factor get a restricted session that can only enroll one (trust on first use: whoever holds the password first enrolls), and cannot remove their last one (`409`).
-- **Passkeys**: WebAuthn with `@simplewebauthn/server`: discoverable, user verification required, `none` attestation. Challenges are server-side, single use, 5 min, bound to the user and session for step-up and enrollment. The browser side uses the native WebAuthn JSON API (`src/static/passkey.js`, console `Security` page); no client library.
-- **Authenticator apps (TOTP)**: `otpauth` (RFC 6238, SHA-1, 6 digits, 30 s, ±1 step), QR code as SVG by `uqr`. One per user. The secret is encrypted at rest with `KEY_ENCRYPTION_KEY` (same AES-GCM as the signing keys). Enrollment is pending, bound to the session that started it, until its first code is confirmed (10 min). A code is accepted once (the last accepted time step is stored); 5 wrong codes in a row lock it for 15 minutes.
-- **Recovery codes**: 10 single-use codes (`xxxx-xxxx-xxxx-xxxx`, 64 random bits, stored as SHA-256). Shown once: on `/login/recovery-codes` right after the user's first factor, or when regenerated on the console Security page (the old set stops working). A code signs in at level `mfa` (amr `rec`) and lets that session remove and add factors, so the user replaces the lost one on their own.
-- **Staff reset**: when a user lost everything (codes included), a platform OWNER/ADMIN calls `POST /admin/users/:id/reset-factors` (console Users page): passkeys, authenticator app and codes are deleted, sessions and refresh tokens revoked, `user.factors_reset` audited. Platform OWNER/ADMIN accounts only by a platform OWNER; never yourself. Confirm the person out of band first: whoever holds the password enrolls the next factor.
-- **rpID** (`WEBAUTHN_RP_ID`; default the `ISSUER` hostname, `docker-compose.yml` sets `auth.aegis.falevox.com.br`, the same host as the IdP) is permanent: changing it invalidates every passkey. Set it deliberately before the first production enrollment. `WEBAUTHN_ORIGINS` defaults to the `ISSUER` origin.
-- Tests use a software authenticator (`test/soft-authenticator.ts`); it proves the server side, not a real browser or device. `examples/e2e.ts` keeps its owner passkey in `examples/.e2e-owner-passkey.json` (gitignored).
+| Variable                                  |   Required    | Purpose                                                                |
+| ----------------------------------------- | :-----------: | ---------------------------------------------------------------------- |
+| `DATABASE_URL`                            |      ✅       | PostgreSQL connection                                                  |
+| `KEY_ENCRYPTION_KEY`                      |      ✅       | Encrypts the signing keys and authenticator secrets (32 bytes, base64) |
+| `ISSUER`                                  |               | Public URL of the IdP. Default: `https://auth.aegis.falevox.com.br`    |
+| `METRICS_TOKEN`                           | in production | Bearer token for `/metrics`                                            |
+| `WEBAUTHN_RP_ID`                          |               | Passkey domain. Default: the `ISSUER` host                             |
+| `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD` |               | First platform owner, created on the first boot                        |
+| `SMTP_URL`, `MAIL_FROM`                   |               | Email invitations. Without them, the console shows the link            |
+| `REDIS_URL`                               |               | Rate limits and read cache shared by every replica                     |
+| `TRUST_PROXY`                             |               | Number of proxies in front of the IdP (1 behind Dokploy)               |
 
-## OIDC choices
+## Scripts
 
-- Which org is in the token: `/authorize` offers the user's orgs that are entitled to the app and where they have AppAccess. One eligible org is used automatically; several show a picker, or pass `org=<slug>`. `prompt=none` returns `interaction_required` when a choice is needed.
-- Refresh tokens are issued with scope `offline_access`; rotate on every use; reuse (or a race) revokes the family. Auth codes: 60 s, single use (atomic claim), SHA-256 at rest; replay revokes what the code produced.
-- RS256 signing keys in DB; private JWK AES-GCM encrypted with `KEY_ENCRYPTION_KEY`. `POST /admin/signing-keys/rotate` retires the old key; it stays in the JWKS for `ACCESS_TOKEN_TTL + 5 min`.
-- `/authorize` with a bad `client_id`/`redirect_uri` renders an error page and never redirects. `/token` uses RFC 6749 errors with `Cache-Control: no-store`. Not supported list: `docs/integration-guide.md`.
+Run them from the repository root.
 
-## Observability
+| Command                     | What it does                                                            |
+| --------------------------- | ----------------------------------------------------------------------- |
+| `bun quickstart`            | Everything above, in one command                                        |
+| `bun dev`                   | IdP and console together (`dev:idp`, `dev:console` for one)             |
+| `bun run db:migrate`        | Applies new migrations                                                  |
+| `bun run db:seed`           | Adds the demo data (skipped if present)                                 |
+| `bun run db:reset`          | ⚠️ Deletes **all** data and reapplies the migrations (development only) |
+| `bun run db:studio`         | Opens Prisma Studio to browse the data                                  |
+| `bun run test`              | Runs every test (needs PostgreSQL)                                      |
+| `bun run lint` / `lint:fix` | Biome: lint and format                                                  |
+| `bun run lint:deps`         | Architecture rules between modules                                      |
+| `bun run typecheck`         | TypeScript in every package                                             |
+| `bun run build`             | Builds the console into `apps/aegis-console/dist`                       |
+| `bun run generate`          | Regenerates `packages/contracts` from the API                           |
+| `bun run e2e`               | End-to-end login with the demo app (throwaway database only)            |
+| `bun run release`           | New version and changelog, from the commits                             |
 
-- One JSON access-log line per request (pino): request id, method, route **template**, status, duration, actor id, org id. Incoming `x-request-id` is kept only if it is short and clean. Authorization/cookies/passwords/tokens/codes/secrets are redacted; no request bodies or query strings are logged.
-- `GET /metrics` (bearer `METRICS_TOKEN`, or private network when unset; required in production): `http_request_duration_seconds` (5 ms to 5 s buckets), `http_requests_total{status_class,status}`, `aegis_logins_total{method,result}`, `aegis_tokens_issued_total`, `aegis_refresh_token_reuse_total`, `aegis_rate_limit_hits_total`, `aegis_passkey_ceremonies_total` (Phase 2), `aegis_authz_denied_total{rule}`, `aegis_db_query_duration_seconds`, `aegis_db_pool_connections`, `aegis_readiness{check}`, default process metrics. Percentiles come from `histogram_quantile`.
-- `GET /healthz` (liveness, no deps) and `GET /readyz` (database, migrations applied, active signing key; per-check status and latency). The image HEALTHCHECK uses `/readyz`.
-- Business audit log is a DB table (`AuditEvent`), separate from logs. Staff read it in the console (Audit page) or with `GET /admin/audit`: filters by organization, actor email, action prefix and dates; cursor pages of up to 200 (`{ items, nextCursor }`).
-- Optional stack: `docker compose -f docker-compose.observability.yml up -d` (Prometheus :9090, Grafana :3001, dashboard "Aegis Overview" provisioned, 3 alert rules in `observability/alerts.yml`: down/not-ready, 5xx rate, refresh-token reuse).
+A pre-commit hook runs lint, architecture rules, typecheck and the contracts check. There are no background workers: everything runs in the IdP process.
 
-## Deploy (Dokploy)
+## Deploy
 
-`docker-compose.yml` has `aegis-db` and `aegis-idp` (unique service names, all config from env, required vars fail fast; no DB port published; dev Postgres lives in `docker-compose.dev.yml`). Set `ISSUER`, `KEY_ENCRYPTION_KEY`, `METRICS_TOKEN`, `AEGIS_DB_PASSWORD`, `SEED_OWNER_*` (first boot), `TRUST_PROXY=1` (hops) is preset; the compose file publishes no ports, so route the domain to `aegis-idp:3000`. The container runs `prisma migrate deploy` then the TS source. Back up `KEY_ENCRYPTION_KEY` with the database: without it the stored signing keys are unreadable.
+Dokploy deploys `main` with `docker-compose.yml` (IdP + PostgreSQL). Route the domain to `aegis-idp:3000`. Details: [docs/operations.md](docs/operations.md).
 
-## Known limits
+> [!WARNING]
+> - Back up `KEY_ENCRYPTION_KEY` with the database. Without it, the stored keys cannot be read.
+> - Set `WEBAUTHN_RP_ID` before the first passkey. Changing it later invalidates every passkey.
 
-- Rate limiting is per instance (in memory) unless `REDIS_URL` is set: then the counters are shared by every replica. If Redis goes down, requests are let through (rate limiting off) and a warning is logged.
-- Expired codes, sessions and refresh tokens are not purged yet (planned maintenance job). Expired WebAuthn challenges are purged when new ones are created.
-- A user who lost every factor and every recovery code needs the staff reset. If no platform staff can sign in at all, the escape hatch is SQL (then sign in with the password and enroll again): `DELETE FROM "PasskeyCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "TotpCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "RecoveryCode" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>');`
+## Documentation
 
-## Console and generated contracts
+| Document                                       | Contents                                               |
+| ---------------------------------------------- | ------------------------------------------------------ |
+| [Integration guide](docs/integration-guide.md) | Connecting an app, token claims, what is not supported |
+| [Architecture](docs/architecture.md)           | Modules, data model, delegation rules, cache, tooling  |
+| [Security](docs/security.md)                   | Second factors, step-up, recovery, OIDC choices        |
+| [Operations](docs/operations.md)               | Deploy, metrics, logs, audit, known limits             |
 
-`apps/aegis-console` (React + Vite + Tailwind, shadcn-style components) is built to `dist/` and served by the IdP at `/console/` (same origin, so the session cookie works). `packages/contracts` is **generated** from the OpenAPI spec: `bun run generate`; `bun run check:contracts` (CI and the console build) fails if it is out of sync. `docs/spikes.md` has the Phase 0 spikes (`apps/aegis-idp/spikes/`).
+## Roadmap
 
-Console appearance (Appearance page, saved in the browser's localStorage only): a **style**, `modern` (default) or `cgit` (flat, monospace, striped tables, after phonevox/upload-only-api), and **colors**: a preset or 4 custom base colors, light/dark/system. `src/theme.ts` derives every color token from the 4 base colors and keeps text at WCAG 4.5:1 (`bun test` in the console checks every preset); components use only the tokens in `src/styles.css`. `public/theme-boot.js` paints the saved choice before React loads (external file: the CSP blocks inline scripts). The IdP's own pages (login, step-up) keep their fixed look.
+- [x] OIDC with organizations, roles and permissions
+- [x] Passkeys, authenticator apps, recovery codes
+- [x] Admin console, audit log, invitations by email
+- [ ] Password reset and email verification
+- [ ] Cleanup of expired sessions and codes
+- [ ] Sign in with Google
+- [ ] `prompt=login` and `max_age`
 
-## Not done yet
+## Contributing
 
-Self-service recovery without staff when every code is lost too, enrollment links, email verification and password reset (tables exist), Google login, API keys, `prompt=login` and `max_age` (documented in `/docs` but not implemented), SCIM (never).
+Work on `dev` or a `feature/*` branch: every push to `main` deploys. Commits follow [Conventional Commits](https://www.conventionalcommits.org) in Portuguese; see [CLAUDE.md](CLAUDE.md) for the project rules.

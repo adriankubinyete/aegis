@@ -1,0 +1,27 @@
+# Operations
+
+Running Aegis in production: deploy, observability and known limits. Back to the [README](../README.md).
+
+## Deploy (Dokploy)
+
+`docker-compose.yml` has `aegis-db` and `aegis-idp` (unique service names, all config from env, required vars fail fast; no DB port published; dev Postgres lives in `docker-compose.dev.yml`). Set `ISSUER`, `KEY_ENCRYPTION_KEY`, `METRICS_TOKEN`, `AEGIS_DB_PASSWORD`, `SEED_OWNER_*` (first boot), `TRUST_PROXY=1` (hops) is preset; the compose file publishes no ports, so route the domain to `aegis-idp:3000`. The container runs `prisma migrate deploy` then the TS source. Back up `KEY_ENCRYPTION_KEY` with the database: without it the stored signing keys are unreadable.
+
+## Observability
+
+- One JSON access-log line per request (pino): request id, method, route **template**, status, duration, actor id, org id. Incoming `x-request-id` is kept only if it is short and clean. Authorization/cookies/passwords/tokens/codes/secrets are redacted; no request bodies or query strings are logged.
+- `GET /metrics` (bearer `METRICS_TOKEN`, or private network when unset; required in production): `http_request_duration_seconds` (5 ms to 5 s buckets), `http_requests_total{status_class,status}`, `aegis_logins_total{method,result}`, `aegis_tokens_issued_total`, `aegis_refresh_token_reuse_total`, `aegis_rate_limit_hits_total`, `aegis_passkey_ceremonies_total` (Phase 2), `aegis_authz_denied_total{rule}`, `aegis_db_query_duration_seconds`, `aegis_db_pool_connections`, `aegis_readiness{check}`, default process metrics. Percentiles come from `histogram_quantile`.
+- `GET /healthz` (liveness, no deps) and `GET /readyz` (database, migrations applied, active signing key; per-check status and latency). The image HEALTHCHECK uses `/readyz`.
+- Business audit log is a DB table (`AuditEvent`), separate from logs. Staff read it in the console (Audit page) or with `GET /admin/audit`: filters by organization, actor email, action prefix and dates; cursor pages of up to 200 (`{ items, nextCursor }`).
+- Optional stack: `docker compose -f docker-compose.observability.yml up -d` (Prometheus :9090, Grafana :3001, dashboard "Aegis Overview" provisioned, 3 alert rules in `observability/alerts.yml`: down/not-ready, 5xx rate, refresh-token reuse).
+
+## Known limits
+
+- Rate limiting is per instance (in memory) unless `REDIS_URL` is set: then the counters are shared by every replica. If Redis goes down, requests are let through (rate limiting off) and a warning is logged.
+- Expired codes, sessions and refresh tokens are not purged yet (planned maintenance job). Expired WebAuthn challenges are purged when new ones are created.
+- A user who lost every factor and every recovery code needs the staff reset. If no platform staff can sign in at all, the escape hatch is SQL (then sign in with the password and enroll again): `DELETE FROM "PasskeyCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "TotpCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "RecoveryCode" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>');`
+
+## Local development notes
+
+- Demo (throwaway database only: it enrolls a software passkey for the owner): with the IdP running, `bun examples/e2e.ts` registers an app + org + invited user, starts `demo-app-a`, and drives a real browser-style login.
+- Management API auth: `POST /admin/session {email,password}` sets `__Host-aegis_sid` and returns `csrfToken`; send it as `x-csrf-token` on POST/PUT/PATCH/DELETE (the CSRF cookie is `__Host-aegis_csrf`). Don't send `content-type: application/json` on body-less requests.
+- `__Host-` cookies require `Secure`; Chrome accepts them on `http://localhost`, Safari does not. Use Chrome (or https) for local browser logins.
