@@ -16,3 +16,9 @@ pre-commit:
     contracts:
       glob: "apps/aegis-idp/src/**/*.ts"
       run: bun run check:contracts
+
+# Commits are authored by the user only: no co-author trailers (Claude or anyone else).
+commit-msg:
+  commands:
+    no-co-author:
+      run: '! grep -qi "^co-authored-by:" {1} || { echo "commit message must not contain a Co-Authored-By trailer"; exit 1; }'
