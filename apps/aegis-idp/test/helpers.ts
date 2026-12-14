@@ -29,7 +29,7 @@ export async function setup(
   await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
   await admin.query(`CREATE DATABASE ${dbName}`);
   await admin.end();
-  const m = Bun.spawnSync(["bunx", "prisma", "migrate", "deploy"], {
+  const m = Bun.spawnSync([process.execPath, "x", "prisma", "migrate", "deploy"], {
     env: { ...process.env, DATABASE_URL: url },
     stderr: "pipe",
     stdout: "pipe",

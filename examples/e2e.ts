@@ -91,7 +91,7 @@ const acc = await fetch(`${AEGIS}/invitations/accept`, {
 if (!acc.ok) throw new Error(`accept failed ${await acc.text()}`);
 console.log("fixture ready:", slug, email);
 
-const demo = spawn(["bun", "examples/demo-app-a/server.ts"], {
+const demo = spawn([process.execPath, "examples/demo-app-a/server.ts"], {
   env: { ...process.env, AEGIS_CLIENT_ID: app.clientId, AEGIS_ISSUER: AEGIS },
   stdout: "inherit",
   stderr: "inherit",

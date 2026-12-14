@@ -1,9 +1,11 @@
 // `bun dev`: every dev process in one terminal, one labeled color per process (like concurrently, no dependency).
 // Ctrl+C stops all; if one process dies, the others are stopped too.
-const root = new URL("../", import.meta.url).pathname;
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
 const PROCS = [
-  { name: "backend:api", color: 36, cwd: "apps/aegis-idp", cmd: ["bun", "--watch", "src/server.ts"] },
-  { name: "frontend:console", color: 35, cwd: "apps/aegis-console", cmd: ["bunx", "vite"] },
+  { name: "backend:api", color: 36, cwd: "apps/aegis-idp", cmd: [process.execPath, "--watch", "src/server.ts"] },
+  { name: "frontend:console", color: 35, cwd: "apps/aegis-console", cmd: [process.execPath, "x", "vite"] },
 ];
 const width = Math.max(...PROCS.map((p) => p.name.length));
 

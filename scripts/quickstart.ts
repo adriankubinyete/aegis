@@ -3,8 +3,9 @@
 // 2. migrations  3. demo data (skipped if present)  4. bun dev (IdP + console)
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("../", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../", import.meta.url));
 const idp = `${root}apps/aegis-idp/`;
 const run = (cmd: string[], cwd: string, hint: string) => {
   const r = Bun.spawnSync(cmd, { cwd, stdout: "inherit", stderr: "inherit" });
@@ -27,9 +28,9 @@ else {
 }
 const noDb = "Is PostgreSQL running, and is DATABASE_URL in apps/aegis-idp/.env right? (docker compose -f docker-compose.dev.yml up -d)";
 console.log("2/4 migrations");
-run(["bunx", "prisma", "migrate", "deploy"], idp, noDb);
+run([process.execPath, "x", "prisma", "migrate", "deploy"], idp, noDb);
 console.log("3/4 demo data");
-run(["bun", "scripts/seed.ts"], idp, noDb);
+run([process.execPath, "scripts/seed.ts"], idp, noDb);
 console.log("4/4 IdP http://localhost:3000 + console http://localhost:5173 (Ctrl+C to stop)\n");
-const dev = Bun.spawn(["bun", "run", "dev"], { cwd: root, stdout: "inherit", stderr: "inherit", stdin: "inherit" });
+const dev = Bun.spawn([process.execPath, "run", "dev"], { cwd: root, stdout: "inherit", stderr: "inherit", stdin: "inherit" });
 process.exit(await dev.exited);
