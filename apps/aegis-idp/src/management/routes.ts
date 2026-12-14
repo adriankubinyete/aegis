@@ -19,6 +19,8 @@ type Deps = {
   auth: AuthService;
   oidc: OidcService;
   audit: AuditService;
+  /** removes every passkey, authenticator app and recovery code of the user */
+  clearFactors: (userId: string) => Promise<void>;
 };
 const memberParams = z.object({ id: uuid, memberId: uuid });
 
@@ -61,6 +63,40 @@ function userSuspension(app: App, d: Deps, g: Guards, path: Path, status: Status
       await users.setStatus(req.params.id, status);
       if (sus) await Promise.all([auth.revokeUserSessions(req.params.id), oidc.revoke({ userId: req.params.id })]);
       await audit.recordFrom(req, { action: `user.${path}`, targetType: "user", targetId: req.params.id });
+      return { ok: true as const };
+    },
+  );
+}
+
+/** A user who lost every factor (recovery codes included): staff clear them so the user can enroll again. */
+function factorReset(app: App, d: Deps, g: Guards) {
+  const { policy, users, orgs, auth, oidc, audit, clearFactors } = d;
+  app.post(
+    "/admin/users/:id/reset-factors",
+    {
+      preHandler: g.staff,
+      schema: op(
+        {
+          tag: "Users",
+          summary: "Reset a user's second factors",
+          description:
+            "Deletes the user's passkeys, authenticator app and recovery codes. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.",
+          who: "Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be reset by a platform OWNER. Not yourself: use the Security page.",
+          effects: "Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.",
+          audit: "user.factors_reset",
+          errors: [404, 409],
+        },
+        { params: idParam, response: { 200: okSchema } },
+      ),
+    },
+    async (req) => {
+      const actor = actorOf(req);
+      if (req.params.id === actor.userId) throw new AppError(409, "conflict", "You cannot reset your own factors");
+      await users.mustGet(req.params.id);
+      policy.assert(policy.resetFactors(await orgs.platformFacts(actor.userId), (await orgs.platformFacts(req.params.id)).platformRole));
+      await clearFactors(req.params.id);
+      await Promise.all([auth.revokeUserSessions(req.params.id), oidc.revoke({ userId: req.params.id })]);
+      await audit.recordFrom(req, { action: "user.factors_reset", targetType: "user", targetId: req.params.id });
       return { ok: true as const };
     },
   );
@@ -143,6 +179,7 @@ export const managementRoutes =
 
     for (const [path, status] of SUSPENSIONS)
       for (const register of [userSuspension, orgSuspension, memberSuspension]) register(app, d, g, path, status);
+    factorReset(app, d, g);
 
     app.delete(
       "/admin/orgs/:id/members/:memberId",

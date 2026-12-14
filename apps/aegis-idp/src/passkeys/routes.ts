@@ -4,7 +4,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
 import { type AuthService, cookieOpts, SID_COOKIE } from "../auth";
-import { AMR, atLeast, type Factors, manageLevel } from "../common/acr";
+import { AMR, canManageFactors, type Factors, hasFactor, recoveryCodesPage, usedRecovery } from "../common/acr";
 import { actorOf } from "../common/auth";
 import { conflict, mfaRequired, notFound } from "../common/errors";
 import type { Guards } from "../common/guards";
@@ -35,10 +35,14 @@ export const passkeyRoutes =
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
-    /** A first passkey may be enrolled at step-up only by a session allowed to add factors (see `manageLevel`). */
-    const mayEnroll = async (req: FastifyRequest) => {
+    /** Step-up confirms an existing passkey, or registers one: the first, or a replacement after a recovery code.
+     *  Registering needs a session allowed to add factors (see `canManageFactors`). */
+    const stepupMode = async (req: FastifyRequest) => {
       const a = actorOf(req);
-      return atLeast(a.amr, manageLevel(await factors(a.userId)));
+      const f = await factors(a.userId);
+      if (f.passkeys > 0 && !usedRecovery(a.amr)) return { mode: "authenticate" as const, first: false };
+      if (!canManageFactors(a.amr, f)) throw mfaRequired();
+      return { mode: "register" as const, first: !hasFactor(f) };
     };
     const bindOf = (req: FastifyRequest) => {
       const a = actorOf(req);
@@ -117,7 +121,7 @@ export const passkeyRoutes =
             tag: "Authentication",
             summary: "Step-up: options",
             description:
-              "For the current session: authentication options bound to the user's passkeys, or, when the user has none, registration options to enroll the first one. Enrolling needs a session allowed to add factors: a user with an authenticator app must confirm a code first (`401 mfa_required`).",
+              "For the current session: authentication options bound to the user's passkeys, or registration options when the user has none (first passkey) or the session used a recovery code (replacement). Enrolling needs a session allowed to add factors: a user with an authenticator app must confirm a code first (`401 mfa_required`).",
             who: "Any authenticated user, including a restricted session.",
           },
           { response: { 200: stepupOptions } },
@@ -125,9 +129,8 @@ export const passkeyRoutes =
       },
       async (req) => {
         const a = actorOf(req);
-        if ((await pk.count(a.userId)) > 0)
+        if ((await stepupMode(req)).mode === "authenticate")
           return { mode: "authenticate" as const, options: await pk.authenticationOptions("stepup", bindOf(req)) };
-        if (!(await mayEnroll(req))) throw mfaRequired();
         return { mode: "register" as const, options: await pk.registrationOptions(await users.mustGet(a.userId), a.sid) };
       },
     );
@@ -142,7 +145,7 @@ export const passkeyRoutes =
             tag: "Authentication",
             summary: "Step-up: verify",
             description:
-              "Verifies the assertion (or registers the first passkey) and upgrades the current session: adds `hwk` and `user` to `amr`, resets `auth_time` and rotates the session cookie. The session id (`sid`) does not change.",
+              "Verifies the assertion (or registers the passkey) and upgrades the current session: adds `hwk` and `user` to `amr`, resets `auth_time` and rotates the session cookie. The session id (`sid`) does not change. After the user's first factor, `redirect` points to the page that shows the recovery codes.",
             who: "Any authenticated user, including a restricted session. Rate limited.",
             audit: "auth.stepup (and passkey.register on enrollment)",
             errors: [409, 429],
@@ -153,13 +156,14 @@ export const passkeyRoutes =
       },
       async (req, reply) => {
         const bind = bindOf(req);
-        if ((await pk.count(bind.userId)) === 0) {
-          if (!(await mayEnroll(req))) throw mfaRequired();
+        const step = await stepupMode(req);
+        if (step.mode === "register") {
           const p = await pk.register(bind, reg(req.body.response), req.body.label ?? "Passkey");
           await audit.recordFrom(req, { action: "passkey.register", targetType: "passkey", targetId: p.id });
         } else await pk.authenticate("stepup", asn(req.body.response), bind);
         await audit.recordFrom(req, { action: "auth.stepup", metadata: { method: "passkey" } });
-        return done(reply, await auth.elevate(bind.sessionId, PASSKEY_AMR), req.body.return_to);
+        const to = step.first ? recoveryCodesPage(req.body.return_to) : req.body.return_to;
+        return done(reply, await auth.elevate(bind.sessionId, PASSKEY_AMR), to);
       },
     );
 

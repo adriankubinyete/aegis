@@ -21,5 +21,6 @@ export const sessionDto = z.object({
     satisfied: z.boolean().describe("this session proved a second factor (level mfa or phr: amr contains otp or hwk)"),
     passkeys: z.number().int().describe("number of registered passkeys"),
     totp: z.boolean().describe("an authenticator app (TOTP) is enrolled"),
+    recoveryCodes: z.number().int().describe("unused recovery codes left"),
   }),
 });

@@ -314,13 +314,20 @@
                         "totp": {
                           "type": "boolean",
                           "description": "an authenticator app (TOTP) is enrolled"
+                        },
+                        "recoveryCodes": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "unused recovery codes left"
                         }
                       },
                       "required": [
                         "required",
                         "satisfied",
                         "passkeys",
-                        "totp"
+                        "totp",
+                        "recoveryCodes"
                       ],
                       "additionalProperties": false
                     }
@@ -438,13 +445,20 @@
                         "totp": {
                           "type": "boolean",
                           "description": "an authenticator app (TOTP) is enrolled"
+                        },
+                        "recoveryCodes": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "unused recovery codes left"
                         }
                       },
                       "required": [
                         "required",
                         "satisfied",
                         "passkeys",
-                        "totp"
+                        "totp",
+                        "recoveryCodes"
                       ],
                       "additionalProperties": false
                     }
@@ -738,7 +752,7 @@
         "tags": [
           "Authentication"
         ],
-        "description": "For the current session: authentication options bound to the user's passkeys, or, when the user has none, registration options to enroll the first one. Enrolling needs a session allowed to add factors: a user with an authenticator app must confirm a code first (`401 mfa_required`).\n\n**Who may call:** Any authenticated user, including a restricted session.\n\n**Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "description": "For the current session: authentication options bound to the user's passkeys, or registration options when the user has none (first passkey) or the session used a recovery code (replacement). Enrolling needs a session allowed to add factors: a user with an authenticator app must confirm a code first (`401 mfa_required`).\n\n**Who may call:** Any authenticated user, including a restricted session.\n\n**Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).",
         "security": [
           {
             "cookieAuth": [],
@@ -816,7 +830,7 @@
         "tags": [
           "Authentication"
         ],
-        "description": "Verifies the assertion (or registers the first passkey) and upgrades the current session: adds `hwk` and `user` to `amr`, resets `auth_time` and rotates the session cookie. The session id (`sid`) does not change.\n\n**Who may call:** Any authenticated user, including a restricted session. Rate limited.\n\n**Side effects:** Replaces the `__Host-aegis_sid` cookie value.\n\n**Audit event:** `auth.stepup (and passkey.register on enrollment)`\n\n**Errors:** `400`, `401`, `403`, `409`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Verifies the assertion (or registers the passkey) and upgrades the current session: adds `hwk` and `user` to `amr`, resets `auth_time` and rotates the session cookie. The session id (`sid`) does not change. After the user's first factor, `redirect` points to the page that shows the recovery codes.\n\n**Who may call:** Any authenticated user, including a restricted session. Rate limited.\n\n**Side effects:** Replaces the `__Host-aegis_sid` cookie value.\n\n**Audit event:** `auth.stepup (and passkey.register on enrollment)`\n\n**Errors:** `400`, `401`, `403`, `409`, `429`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1711,7 +1725,7 @@
         "tags": [
           "Authentication"
         ],
-        "description": "Checks a code of the enrolled authenticator app, or confirms the enrollment started with `/me/totp/setup` in this session. Then upgrades the session: adds `otp` to `amr` (level `urn:aegis:acr:mfa`), resets `auth_time` and rotates the session cookie; the session id does not change. A code is accepted once; 5 wrong codes in a row lock the authenticator for 15 minutes (`429 totp_locked`).\n\n**Who may call:** Any authenticated user, including a restricted session. Rate limited.\n\n**Side effects:** Replaces the `__Host-aegis_sid` cookie value.\n\n**Audit event:** `auth.stepup (and totp.enroll on confirmation)`\n\n**Errors:** `400`, `401`, `403`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Checks a code of the enrolled authenticator app, or confirms the enrollment started with `/me/totp/setup` in this session (after the user's first factor, `redirect` points to the recovery codes page). Then upgrades the session: adds `otp` to `amr` (level `urn:aegis:acr:mfa`), resets `auth_time` and rotates the session cookie; the session id does not change. A code is accepted once; 5 wrong codes in a row lock the authenticator for 15 minutes (`429 totp_locked`).\n\n**Who may call:** Any authenticated user, including a restricted session. Rate limited.\n\n**Side effects:** Replaces the `__Host-aegis_sid` cookie value.\n\n**Audit event:** `auth.stepup (and totp.enroll on confirmation)`\n\n**Errors:** `400`, `401`, `403`, `429`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1907,6 +1921,281 @@
               "application/json": {
                 "schema": {
                   "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/recovery-codes": {
+      "get": {
+        "summary": "Recovery codes left",
+        "tags": [
+          "Account security"
+        ],
+        "description": "How many unused recovery codes the user has.\n\n**Who may call:** Any authenticated user.\n\n**Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "remaining": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "remaining"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Generate recovery codes",
+        "tags": [
+          "Account security"
+        ],
+        "description": "Creates 10 new single-use recovery codes and invalidates the previous ones. This response is the only time they are visible. Each code signs in at level `mfa` (amr `rec`) and allows replacing lost factors.\n\n**Who may call:** A user with a second factor, with a session that proved the strongest one (`401 mfa_required` otherwise). `409` without any factor.\n\n**Audit event:** `recovery.generate`\n\n**Errors:** `401`, `403`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "shown once: store them somewhere safe"
+                    }
+                  },
+                  "required": [
+                    "codes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/stepup/recovery": {
+      "post": {
+        "summary": "Step-up: recovery code",
+        "tags": [
+          "Authentication"
+        ],
+        "description": "Consumes one recovery code and upgrades the session: adds `rec` to `amr` (level `urn:aegis:acr:mfa`), resets `auth_time` and rotates the session cookie. A `rec` session may remove and add factors, so the user can replace the lost one.\n\n**Who may call:** Any authenticated user, including a restricted session. Rate limited.\n\n**Side effects:** Replaces the `__Host-aegis_sid` cookie value.\n\n**Audit event:** `recovery.used (metadata: codes left)`\n\n**Errors:** `400`, `401`, `403`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 16,
+                    "maxLength": 64
+                  },
+                  "return_to": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "redirect": {
+                      "type": "string"
+                    },
+                    "csrfToken": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "redirect",
+                    "csrfToken"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per instance, per client IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per instance, per client IP).",
                   "allOf": [
                     {
                       "$ref": "#/components/schemas/ErrorResponse"
@@ -8174,6 +8463,132 @@
               "application/json": {
                 "schema": {
                   "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/{id}/reset-factors": {
+      "post": {
+        "summary": "Reset a user's second factors",
+        "tags": [
+          "Users"
+        ],
+        "description": "Deletes the user's passkeys, authenticator app and recovery codes. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.\n\n**Who may call:** Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be reset by a platform OWNER. Not yourself: use the Security page.\n\n**Side effects:** Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.\n\n**Audit event:** `user.factors_reset`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
                   "allOf": [
                     {
                       "$ref": "#/components/schemas/ErrorResponse"

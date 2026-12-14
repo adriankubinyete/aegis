@@ -50,6 +50,8 @@ export interface paths {
                                 passkeys: number;
                                 /** @description an authenticator app (TOTP) is enrolled */
                                 totp: boolean;
+                                /** @description unused recovery codes left */
+                                recoveryCodes: number;
                             };
                         };
                     };
@@ -122,6 +124,8 @@ export interface paths {
                                 passkeys: number;
                                 /** @description an authenticator app (TOTP) is enrolled */
                                 totp: boolean;
+                                /** @description unused recovery codes left */
+                                recoveryCodes: number;
                             };
                         };
                     };
@@ -372,7 +376,7 @@ export interface paths {
         put?: never;
         /**
          * Step-up: options
-         * @description For the current session: authentication options bound to the user's passkeys, or, when the user has none, registration options to enroll the first one. Enrolling needs a session allowed to add factors: a user with an authenticator app must confirm a code first (`401 mfa_required`).
+         * @description For the current session: authentication options bound to the user's passkeys, or registration options when the user has none (first passkey) or the session used a recovery code (replacement). Enrolling needs a session allowed to add factors: a user with an authenticator app must confirm a code first (`401 mfa_required`).
          *
          *     **Who may call:** Any authenticated user, including a restricted session.
          *
@@ -443,7 +447,7 @@ export interface paths {
         put?: never;
         /**
          * Step-up: verify
-         * @description Verifies the assertion (or registers the first passkey) and upgrades the current session: adds `hwk` and `user` to `amr`, resets `auth_time` and rotates the session cookie. The session id (`sid`) does not change.
+         * @description Verifies the assertion (or registers the passkey) and upgrades the current session: adds `hwk` and `user` to `amr`, resets `auth_time` and rotates the session cookie. The session id (`sid`) does not change. After the user's first factor, `redirect` points to the page that shows the recovery codes.
          *
          *     **Who may call:** Any authenticated user, including a restricted session. Rate limited.
          *
@@ -1054,7 +1058,7 @@ export interface paths {
         put?: never;
         /**
          * Step-up: authenticator code
-         * @description Checks a code of the enrolled authenticator app, or confirms the enrollment started with `/me/totp/setup` in this session. Then upgrades the session: adds `otp` to `amr` (level `urn:aegis:acr:mfa`), resets `auth_time` and rotates the session cookie; the session id does not change. A code is accepted once; 5 wrong codes in a row lock the authenticator for 15 minutes (`429 totp_locked`).
+         * @description Checks a code of the enrolled authenticator app, or confirms the enrollment started with `/me/totp/setup` in this session (after the user's first factor, `redirect` points to the recovery codes page). Then upgrades the session: adds `otp` to `amr` (level `urn:aegis:acr:mfa`), resets `auth_time` and rotates the session cookie; the session id does not change. A code is accepted once; 5 wrong codes in a row lock the authenticator for 15 minutes (`429 totp_locked`).
          *
          *     **Who may call:** Any authenticated user, including a restricted session. Rate limited.
          *
@@ -1212,6 +1216,221 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recovery codes left
+         * @description How many unused recovery codes the user has.
+         *
+         *     **Who may call:** Any authenticated user.
+         *
+         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            remaining: number;
+                        };
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Generate recovery codes
+         * @description Creates 10 new single-use recovery codes and invalidates the previous ones. This response is the only time they are visible. Each code signs in at level `mfa` (amr `rec`) and allows replacing lost factors.
+         *
+         *     **Who may call:** A user with a second factor, with a session that proved the strongest one (`401 mfa_required` otherwise). `409` without any factor.
+         *
+         *     **Audit event:** `recovery.generate`
+         *
+         *     **Errors:** `401`, `403`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description shown once: store them somewhere safe */
+                            codes: string[];
+                        };
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/stepup/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step-up: recovery code
+         * @description Consumes one recovery code and upgrades the session: adds `rec` to `amr` (level `urn:aegis:acr:mfa`), resets `auth_time` and rotates the session cookie. A `rec` session may remove and add factors, so the user can replace the lost one.
+         *
+         *     **Who may call:** Any authenticated user, including a restricted session. Rate limited.
+         *
+         *     **Side effects:** Replaces the `__Host-aegis_sid` cookie value.
+         *
+         *     **Audit event:** `recovery.used (metadata: codes left)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: string;
+                        return_to?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            redirect: string;
+                            csrfToken: string;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5264,6 +5483,103 @@ export interface paths {
                 };
                 /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}/reset-factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset a user's second factors
+         * @description Deletes the user's passkeys, authenticator app and recovery codes. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be reset by a platform OWNER. Not yourself: use the Security page.
+         *
+         *     **Side effects:** Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.
+         *
+         *     **Audit event:** `user.factors_reset`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };

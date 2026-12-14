@@ -91,7 +91,7 @@ describe("platform members need a second factor", () => {
     const cl = newClient();
     const s = await cl.req("POST", "/admin/session", { json: { email, password: PW } });
     ok(s);
-    expect(s.json().mfa).toEqual({ required: true, satisfied: false, passkeys: 0, totp: false });
+    expect(s.json().mfa).toEqual({ required: true, satisfied: false, passkeys: 0, totp: false, recoveryCodes: 0 });
     cl.csrf = s.json().csrfToken;
     const blocked = await cl.req("GET", `/admin/orgs/${platform.id}`);
     expect(blocked.statusCode).toBe(401);
@@ -102,7 +102,7 @@ describe("platform members need a second factor", () => {
     await cl.stepUp(a); // registers the first passkey and upgrades the session
     const me = await cl.req("GET", "/admin/session");
     ok(me);
-    expect(me.json().mfa).toEqual({ required: true, satisfied: true, passkeys: 1, totp: false });
+    expect(me.json().mfa).toEqual({ required: true, satisfied: true, passkeys: 1, totp: false, recoveryCodes: 0 });
     ok(await cl.req("GET", `/admin/orgs/${platform.id}`));
 
     // from now on the password alone gives a restricted session that must confirm with the passkey (it cannot enroll another)

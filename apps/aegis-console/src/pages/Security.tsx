@@ -83,6 +83,71 @@ function AuthenticatorApp() {
   );
 }
 
+/** A freshly generated set: the only time the codes are visible. */
+const NewCodes = ({ codes }: { codes: string[] }) => (
+  <>
+    <p role="status" className="text-sm font-medium">
+      Save these codes now (password manager or printed). They are not shown again.
+    </p>
+    <ol className="list-decimal columns-2 pl-6 font-mono text-sm">
+      {codes.map((c) => (
+        <li key={c}>{c}</li>
+      ))}
+    </ol>
+    <Button variant="outline" onClick={() => navigator.clipboard.writeText(codes.join("\n"))}>
+      Copy codes
+    </Button>
+  </>
+);
+
+const CodesLeft = ({ n }: { n: number }) =>
+  n ? (
+    <p role="status" className="text-sm">
+      {n} codes left.
+    </p>
+  ) : (
+    <p role="status" className="text-sm font-medium text-destructive">
+      You have no recovery codes. Generate them now.
+    </p>
+  );
+
+/** Recovery codes: how many are left, and a new set shown once (the old set stops working). */
+function RecoveryCodes() {
+  const session = useLoad(() => unwrap(client.GET("/admin/session")), []);
+  const act = useAct();
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const mfa = session.data?.mfa;
+  const hasFactor = !!mfa && (mfa.passkeys > 0 || mfa.totp);
+
+  const generate = () => {
+    if (mfa?.recoveryCodes && !confirm("Generate new recovery codes? The current ones stop working.")) return;
+    act.run(async () => setCodes((await unwrap(client.POST("/me/recovery-codes"))).codes), session.reload);
+  };
+
+  return (
+    <Section title="Recovery codes">
+      <p className="mb-3 max-w-prose text-sm text-muted-foreground">
+        Single-use codes for when you lose your passkey or authenticator app. Each one signs you in once and lets you replace the lost
+        factor here.
+      </p>
+      <ErrorBanner error={session.error} />
+      <ErrorBanner error={act.error} />
+      {session.loading ? (
+        <Loading what="recovery codes" />
+      ) : !hasFactor ? (
+        <p className="text-sm">Set up a passkey or an authenticator app first.</p>
+      ) : (
+        <div className="grid max-w-md gap-3">
+          {codes ? <NewCodes codes={codes} /> : <CodesLeft n={mfa?.recoveryCodes ?? 0} />}
+          <Button disabled={act.busy} onClick={generate}>
+            Generate new codes
+          </Button>
+        </div>
+      )}
+    </Section>
+  );
+}
+
 export default function Security() {
   const passkeys = useLoad(() => unwrap(client.GET("/me/passkeys")), []);
   const act = useAct();
@@ -161,6 +226,7 @@ export default function Security() {
         </Table>
       )}
       <AuthenticatorApp />
+      <RecoveryCodes />
     </>
   );
 }

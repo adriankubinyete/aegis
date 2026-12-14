@@ -117,9 +117,15 @@ describe("authenticator app (TOTP)", () => {
 
     const r = await stepUpTotp(cl, codeOf(secret).replace(/(\d{3})/, "$1 "), "/console/"); // spaces are ignored
     ok(r);
-    expect(r.json().redirect).toBe("/console/");
+    expect(r.json().redirect).toBe("/login/recovery-codes?return_to=%2Fconsole%2F"); // first factor: show recovery codes
     cl.csrf = r.json().csrfToken;
-    expect((await cl.req("GET", "/admin/session")).json().mfa).toEqual({ required: true, satisfied: true, passkeys: 0, totp: true });
+    expect((await cl.req("GET", "/admin/session")).json().mfa).toEqual({
+      required: true,
+      satisfied: true,
+      passkeys: 0,
+      totp: true,
+      recoveryCodes: 0,
+    });
     const t = await tokens(cl);
     expect(t.at).toMatchObject({ amr: ["pwd", "otp"], acr: "urn:aegis:acr:mfa" });
     expect(errCode(await cl.req("POST", "/me/totp/setup"))).toBe("conflict"); // one per user
@@ -267,7 +273,7 @@ describe("authenticator app (TOTP)", () => {
     expect(m.body).toMatch(/aegis_totp_checks_total\{kind="verify",result="locked"\} [1-9]/);
     const actions = (await c.services.db.auditEvent.findMany({ select: { action: true } })).map((e) => e.action);
     for (const a of ["totp.enroll", "totp.delete", "auth.stepup"]) expect(actions).toContain(a);
-    const js = await newClient().req("GET", "/static/totp.js");
+    const js = await newClient().req("GET", "/static/stepup.js");
     ok(js);
     expect(String(js.headers["content-type"])).toContain("javascript");
   });

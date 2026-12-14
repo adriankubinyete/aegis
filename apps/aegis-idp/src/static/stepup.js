@@ -1,4 +1,4 @@
-// Authenticator app (TOTP) on /login/stepup: enrollment (QR code) and code confirmation.
+// /login/stepup: authenticator app (TOTP) enrollment and codes, and recovery codes. Passkeys are in passkey.js.
 import { post } from "./http.js";
 
 const errorBox = document.querySelector("[data-passkey-error]");
@@ -25,17 +25,22 @@ setup?.addEventListener("click", async () => {
   }
 });
 
-const form = document.querySelector("[data-totp-form]");
-form?.addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const button = form.querySelector("button");
-  button.disabled = true;
-  show("");
-  try {
-    const r = await post("/auth/stepup/totp", form.dataset.csrf, { code: form.code.value, return_to: form.dataset.return });
-    location.assign(r.redirect);
-  } catch (e) {
-    show(e.message);
-    button.disabled = false;
-  }
-});
+/** A form whose `code` field is posted to `url`; on success the browser follows the returned redirect. */
+function codeForm(selector, url) {
+  const form = document.querySelector(selector);
+  form?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const button = form.querySelector("button");
+    button.disabled = true;
+    show("");
+    try {
+      const r = await post(url, form.dataset.csrf, { code: form.code.value, return_to: form.dataset.return });
+      location.assign(r.redirect);
+    } catch (e) {
+      show(e.message);
+      button.disabled = false;
+    }
+  });
+}
+codeForm("[data-totp-form]", "/auth/stepup/totp");
+codeForm("[data-recovery-form]", "/auth/stepup/recovery");

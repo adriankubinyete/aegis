@@ -22,6 +22,7 @@ export function createMetrics() {
     rateLimitHits: c("aegis_rate_limit_hits_total", "Rate limit rejections", ["route"]),
     passkeyCeremonies: c("aegis_passkey_ceremonies_total", "Passkey ceremonies", ["ceremony", "result"]),
     totpChecks: c("aegis_totp_checks_total", "Authenticator app code checks", ["kind", "result"]),
+    recoveryCodes: c("aegis_recovery_codes_used_total", "Recovery code attempts", ["result"]),
     authzDenied: c("aegis_authz_denied_total", "Denied authorizations", ["rule"]),
     dbDuration: new Histogram({
       name: "aegis_db_query_duration_seconds",

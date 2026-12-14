@@ -77,15 +77,15 @@ Always verify `aud` (= your `client_id`): tokens for other apps must not work on
 
 ## 4. Claims
 
-| claim                                     | meaning                                                                                                                                                       |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sub`                                     | user id (stable, global across orgs)                                                                                                                          |
-| `org_id`, `org_slug`, `org_role`          | the one active org, and the user's role in it (`OWNER`/`ADMIN`/`MEMBER`)                                                                                      |
-| `roles`                                   | role names the user holds **in your app**                                                                                                                     |
-| `permissions`                             | full keys `<app-slug>:<resource>:<action>` of **your app only**. No wildcards. Aegis does not interpret them; you do                                          |
-| `sid`                                     | Aegis SSO session id                                                                                                                                          |
-| `amr`, `acr`                              | how the user authenticated: `pwd` → `urn:aegis:acr:password`; + `otp` (authenticator app) → `urn:aegis:acr:mfa`; `hwk`,`user` (passkey) → `urn:aegis:acr:phr` |
-| `scope`, `client_id`, `jti`, `iat`, `exp` | usual                                                                                                                                                         |
+| claim                                     | meaning                                                                                                                                                                                |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sub`                                     | user id (stable, global across orgs)                                                                                                                                                   |
+| `org_id`, `org_slug`, `org_role`          | the one active org, and the user's role in it (`OWNER`/`ADMIN`/`MEMBER`)                                                                                                               |
+| `roles`                                   | role names the user holds **in your app**                                                                                                                                              |
+| `permissions`                             | full keys `<app-slug>:<resource>:<action>` of **your app only**. No wildcards. Aegis does not interpret them; you do                                                                   |
+| `sid`                                     | Aegis SSO session id                                                                                                                                                                   |
+| `amr`, `acr`                              | how the user authenticated: `pwd` → `urn:aegis:acr:password`; + `otp` (authenticator app) or `rec` (recovery code) → `urn:aegis:acr:mfa`; `hwk`,`user` (passkey) → `urn:aegis:acr:phr` |
+| `scope`, `client_id`, `jti`, `iat`, `exp` | usual                                                                                                                                                                                  |
 
 Authorize with a plain membership check: `claims.permissions.includes("uoe:users:write")`.
 

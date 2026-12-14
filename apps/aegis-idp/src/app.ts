@@ -17,7 +17,7 @@ import { PrismaAuthService } from "./auth/service";
 import { type AuthorizationService, authorizationPlugin, type PolicyService } from "./authorization";
 import { RulesPolicyService } from "./authorization/policy";
 import { PrismaAuthorizationService } from "./authorization/service";
-import { atLeast, type Factors, hasFactor, manageLevel } from "./common/acr";
+import { atLeast, canManageFactors, type Factors, hasFactor } from "./common/acr";
 import { makeRequireAuth, makeRequirePermission } from "./common/auth";
 import { registerDocs } from "./common/docs";
 import { installErrorHandler, mfaRequired } from "./common/errors";
@@ -39,6 +39,8 @@ import { type OrganizationsService, organizationsPlugin } from "./organizations"
 import { PrismaOrganizationsService } from "./organizations/service";
 import { type PasskeysService, passkeysPlugin } from "./passkeys";
 import { PrismaPasskeysService } from "./passkeys/service";
+import { type RecoveryCodesService, recoveryPlugin } from "./recovery";
+import { PrismaRecoveryCodesService } from "./recovery/service";
 import { type TotpService, totpPlugin } from "./totp";
 import { PrismaTotpService } from "./totp/service";
 import { type UsersService, usersPlugin } from "./users";
@@ -94,6 +96,10 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     sessionTtl: env.SESSION_TTL,
   });
   const totp: TotpService = new PrismaTotpService(db, { sealer: sealer(env.KEY_ENCRYPTION_KEY), issuer: "Falevox", metrics });
+  const recovery: RecoveryCodesService = new PrismaRecoveryCodesService(db, { metrics });
+  const clearFactors = async (userId: string) => {
+    await Promise.all([passkeys.removeAll(userId), totp.remove(userId), recovery.removeAll(userId)]);
+  };
   const factors = async (userId: string): Promise<Factors> => ({
     passkeys: await passkeys.count(userId),
     totp: await totp.enabled(userId),
@@ -101,7 +107,23 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const hasSecondFactor = async (userId: string) => hasFactor(await factors(userId));
   const oidc: OidcService = new PrismaOidcService(db, { env, users, orgs, apps, authz, auth, metrics, hasSecondFactor });
   const invitations: InvitationsService = new PrismaInvitationsService(db, { orgs, authz, users, credentials, policy });
-  const services: Services = { db, users, credentials, audit, apps, orgs, authz, auth, oidc, invitations, policy, metrics, passkeys, totp };
+  const services: Services = {
+    db,
+    users,
+    credentials,
+    audit,
+    apps,
+    orgs,
+    authz,
+    auth,
+    oidc,
+    invitations,
+    policy,
+    metrics,
+    passkeys,
+    totp,
+    recovery,
+  };
 
   const app = Fastify({
     logger: {
@@ -182,7 +204,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   // adding or removing a factor needs the strongest factor the user already has: a leaked password (or code) cannot plant the attacker's own
   const factorGate: Hook = async (req) => {
     const a = req.actor!;
-    if (!atLeast(a.amr, manageLevel(await factors(a.userId)))) throw mfaRequired();
+    if (!canManageFactors(a.amr, await factors(a.userId))) throw mfaRequired();
   };
   const guards: Guards = {
     csrf: csrfHook,
@@ -193,7 +215,8 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   };
   const mfaState = async (userId: string, amr: readonly string[]) => {
     const f = await factors(userId);
-    return { required: hasFactor(f) || (await orgs.isPlatformMember(userId)), satisfied: atLeast(amr, "mfa"), ...f };
+    const required = hasFactor(f) || (await orgs.isPlatformMember(userId));
+    return { required, satisfied: atLeast(amr, "mfa"), ...f, recoveryCodes: await recovery.remaining(userId) };
   };
   const sessionUser = async (cookieValue: string | undefined) => (await auth.resolve(cookieValue))?.userId ?? null;
 
@@ -201,6 +224,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   await app.register(authPlugin(auth, users, audit, guards, env, mfaState));
   await app.register(passkeysPlugin(passkeys, auth, users, audit, metrics, guards, env, factors, (id) => orgs.isPlatformMember(id)));
   await app.register(totpPlugin(totp, auth, users, audit, guards, env, factors, (id) => orgs.isPlatformMember(id)));
+  await app.register(recoveryPlugin(recovery, auth, audit, guards, env, factors));
   await app.register(oidcPlugin(oidc, apps, auth, audit, env));
   await app.register(usersPlugin(users, guards));
   await app.register(applicationsPlugin(apps, audit, guards));
@@ -208,7 +232,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   await app.register(authorizationPlugin(authz, audit, guards));
   await app.register(invitationsPlugin(invitations, audit, guards, sessionUser, env));
   await app.register(auditPlugin(audit, guards));
-  await app.register(managementPlugin({ policy, users, orgs, auth, oidc, audit }, guards));
+  await app.register(managementPlugin({ policy, users, orgs, auth, oidc, audit, clearFactors }, guards));
 
   app.addHook("onClose", close);
   return { app, services };
@@ -229,4 +253,5 @@ export type Services = {
   invitations: InvitationsService;
   passkeys: PasskeysService;
   totp: TotpService;
+  recovery: RecoveryCodesService;
 };

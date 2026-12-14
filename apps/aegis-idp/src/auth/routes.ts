@@ -1,7 +1,7 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
-import { AMR, atLeast, hasFactor, manageLevel } from "../common/acr";
+import { AMR, atLeast, canManageFactors, hasFactor, usedRecovery } from "../common/acr";
 import { actorOf } from "../common/auth";
 import { unauthorized } from "../common/errors";
 import type { Guards } from "../common/guards";
@@ -12,14 +12,17 @@ import { type AuthService, SID_COOKIE } from "./contract";
 import { loginForm, loginQuery, sessionBody, sessionDto, stepupQuery } from "./schemas";
 
 /** `required`: the user may not use a password-only session (platform member, or has a factor); `satisfied`: this session is at level mfa or above. */
-export type MfaState = { required: boolean; satisfied: boolean; passkeys: number; totp: boolean };
+export type MfaState = { required: boolean; satisfied: boolean; passkeys: number; totp: boolean; recoveryCodes: number };
 
-/** What the step-up page offers. A passkey: confirm one, or enroll the first if this session may add factors. A code:
- *  confirm the enrolled app (unless a passkey is asked for and exists), or enroll one when the user has no factor at all. */
+/** What the step-up page offers. A passkey: confirm one, or register one if this session may add factors (first one, or a
+ *  replacement after a recovery code). A code: confirm the enrolled app (unless a passkey is asked for and exists), or
+ *  enroll one when the user has no factor at all. A recovery code: whenever codes are left and none was used yet. */
 export const stepupChoices = (m: MfaState, amr: readonly string[], phr: boolean) => {
-  const passkey = m.passkeys > 0 ? "authenticate" : atLeast(amr, manageLevel(m)) ? "register" : null;
-  if (m.totp) return { passkey, totp: !atLeast(amr, "mfa") && !(phr && m.passkeys > 0) ? "verify" : null };
-  return { passkey, totp: !hasFactor(m) && !phr ? "enroll" : null };
+  const rec = usedRecovery(amr);
+  const passkey = m.passkeys > 0 && !rec ? "authenticate" : canManageFactors(amr, m) ? "register" : null;
+  const recovery = m.recoveryCodes > 0 && !rec;
+  if (m.totp) return { passkey, recovery, totp: !atLeast(amr, "mfa") && !(phr && m.passkeys > 0) ? "verify" : null };
+  return { passkey, recovery, totp: !hasFactor(m) && !phr ? "enroll" : null };
 };
 
 export const cookieOpts = (expires?: Date) => ({ httpOnly: true, secure: true, sameSite: "lax" as const, path: "/", expires });

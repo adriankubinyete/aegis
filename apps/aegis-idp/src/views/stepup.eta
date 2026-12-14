@@ -30,6 +30,18 @@
 </form>
 <% } %>
 
+<% if (it.recovery) { %>
+<details class="or">
+  <summary class="muted">Lost your passkey or authenticator app? Use a recovery code</summary>
+  <form data-recovery-form data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">
+    <label for="rcode">Recovery code</label>
+    <input id="rcode" name="code" autocomplete="off" spellcheck="false" maxlength="64" required>
+    <button type="submit" class="secondary">Use recovery code</button>
+  </form>
+  <p class="muted">Then replace the lost factor in the console (Security).</p>
+</details>
+<% } %>
+
 <p class="err" role="alert" data-passkey-error hidden></p>
 <script type="module" src="/static/passkey.js"></script>
-<script type="module" src="/static/totp.js"></script>
+<script type="module" src="/static/stepup.js"></script>

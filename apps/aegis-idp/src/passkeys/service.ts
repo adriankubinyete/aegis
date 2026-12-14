@@ -49,6 +49,9 @@ export class PrismaPasskeysService implements PasskeysService {
     const r = await this.db.passkeyCredential.deleteMany({ where: { id, userId } });
     if (!r.count) throw notFound("Passkey");
   }
+  async removeAll(userId: string) {
+    await this.db.passkeyCredential.deleteMany({ where: { userId } });
+  }
 
   // ---- registration
   async registrationOptions(user: { id: string; email: string; name: string }, sessionId: string) {

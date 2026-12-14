@@ -19,6 +19,7 @@ export interface PasskeysService {
   list(userId: string): Promise<PasskeyView[]>;
   rename(userId: string, id: string, label: string): Promise<PasskeyView>;
   remove(userId: string, id: string): Promise<void>;
+  removeAll(userId: string): Promise<void>;
   registrationOptions(user: { id: string; email: string; name: string }, sessionId: string): Promise<CreationOptions>;
   register(bind: CeremonyBinding, response: RegistrationResponseJSON, label: string): Promise<PasskeyView>;
   authenticationOptions(kind: "login" | "stepup", bind?: CeremonyBinding): Promise<RequestOptions>;

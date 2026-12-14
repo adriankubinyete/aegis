@@ -17,6 +17,15 @@ export default function Users() {
         ),
       users.reload,
     );
+  const resetFactors = (id: string, email: string) => {
+    if (
+      !confirm(
+        `Reset the second factors of ${email}? Their passkeys, authenticator app and recovery codes are deleted and they are signed out everywhere. Confirm who is asking first: whoever has the password enrolls the next factor.`,
+      )
+    )
+      return;
+    act.run(() => unwrap(client.POST("/admin/users/{id}/reset-factors", { params: { path: { id } } })));
+  };
 
   return (
     <>
@@ -54,6 +63,9 @@ export default function Users() {
                 <TableCell>
                   <Button size="sm" variant="ghost" disabled={act.busy} onClick={() => toggle(u.id, u.status === "SUSPENDED")}>
                     {u.status === "SUSPENDED" ? "Unsuspend" : "Suspend"}
+                  </Button>
+                  <Button size="sm" variant="ghost" disabled={act.busy} onClick={() => resetFactors(u.id, u.email)}>
+                    Reset factors
                   </Button>
                 </TableCell>
               </TableRow>

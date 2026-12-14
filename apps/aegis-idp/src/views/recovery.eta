@@ -1,0 +1,8 @@
+<% layout("./layout", it) %>
+<h1>Save your recovery codes</h1>
+<p class="muted">If you lose your passkey or your authenticator app, each code signs you in once. Store them somewhere safe, such as a password manager. They are shown only now.</p>
+<ol class="codes" data-recovery-codes data-csrf="<%= it.csrf %>"></ol>
+<p class="err" role="alert" data-recovery-error hidden></p>
+<button type="button" class="secondary" data-recovery-copy hidden>Copy codes</button>
+<a class="btn" href="<%= it.returnTo %>">I saved them, continue</a>
+<script type="module" src="/static/recovery.js"></script>

@@ -37,6 +37,8 @@ export interface PolicyService {
   manageCatalog(a: PolicyActor): Decision;
   updateOrg(a: PolicyActor): Decision;
   suspendUser(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision;
+  /** Clearing a user's second factors: same reach as suspending them. */
+  resetFactors(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision;
   inviteMember(a: PolicyActor, grant: OrgRole): Decision;
   changeOrgRole(a: PolicyActor, t: PolicyTarget, next: OrgRole): Decision;
   /** suspend or remove a member */

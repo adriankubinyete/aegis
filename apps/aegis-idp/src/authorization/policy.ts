@@ -39,6 +39,9 @@ export class RulesPolicyService implements PolicyService {
       return no("admin_cannot_touch_platform_staff");
     return ok;
   }
+  resetFactors(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision {
+    return this.suspendUser(a, targetPlatformRole);
+  }
 
   inviteMember(a: PolicyActor, grant: OrgRole): Decision {
     const r = this.eff(a);

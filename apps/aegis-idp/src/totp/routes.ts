@@ -2,7 +2,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
 import { type AuthService, cookieOpts, SID_COOKIE } from "../auth";
-import { AMR, type Factors } from "../common/acr";
+import { AMR, type Factors, hasFactor, recoveryCodesPage } from "../common/acr";
 import { actorOf } from "../common/auth";
 import { conflict, notFound } from "../common/errors";
 import type { Guards } from "../common/guards";
@@ -60,7 +60,7 @@ export const totpRoutes =
             tag: "Authentication",
             summary: "Step-up: authenticator code",
             description:
-              "Checks a code of the enrolled authenticator app, or confirms the enrollment started with `/me/totp/setup` in this session. Then upgrades the session: adds `otp` to `amr` (level `urn:aegis:acr:mfa`), resets `auth_time` and rotates the session cookie; the session id does not change. A code is accepted once; 5 wrong codes in a row lock the authenticator for 15 minutes (`429 totp_locked`).",
+              "Checks a code of the enrolled authenticator app, or confirms the enrollment started with `/me/totp/setup` in this session (after the user's first factor, `redirect` points to the recovery codes page). Then upgrades the session: adds `otp` to `amr` (level `urn:aegis:acr:mfa`), resets `auth_time` and rotates the session cookie; the session id does not change. A code is accepted once; 5 wrong codes in a row lock the authenticator for 15 minutes (`429 totp_locked`).",
             who: "Any authenticated user, including a restricted session. Rate limited.",
             audit: "auth.stepup (and totp.enroll on confirmation)",
             errors: [429],
@@ -71,6 +71,7 @@ export const totpRoutes =
       },
       async (req, reply) => {
         const a = actorOf(req);
+        const first = !hasFactor(await factors(a.userId));
         if (await totp.enabled(a.userId)) await totp.verify(a.userId, req.body.code);
         else {
           await totp.confirm({ userId: a.userId, sessionId: a.sid }, req.body.code);
@@ -79,7 +80,8 @@ export const totpRoutes =
         await audit.recordFrom(req, { action: "auth.stepup", metadata: { method: "totp" } });
         const s = await auth.elevate(a.sid, [...AMR.otp]);
         reply.setCookie(SID_COOKIE, s.token, cookieOpts(s.expiresAt));
-        return { redirect: req.body.return_to ?? "/", csrfToken: await reply.generateCsrf() };
+        const to = first ? recoveryCodesPage(req.body.return_to) : (req.body.return_to ?? "/");
+        return { redirect: to, csrfToken: await reply.generateCsrf() };
       },
     );
 
