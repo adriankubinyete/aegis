@@ -37,8 +37,9 @@ export const EnvSchema = z.object({
   REFRESH_TOKEN_TTL: z.coerce.number().default(60 * 60 * 24 * 30),
   SESSION_TTL: z.coerce.number().default(60 * 60 * 8),
   RATE_LIMIT_MAX: z.coerce.number().default(10), // per minute on login/token routes
-  SEED_OWNER_EMAIL: z.string().email().optional(),
-  SEED_OWNER_PASSWORD: z.string().min(12).optional(),
+  // first platform owner. Development accepts a short login (root / aegis); production requires an email and 12+ characters.
+  SEED_OWNER_EMAIL: z.string().min(1).max(254).optional(),
+  SEED_OWNER_PASSWORD: z.string().min(1).max(256).optional(),
 });
 export type Env = z.infer<typeof EnvSchema>;
 
@@ -47,5 +48,11 @@ export function loadEnv(src: Record<string, string | undefined> = process.env): 
   if (!r.success) throw new Error(`Invalid environment:\n${r.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n")}`);
   if (r.data.NODE_ENV === "production" && !r.data.METRICS_TOKEN) throw new Error("METRICS_TOKEN is required in production");
   if (r.data.SMTP_URL && !r.data.MAIL_FROM) throw new Error("MAIL_FROM is required with SMTP_URL");
+  if (r.data.NODE_ENV === "production") {
+    if (r.data.SEED_OWNER_EMAIL && !z.string().email().safeParse(r.data.SEED_OWNER_EMAIL).success)
+      throw new Error("SEED_OWNER_EMAIL must be an email in production");
+    if (r.data.SEED_OWNER_PASSWORD && r.data.SEED_OWNER_PASSWORD.length < 12)
+      throw new Error("SEED_OWNER_PASSWORD must have at least 12 characters in production");
+  }
   return r.data;
 }

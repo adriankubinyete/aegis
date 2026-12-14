@@ -8,8 +8,8 @@ import { SoftAuthenticator } from "../apps/aegis-idp/test/soft-authenticator";
 
 const AEGIS = process.env.AEGIS_URL ?? "http://localhost:3000";
 const OWNER = {
-  email: process.env.SEED_OWNER_EMAIL ?? "owner@falevox.com.br",
-  password: process.env.SEED_OWNER_PASSWORD ?? "change-me-please-123",
+  email: process.env.SEED_OWNER_EMAIL ?? "root",
+  password: process.env.SEED_OWNER_PASSWORD ?? "aegis",
 };
 const sfx = Math.random().toString(36).slice(2, 7);
 
