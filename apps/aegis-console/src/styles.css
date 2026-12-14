@@ -69,6 +69,9 @@ body {
 [data-style="cgit"] ::before,
 [data-style="cgit"] ::after {
   border-radius: 0;
+  /* flat means instant: hover, focus, switches and dialogs change state with no motion */
+  transition: none; /* unlayered: beats Tailwind utilities (in @layer) without !important */
+  animation: none;
 }
 [data-style="cgit"] tbody tr {
   border: 0;
