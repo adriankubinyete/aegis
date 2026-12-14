@@ -10,7 +10,7 @@ async function createPasskey(options: unknown) {
   const cred = (await navigator.credentials.create({
     publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options as PublicKeyCredentialCreationOptionsJSON),
   })) as PublicKeyCredential | null;
-  if (!cred) throw new Error("No passkey was created");
+  if (!cred) throw new Error("Nenhuma chave de acesso foi criada");
   return cred.toJSON();
 }
 
@@ -30,34 +30,34 @@ function AuthenticatorApp() {
     );
   };
   const remove = () => {
-    if (!confirm("Remove the authenticator app? Its codes will no longer work for this account.")) return;
+    if (!confirm("Remover o app autenticador? Os códigos dele deixam de funcionar nesta conta.")) return;
     act.run(() => unwrap(client.DELETE("/me/totp")), session.reload);
   };
 
   return (
-    <Section title="Authenticator app">
+    <Section title="App autenticador">
       <p className="mb-3 max-w-prose text-sm text-muted-foreground">
-        6-digit codes from an app such as Google Authenticator or Microsoft Authenticator. After your password, the code confirms it is you.
-        A passkey is stronger: some applications ask for one.
+        Códigos de 6 dígitos de um app como Google Authenticator ou Microsoft Authenticator. Depois da senha, o código confirma que é você.
+        Uma chave de acesso é mais forte: alguns aplicativos pedem uma.
       </p>
       <ErrorBanner error={session.error} />
       <ErrorBanner error={act.error} />
       {session.loading ? (
-        <Loading what="authenticator app" />
+        <Loading what="app autenticador" />
       ) : session.data?.mfa.totp ? (
         <div className="flex items-center gap-3">
-          <Badge variant="outline">Enabled</Badge>
+          <Badge variant="outline">Ativado</Badge>
           <Button size="sm" variant="ghost" disabled={act.busy} onClick={remove}>
-            Remove
+            Remover
           </Button>
         </div>
       ) : setup ? (
         <form className="grid max-w-sm gap-3" onSubmit={confirmCode}>
-          <p className="text-sm">Scan the QR code with the app, or type the key. Then enter the code the app shows.</p>
-          <img src={`data:image/svg+xml;base64,${btoa(setup.qrSvg)}`} alt="QR code for the authenticator app" className="size-48 border" />
+          <p className="text-sm">Leia o QR code com o app ou digite a chave. Depois, informe o código que o app mostra.</p>
+          <img src={`data:image/svg+xml;base64,${btoa(setup.qrSvg)}`} alt="QR code para o app autenticador" className="size-48 border" />
           <code className="text-sm break-all">{setup.secret.replace(/(.{4})/g, "$1 ").trim()}</code>
           <TextField
-            label="Code"
+            label="Código"
             value={code}
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -67,16 +67,16 @@ function AuthenticatorApp() {
           />
           <div className="flex gap-2">
             <Button type="submit" disabled={act.busy}>
-              Confirm
+              Confirmar
             </Button>
             <Button type="button" variant="ghost" onClick={() => setSetup(null)}>
-              Cancel
+              Cancelar
             </Button>
           </div>
         </form>
       ) : (
         <Button disabled={act.busy} onClick={start}>
-          Set up authenticator app
+          Configurar app autenticador
         </Button>
       )}
     </Section>
@@ -87,7 +87,7 @@ function AuthenticatorApp() {
 const NewCodes = ({ codes }: { codes: string[] }) => (
   <>
     <p role="status" className="text-sm font-medium">
-      Save these codes now (password manager or printed). They are not shown again.
+      Guarde estes códigos agora (num gerenciador de senhas ou impressos). Eles não aparecem de novo.
     </p>
     <ol className="list-decimal columns-2 pl-6 font-mono text-sm">
       {codes.map((c) => (
@@ -95,7 +95,7 @@ const NewCodes = ({ codes }: { codes: string[] }) => (
       ))}
     </ol>
     <Button variant="outline" onClick={() => navigator.clipboard.writeText(codes.join("\n"))}>
-      Copy codes
+      Copiar códigos
     </Button>
   </>
 );
@@ -103,11 +103,11 @@ const NewCodes = ({ codes }: { codes: string[] }) => (
 const CodesLeft = ({ n }: { n: number }) =>
   n ? (
     <p role="status" className="text-sm">
-      {n} codes left.
+      {n} códigos restantes.
     </p>
   ) : (
     <p role="status" className="text-sm font-medium text-destructive">
-      You have no recovery codes. Generate them now.
+      Você não tem códigos de recuperação. Gere agora.
     </p>
   );
 
@@ -120,27 +120,27 @@ function RecoveryCodes() {
   const hasFactor = !!mfa && (mfa.passkeys > 0 || mfa.totp);
 
   const generate = () => {
-    if (mfa?.recoveryCodes && !confirm("Generate new recovery codes? The current ones stop working.")) return;
+    if (mfa?.recoveryCodes && !confirm("Gerar novos códigos de recuperação? Os atuais deixam de funcionar.")) return;
     act.run(async () => setCodes((await unwrap(client.POST("/me/recovery-codes"))).codes), session.reload);
   };
 
   return (
-    <Section title="Recovery codes">
+    <Section title="Códigos de recuperação">
       <p className="mb-3 max-w-prose text-sm text-muted-foreground">
-        Single-use codes for when you lose your passkey or authenticator app. Each one signs you in once and lets you replace the lost
-        factor here.
+        Códigos de uso único para quando você perder sua chave de acesso ou seu app autenticador. Cada um permite entrar uma vez e trocar o
+        fator perdido aqui.
       </p>
       <ErrorBanner error={session.error} />
       <ErrorBanner error={act.error} />
       {session.loading ? (
-        <Loading what="recovery codes" />
+        <Loading what="códigos de recuperação" />
       ) : !hasFactor ? (
-        <p className="text-sm">Set up a passkey or an authenticator app first.</p>
+        <p className="text-sm">Configure primeiro uma chave de acesso ou um app autenticador.</p>
       ) : (
         <div className="grid max-w-md gap-3">
           {codes ? <NewCodes codes={codes} /> : <CodesLeft n={mfa?.recoveryCodes ?? 0} />}
           <Button disabled={act.busy} onClick={generate}>
-            Generate new codes
+            Gerar novos códigos
           </Button>
         </div>
       )}
@@ -157,46 +157,59 @@ export default function Security() {
   const add = async () => {
     const options = await unwrap(client.POST("/me/passkeys/options"));
     const response = await createPasskey(options);
-    await unwrap(client.POST("/me/passkeys", { body: { response: response as never, label: label.trim() || "Passkey" } }));
+    await unwrap(client.POST("/me/passkeys", { body: { response: response as never, label: label.trim() || "Chave de acesso" } }));
     setLabel("");
   };
   const remove = (id: string, name: string) => {
-    if (!confirm(`Remove the passkey "${name}"? You will no longer be able to sign in with it.`)) return;
+    if (!confirm(`Remover a chave de acesso "${name}"? Você não vai mais conseguir entrar com ela.`)) return;
     act.run(() => unwrap(client.DELETE("/me/passkeys/{id}", { params: { path: { id } } })), passkeys.reload);
   };
 
   return (
     <>
-      <PageTitle>Security</PageTitle>
+      <PageTitle>Segurança</PageTitle>
       <p className="mb-4 max-w-prose text-sm text-muted-foreground">
-        Passkeys sign you in with your device's screen lock or a security key. Platform staff need a second factor: a passkey or an
-        authenticator app. Adding or removing a factor needs a session that proved your strongest one; you may be asked to confirm.
+        Com chaves de acesso, você entra usando o bloqueio de tela do dispositivo ou uma chave de segurança. A equipe da plataforma precisa
+        de um segundo fator: uma chave de acesso ou um app autenticador. Para adicionar ou remover um fator, a sessão precisa ter provado o
+        seu fator mais forte; talvez peçamos uma confirmação.
       </p>
       <ErrorBanner error={passkeys.error} />
       <ErrorBanner error={act.error} />
       {!supported ? (
         <p role="status" className="my-3 text-sm">
-          This browser cannot create passkeys.
+          Este navegador não consegue criar chaves de acesso.
         </p>
       ) : (
-        <FormDialog trigger="Add passkey" title="Add a passkey" submitLabel="Create passkey" submit={add} onDone={passkeys.reload}>
-          <TextField label="Name" value={label} maxLength={64} placeholder="e.g. Work laptop" onChange={(e) => setLabel(e.target.value)} />
+        <FormDialog
+          trigger="Adicionar chave de acesso"
+          title="Adicionar uma chave de acesso"
+          submitLabel="Criar chave de acesso"
+          submit={add}
+          onDone={passkeys.reload}
+        >
+          <TextField
+            label="Nome"
+            value={label}
+            maxLength={64}
+            placeholder="ex.: Notebook do trabalho"
+            onChange={(e) => setLabel(e.target.value)}
+          />
         </FormDialog>
       )}
       {passkeys.loading ? (
-        <Loading what="passkeys" />
+        <Loading what="chaves de acesso" />
       ) : passkeys.data?.length === 0 ? (
-        <Empty>No passkeys yet.</Empty>
+        <Empty>Nenhuma chave de acesso ainda.</Empty>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Added</TableHead>
-              <TableHead>Last used</TableHead>
+              <TableHead>Nome</TableHead>
+              <TableHead>Tipo</TableHead>
+              <TableHead>Adicionada em</TableHead>
+              <TableHead>Último uso</TableHead>
               <TableHead>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">Ações</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -205,19 +218,19 @@ export default function Security() {
               <TableRow key={p.id}>
                 <TableCell className="max-w-48 truncate">{p.label}</TableCell>
                 <TableCell>
-                  <Badge variant="outline">{p.deviceType === "multiDevice" ? "Synced" : "This device"}</Badge>
+                  <Badge variant="outline">{p.deviceType === "multiDevice" ? "Sincronizada" : "Este dispositivo"}</Badge>
                 </TableCell>
                 <TableCell>{when(p.createdAt)}</TableCell>
-                <TableCell>{p.lastUsedAt ? when(p.lastUsedAt) : "Never"}</TableCell>
+                <TableCell>{p.lastUsedAt ? when(p.lastUsedAt) : "Nunca"}</TableCell>
                 <TableCell>
                   <Button
                     size="sm"
                     variant="ghost"
                     disabled={act.busy}
                     onClick={() => remove(p.id, p.label)}
-                    aria-label={`Remove passkey ${p.label}`}
+                    aria-label={`Remover chave de acesso ${p.label}`}
                   >
-                    Remove
+                    Remover
                   </Button>
                 </TableCell>
               </TableRow>

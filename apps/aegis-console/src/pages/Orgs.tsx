@@ -4,6 +4,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { client, unwrap } from "../api";
 import { Empty, ErrorBanner, FormDialog, Loading, PageTitle, TextField, useLoad } from "../ui";
 
+const STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativa", SUSPENDED: "Suspensa" };
+const KIND_LABEL: Record<string, string> = { PLATFORM: "Plataforma", CLIENT: "Cliente" };
+
 export default function Orgs() {
   const orgs = useLoad(() => unwrap(client.GET("/admin/orgs")), []);
   const [slug, setSlug] = useState("");
@@ -12,11 +15,11 @@ export default function Orgs() {
   return (
     <>
       <div className="flex items-center justify-between">
-        <PageTitle>Organizations</PageTitle>
+        <PageTitle>Organizações</PageTitle>
         <FormDialog
-          trigger="New organization"
-          title="Create organization (platform staff only)"
-          submitLabel="Create"
+          trigger="Nova organização"
+          title="Criar organização (somente equipe da plataforma)"
+          submitLabel="Criar"
           submit={() => unwrap(client.POST("/admin/orgs", { body: { slug, name } }))}
           onDone={() => (setSlug(""), setName(""), orgs.reload())}
         >
@@ -28,23 +31,23 @@ export default function Orgs() {
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
           />
-          <TextField label="Name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+          <TextField label="Nome" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
         </FormDialog>
       </div>
       <ErrorBanner error={orgs.error} />
       {orgs.loading ? (
-        <Loading what="organizations" />
+        <Loading what="organizações" />
       ) : orgs.data?.length === 0 ? (
-        <Empty>No organizations.</Empty>
+        <Empty>Nenhuma organização.</Empty>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Slug</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead>Kind</TableHead>
+              <TableHead>Nome</TableHead>
+              <TableHead>Tipo</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Require MFA</TableHead>
+              <TableHead>Exigir segundo fator</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -56,11 +59,11 @@ export default function Orgs() {
                   </a>
                 </TableCell>
                 <TableCell>{o.name}</TableCell>
-                <TableCell>{o.kind}</TableCell>
+                <TableCell>{KIND_LABEL[o.kind] ?? o.kind}</TableCell>
                 <TableCell>
-                  <Badge variant={o.status === "ACTIVE" ? "outline" : "destructive"}>{o.status}</Badge>
+                  <Badge variant={o.status === "ACTIVE" ? "outline" : "destructive"}>{STATUS_LABEL[o.status] ?? o.status}</Badge>
                 </TableCell>
-                <TableCell>{o.requireMfa ? "yes" : "no"}</TableCell>
+                <TableCell>{o.requireMfa ? "Sim" : "Não"}</TableCell>
               </TableRow>
             ))}
           </TableBody>

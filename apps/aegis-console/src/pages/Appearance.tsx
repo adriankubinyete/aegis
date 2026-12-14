@@ -6,19 +6,19 @@ import { type Appearance as A, type Base, DEFAULT_APPEARANCE, isDarkOnly, isHex,
 import { PageTitle, Section } from "../ui";
 
 const STYLES: { id: Style; label: string; hint: string }[] = [
-  { id: "modern", label: "Modern", hint: "rounded, sans-serif" },
-  { id: "cgit", label: "cgit", hint: "flat, monospace, striped tables" },
+  { id: "modern", label: "Modern", hint: "arredondado, sem serifa" },
+  { id: "cgit", label: "cgit", hint: "plano, monoespaçado, tabelas listradas" },
 ];
 const MODES: { id: Mode; label: string }[] = [
-  { id: "system", label: "System" },
-  { id: "dark", label: "Dark" },
-  { id: "light", label: "Light" },
+  { id: "system", label: "Sistema" },
+  { id: "dark", label: "Escuro" },
+  { id: "light", label: "Claro" },
 ];
 const BASE_FIELDS: { key: keyof Base; label: string; hint: string }[] = [
-  { key: "bgDark", label: "Dark background", hint: "page background in dark mode; surfaces and stripes come from it" },
-  { key: "bgLight", label: "Light background", hint: "page background in light mode" },
-  { key: "c30", label: "Secondary", hint: "hover blocks (cgit) and the row tint (modern)" },
-  { key: "c10", label: "Accent", hint: "primary button, links, active item" },
+  { key: "bgDark", label: "Fundo escuro", hint: "fundo da página no modo escuro; superfícies e listras derivam dele" },
+  { key: "bgLight", label: "Fundo claro", hint: "fundo da página no modo claro" },
+  { key: "c30", label: "Secundária", hint: "blocos ao passar o mouse (cgit) e o tom das linhas (modern)" },
+  { key: "c10", label: "Destaque", hint: "botão principal, links, item ativo" },
 ];
 
 function Choice<T extends string>({
@@ -63,7 +63,7 @@ function ColorInput({ label, value, onChange }: { label: string; value: string; 
     <span className="flex items-center gap-2">
       <input
         type="color"
-        aria-label={`${label} (picker)`}
+        aria-label={`${label} (seletor)`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="h-8 w-10 cursor-pointer border-0 bg-transparent p-0"
@@ -95,19 +95,19 @@ export default function Appearance() {
 
   return (
     <>
-      <PageTitle>Appearance</PageTitle>
-      <p className="text-sm text-muted-foreground">Saved in this browser only. Changes apply at once.</p>
+      <PageTitle>Aparência</PageTitle>
+      <p className="text-sm text-muted-foreground">Salvo só neste navegador. As mudanças valem na hora.</p>
 
-      <Section title="Style">
-        <Choice label="Style" value={a.style} options={STYLES} onChange={(style) => set({ style })} />
+      <Section title="Estilo">
+        <Choice label="Estilo" value={a.style} options={STYLES} onChange={(style) => set({ style })} />
       </Section>
 
-      <Section title="Mode">
-        <Choice label="Color mode" value={a.mode} options={MODES} onChange={(mode) => set({ mode })} />
-        {isDarkOnly(a) && <p className="mt-2 text-xs text-muted-foreground">This preset has dark mode only.</p>}
+      <Section title="Modo">
+        <Choice label="Modo de cor" value={a.mode} options={MODES} onChange={(mode) => set({ mode })} />
+        {isDarkOnly(a) && <p className="mt-2 text-xs text-muted-foreground">Este tema só tem modo escuro.</p>}
       </Section>
 
-      <Section title="Colors">
+      <Section title="Cores">
         <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
           {PRESETS.map((p) => (
             <li key={p.id}>
@@ -126,16 +126,16 @@ export default function Appearance() {
                   ))}
                 </span>
                 {p.name}
-                {p.id === DEFAULT_APPEARANCE.preset && <span className="text-xs opacity-80">(default)</span>}
+                {p.id === DEFAULT_APPEARANCE.preset && <span className="text-xs opacity-80">(padrão)</span>}
               </button>
             </li>
           ))}
         </ul>
       </Section>
 
-      <Section title="Custom colors">
+      <Section title="Cores personalizadas">
         <p className="mb-3 text-sm text-muted-foreground">
-          Start from a preset and change any of the 4 base colors. Text colors are computed to stay readable.
+          Comece por um tema e mude qualquer uma das 4 cores base. As cores do texto são calculadas para continuarem legíveis.
         </p>
         <div className="grid gap-3">
           {BASE_FIELDS.map((f) => (
@@ -153,7 +153,7 @@ export default function Appearance() {
       </Section>
 
       <div className="mt-8">
-        <Button onClick={() => update(DEFAULT_APPEARANCE)}>Restore default</Button>
+        <Button onClick={() => update(DEFAULT_APPEARANCE)}>Restaurar padrão</Button>
       </div>
     </>
   );

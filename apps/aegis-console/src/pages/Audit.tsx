@@ -27,12 +27,12 @@ function Filters({ orgs, onApply }: { orgs: { id: string; slug: string }[]; onAp
   };
   return (
     <form onSubmit={submit} className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
-      <TextField label="Action starts with" name="action" maxLength={64} placeholder="auth. or user.suspend" />
-      <TextField label="Actor email" name="actor" type="email" maxLength={254} />
-      <Field label="Organization">
+      <TextField label="Ação começa com" name="action" maxLength={64} placeholder="auth. or user.suspend" />
+      <TextField label="E-mail do autor" name="actor" type="email" maxLength={254} />
+      <Field label="Organização">
         {(id) => (
           <select id={id} name="orgId" className="h-9 rounded-md border bg-transparent px-2 text-sm">
-            <option value="">All</option>
+            <option value="">Todas</option>
             {orgs.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.slug}
@@ -41,9 +41,9 @@ function Filters({ orgs, onApply }: { orgs: { id: string; slug: string }[]; onAp
           </select>
         )}
       </Field>
-      <TextField label="From" name="from" type="date" />
-      <TextField label="To" name="to" type="date" />
-      <Button type="submit">Filter</Button>
+      <TextField label="De" name="from" type="date" />
+      <TextField label="Até" name="to" type="date" />
+      <Button type="submit">Filtrar</Button>
     </form>
   );
 }
@@ -56,7 +56,7 @@ function Row({ e, org }: { e: Event; org?: string }) {
       <TableCell>
         <Badge variant={/failed|reuse|reset|suspend|remove|delete/.test(e.action) ? "destructive" : "outline"}>{e.action}</Badge>
       </TableCell>
-      <TableCell>{e.actorEmail ?? (e.actorId ? e.actorId : <span className="text-muted-foreground">system</span>)}</TableCell>
+      <TableCell>{e.actorEmail ?? (e.actorId ? e.actorId : <span className="text-muted-foreground">sistema</span>)}</TableCell>
       <TableCell>{e.orgId ? (org ?? e.orgId) : ""}</TableCell>
       <TableCell className="break-all">{e.targetType ? `${e.targetType} ${e.targetId ?? ""}` : ""}</TableCell>
       <TableCell className="max-w-xs break-all font-mono text-xs">{meta}</TableCell>
@@ -86,26 +86,28 @@ export default function Audit() {
 
   return (
     <>
-      <PageTitle>Audit</PageTitle>
-      <p className="mb-4 text-sm text-muted-foreground">Business events, newest first. Secrets and tokens are never recorded.</p>
+      <PageTitle>Auditoria</PageTitle>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Eventos do negócio, dos mais recentes aos mais antigos. Secrets e tokens nunca são registrados.
+      </p>
       <Filters orgs={orgs.data ?? []} onApply={apply} />
       <ErrorBanner error={first.error} />
       <ErrorBanner error={act.error} />
       {first.loading ? (
-        <Loading what="events" />
+        <Loading what="eventos" />
       ) : items.length === 0 ? (
-        <Empty>No events match these filters.</Empty>
+        <Empty>Nenhum evento corresponde a esses filtros.</Empty>
       ) : (
         <>
           <Table className="min-w-[56rem]">
             <TableHeader>
               <TableRow>
-                <TableHead>When</TableHead>
-                <TableHead>Action</TableHead>
-                <TableHead>Actor</TableHead>
-                <TableHead>Organization</TableHead>
-                <TableHead>Target</TableHead>
-                <TableHead>Details</TableHead>
+                <TableHead>Data</TableHead>
+                <TableHead>Ação</TableHead>
+                <TableHead>Autor</TableHead>
+                <TableHead>Organização</TableHead>
+                <TableHead>Alvo</TableHead>
+                <TableHead>Detalhes</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -116,7 +118,7 @@ export default function Audit() {
           </Table>
           {cursor && (
             <Button variant="outline" className="mt-4" disabled={act.busy} onClick={loadMore}>
-              {act.busy ? "Loading…" : "Load more"}
+              {act.busy ? "Carregando…" : "Carregar mais"}
             </Button>
           )}
         </>

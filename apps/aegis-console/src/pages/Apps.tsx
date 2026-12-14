@@ -31,11 +31,11 @@ export default function Apps() {
   return (
     <>
       <div className="flex items-center justify-between">
-        <PageTitle>Applications</PageTitle>
+        <PageTitle>Aplicativos</PageTitle>
         <FormDialog
-          trigger="New application"
-          title="Create application"
-          submitLabel="Create"
+          trigger="Novo aplicativo"
+          title="Criar aplicativo"
+          submitLabel="Criar"
           submit={async () => {
             const a = await unwrap(
               client.POST("/admin/apps", {
@@ -54,34 +54,34 @@ export default function Apps() {
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
           />
-          <TextField label="Name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
-          <Field label="Redirect URIs (one per line)">
+          <TextField label="Nome" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+          <Field label="URIs de redirecionamento (uma por linha)">
             {(id) => (
               <Textarea id={id} required maxLength={URI_LIST_MAX} value={redirects} onChange={(e) => setRedirects(e.target.value)} />
             )}
           </Field>
-          <Field label="Post-logout redirect URIs (one per line)">
+          <Field label="URIs pós-logout (uma por linha)">
             {(id) => <Textarea id={id} maxLength={URI_LIST_MAX} value={logout} onChange={(e) => setLogout(e.target.value)} />}
           </Field>
-          <SwitchRow label="Confidential client (has a secret)" checked={confidential} onChange={setConfidential} />
-          <SwitchRow label="Require MFA" checked={mfa} onChange={setMfa} />
+          <SwitchRow label="Cliente confidencial (tem um secret)" checked={confidential} onChange={setConfidential} />
+          <SwitchRow label="Exigir segundo fator" checked={mfa} onChange={setMfa} />
         </FormDialog>
       </div>
       {secret && <Secret label="Client secret." value={secret} onDismiss={() => setSecret(undefined)} />}
       <ErrorBanner error={apps.error} />
       {apps.loading ? (
-        <Loading what="applications" />
+        <Loading what="aplicativos" />
       ) : apps.data?.length === 0 ? (
-        <Empty>No applications.</Empty>
+        <Empty>Nenhum aplicativo.</Empty>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Slug</TableHead>
-              <TableHead>Name</TableHead>
+              <TableHead>Nome</TableHead>
               <TableHead>Client ID</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Require MFA</TableHead>
+              <TableHead>Tipo</TableHead>
+              <TableHead>Exigir segundo fator</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -95,9 +95,9 @@ export default function Apps() {
                 <TableCell>{a.name}</TableCell>
                 <TableCell className="font-mono text-xs">{a.clientId}</TableCell>
                 <TableCell>
-                  <Badge>{a.confidential ? "confidential" : "public"}</Badge>
+                  <Badge>{a.confidential ? "confidencial" : "público"}</Badge>
                 </TableCell>
-                <TableCell>{a.requireMfa ? "yes" : "no"}</TableCell>
+                <TableCell>{a.requireMfa ? "sim" : "não"}</TableCell>
               </TableRow>
             ))}
           </TableBody>

@@ -31,8 +31,8 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
   const [mfa, setMfa] = useState(app.requireMfa);
   return (
     <FormDialog
-      trigger="Edit"
-      title="Edit application"
+      trigger="Editar"
+      title="Editar aplicativo"
       submit={() =>
         unwrap(
           client.PATCH("/admin/apps/{id}", {
@@ -43,14 +43,14 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
       }
       onDone={onDone}
     >
-      <TextField label="Name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
-      <Field label="Redirect URIs (one per line)">
+      <TextField label="Nome" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+      <Field label="URIs de redirecionamento (uma por linha)">
         {(id) => <Textarea id={id} required maxLength={URI_LIST_MAX} value={redirects} onChange={(e) => setRedirects(e.target.value)} />}
       </Field>
-      <Field label="Post-logout redirect URIs (one per line)">
+      <Field label="URIs pós-logout (uma por linha)">
         {(id) => <Textarea id={id} maxLength={URI_LIST_MAX} value={logout} onChange={(e) => setLogout(e.target.value)} />}
       </Field>
-      <SwitchRow label="Require MFA" checked={mfa} onChange={setMfa} />
+      <SwitchRow label="Exigir segundo fator" checked={mfa} onChange={setMfa} />
     </FormDialog>
   );
 }
@@ -69,7 +69,7 @@ export default function AppDetail({ id }: { id: string }) {
 
   const reloadAll = () => (roles.reload(), perms.reload());
   const rotate = () => {
-    if (!confirm("Rotate the client secret? The old secret stops working.")) return;
+    if (!confirm("Gerar um novo client secret? O secret atual para de funcionar.")) return;
     act.run(async () => setSecret((await unwrap(client.POST("/admin/apps/{id}/rotate-secret", params))).clientSecret ?? undefined));
   };
   const setLink = (roleId: string, permissionId: string, on: boolean) => {
@@ -90,11 +90,11 @@ export default function AppDetail({ id }: { id: string }) {
     <>
       <p>
         <a className="text-link underline" href="#/apps">
-          ← Applications
+          ← Aplicativos
         </a>
       </p>
       <ErrorBanner error={app.error} />
-      {app.loading && <Loading what="application" />}
+      {app.loading && <Loading what="aplicativo" />}
       {a && (
         <>
           <div className="flex items-center justify-between">
@@ -102,62 +102,62 @@ export default function AppDetail({ id }: { id: string }) {
             <div className="flex gap-2">
               <EditApp app={a} onDone={app.reload} />
               <Button onClick={rotate} disabled={act.busy || !a.confidential}>
-                Rotate secret
+                Gerar novo secret
               </Button>
             </div>
           </div>
-          {secret && <Secret label="New client secret." value={secret} onDismiss={() => setSecret(undefined)} />}
+          {secret && <Secret label="Novo client secret." value={secret} onDismiss={() => setSecret(undefined)} />}
           <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1">
             <dt className="text-muted-foreground">Slug</dt>
             <dd>{a.slug}</dd>
             <dt className="text-muted-foreground">Client ID</dt>
             <dd className="font-mono text-xs">{a.clientId}</dd>
-            <dt className="text-muted-foreground">Type</dt>
-            <dd>{a.confidential ? "confidential" : "public"}</dd>
-            <dt className="text-muted-foreground">Require MFA</dt>
-            <dd>{a.requireMfa ? "yes" : "no"}</dd>
-            <dt className="text-muted-foreground">Redirect URIs</dt>
+            <dt className="text-muted-foreground">Tipo</dt>
+            <dd>{a.confidential ? "confidencial" : "público"}</dd>
+            <dt className="text-muted-foreground">Exigir segundo fator</dt>
+            <dd>{a.requireMfa ? "sim" : "não"}</dd>
+            <dt className="text-muted-foreground">URIs de redirecionamento</dt>
             <dd className="break-all">{a.redirectUris.join(", ")}</dd>
-            <dt className="text-muted-foreground">Post-logout URIs</dt>
-            <dd className="break-all">{a.postLogoutRedirectUris.join(", ") || "none"}</dd>
+            <dt className="text-muted-foreground">URIs pós-logout</dt>
+            <dd className="break-all">{a.postLogoutRedirectUris.join(", ") || "nenhuma"}</dd>
           </dl>
         </>
       )}
       <ErrorBanner error={act.error} />
 
-      <Section title="Roles">
+      <Section title="Papéis">
         <div className="mb-2">
           <FormDialog
-            trigger="New role"
-            title="Create role"
-            submitLabel="Create"
+            trigger="Novo papel"
+            title="Criar papel"
+            submitLabel="Criar"
             submit={() => unwrap(client.POST("/admin/apps/{id}/roles", { ...params, body: { name: roleName, delegable } }))}
             onDone={() => (setRoleName(""), roles.reload())}
           >
             <TextField
-              label="Name"
+              label="Nome"
               required
               maxLength={64}
               pattern="[a-z][a-z0-9_\-]*"
               value={roleName}
               onChange={(e) => setRoleName(e.target.value)}
             />
-            <SwitchRow label="Delegable (org admins may assign)" checked={delegable} onChange={setDelegable} />
+            <SwitchRow label="Delegável (administradores da organização podem atribuir)" checked={delegable} onChange={setDelegable} />
           </FormDialog>
         </div>
         <ErrorBanner error={roles.error} />
         {roles.loading ? (
-          <Loading what="roles" />
+          <Loading what="papéis" />
         ) : roles.data?.length === 0 ? (
-          <Empty>No roles.</Empty>
+          <Empty>Nenhum papel.</Empty>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Delegable</TableHead>
+                <TableHead>Nome</TableHead>
+                <TableHead>Delegável</TableHead>
                 <TableHead>
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">Ações</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -165,18 +165,18 @@ export default function AppDetail({ id }: { id: string }) {
               {roles.data?.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell>{r.name}</TableCell>
-                  <TableCell>{r.delegable ? <Badge>delegable</Badge> : "no"}</TableCell>
+                  <TableCell>{r.delegable ? <Badge>delegável</Badge> : "não"}</TableCell>
                   <TableCell>
                     <Button
                       size="sm"
                       variant="destructive"
                       disabled={act.busy}
                       onClick={() =>
-                        confirm(`Delete role ${r.name}?`) &&
+                        confirm(`Excluir o papel ${r.name}?`) &&
                         act.run(() => unwrap(client.DELETE("/admin/roles/{id}", { params: { path: { id: r.id } } })), reloadAll)
                       }
                     >
-                      Delete
+                      Excluir
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -186,17 +186,17 @@ export default function AppDetail({ id }: { id: string }) {
         )}
       </Section>
 
-      <Section title="Permissions">
+      <Section title="Permissões">
         <div className="mb-2">
           <FormDialog
-            trigger="New permission"
-            title="Create permission"
-            submitLabel="Create"
+            trigger="Nova permissão"
+            title="Criar permissão"
+            submitLabel="Criar"
             submit={() => unwrap(client.POST("/admin/apps/{id}/permissions", { ...params, body: { resource, action } }))}
             onDone={() => (setResource(""), setAction(""), perms.reload())}
           >
             <TextField
-              label="Resource"
+              label="Recurso"
               required
               maxLength={64}
               pattern="[a-z][a-z0-9_\-]*"
@@ -204,7 +204,7 @@ export default function AppDetail({ id }: { id: string }) {
               onChange={(e) => setResource(e.target.value)}
             />
             <TextField
-              label="Action"
+              label="Ação"
               required
               maxLength={64}
               pattern="[a-z][a-z0-9_\-]*"
@@ -215,18 +215,18 @@ export default function AppDetail({ id }: { id: string }) {
         </div>
         <ErrorBanner error={perms.error} />
         {perms.loading ? (
-          <Loading what="permissions" />
+          <Loading what="permissões" />
         ) : perms.data?.length === 0 ? (
-          <Empty>No permissions.</Empty>
+          <Empty>Nenhuma permissão.</Empty>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Key</TableHead>
-                <TableHead>Resource</TableHead>
-                <TableHead>Action</TableHead>
+                <TableHead>Chave</TableHead>
+                <TableHead>Recurso</TableHead>
+                <TableHead>Ação</TableHead>
                 <TableHead>
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">Ações</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -242,11 +242,11 @@ export default function AppDetail({ id }: { id: string }) {
                       variant="destructive"
                       disabled={act.busy}
                       onClick={() =>
-                        confirm(`Delete permission ${p.key}?`) &&
+                        confirm(`Excluir a permissão ${p.key}?`) &&
                         act.run(() => unwrap(client.DELETE("/admin/permissions/{id}", { params: { path: { id: p.id } } })), reloadAll)
                       }
                     >
-                      Delete
+                      Excluir
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -256,12 +256,12 @@ export default function AppDetail({ id }: { id: string }) {
         )}
       </Section>
 
-      <Section title="Role × permission matrix">
+      <Section title="Matriz de papéis × permissões">
         {roles.data && perms.data && roles.data.length > 0 && perms.data.length > 0 ? (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Role</TableHead>
+                <TableHead>Papel</TableHead>
                 {perms.data.map((p) => (
                   <TableHead key={p.id} className="font-mono">
                     {p.resource}:{p.action}
@@ -276,7 +276,7 @@ export default function AppDetail({ id }: { id: string }) {
                   {perms.data!.map((p) => (
                     <TableCell key={p.id}>
                       <Checkbox
-                        aria-label={`${r.name} has ${p.key}`}
+                        aria-label={`${r.name} tem ${p.key}`}
                         checked={r.permissionIds.includes(p.id)}
                         disabled={act.busy}
                         onCheckedChange={(v) => setLink(r.id, p.id, v === true)}
@@ -288,7 +288,7 @@ export default function AppDetail({ id }: { id: string }) {
             </TableBody>
           </Table>
         ) : (
-          <Empty>Create at least one role and one permission.</Empty>
+          <Empty>Crie pelo menos um papel e uma permissão.</Empty>
         )}
       </Section>
     </>

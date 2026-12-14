@@ -23,18 +23,22 @@ type Role = Res<"/admin/apps/{id}/roles", "get">[number];
 type Member = Res<"/admin/orgs/{id}/members", "get">[number];
 type OrgRole = Member["orgRole"];
 const ORG_ROLES: OrgRole[] = ["OWNER", "ADMIN", "MEMBER"];
+const ORG_ROLE_LABEL: Record<OrgRole, string> = { OWNER: "Dono", ADMIN: "Administrador", MEMBER: "Membro" };
+const ORG_STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativa", SUSPENDED: "Suspensa" };
+const MEMBER_STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativo", SUSPENDED: "Suspenso" };
+const ORG_KIND_LABEL: Record<string, string> = { PLATFORM: "Plataforma", CLIENT: "Cliente" };
 type RolesByApp = Record<string, Role[]>;
 
 function EditName({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
   const [v, setV] = useState(name);
   return (
     <FormDialog
-      trigger="Edit name"
-      title="Edit organization"
+      trigger="Editar nome"
+      title="Editar organização"
       submit={() => unwrap(client.PATCH("/admin/orgs/{id}", { params: { path: { id } }, body: { name: v } }))}
       onDone={onDone}
     >
-      <TextField label="Name" required maxLength={120} value={v} onChange={(e) => setV(e.target.value)} />
+      <TextField label="Nome" required maxLength={120} value={v} onChange={(e) => setV(e.target.value)} />
     </FormDialog>
   );
 }
@@ -81,7 +85,7 @@ function AppRoles({
       <legend className="mb-1 font-medium">{appName}</legend>
       <ErrorBanner error={act.error} />
       {roles.length === 0 ? (
-        <Empty>This application has no roles.</Empty>
+        <Empty>Este aplicativo não tem papéis.</Empty>
       ) : (
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {roles.map((r) => (
@@ -90,7 +94,7 @@ function AppRoles({
         </div>
       )}
       <Button size="sm" className="mt-2" onClick={save} disabled={act.busy}>
-        Save access
+        Salvar acesso
       </Button>
     </fieldset>
   );
@@ -113,9 +117,9 @@ function MemberAccess({
     () => unwrap(client.GET("/admin/orgs/{id}/members/{memberId}/apps", { params: { path: { id: orgId, memberId: member.id } } })),
     [orgId, member.id],
   );
-  if (cur.loading) return <Loading what="access" />;
+  if (cur.loading) return <Loading what="acesso" />;
   if (cur.error) return <ErrorBanner error={cur.error} />;
-  if (appIds.length === 0) return <Empty>The organization is not entitled to any application.</Empty>;
+  if (appIds.length === 0) return <Empty>A organização não tem acesso liberado a nenhum aplicativo.</Empty>;
   return (
     <>
       {appIds.map((a) => (
@@ -154,9 +158,9 @@ function Invite({
   return (
     <>
       <FormDialog
-        trigger="Invite member"
-        title="Invite member"
-        submitLabel="Send invitation"
+        trigger="Convidar membro"
+        title="Convidar membro"
+        submitLabel="Enviar convite"
         submit={async () => {
           const r = await unwrap(
             client.POST("/admin/orgs/{id}/invitations", { params: { path: { id: orgId } }, body: { email, orgRole, roleIds: sel } }),
@@ -165,10 +169,10 @@ function Invite({
         }}
         onDone={() => (setEmail(""), setSel([]), onDone())}
       >
-        <TextField label="Email" type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <TextField label="E-mail" type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
         <div className="grid gap-1">
           <label htmlFor="inv-role" className="text-xs font-medium text-muted-foreground">
-            Organization role
+            Papel na organização
           </label>
           <select
             id="inv-role"
@@ -177,13 +181,15 @@ function Invite({
             onChange={(e) => setOrgRole(e.target.value as OrgRole)}
           >
             {ORG_ROLES.map((r) => (
-              <option key={r}>{r}</option>
+              <option key={r} value={r}>
+                {ORG_ROLE_LABEL[r]}
+              </option>
             ))}
           </select>
         </div>
         {appIds.map((a) => (
           <fieldset key={a}>
-            <legend className="mb-1 text-xs font-medium text-muted-foreground">{appName(a)} roles</legend>
+            <legend className="mb-1 text-xs font-medium text-muted-foreground">Papéis em {appName(a)}</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {(roles[a] ?? []).map((r) => (
                 <Check
@@ -200,14 +206,14 @@ function Invite({
       {created &&
         (created.emailed ? (
           <p role="status" className="my-3 rounded-md border p-3">
-            Invitation emailed to <strong>{created.email}</strong>.{" "}
+            Convite enviado por e-mail para <strong>{created.email}</strong>.{" "}
             <Button size="sm" variant="ghost" onClick={() => setCreated(null)}>
-              Dismiss
+              Fechar
             </Button>
           </p>
         ) : (
           <Secret
-            label={`Invite link for ${created.email}. No email was sent: send it yourself (valid 7 days, works once).`}
+            label={`Link de convite para ${created.email}. Nenhum e-mail foi enviado: envie você mesmo (válido por 7 dias, uso único).`}
             value={created.link}
             onDismiss={() => setCreated(null)}
           />
@@ -246,7 +252,7 @@ function MemberRow({
         <TableCell>{m.name}</TableCell>
         <TableCell>
           <select
-            aria-label={`Role of ${m.email}`}
+            aria-label={`Papel de ${m.email}`}
             className="h-7 rounded-md border bg-background px-1"
             value={m.orgRole}
             disabled={act.busy}
@@ -264,16 +270,18 @@ function MemberRow({
             }
           >
             {ORG_ROLES.map((r) => (
-              <option key={r}>{r}</option>
+              <option key={r} value={r}>
+                {ORG_ROLE_LABEL[r]}
+              </option>
             ))}
           </select>
         </TableCell>
         <TableCell>
-          <Badge variant={m.status === "ACTIVE" ? "outline" : "destructive"}>{m.status}</Badge>
+          <Badge variant={m.status === "ACTIVE" ? "outline" : "destructive"}>{MEMBER_STATUS_LABEL[m.status] ?? m.status}</Badge>
         </TableCell>
         <TableCell className="whitespace-nowrap">
           <Button size="sm" variant="ghost" aria-expanded={open} onClick={onToggle}>
-            Access
+            Acesso
           </Button>
           <Button
             size="sm"
@@ -291,17 +299,17 @@ function MemberRow({
               )
             }
           >
-            {m.status === "ACTIVE" ? "Suspend" : "Unsuspend"}
+            {m.status === "ACTIVE" ? "Suspender" : "Reativar"}
           </Button>
           <Button
             size="sm"
             variant="destructive"
             disabled={act.busy}
             onClick={() =>
-              confirm(`Remove ${m.email}?`) && act.run(() => unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}", mp)), reload)
+              confirm(`Remover ${m.email}?`) && act.run(() => unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}", mp)), reload)
             }
           >
-            Remove
+            Remover
           </Button>
         </TableCell>
       </TableRow>
@@ -326,7 +334,7 @@ function OrgHeader({ org: o, act, reload }: { org: Org; act: ReturnType<typeof u
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PageTitle>
-          {o.name} <Badge variant={suspended ? "destructive" : "outline"}>{o.status}</Badge>
+          {o.name} <Badge variant={suspended ? "destructive" : "outline"}>{ORG_STATUS_LABEL[o.status] ?? o.status}</Badge>
         </PageTitle>
         <div className="flex gap-2">
           <EditName id={id} name={o.name} onDone={reload} />
@@ -339,20 +347,20 @@ function OrgHeader({ org: o, act, reload }: { org: Org; act: ReturnType<typeof u
               )
             }
           >
-            {suspended ? "Unsuspend" : "Suspend"}
+            {suspended ? "Reativar" : "Suspender"}
           </Button>
         </div>
       </div>
       <dl className="mb-3 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1">
         <dt className="text-muted-foreground">Slug</dt>
         <dd>{o.slug}</dd>
-        <dt className="text-muted-foreground">Kind</dt>
-        <dd>{o.kind}</dd>
-        <dt className="text-muted-foreground">Created</dt>
+        <dt className="text-muted-foreground">Tipo</dt>
+        <dd>{ORG_KIND_LABEL[o.kind] ?? o.kind}</dd>
+        <dt className="text-muted-foreground">Criado em</dt>
         <dd>{when(o.createdAt)}</dd>
       </dl>
       <SwitchRow
-        label="Require MFA (passkey) for every member"
+        label="Exigir segundo fator (chave de acesso) de todos os membros"
         checked={o.requireMfa}
         disabled={act.busy}
         onChange={(v) => act.run(() => unwrap(client.PATCH("/admin/orgs/{id}", { ...p, body: { requireMfa: v } })), reload)}
@@ -375,22 +383,22 @@ function Invitations({
 }) {
   const invites = useLoad(() => unwrap(client.GET("/admin/orgs/{id}/invitations", { params: { path: { id: orgId } } })), [orgId]);
   return (
-    <Section title="Invitations">
+    <Section title="Convites">
       <div className="mb-2">
         <Invite orgId={orgId} appIds={appIds} appName={appName} roles={roles} onDone={invites.reload} />
       </div>
       <ErrorBanner error={invites.error} />
       {invites.loading ? (
-        <Loading what="invitations" />
+        <Loading what="convites" />
       ) : invites.data?.length === 0 ? (
-        <Empty>No invitations.</Empty>
+        <Empty>Nenhum convite.</Empty>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Expires</TableHead>
+              <TableHead>E-mail</TableHead>
+              <TableHead>Papel</TableHead>
+              <TableHead>Expira em</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -398,10 +406,10 @@ function Invitations({
             {invites.data?.map((i) => (
               <TableRow key={i.id}>
                 <TableCell>{i.email}</TableCell>
-                <TableCell>{i.orgRole}</TableCell>
+                <TableCell>{ORG_ROLE_LABEL[i.orgRole] ?? i.orgRole}</TableCell>
                 <TableCell>{when(i.expiresAt)}</TableCell>
                 <TableCell>
-                  <Badge>{i.acceptedAt ? "accepted" : "pending"}</Badge>
+                  <Badge>{i.acceptedAt ? "Aceito" : "Pendente"}</Badge>
                 </TableCell>
               </TableRow>
             ))}
@@ -435,31 +443,31 @@ export default function OrgDetail({ id }: { id: string }) {
     <>
       <p>
         <a className="text-link underline" href="#/orgs">
-          ← Organizations
+          ← Organizações
         </a>
       </p>
       <ErrorBanner error={org.error} />
       <ErrorBanner error={act.error} />
-      {org.loading && <Loading what="organization" />}
+      {org.loading && <Loading what="organização" />}
       {o && <OrgHeader org={o} act={act} reload={org.reload} />}
 
-      <Section title="Members">
+      <Section title="Membros">
         <ErrorBanner error={members.error} />
         <ErrorBanner error={roles.error} />
         {members.loading ? (
-          <Loading what="members" />
+          <Loading what="membros" />
         ) : members.data?.length === 0 ? (
-          <Empty>No members.</Empty>
+          <Empty>Nenhum membro.</Empty>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Email</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Role</TableHead>
+                <TableHead>E-mail</TableHead>
+                <TableHead>Nome</TableHead>
+                <TableHead>Papel</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">Ações</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -485,11 +493,13 @@ export default function OrgDetail({ id }: { id: string }) {
 
       <Invitations orgId={id} appIds={appIds} appName={appName} roles={roles.data ?? {}} />
 
-      <Section title="Application entitlements">
+      <Section title="Aplicativos liberados">
         <ErrorBanner error={entitled.error} />
-        {apps.error ? <p className="mb-2 text-muted-foreground">Application names are unavailable for your account; showing ids.</p> : null}
+        {apps.error ? (
+          <p className="mb-2 text-muted-foreground">Os nomes dos aplicativos não estão disponíveis para sua conta; mostrando os IDs.</p>
+        ) : null}
         {entitled.loading || (apps.loading && !apps.data) ? (
-          <Loading what="entitlements" />
+          <Loading what="aplicativos liberados" />
         ) : (
           <div className="grid gap-2">
             {/* Staff: every app is toggleable. Otherwise only the entitled ids (names unknown). */}
@@ -512,7 +522,7 @@ export default function OrgDetail({ id }: { id: string }) {
                 }
               />
             ))}
-            {appIds.length === 0 && !apps.data && <Empty>No entitlements.</Empty>}
+            {appIds.length === 0 && !apps.data && <Empty>Nenhum aplicativo liberado.</Empty>}
           </div>
         )}
       </Section>

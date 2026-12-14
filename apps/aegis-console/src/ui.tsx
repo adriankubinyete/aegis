@@ -6,9 +6,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { ApiError } from "./api";
+import { apiErrorText, browserErrorText } from "./api-errors";
 
 export function toErr(e: unknown): ApiError {
-  return e instanceof ApiError ? e : new ApiError(e instanceof Error ? e.message : String(e), "client_error", 0);
+  if (e instanceof ApiError) return e;
+  return new ApiError(browserErrorText(e) ?? (e instanceof Error ? e.message : String(e)), "client_error", 0);
 }
 
 export function ErrorBanner({ error }: { error: unknown }) {
@@ -17,7 +19,7 @@ export function ErrorBanner({ error }: { error: unknown }) {
   const det = Array.isArray(e.details) ? (e.details as { path?: unknown; message?: string }[]) : [];
   return (
     <div role="alert" className="my-3 rounded-md border border-destructive/40 p-3 text-destructive">
-      <strong>{e.message}</strong> <code className="text-xs">{e.code}</code>
+      <strong>{apiErrorText(e)}</strong> <code className="text-xs">{e.code}</code>
       {det.length > 0 && (
         <ul className="list-disc pl-5">
           {det.map((d, i) => (
@@ -28,7 +30,7 @@ export function ErrorBanner({ error }: { error: unknown }) {
           ))}
         </ul>
       )}
-      {e.requestId && <div className="text-xs opacity-70">request {e.requestId}</div>}
+      {e.requestId && <div className="text-xs opacity-70">requisição {e.requestId}</div>}
     </div>
   );
 }
@@ -77,7 +79,7 @@ export function useAct() {
 
 export const Loading = ({ what }: { what: string }) => (
   <p role="status" className="py-4 text-muted-foreground">
-    Loading {what}…
+    Carregando {what}…
   </p>
 );
 export const Empty = ({ children }: { children: ReactNode }) => <p className="py-4 text-muted-foreground">{children}</p>;
@@ -110,7 +112,7 @@ export function Secret({ label, value, onDismiss }: { label: string; value: stri
   return (
     <div role="alert" className="my-3 grid gap-2 rounded-md border p-3">
       <p>
-        <strong>{label}</strong> This is the only time it is shown. Store it now.
+        <strong>{label}</strong> Esta é a única vez que ele aparece. Guarde agora.
       </p>
       <Input readOnly aria-label={label} value={value} onFocus={(e) => e.currentTarget.select()} className="font-mono" />
       <div className="flex gap-2">
@@ -122,23 +124,23 @@ export function Secret({ label, value, onDismiss }: { label: string; value: stri
             )
           }
         >
-          {copied ? "Copied" : "Copy"}
+          {copied ? "Copiado" : "Copiar"}
         </Button>
         <Button variant="ghost" onClick={onDismiss}>
-          I have saved it
+          Já guardei
         </Button>
       </div>
     </div>
   );
 }
 
-export const when = (iso: string) => new Date(iso).toLocaleString();
+export const when = (iso: string) => new Date(iso).toLocaleString("pt-BR");
 
 /** Dialog with a form; closes on successful submit, shows API errors inline. */
 export function FormDialog({
   trigger,
   title,
-  submitLabel = "Save",
+  submitLabel = "Salvar",
   submit,
   onDone,
   children,
@@ -169,7 +171,7 @@ export function FormDialog({
           {children}
           <div className="flex justify-end gap-2">
             <DialogClose asChild>
-              <Button variant="ghost">Cancel</Button>
+              <Button variant="ghost">Cancelar</Button>
             </DialogClose>
             <Button type="submit" variant="default" disabled={act.busy}>
               {submitLabel}

@@ -14,21 +14,24 @@ export default function Health() {
 
   return (
     <>
-      <PageTitle>Health</PageTitle>
+      <PageTitle>Saúde</PageTitle>
       <ErrorBanner error={h.error} />
-      {h.loading && !h.data ? <Loading what="health" /> : null}
+      {h.loading && !h.data ? <Loading what="status" /> : null}
       {h.data && (
         <>
           <p aria-live="polite" className="mb-3">
-            Overall: <Badge variant={h.data.status === "ok" || h.data.status === "ready" ? "solid" : "destructive"}>{h.data.status}</Badge>
+            Geral:{" "}
+            <Badge variant={h.data.status === "ok" || h.data.status === "ready" ? "solid" : "destructive"}>
+              {h.data.status === "ready" ? "Pronto" : h.data.status === "not_ready" ? "Indisponível" : h.data.status}
+            </Badge>
           </p>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Check</TableHead>
+                <TableHead>Verificação</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Latency</TableHead>
-                <TableHead>Error</TableHead>
+                <TableHead>Latência</TableHead>
+                <TableHead>Erro</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -36,7 +39,7 @@ export default function Health() {
                 <TableRow key={k}>
                   <TableCell>{k}</TableCell>
                   <TableCell>
-                    <Badge variant={c.ok ? "outline" : "destructive"}>{c.ok ? "ok" : "failing"}</Badge>
+                    <Badge variant={c.ok ? "outline" : "destructive"}>{c.ok ? "ok" : "falhando"}</Badge>
                   </TableCell>
                   <TableCell>{c.ms} ms</TableCell>
                   <TableCell className="text-destructive">{c.error}</TableCell>
@@ -46,7 +49,7 @@ export default function Health() {
           </Table>
         </>
       )}
-      <p className="mt-3 text-xs text-muted-foreground">Refreshes every 10 seconds.</p>
+      <p className="mt-3 text-xs text-muted-foreground">Atualiza a cada 10 segundos.</p>
     </>
   );
 }

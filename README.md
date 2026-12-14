@@ -2,7 +2,7 @@
 
 # Aegis
 
-**The central identity provider for Falevox: one sign-in for every app, with access per organization.**
+**O provedor de identidade central da Falevox: um único login para todos os apps, com acesso por organização.**
 
 ![runtime](https://img.shields.io/badge/runtime-Bun-f9f1e1?logo=bun&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
@@ -15,141 +15,148 @@
 
 ---
 
-## Features
+## Recursos
 
-- **OpenID Connect**: Authorization Code + PKCE, refresh tokens with rotation and reuse detection, discovery and JWKS. Any standard OIDC client works.
-- **Multi-tenant**: users are global; access is per organization and per application, with roles and permissions (`<app>:<resource>:<action>`) in the token.
-- **Second factors**: passkeys, authenticator apps and recovery codes. Apps and organizations can require MFA; an app can ask for a passkey (`acr_values`).
-- **Delegation**: a client organization's admins manage their own members, within limits that the server enforces.
-- **Invitations**: link by email (SMTP) or by hand, with a page to create the account or accept with an existing one.
-- **Admin console** at `/console/`: organizations, apps, roles, users, audit log, health, two looks (`modern` and `cgit`) with custom colors.
-- **Operations**: audit log, Prometheus metrics, health checks, JSON logs with secrets redacted, optional Redis for many replicas.
+- **OpenID Connect**: Authorization Code + PKCE, refresh tokens com rotação e detecção de reuso, discovery e JWKS. Qualquer cliente OIDC padrão funciona.
+- **Multi-tenant**: os usuários são globais; o acesso é por organização e por aplicativo, com papéis e permissões (`<app>:<recurso>:<ação>`) no token.
+- **Segundo fator**: chaves de acesso (passkeys), apps autenticadores e códigos de recuperação. Apps e organizações podem exigir segundo fator; um app pode pedir uma chave de acesso (`acr_values`).
+- **Delegação**: os administradores de uma organização cliente gerenciam os próprios membros, dentro de limites que o servidor garante.
+- **Convites**: link por e-mail (SMTP) ou enviado à mão, com uma página para criar a conta ou aceitar com uma conta existente.
+- **Console de administração** em `/console/`: organizações, aplicativos, papéis, usuários, auditoria, saúde, dois visuais (`modern` e `cgit`) com cores personalizadas.
+- **Operação**: auditoria, métricas Prometheus, health checks, logs legíveis no console e em JSON num arquivo com rotação (segredos ocultos), Redis opcional para várias réplicas.
 
-## How an app signs in
+## Como um app faz login
 
 ```mermaid
 sequenceDiagram
-  participant U as User
-  participant A as Your app
+  participant U as Usuário
+  participant A as Seu app
   participant I as Aegis
-  U->>A: opens the app
-  A->>I: redirect to /authorize (PKCE)
-  I->>U: login page, second factor if required
-  I->>A: redirect back with a code
+  U->>A: abre o app
+  A->>I: redireciona para /authorize (PKCE)
+  I->>U: tela de login, segundo fator se exigido
+  I->>A: volta com um code
   A->>I: POST /token
-  I->>A: access token (org, roles, permissions)
-  A->>A: verifies the token with the JWKS
+  I->>A: access token (organização, papéis, permissões)
+  A->>A: valida o token com o JWKS
 ```
 
-Your app never sees the password, and it checks tokens on its own: there is no call to Aegis per request.
+O seu app nunca vê a senha e valida os tokens sozinho: não há chamada ao Aegis a cada requisição.
 
-## Quick start
+## Início rápido
 
 > [!IMPORTANT]
-> You need [Bun](https://bun.sh) ≥ 1.3 and a PostgreSQL you can reach (`docker compose -f docker-compose.dev.yml up -d` starts one on port 5433).
+> Você precisa do [Bun](https://bun.sh) ≥ 1.3 e de um PostgreSQL acessível (`docker compose -f docker-compose.dev.yml up -d` sobe um na porta 5433).
 
 ```bash
 bun install
 bun quickstart
 ```
 
-`bun quickstart` can run again at any time: each step skips what is already done.
+O `bun quickstart` pode rodar de novo a qualquer momento: cada etapa pula o que já está feito.
 
-1. Creates `apps/aegis-idp/.env` from `.env.example`, with fresh keys. An existing `.env` is never touched.
-2. Applies the database migrations.
-3. Adds demo data: an organization, the `demo-a` app, and a member `jane@demo.test`.
-4. Starts the IdP (`http://localhost:3000`) and the console (`http://localhost:5173/console/`).
+1. Cria `apps/aegis-idp/.env` a partir do `.env.example`, com chaves novas. Um `.env` existente nunca é alterado.
+2. Aplica as migrations do banco.
+3. Adiciona dados de demonstração: uma organização, o app `demo-a` e um membro `jane@demo.test`.
+4. Sobe o IdP (`http://localhost:3000`) e o console (`http://localhost:5173/console/`).
 
-Sign in to the console with `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` from the `.env`. Platform owners need a second factor: the first sign-in asks you to set one up.
+Entre no console com `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` do `.env` (em desenvolvimento, `root` / `aegis`). Donos da plataforma precisam de um segundo fator: o primeiro login pede para você configurar um.
 
 > [!TIP]
-> Use Chrome for local logins: the session cookie has the `__Host-` prefix, which Safari refuses on `http://localhost`.
+> Use o Chrome para logins locais: o cookie de sessão tem o prefixo `__Host-`, que o Safari recusa em `http://localhost`.
 
-## Integrate an app
+## Integrar um app
 
-1. In the console, create the **application** (exact redirect URIs), its **permissions** and **roles**.
-2. **Entitle** an organization to the app and give its members access, or **invite** people.
-3. In your app, use any OIDC library (or [`@aegis/sdk`](packages/sdk), or plain `jose`) against `https://auth.aegis.falevox.com.br`.
+1. No console, crie o **aplicativo** (URIs de redirecionamento exatas), as **permissões** e os **papéis**.
+2. **Libere** o app para uma organização e dê acesso aos membros, ou **convide** pessoas.
+3. No seu app, use qualquer biblioteca OIDC (ou o [`@aegis/sdk`](packages/sdk), ou `jose` puro) apontando para `https://auth.aegis.falevox.com.br`.
 
-Step by step, with code: [docs/integration-guide.md](docs/integration-guide.md). The API reference is served by the IdP at `/docs` (integration) and `/docs/admin` (management).
+Passo a passo, com código: [docs/integration-guide.md](docs/integration-guide.md) (em inglês). A referência da API é servida pelo IdP em `/docs` (integração) e `/docs/admin` (gestão).
 
-## Project layout
+## Estrutura do projeto
 
-| Path                 | What it is                                                                            |
-| -------------------- | ------------------------------------------------------------------------------------- |
-| `apps/aegis-idp`     | The identity provider (Fastify, Prisma). Also serves the console and the login pages. |
-| `apps/aegis-console` | The admin console (React, Vite, Tailwind).                                            |
-| `packages/contracts` | API types, generated from the OpenAPI spec.                                           |
-| `packages/sdk`       | A small OIDC helper for apps.                                                         |
-| `examples/`          | Two demo apps and an end-to-end script.                                               |
-| `docs/`              | Integration guide, architecture, security and operations.                             |
+| Caminho              | O que é                                                                                 |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| `apps/aegis-idp`     | O provedor de identidade (Fastify, Prisma). Também serve o console e as telas de login. |
+| `apps/aegis-console` | O console de administração (React, Vite, Tailwind).                                     |
+| `packages/contracts` | Tipos da API, gerados a partir da especificação OpenAPI.                                |
+| `packages/sdk`       | Um helper OIDC pequeno para os apps.                                                    |
+| `examples/`          | Dois apps de demonstração e um script de ponta a ponta.                                 |
+| `docs/`              | Guia de integração, arquitetura, segurança e operação (em inglês).                      |
 
-## Configuration
+## Configuração
 
-Set in `apps/aegis-idp/.env` (development) or in the deploy environment.
+Defina em `apps/aegis-idp/.env` (desenvolvimento) ou no ambiente do deploy.
 
-| Variable                                  |   Required    | Purpose                                                                |
-| ----------------------------------------- | :-----------: | ---------------------------------------------------------------------- |
-| `DATABASE_URL`                            |      ✅       | PostgreSQL connection                                                  |
-| `KEY_ENCRYPTION_KEY`                      |      ✅       | Encrypts the signing keys and authenticator secrets (32 bytes, base64) |
-| `ISSUER`                                  |               | Public URL of the IdP. Default: `https://auth.aegis.falevox.com.br`    |
-| `METRICS_TOKEN`                           | in production | Bearer token for `/metrics`                                            |
-| `WEBAUTHN_RP_ID`                          |               | Passkey domain. Default: the `ISSUER` host                             |
-| `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD` |               | First platform owner, created on the first boot                        |
-| `SMTP_URL`, `MAIL_FROM`                   |               | Email invitations. Without them, the console shows the link            |
-| `REDIS_URL`                               |               | Rate limits and read cache shared by every replica                     |
-| `TRUST_PROXY`                             |               | Number of proxies in front of the IdP (1 behind Dokploy)               |
+| Variável                                  | Obrigatória | Para quê                                                                                      |
+| ----------------------------------------- | :---------: | --------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                            |     ✅      | Conexão com o PostgreSQL                                                                      |
+| `KEY_ENCRYPTION_KEY`                      |     ✅      | Cifra as chaves de assinatura e os segredos dos apps autenticadores (32 bytes, base64)        |
+| `ISSUER`                                  |             | URL pública do IdP. Padrão: `https://auth.aegis.falevox.com.br`                               |
+| `METRICS_TOKEN`                           | em produção | Bearer token do `/metrics`                                                                    |
+| `WEBAUTHN_RP_ID`                          |             | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                      |
+| `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD` |             | Primeiro dono da plataforma, criado no primeiro boot. Em produção: um e-mail e 12+ caracteres |
+| `SMTP_URL`, `MAIL_FROM`                   |             | Convites por e-mail. Sem eles, o console mostra o link                                        |
+| `REDIS_URL`                               |             | Rate limit e cache de leitura compartilhados entre réplicas                                   |
+| `TRUST_PROXY`                             |             | Quantidade de proxies na frente do IdP (1 atrás do Dokploy)                                   |
+| `CONSOLE_LOG_LEVEL`, `LOG_LEVEL`          |             | Nível do log no console (padrão `info`) e no arquivo (padrão `debug`)                         |
+| `LOG_RETENTION_DAYS`, `LOG_MAX_SIZE`      |             | Arquivos de log mantidos (padrão 14) e rotação extra por tamanho (ex.: `20m`)                 |
+| `LOG_FILE`                                |             | `false` desliga o arquivo de log                                                              |
 
 ## Scripts
 
-Run them from the repository root.
+Rode a partir da raiz do repositório.
 
-| Command                     | What it does                                                            |
-| --------------------------- | ----------------------------------------------------------------------- |
-| `bun quickstart`            | Everything above, in one command                                        |
-| `bun dev`                   | IdP and console together (`dev:idp`, `dev:console` for one)             |
-| `bun run db:migrate`        | Applies new migrations                                                  |
-| `bun run db:seed`           | Adds the demo data (skipped if present)                                 |
-| `bun run db:reset`          | ⚠️ Deletes **all** data and reapplies the migrations (development only) |
-| `bun run db:studio`         | Opens Prisma Studio to browse the data                                  |
-| `bun run test`              | Runs every test (needs PostgreSQL)                                      |
-| `bun run lint` / `lint:fix` | Biome: lint and format                                                  |
-| `bun run lint:deps`         | Architecture rules between modules                                      |
-| `bun run typecheck`         | TypeScript in every package                                             |
-| `bun run build`             | Builds the console into `apps/aegis-console/dist`                       |
-| `bun run generate`          | Regenerates `packages/contracts` from the API                           |
-| `bun run e2e`               | End-to-end login with the demo app (throwaway database only)            |
-| `bun run release`           | New version and changelog, from the commits                             |
+| Comando                     | O que faz                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `bun quickstart`            | Tudo acima, num comando só                                                   |
+| `bun dev`                   | IdP e console juntos (`dev:idp`, `dev:console` para um só)                   |
+| `bun run db:migrate`        | Aplica as migrations novas                                                   |
+| `bun run db:seed`           | Adiciona os dados de demonstração (pula se já existirem)                     |
+| `bun run db:reset`          | ⚠️ Apaga **todos** os dados e reaplica as migrations (só em desenvolvimento) |
+| `bun run db:studio`         | Abre o Prisma Studio para navegar nos dados                                  |
+| `bun run test`              | Roda todos os testes (precisa do PostgreSQL)                                 |
+| `bun run lint` / `lint:fix` | Biome: lint e formatação                                                     |
+| `bun run lint:deps`         | Regras de arquitetura entre módulos                                          |
+| `bun run typecheck`         | TypeScript em todos os pacotes                                               |
+| `bun run build`             | Gera o build do console em `apps/aegis-console/dist`                         |
+| `bun run generate`          | Regenera `packages/contracts` a partir da API                                |
+| `bun run e2e`               | Login de ponta a ponta com o app de demonstração (só em banco descartável)   |
+| `bun run release`           | Nova versão e changelog, a partir dos commits                                |
 
-A pre-commit hook runs lint, architecture rules, typecheck and the contracts check. There are no background workers: everything runs in the IdP process.
+Um hook de pre-commit roda lint, regras de arquitetura, typecheck e a checagem dos contratos. Não há workers em segundo plano: tudo roda no processo do IdP.
 
 ## Deploy
 
-Dokploy deploys `main` with `docker-compose.yml` (IdP + PostgreSQL). Route the domain to `aegis-idp:3000`. Details: [docs/operations.md](docs/operations.md).
+O Dokploy faz o deploy da `main` com o `docker-compose.yml` (IdP + PostgreSQL). Aponte o domínio para `aegis-idp:3000`. Os logs ficam legíveis na tela de logs do Dokploy e, em JSON, no volume `aegis-idp-logs`. Detalhes: [docs/operations.md](docs/operations.md) (em inglês).
 
 > [!WARNING]
-> - Back up `KEY_ENCRYPTION_KEY` with the database. Without it, the stored keys cannot be read.
-> - Set `WEBAUTHN_RP_ID` before the first passkey. Changing it later invalidates every passkey.
+> - Faça backup da `KEY_ENCRYPTION_KEY` junto com o banco. Sem ela, as chaves guardadas não podem ser lidas.
+> - Defina `WEBAUTHN_RP_ID` antes da primeira chave de acesso. Mudar depois invalida todas as chaves de acesso.
 
-## Documentation
+## Documentação
 
-| Document                                       | Contents                                               |
-| ---------------------------------------------- | ------------------------------------------------------ |
-| [Integration guide](docs/integration-guide.md) | Connecting an app, token claims, what is not supported |
-| [Architecture](docs/architecture.md)           | Modules, data model, delegation rules, cache, tooling  |
-| [Security](docs/security.md)                   | Second factors, step-up, recovery, OIDC choices        |
-| [Operations](docs/operations.md)               | Deploy, metrics, logs, audit, known limits             |
+Os documentos técnicos estão em inglês.
+
+| Documento                                       | Conteúdo                                                          |
+| ----------------------------------------------- | ----------------------------------------------------------------- |
+| [Guia de integração](docs/integration-guide.md) | Conectar um app, claims do token, o que não é suportado           |
+| [Arquitetura](docs/architecture.md)             | Módulos, modelo de dados, regras de delegação, cache, ferramentas |
+| [Segurança](docs/security.md)                   | Segundo fator, step-up, recuperação, escolhas de OIDC             |
+| [Operação](docs/operations.md)                  | Deploy, métricas, logs, auditoria, limites conhecidos             |
 
 ## Roadmap
 
-- [x] OIDC with organizations, roles and permissions
-- [x] Passkeys, authenticator apps, recovery codes
-- [x] Admin console, audit log, invitations by email
-- [ ] Password reset and email verification
-- [ ] Cleanup of expired sessions and codes
-- [ ] Sign in with Google
-- [ ] `prompt=login` and `max_age`
+- [x] OIDC com organizações, papéis e permissões
+- [x] Chaves de acesso, apps autenticadores, códigos de recuperação
+- [x] Console de administração, auditoria, convites por e-mail
+- [x] Logs legíveis com arquivo JSON e rotação
+- [x] Telas de login e console em português
+- [ ] Redefinição de senha e verificação de e-mail
+- [ ] Limpeza de sessões e códigos expirados
+- [ ] Login com Google
+- [ ] `prompt=login` e `max_age`
 
-## Contributing
+## Contribuindo
 
-Work on `dev` or a `feature/*` branch: every push to `main` deploys. Commits follow [Conventional Commits](https://www.conventionalcommits.org) in Portuguese; see [CLAUDE.md](CLAUDE.md) for the project rules.
+Trabalhe na `dev` ou numa branch `feature/*`: todo push na `main` faz deploy. Os commits seguem [Conventional Commits](https://www.conventionalcommits.org) em português; veja o [CLAUDE.md](CLAUDE.md) para as regras do projeto. Telas e o README ficam em português; a API, o código e os logs, em inglês.

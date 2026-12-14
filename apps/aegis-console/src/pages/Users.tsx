@@ -4,6 +4,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { client, unwrap } from "../api";
 import { Empty, ErrorBanner, Loading, PageTitle, useAct, useLoad, when } from "../ui";
 
+const STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativo", SUSPENDED: "Suspenso" };
+const KIND_LABEL: Record<string, string> = { HUMAN: "Pessoa", SERVICE: "Serviço" };
+
 export default function Users() {
   const users = useLoad(() => unwrap(client.GET("/admin/users", {})), []);
   const act = useAct();
@@ -20,7 +23,7 @@ export default function Users() {
   const resetFactors = (id: string, email: string) => {
     if (
       !confirm(
-        `Reset the second factors of ${email}? Their passkeys, authenticator app and recovery codes are deleted and they are signed out everywhere. Confirm who is asking first: whoever has the password enrolls the next factor.`,
+        `Redefinir os segundos fatores de ${email}? As chaves de acesso, o app autenticador e os códigos de recuperação dessa pessoa serão excluídos, e ela sairá de todas as sessões. Antes, confirme quem está pedindo: quem tiver a senha cadastra o próximo fator.`,
       )
     )
       return;
@@ -29,24 +32,24 @@ export default function Users() {
 
   return (
     <>
-      <PageTitle>Users</PageTitle>
+      <PageTitle>Usuários</PageTitle>
       <ErrorBanner error={users.error} />
       <ErrorBanner error={act.error} />
       {users.loading ? (
-        <Loading what="users" />
+        <Loading what="usuários" />
       ) : users.data?.length === 0 ? (
-        <Empty>No users.</Empty>
+        <Empty>Nenhum usuário.</Empty>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Email</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead>Kind</TableHead>
+              <TableHead>E-mail</TableHead>
+              <TableHead>Nome</TableHead>
+              <TableHead>Tipo</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Created</TableHead>
+              <TableHead>Criado em</TableHead>
               <TableHead>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">Ações</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -55,17 +58,17 @@ export default function Users() {
               <TableRow key={u.id}>
                 <TableCell>{u.email}</TableCell>
                 <TableCell>{u.name}</TableCell>
-                <TableCell>{u.kind}</TableCell>
+                <TableCell>{KIND_LABEL[u.kind] ?? u.kind}</TableCell>
                 <TableCell>
-                  <Badge variant={u.status === "ACTIVE" ? "outline" : "destructive"}>{u.status}</Badge>
+                  <Badge variant={u.status === "ACTIVE" ? "outline" : "destructive"}>{STATUS_LABEL[u.status] ?? u.status}</Badge>
                 </TableCell>
                 <TableCell>{when(u.createdAt)}</TableCell>
                 <TableCell>
                   <Button size="sm" variant="ghost" disabled={act.busy} onClick={() => toggle(u.id, u.status === "SUSPENDED")}>
-                    {u.status === "SUSPENDED" ? "Unsuspend" : "Suspend"}
+                    {u.status === "SUSPENDED" ? "Reativar" : "Suspender"}
                   </Button>
                   <Button size="sm" variant="ghost" disabled={act.busy} onClick={() => resetFactors(u.id, u.email)}>
-                    Reset factors
+                    Redefinir fatores
                   </Button>
                 </TableCell>
               </TableRow>
