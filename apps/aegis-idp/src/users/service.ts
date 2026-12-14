@@ -1,11 +1,12 @@
 import { conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import type { Db } from "../database";
+import type { UsersService } from "./contract";
 
 type Kind = "HUMAN" | "SERVICE";
 type Status = "ACTIVE" | "SUSPENDED";
 
-export class UsersService {
+export class PrismaUsersService implements UsersService {
   constructor(private db: Db) {}
 
   async create(input: { email: string; name: string; kind?: Kind }) {

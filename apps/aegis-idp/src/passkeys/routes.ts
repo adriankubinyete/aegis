@@ -12,6 +12,7 @@ import { idParam } from "../common/schemas";
 import type { Env } from "../env";
 import type { Metrics } from "../observability";
 import type { UsersService } from "../users";
+import type { PasskeysService } from "./contract";
 import {
   loginVerifyBody,
   optionsJson,
@@ -23,7 +24,7 @@ import {
   stepupQuery,
   stepupVerifyBody,
 } from "./schemas";
-import { type PasskeysService, passkeyFailed } from "./service";
+import { passkeyFailed } from "./service";
 
 const PASSKEY_AMR = ["hwk", "user"];
 const reg = (r: unknown) => r as RegistrationResponseJSON;

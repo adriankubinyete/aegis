@@ -3,14 +3,12 @@ import type { CredentialsService } from "../credentials";
 import type { Db } from "../database";
 import type { Metrics } from "../observability";
 import type { UsersService } from "../users";
+import type { AuthService, ResolvedSession } from "./contract";
 
-export const SID_COOKIE = "__Host-aegis_sid";
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
-export type ResolvedSession = { sid: string; userId: string; amr: string[]; authTime: Date };
-
 /** Browser SSO sessions (cookie holds a random token; only its hash is stored). */
-export class AuthService {
+export class PrismaAuthService implements AuthService {
   constructor(
     private db: Db,
     private d: {

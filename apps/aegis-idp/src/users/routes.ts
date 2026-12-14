@@ -3,8 +3,8 @@ import { z } from "zod";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import { idParam, page } from "../common/schemas";
+import type { UsersService } from "./contract";
 import { userDto } from "./schemas";
-import type { UsersService } from "./service";
 
 export const usersRoutes =
   (users: UsersService, g: Guards): FastifyPluginAsyncZod =>

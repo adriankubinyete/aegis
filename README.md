@@ -31,14 +31,14 @@ First boot is idempotent: creates the signing key, the single PLATFORM org (`fal
 ## Tooling
 
 - `bun run lint` (Biome: lint + format, cognitive complexity max 15 per function), `bun run lint:fix`.
-- `bun run lint:deps` (dependency-cruiser, `.dependency-cruiser.cjs`): no runtime import cycles; a module imports another only through its `index.ts`; `common/` never reaches into modules.
+- `bun run lint:deps` (dependency-cruiser, `.dependency-cruiser.cjs`): no runtime import cycles; a module imports another only through its `index.ts`; `common/` never reaches into modules; an `index.ts` never exports the implementation; only `src/app.ts` imports a `service.ts`/`policy.ts` from outside its module; services and contracts use other modules with type-only imports (dependency inversion).
 - Pre-commit hook (Lefthook, `lefthook.yml`, installed by `bun install`): Biome on staged files (auto-fixed and re-staged), architecture rules, typecheck, contracts in sync. Tests run in CI (they need PostgreSQL). Skip once with `LEFTHOOK=0`.
 
 ## Architecture rules
 
-Each module in `apps/aegis-idp/src/<module>`: `index.ts` (only public surface: service + plugin), `service.ts` (logic + own Prisma access), `routes.ts` (thin), `schemas.ts` (Zod). `src/app.ts` is the composition root (plain constructor injection). Modules import each other only through `index.ts` and never touch another module's tables. Cross-cutting pieces live in `src/common` (request id, `requireAuth`, `requirePermission`, uniform errors) and `observability`.
+Each module in `apps/aegis-idp/src/<module>`: `contract.ts` (the service interface, e.g. `PasskeysService`, plus public types and constants), `service.ts` (the one implementation, e.g. `PrismaPasskeysService implements PasskeysService`, logic + own Prisma access), `index.ts` (only public surface: contract + plugin), `routes.ts` (thin, depends on the interface), `schemas.ts` (Zod). `src/app.ts` is the composition root (plain constructor injection): the only place that names an implementation; `Services` is typed by the interfaces. Modules import each other only through `index.ts` and never touch another module's tables. Cross-cutting pieces live in `src/common` (request id, `requireAuth`, `requirePermission`, uniform errors) and `observability`.
 
-Two deliberate details: `authorization/policy.ts` (the PolicyService) is pure and has no DB access, so `organizations` can use it without a module cycle; `management` holds the cross-module admin actions (suspensions revoke sessions and refresh families).
+Two deliberate details: `authorization/policy.ts` (`RulesPolicyService`) is pure and has no DB access, so `organizations` can use it without a module cycle; `management` holds the cross-module admin actions (suspensions revoke sessions and refresh families).
 
 ## Model and rules
 

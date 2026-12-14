@@ -8,26 +8,37 @@ import view from "@fastify/view";
 import { Eta } from "eta";
 import Fastify, { LogController } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
-import { ApplicationsService, applicationsPlugin } from "./applications";
-import { AuditService, auditPlugin } from "./audit";
-import { AuthService, authPlugin, SID_COOKIE } from "./auth";
-import { AuthorizationService, authorizationPlugin, PolicyService } from "./authorization";
+import { type ApplicationsService, applicationsPlugin } from "./applications";
+import { PrismaApplicationsService } from "./applications/service";
+import { type AuditService, auditPlugin } from "./audit";
+import { PrismaAuditService } from "./audit/service";
+import { type AuthService, authPlugin, SID_COOKIE } from "./auth";
+import { PrismaAuthService } from "./auth/service";
+import { type AuthorizationService, authorizationPlugin, type PolicyService } from "./authorization";
+import { RulesPolicyService } from "./authorization/policy";
+import { PrismaAuthorizationService } from "./authorization/service";
 import { makeRequireAuth, makeRequirePermission } from "./common/auth";
 import { registerDocs } from "./common/docs";
 import { installErrorHandler, mfaRequired } from "./common/errors";
 import type { Guards, Hook } from "./common/guards";
 import { genReqId } from "./common/request-id";
 import { registerStatic } from "./common/static";
-import { CredentialsService } from "./credentials";
-import { createDb } from "./database";
+import type { CredentialsService } from "./credentials";
+import { PrismaCredentialsService } from "./credentials/service";
+import { createDb, type Db } from "./database";
 import type { Env } from "./env";
-import { InvitationsService, invitationsPlugin } from "./invitations";
+import { type InvitationsService, invitationsPlugin } from "./invitations";
+import { PrismaInvitationsService } from "./invitations/service";
 import { managementPlugin } from "./management";
-import { countMigrationsOnDisk, createMetrics, observabilityPlugin } from "./observability";
-import { OidcService, oidcPlugin } from "./oidc";
-import { OrganizationsService, organizationsPlugin } from "./organizations";
-import { PasskeysService, passkeysPlugin } from "./passkeys";
-import { UsersService, usersPlugin } from "./users";
+import { countMigrationsOnDisk, createMetrics, type Metrics, observabilityPlugin } from "./observability";
+import { type OidcService, oidcPlugin } from "./oidc";
+import { PrismaOidcService } from "./oidc/service";
+import { type OrganizationsService, organizationsPlugin } from "./organizations";
+import { PrismaOrganizationsService } from "./organizations/service";
+import { type PasskeysService, passkeysPlugin } from "./passkeys";
+import { PrismaPasskeysService } from "./passkeys/service";
+import { type UsersService, usersPlugin } from "./users";
+import { PrismaUsersService } from "./users/service";
 
 const REDACT = [
   "req.headers.authorization",
@@ -55,15 +66,15 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   metrics.watchPool(pool);
 
   // ---- services
-  const policy = new PolicyService((rule) => metrics.authzDenied.inc({ rule }));
-  const users = new UsersService(db);
-  const credentials = new CredentialsService(db);
-  const audit = new AuditService(db);
-  const apps = new ApplicationsService(db);
-  const orgs = new OrganizationsService(db, policy);
-  const authz = new AuthorizationService(db, { orgs, apps, policy });
+  const policy: PolicyService = new RulesPolicyService((rule) => metrics.authzDenied.inc({ rule }));
+  const users: UsersService = new PrismaUsersService(db);
+  const credentials: CredentialsService = new PrismaCredentialsService(db);
+  const audit: AuditService = new PrismaAuditService(db);
+  const apps: ApplicationsService = new PrismaApplicationsService(db);
+  const orgs: OrganizationsService = new PrismaOrganizationsService(db, policy);
+  const authz: AuthorizationService = new PrismaAuthorizationService(db, { orgs, apps, policy });
   const issuer = new URL(env.ISSUER);
-  const passkeys = new PasskeysService(db, {
+  const passkeys: PasskeysService = new PrismaPasskeysService(db, {
     metrics,
     rpId: env.WEBAUTHN_RP_ID || issuer.hostname,
     origins: env.WEBAUTHN_ORIGINS
@@ -72,16 +83,16 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
           .filter(Boolean)
       : [issuer.origin],
   });
-  const auth = new AuthService(db, {
+  const auth: AuthService = new PrismaAuthService(db, {
     users,
     credentials,
     metrics,
     sessionTtl: env.SESSION_TTL,
     passwordBlocked: async (userId) => (await orgs.isPlatformMember(userId)) && (await passkeys.count(userId)) > 0,
   });
-  const oidc = new OidcService(db, { env, users, orgs, apps, authz, auth, metrics });
-  const invitations = new InvitationsService(db, { orgs, authz, users, credentials, policy });
-  const services = { db, users, credentials, audit, apps, orgs, authz, auth, oidc, invitations, policy, metrics, passkeys };
+  const oidc: OidcService = new PrismaOidcService(db, { env, users, orgs, apps, authz, auth, metrics });
+  const invitations: InvitationsService = new PrismaInvitationsService(db, { orgs, authz, users, credentials, policy });
+  const services: Services = { db, users, credentials, audit, apps, orgs, authz, auth, oidc, invitations, policy, metrics, passkeys };
 
   const app = Fastify({
     logger: {
@@ -187,4 +198,19 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   app.addHook("onClose", close);
   return { app, services };
 }
-export type Services = Awaited<ReturnType<typeof buildApp>>["services"];
+/** Everything the composition root builds, typed by contract: callers (bootstrap, tests) never see an implementation. */
+export type Services = {
+  db: Db;
+  metrics: Metrics;
+  policy: PolicyService;
+  users: UsersService;
+  credentials: CredentialsService;
+  audit: AuditService;
+  apps: ApplicationsService;
+  orgs: OrganizationsService;
+  authz: AuthorizationService;
+  auth: AuthService;
+  oidc: OidcService;
+  invitations: InvitationsService;
+  passkeys: PasskeysService;
+};

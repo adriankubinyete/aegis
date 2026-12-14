@@ -3,27 +3,24 @@ import { createLocalJWKSet, type JWTPayload, jwtVerify, SignJWT } from "jose";
 import type { ApplicationsService } from "../applications";
 import type { AuthService } from "../auth";
 import type { AuthorizationService } from "../authorization";
-import type { Db } from "../database";
+import type { Application, Db } from "../database";
 import type { Env } from "../env";
 import type { Metrics } from "../observability";
 import type { OrganizationsService } from "../organizations";
 import type { UsersService } from "../users";
+import { ACR_MFA, ACR_PASSWORD, type Grant, type OidcService, SCOPES, type TokenBody } from "./contract";
 import { OAuthError } from "./errors";
 import { KeyStore } from "./keys";
 
-export const SCOPES = ["openid", "profile", "email", "offline_access"] as const;
-export const ACR_PASSWORD = "urn:aegis:acr:password",
-  ACR_MFA = "urn:aegis:acr:mfa";
 const hasPasskey = (amr: string[]) => amr.includes("hwk");
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const rand = (prefix: string) => `${prefix}${randomBytes(32).toString("base64url")}`;
 const VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
 
-type App = NonNullable<Awaited<ReturnType<ApplicationsService["getById"]>>>;
-type Grant = { userId: string; orgId: string; sid: string; scope: string; amr: string[]; authTime: Date };
+type App = Application;
 
-export class OidcService {
-  readonly keys: KeyStore;
+export class PrismaOidcService implements OidcService {
+  private readonly keys: KeyStore;
   constructor(
     private db: Db,
     private d: {
@@ -43,6 +40,12 @@ export class OidcService {
   }
   rotateKey() {
     return this.keys.rotate();
+  }
+  ensureSigningKey() {
+    return this.keys.ensureActive();
+  }
+  jwks() {
+    return this.keys.jwks();
   }
   hasActiveKey() {
     return this.keys.hasActive().then((ok) => {
@@ -219,7 +222,13 @@ export class OidcService {
     return { user, m, claims };
   }
 
-  private async respond(app: App, g: Grant, ctx: Awaited<ReturnType<OidcService["currentAccess"]>>, familyId: string, nonce?: string) {
+  private async respond(
+    app: App,
+    g: Grant,
+    ctx: Awaited<ReturnType<PrismaOidcService["currentAccess"]>>,
+    familyId: string,
+    nonce?: string,
+  ) {
     const { env } = this.d,
       now = Math.floor(Date.now() / 1000),
       scopes = g.scope.split(" ");
@@ -267,14 +276,7 @@ export class OidcService {
       });
       out.refresh_token = rt; // ponytail: sliding expiry, no absolute family lifetime cap; add one if policy needs it
     }
-    return out as {
-      access_token: string;
-      token_type: "Bearer";
-      expires_in: number;
-      scope: string;
-      id_token?: string;
-      refresh_token?: string;
-    };
+    return out as TokenBody;
   }
 
   private async sign(payload: JWTPayload, typ: string) {

@@ -7,8 +7,8 @@ import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import type { Env } from "../env";
 import type { UsersService } from "../users";
+import { type AuthService, SID_COOKIE } from "./contract";
 import { loginForm, loginQuery, sessionBody, sessionDto } from "./schemas";
-import { type AuthService, SID_COOKIE } from "./service";
 
 export type MfaState = { required: boolean; satisfied: boolean; passkeys: number };
 

@@ -1,18 +1,9 @@
 import type { FastifyRequest } from "fastify";
 import type { Db, Prisma } from "../database";
-
-export type AuditInput = {
-  action: string;
-  actorId?: string | null;
-  orgId?: string | null;
-  targetType?: string;
-  targetId?: string;
-  /** never put secrets/tokens here */ metadata?: Record<string, unknown>;
-  requestId?: string;
-};
+import type { AuditInput, AuditService } from "./contract";
 
 /** Business events (DB). Separate from application logs. */
-export class AuditService {
+export class PrismaAuditService implements AuditService {
   constructor(private db: Db) {}
   async record(e: AuditInput) {
     await this.db.auditEvent.create({

@@ -1,3 +1,3 @@
-export { type Decision, type OrgRole, type PolicyActor, PolicyService } from "./policy";
+export type { AppClaims, AuthorizationService, PermissionWithKey, PolicyService, RoleWithPermissions } from "./contract";
+export type { Decision, OrgRole, PolicyActor } from "./policy";
 export { authorizationRoutes as authorizationPlugin } from "./routes";
-export { AuthorizationService } from "./service";

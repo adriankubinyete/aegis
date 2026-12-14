@@ -3,7 +3,7 @@ import type { Env } from "./env";
 
 /** Idempotent first-run setup: signing key, the PLATFORM org (Falevox), and the first owner if SEED_* is set. */
 export async function bootstrap(s: Services, env: Env, log: { info: (o: object, m: string) => void }) {
-  await s.oidc.keys.ensureActive();
+  await s.oidc.ensureSigningKey();
   const platform = await s.orgs.ensurePlatform({ slug: "falevox", name: "Falevox" });
   if (env.SEED_OWNER_EMAIL && env.SEED_OWNER_PASSWORD) {
     let u = await s.users.byEmail(env.SEED_OWNER_EMAIL);

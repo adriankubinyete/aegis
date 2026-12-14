@@ -5,6 +5,7 @@ import { actorOf } from "../common/auth";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import { idParam, okSchema, uuid } from "../common/schemas";
+import type { AuthorizationService } from "./contract";
 import {
   accessDto,
   accessParams,
@@ -16,7 +17,6 @@ import {
   setAccessBody,
   updateRoleBody,
 } from "./schemas";
-import type { AuthorizationService } from "./service";
 
 type RoleRow = { id: string; applicationId: string; name: string; delegable: boolean; permissions: { permissionId: string }[] };
 const roleView = (r: RoleRow) => ({

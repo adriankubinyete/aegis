@@ -2,8 +2,8 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
+import type { AuditService } from "./contract";
 import { auditDto, auditQuery } from "./schemas";
-import type { AuditService } from "./service";
 
 export const auditRoutes =
   (audit: AuditService, g: Guards): FastifyPluginAsyncZod =>

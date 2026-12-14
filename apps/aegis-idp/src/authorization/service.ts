@@ -3,12 +3,13 @@ import { AppError, conflict, notFound, unprocessable } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import type { Db } from "../database";
 import type { OrganizationsService } from "../organizations";
-import type { OrgRole, PolicyActor, PolicyService } from "./policy";
+import type { AuthorizationService, PolicyService } from "./contract";
+import type { OrgRole } from "./policy";
 
 export const permKey = (slug: string, p: { resource: string; action: string }) => `${slug}:${p.resource}:${p.action}`;
 const uniq = <T>(a: T[]) => [...new Set(a)];
 
-export class AuthorizationService {
+export class PrismaAuthorizationService implements AuthorizationService {
   constructor(
     private db: Db,
     private d: { orgs: OrganizationsService; apps: ApplicationsService; policy: PolicyService },
@@ -191,4 +192,3 @@ export class AuthorizationService {
     }
   }
 }
-export type { PolicyActor };

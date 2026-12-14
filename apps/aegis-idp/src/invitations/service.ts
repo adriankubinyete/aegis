@@ -5,11 +5,12 @@ import type { CredentialsService } from "../credentials";
 import type { Db } from "../database";
 import type { OrganizationsService } from "../organizations";
 import type { UsersService } from "../users";
+import type { InvitationsService } from "./contract";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const TTL_MS = 7 * 24 * 3600 * 1000;
 
-export class InvitationsService {
+export class PrismaInvitationsService implements InvitationsService {
   constructor(
     private db: Db,
     private d: {

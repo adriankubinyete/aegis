@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { type OrgRole, type PolicyActor, PolicyService } from "../src/authorization/policy";
+import { type OrgRole, type PolicyActor, RulesPolicyService } from "../src/authorization/policy";
 
-const p = new PolicyService();
+const p = new RulesPolicyService();
 const A = (orgRole: OrgRole | null, o: Partial<PolicyActor> = {}): PolicyActor => ({
   platformRole: null,
   orgRole,
@@ -129,7 +129,7 @@ describe("global user suspension", () => {
 describe("assert()", () => {
   test("throws 403 and reports the rule", () => {
     const seen: string[] = [];
-    const q = new PolicyService((r) => seen.push(r));
+    const q = new RulesPolicyService((r) => seen.push(r));
     expect(() => q.assert(q.createOrg(A("OWNER")))).toThrow("Forbidden");
     expect(seen).toEqual(["not_platform_staff"]);
     expect(() => q.assert(q.updateOrg(A("OWNER")))).not.toThrow();

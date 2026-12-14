@@ -32,3 +32,16 @@ export function createDb(url: string, hooks: DbHooks = {}) {
   };
 }
 export type Db = ReturnType<typeof createDb>["db"];
+
+/** Row types used in module contracts (plain data, no Prisma client behaviour). */
+export type {
+  Application,
+  AuditEvent,
+  Invitation,
+  Organization,
+  OrgMember,
+  Permission,
+  Role,
+  RolePermission,
+  User,
+} from "./generated/client";

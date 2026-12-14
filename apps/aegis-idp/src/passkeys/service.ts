@@ -11,23 +11,24 @@ import { AppError, conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import type { Db } from "../database";
 import type { Metrics } from "../observability";
+import type { CeremonyBinding, PasskeysService, PasskeyView } from "./contract";
 
 const CHALLENGE_TTL_MS = 5 * 60_000;
 type Kind = "register" | "login" | "stepup";
-type Bind = { userId: string; sessionId: string };
+type Bind = CeremonyBinding;
 export const passkeyFailed = () => new AppError(400, "passkey_failed", "Passkey verification failed");
-export const passkeyView = (p: {
-  id: string;
-  label: string;
-  deviceType: string;
-  backedUp: boolean;
-  createdAt: Date;
-  lastUsedAt: Date | null;
-}) => ({ id: p.id, label: p.label, deviceType: p.deviceType, backedUp: p.backedUp, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt });
+export const passkeyView = (p: PasskeyView): PasskeyView => ({
+  id: p.id,
+  label: p.label,
+  deviceType: p.deviceType,
+  backedUp: p.backedUp,
+  createdAt: p.createdAt,
+  lastUsedAt: p.lastUsedAt,
+});
 const userHandle = (userId: string) => Buffer.from(userId).toString("base64url");
 
 /** WebAuthn ceremonies (SimpleWebAuthn) and the passkey store. Challenges are server-side, single use, 5 min, bound to user + session when there is one. */
-export class PasskeysService {
+export class PrismaPasskeysService implements PasskeysService {
   constructor(
     private db: Db,
     private d: { rpId: string; origins: string[]; metrics: Metrics },

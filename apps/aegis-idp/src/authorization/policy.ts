@@ -1,4 +1,5 @@
 import { forbidden } from "../common/errors";
+import type { PolicyService } from "./contract";
 
 export type OrgRole = "OWNER" | "ADMIN" | "MEMBER";
 /** Facts about the actor relative to ONE target org. Roles are ACTIVE memberships only (null = none/suspended). */
@@ -15,7 +16,7 @@ const ok: Decision = { allow: true };
 const no = (rule: string): Decision => ({ allow: false, rule });
 
 /** Every delegation rule lives here. Pure: facts in, decision out. */
-export class PolicyService {
+export class RulesPolicyService implements PolicyService {
   constructor(private onDeny: (rule: string) => void = () => {}) {}
 
   isStaff = (a: PolicyActor) => a.platformRole === "OWNER" || a.platformRole === "ADMIN";

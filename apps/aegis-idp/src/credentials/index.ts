@@ -1,1 +1,1 @@
-export { CredentialsService } from "./service";
+export type { CredentialsService } from "./contract";

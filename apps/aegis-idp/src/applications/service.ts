@@ -1,23 +1,16 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
-import type { Db } from "../database";
+import type { Application, Db } from "../database";
+import type { ApplicationChanges, ApplicationsService, NewApplication } from "./contract";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-type AppRow = NonNullable<Awaited<ReturnType<ApplicationsService["getById"]>>>;
-export const toDto = ({ clientSecretHash, ...a }: AppRow) => ({ ...a, confidential: clientSecretHash !== null });
+export const toDto = ({ clientSecretHash, ...a }: Application) => ({ ...a, confidential: clientSecretHash !== null });
 
-export class ApplicationsService {
+export class PrismaApplicationsService implements ApplicationsService {
   constructor(private db: Db) {}
 
-  async create(i: {
-    slug: string;
-    name: string;
-    confidential: boolean;
-    redirectUris: string[];
-    postLogoutRedirectUris: string[];
-    requireMfa: boolean;
-  }) {
+  async create(i: NewApplication) {
     const clientSecret = i.confidential ? `aegis_cs_${randomBytes(32).toString("base64url")}` : null;
     try {
       const app = await this.db.application.create({
@@ -53,7 +46,7 @@ export class ApplicationsService {
   list() {
     return this.db.application.findMany({ orderBy: { slug: "asc" } });
   }
-  async update(id: string, data: { name?: string; redirectUris?: string[]; postLogoutRedirectUris?: string[] }) {
+  async update(id: string, data: ApplicationChanges) {
     await this.mustGet(id);
     return this.db.application.update({ where: { id }, data });
   }

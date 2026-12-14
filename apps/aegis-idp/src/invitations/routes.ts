@@ -6,8 +6,8 @@ import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import { idParam } from "../common/schemas";
 import type { Env } from "../env";
+import type { InvitationsService } from "./contract";
 import { acceptBody, acceptResponse, createdInvitation, createInvitationBody, invitationDto } from "./schemas";
-import type { InvitationsService } from "./service";
 
 export const invitationsRoutes =
   (

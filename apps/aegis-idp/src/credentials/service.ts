@@ -1,10 +1,11 @@
 import type { Db } from "../database";
+import type { CredentialsService } from "./contract";
 
 // verified against when the user has no password, so response time doesn't reveal account existence
 const DUMMY = await Bun.password.hash("aegis-dummy-password");
 
 /** Password credentials (argon2id via Bun.password). Passkeys/Google land here in later phases. */
-export class CredentialsService {
+export class PrismaCredentialsService implements CredentialsService {
   constructor(private db: Db) {}
 
   async setPassword(userId: string, password: string) {

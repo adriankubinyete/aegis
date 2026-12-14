@@ -5,8 +5,8 @@ import { actorOf } from "../common/auth";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import { idParam, okSchema } from "../common/schemas";
+import type { OrganizationsService } from "./contract";
 import { changeRoleBody, createOrgBody, entitlementParams, memberDto, memberParams, orgDto, updateOrgBody } from "./schemas";
-import type { OrganizationsService } from "./service";
 
 const staff = "Platform OWNER or ADMIN.";
 

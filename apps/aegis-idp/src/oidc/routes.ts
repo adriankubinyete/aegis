@@ -8,9 +8,9 @@ import { type AuthService, type ResolvedSession, SID_COOKIE } from "../auth";
 import { uniformErrorHandler } from "../common/errors";
 import { op, type Parts } from "../common/openapi";
 import type { Env } from "../env";
+import { ACR_MFA, type OidcService, SCOPES } from "./contract";
 import { OAuthError } from "./errors";
 import { authorizeQuery, logoutQuery, oauthError, tokenBody, tokenResponse, userinfoResponse } from "./schemas";
-import { ACR_MFA, type OidcService, SCOPES } from "./service";
 
 const noStore = { "cache-control": "no-store", pragma: "no-cache" };
 const B64 = /^Basic (.+)$/i;
@@ -188,7 +188,7 @@ export const oidcRoutes =
           { response: { 200: z.object({ keys: z.array(z.object({}).passthrough()) }) } },
         ),
       },
-      async (_req, reply) => reply.header("cache-control", "public, max-age=300").send(await oidc.keys.jwks()),
+      async (_req, reply) => reply.header("cache-control", "public, max-age=300").send(await oidc.jwks()),
     );
 
     // ---- /authorize

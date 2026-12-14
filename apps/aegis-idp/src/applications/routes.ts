@@ -4,8 +4,9 @@ import type { AuditService } from "../audit";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import { idParam } from "../common/schemas";
+import type { ApplicationsService } from "./contract";
 import { appDto, createAppBody, secretResponse, updateAppBody } from "./schemas";
-import { type ApplicationsService, toDto } from "./service";
+import { toDto } from "./service";
 
 const who = "Platform OWNER or ADMIN only.";
 

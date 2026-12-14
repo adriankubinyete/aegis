@@ -2,6 +2,7 @@ import type { OrgRole, PolicyActor, PolicyService } from "../authorization";
 import { conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import type { Db } from "../database";
+import type { OrganizationsService } from "./contract";
 
 type Status = "ACTIVE" | "SUSPENDED";
 export const memberView = (m: {
@@ -14,7 +15,7 @@ export const memberView = (m: {
 }) => ({ id: m.id, orgId: m.orgId, userId: m.userId, email: m.user.email, name: m.user.name, orgRole: m.orgRole, status: m.status });
 const withUser = { user: { select: { email: true, name: true } } } as const;
 
-export class OrganizationsService {
+export class PrismaOrganizationsService implements OrganizationsService {
   constructor(
     private db: Db,
     private policy: PolicyService,
