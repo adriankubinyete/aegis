@@ -1,6 +1,7 @@
 import { XIcon } from "lucide-react";
 import { AlertDialog as AD, Dialog as D } from "radix-ui";
 import type * as React from "react";
+import { useRef } from "react";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./button";
 
@@ -27,6 +28,30 @@ export const modalClass =
  */
 export function keepOpenOnPointerDown(e: { preventDefault: () => void }) {
   e.preventDefault();
+}
+
+/**
+ * While a select or menu is open inside the modal, Radix turns the modal's pointer events off but leaves the backdrop's
+ * on: a second click on the trigger goes through the modal and lands on the backdrop. So a click on the backdrop closes
+ * the modal only when its press was really outside the box and no menu was open (then it just closes the menu).
+ */
+function useBackdropPress() {
+  const outside = useRef(false);
+  return {
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      const menuOpen = document.querySelector("[data-radix-popper-content-wrapper] > [data-state=open]") !== null;
+      // the backdrop and its box are siblings in the portal; with stacked modals this is the right pair
+      const box = e.currentTarget.nextElementSibling?.getBoundingClientRect();
+      const inBox = !!box && e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+      outside.current = !menuOpen && !inBox;
+    },
+    /** true once per press: the click may close the modal */
+    take: () => {
+      const ok = outside.current;
+      outside.current = false;
+      return ok;
+    },
+  };
 }
 
 interface HeaderProps {
@@ -81,9 +106,10 @@ export function DialogContent({
   children,
   ...p
 }: Omit<React.ComponentProps<typeof D.Content>, "title"> & HeaderProps & { title: string; hideClose?: boolean }) {
+  const press = useBackdropPress();
   return (
     <D.Portal>
-      <D.Close asChild>
+      <D.Close asChild onPointerDown={press.onPointerDown} onClick={(e) => !press.take() && e.preventDefault()}>
         <D.Overlay data-slot="dialog-overlay" className={overlayClass} />
       </D.Close>
       <D.Content
@@ -133,9 +159,15 @@ export function AlertDialogContent({
   children,
   ...p
 }: Omit<React.ComponentProps<typeof AD.Content>, "title"> & HeaderProps & { title: string; onCancel: () => void }) {
+  const press = useBackdropPress();
   return (
     <AD.Portal>
-      <AD.Overlay data-slot="alert-dialog-overlay" className={overlayClass} onClick={onCancel} />
+      <AD.Overlay
+        data-slot="alert-dialog-overlay"
+        className={overlayClass}
+        onPointerDown={press.onPointerDown}
+        onClick={() => press.take() && onCancel()}
+      />
       <AD.Content data-slot="alert-dialog-content" className={cn(modalClass, className)} {...p}>
         <ModalHeader
           title={title}
