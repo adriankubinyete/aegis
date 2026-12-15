@@ -23,7 +23,8 @@ export interface Appearance {
 const BG = { bgDark: "#121314", bgLight: "#f3f1ec" };
 // ids are stored in each browser: never rename an id (names can change)
 export const PRESETS: { id: string; name: string; base: Base }[] = [
-  { id: "aegis", name: "aegis", base: { bgDark: "#111213", bgLight: "#ffffff", c30: "#a5b4fc", c10: "#1d4ed8" } },
+  // Aegis identity (DESIGN.md): ink, paper, brand; c30 = calmer light blue (cyan stays rare)
+  { id: "aegis", name: "aegis", base: { bgDark: "#090f22", bgLight: "#eef3fb", c30: "#8fb0ff", c10: "#1e3a8a" } },
   { id: "uoe", name: "uoe", base: { ...BG, c30: "#ff70fa", c10: "#1954b3" } },
   { id: "laranja-lilas", name: "dacctal", base: { ...BG, c30: "#d9a8ff", c10: "#ff9e5e" } },
   { id: "lima-violeta", name: "terminal", base: { ...BG, c30: "#b7a4ff", c10: "#c3f26b" } },
@@ -108,7 +109,43 @@ export type Tokens = {
   "hover-ink": string;
   link: string;
   danger: string;
+  /** keyboard focus ring; the accent when unset */
+  ring?: string;
 };
+
+/** The Aegis identity (DESIGN.md front matter): exact tokens instead of derived ones, while the "aegis" preset is untouched. */
+const AEGIS_EXACT: Record<Scheme, Partial<Tokens>> = {
+  dark: {
+    surface: "#111a36",
+    "surface-2": "#18234a",
+    line: "#26315a",
+    ink: "#eef3fb",
+    muted: "#a3abbd",
+    link: "#8fb0ff",
+    danger: "#ff7a6e",
+    "accent-ink": "#ffffff",
+    ring: "#22d3ee",
+  },
+  light: {
+    surface: "#ffffff",
+    "surface-2": "#e3eaf6",
+    line: "#d5dbe7",
+    ink: "#090f22",
+    muted: "#4a5160",
+    link: "#1e3a8a",
+    danger: "#b4231a",
+    "accent-ink": "#ffffff",
+    ring: "#1e3a8a",
+  },
+};
+const sameBase = (a: Base, b: Base) => a.bgDark === b.bgDark && a.bgLight === b.bgLight && a.c30 === b.c30 && a.c10 === b.c10;
+
+/** Tokens for an appearance: derived from the base colors, exact for the untouched Aegis preset. */
+export function tokensFor(a: Pick<Appearance, "preset" | "base">, scheme: Scheme): Tokens {
+  const t = deriveTokens(a.base, scheme);
+  const aegis = PRESETS[0]!;
+  return a.preset === aegis.id && sameBase(a.base, aegis.base) ? { ...t, ...AEGIS_EXACT[scheme] } : t;
+}
 
 export function deriveTokens(base: Base, scheme: Scheme): Tokens {
   const bg = scheme === "dark" ? base.bgDark : base.bgLight;
@@ -153,7 +190,7 @@ export function cssVars(t: Tokens, style: Style): Record<string, string> {
     "--primary": t.accent,
     "--primary-foreground": t["accent-ink"],
     "--destructive": t.danger,
-    "--ring": t.accent,
+    "--ring": t.ring ?? t.accent,
     "--link": t.link,
     "--hover": cgit ? t.hover : t["row-hover"],
     "--hover-foreground": cgit ? t["hover-ink"] : t.ink,
@@ -190,7 +227,7 @@ export interface BootPayload {
   light: Record<string, string>;
 }
 export function bootPayload(a: Appearance): BootPayload {
-  const vars = (s: Scheme) => cssVars(deriveTokens(a.base, s), a.style);
+  const vars = (s: Scheme) => cssVars(tokensFor(a, s), a.style);
   return { appearance: a, style: a.style, mode: isDarkOnly(a) ? "dark" : a.mode, dark: vars("dark"), light: vars("light") };
 }
 export const STORAGE_KEY = "aegis.appearance";

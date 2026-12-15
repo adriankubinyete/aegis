@@ -1,25 +1,159 @@
-import * as D from "@radix-ui/react-dialog";
+import { XIcon } from "lucide-react";
+import { AlertDialog as AD, Dialog as D } from "radix-ui";
+import type * as React from "react";
 import { cn } from "@/lib/utils";
+import { IconButton } from "./button";
 
 export const Dialog = D.Root;
 export const DialogTrigger = D.Trigger;
 export const DialogClose = D.Close;
 
-export function DialogContent({ title, className, children, ...p }: React.ComponentProps<typeof D.Content> & { title: string }) {
+export type ModalTone = "info" | "danger" | "success";
+const ICON_TONE: Record<ModalTone, string> = {
+  info: "bg-info-tint text-link",
+  danger: "bg-destructive-bg text-destructive",
+  success: "bg-ok-bg text-ok",
+};
+
+export const overlayClass =
+  "fixed inset-0 z-50 bg-(--overlay) backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0";
+export const modalClass =
+  "fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[min(92vw,440px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-xl border bg-card text-card-foreground shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95";
+
+/**
+ * Radix closes a modal on pointerdown outside. We close only when the press starts AND ends on the overlay
+ * (selecting text inside and releasing outside must not close it), so the pointerdown is ignored here and the
+ * overlay's own click closes it. A press on a toast (or focus moving to one) never closes the modal under it.
+ */
+export function keepOpenOnPointerDown(e: { preventDefault: () => void }) {
+  e.preventDefault();
+}
+
+interface HeaderProps {
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  icon?: React.ReactNode;
+  tone?: ModalTone;
+}
+
+/** Icon + title on the first row, description below at full width, optional ✕ on the right. */
+export function ModalHeader({
+  title,
+  description,
+  icon,
+  tone = "info",
+  close,
+  Title,
+  Description,
+}: HeaderProps & {
+  close?: React.ReactNode;
+  Title: React.ElementType;
+  Description: React.ElementType;
+}) {
+  return (
+    <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2.5 px-5 pt-5 pb-4">
+      {icon && (
+        <div className={cn("col-start-1 row-start-1 grid size-9 place-items-center rounded-[10px] [&_svg]:size-4.5", ICON_TONE[tone])}>
+          {icon}
+        </div>
+      )}
+      <Title className={cn("row-start-1 text-base font-semibold", icon ? "col-start-2" : "col-span-2 col-start-1")}>{title}</Title>
+      {close && <div className="col-start-3 row-start-1">{close}</div>}
+      {description && <Description className="col-span-3 row-start-2 text-sm text-muted-foreground">{description}</Description>}
+    </div>
+  );
+}
+
+export const DialogBody = ({ className, ...p }: React.ComponentProps<"div">) => (
+  <div data-slot="dialog-body" className={cn("grid gap-3 px-5 pb-4.5", className)} {...p} />
+);
+export const DialogFooter = ({ className, ...p }: React.ComponentProps<"div">) => (
+  <div data-slot="dialog-footer" className={cn("mt-auto flex justify-end gap-2 border-t px-5 py-3", className)} {...p} />
+);
+
+export function DialogContent({
+  title,
+  description,
+  icon,
+  tone,
+  hideClose,
+  className,
+  children,
+  ...p
+}: Omit<React.ComponentProps<typeof D.Content>, "title"> & HeaderProps & { title: string; hideClose?: boolean }) {
   return (
     <D.Portal>
-      <D.Overlay className="fixed inset-0 bg-black/30" />
+      <D.Close asChild>
+        <D.Overlay data-slot="dialog-overlay" className={overlayClass} />
+      </D.Close>
       <D.Content
-        aria-describedby={undefined}
-        className={cn(
-          "fixed top-1/2 left-1/2 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border bg-background p-5",
-          className,
-        )}
+        data-slot="dialog-content"
+        {...(description ? {} : { "aria-describedby": undefined })}
+        onInteractOutside={keepOpenOnPointerDown}
+        className={cn(modalClass, className)}
         {...p}
       >
-        <D.Title className="mb-3 text-base font-semibold">{title}</D.Title>
+        <ModalHeader
+          title={title}
+          description={description}
+          icon={icon}
+          tone={tone}
+          Title={D.Title}
+          Description={D.Description}
+          close={
+            hideClose ? undefined : (
+              <D.Close asChild>
+                <IconButton label="Fechar">
+                  <XIcon />
+                </IconButton>
+              </D.Close>
+            )
+          }
+        />
         {children}
       </D.Content>
     </D.Portal>
+  );
+}
+
+// ---- AlertDialog: a confirmation (destructive actions). Same layout; Esc and a click outside cancel it.
+// AlertDialog.Cancel only works inside the content, so the overlay click goes through `onCancel` (the owner closes it).
+export const AlertDialog = AD.Root;
+export const AlertDialogTrigger = AD.Trigger;
+export const AlertDialogCancel = AD.Cancel;
+export const AlertDialogAction = AD.Action;
+
+export function AlertDialogContent({
+  title,
+  description,
+  icon,
+  tone = "danger",
+  onCancel,
+  className,
+  children,
+  ...p
+}: Omit<React.ComponentProps<typeof AD.Content>, "title"> & HeaderProps & { title: string; onCancel: () => void }) {
+  return (
+    <AD.Portal>
+      <AD.Overlay data-slot="alert-dialog-overlay" className={overlayClass} onClick={onCancel} />
+      <AD.Content data-slot="alert-dialog-content" className={cn(modalClass, className)} {...p}>
+        <ModalHeader
+          title={title}
+          description={description}
+          icon={icon}
+          tone={tone}
+          Title={AD.Title}
+          Description={AD.Description}
+          close={
+            <AD.Cancel asChild>
+              <IconButton label="Fechar">
+                <XIcon />
+              </IconButton>
+            </AD.Cancel>
+          }
+        />
+        {children}
+      </AD.Content>
+    </AD.Portal>
   );
 }

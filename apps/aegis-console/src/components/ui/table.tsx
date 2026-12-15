@@ -1,16 +1,111 @@
+import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { PAGE_SIZE, paginate } from "@/lib/paging";
 import { cn } from "@/lib/utils";
 
 export const Table = ({ className, ...p }: React.ComponentProps<"table">) => (
-  <div className="w-full overflow-x-auto">
-    <table className={cn("w-full text-left text-sm", className)} {...p} />
+  <div data-slot="table-wrap" className="w-full overflow-x-auto rounded-lg border">
+    <table
+      className={cn(
+        "w-full border-collapse text-left text-sm",
+        // row actions (the last cell with buttons) hug the right edge; the column shrinks to the buttons
+        "[&_td:last-child:has(button:not([role=checkbox]),a[role=button])]:w-px [&_td:last-child:has(button:not([role=checkbox]),a[role=button])]:text-right [&_td:last-child:has(button:not([role=checkbox]),a[role=button])]:whitespace-nowrap [&_th:last-child:has(.sr-only)]:w-px",
+        className,
+      )}
+      {...p}
+    />
   </div>
 );
-export const TableHeader = (p: React.ComponentProps<"thead">) => <thead className="border-b" {...p} />;
-export const TableBody = (p: React.ComponentProps<"tbody">) => <tbody className="[&_tr]:border-b [&_tr:last-child]:border-0" {...p} />;
+export const TableHeader = (p: React.ComponentProps<"thead">) => <thead className="border-b bg-surface-2" {...p} />;
+export const TableBody = (p: React.ComponentProps<"tbody">) => (
+  <tbody className="[&_tr]:border-b [&_tr:last-child]:border-0 [&_tr:hover]:bg-hover/60" {...p} />
+);
 export const TableRow = (p: React.ComponentProps<"tr">) => <tr {...p} />;
 export const TableHead = ({ className, ...p }: React.ComponentProps<"th">) => (
-  <th className={cn("h-9 px-2 text-xs font-medium text-muted-foreground", className)} {...p} />
+  <th className={cn("h-9 px-3 text-xs font-medium text-muted-foreground", className)} {...p} />
 );
 export const TableCell = ({ className, ...p }: React.ComponentProps<"td">) => (
-  <td className={cn("px-2 py-2 align-middle", className)} {...p} />
+  <td className={cn("px-3 py-2.5 align-middle", className)} {...p} />
 );
+/**
+ * Above a table: filters (children) on the left, the pager on the right. Paging controls live on top so that a
+ * shorter last page never moves them out from under the mouse.
+ */
+export const TableToolbar = ({ className, children, pager, ...p }: React.ComponentProps<"div"> & { pager?: React.ReactNode }) => (
+  <div className={cn("mb-3 flex flex-wrap items-center gap-2 [&>[data-slot=pager]]:contents", className)} {...p}>
+    {children}
+    {pager}
+  </div>
+);
+
+/**
+ * Client-side paging of a loaded list, PAGE_SIZE (15) rows per page. A list that shrinks (a filter) goes back to the
+ * first page; a list that grows ("Carregar mais") keeps the page the user is on.
+ */
+export function usePaged<T>(rows: readonly T[] | undefined, size = PAGE_SIZE) {
+  const [page, setPage] = useState(0);
+  const list = rows ?? [];
+  const size0 = useRef(list.length);
+  useEffect(() => {
+    if (list.length < size0.current) setPage(0);
+    size0.current = list.length;
+  }, [list.length]);
+  const p = paginate(list, page, size);
+  const go = (n: number) => setPage(Math.min(Math.max(0, n), p.pages - 1));
+  return { ...p, go, first: () => go(0), prev: () => go(p.page - 1), next: () => go(p.page + 1), last: () => go(p.pages - 1) };
+}
+
+/**
+ * Counter + navigation. Inside a TableToolbar the counter goes to the far left and the navigation to the far right:
+ * "31–45 de 170 membros" ........ «  ‹  [ 3 ]  de 12  ›  »   (the page number is typed: Enter or leaving the field)
+ */
+export function Pager({ paged, noun }: { paged: ReturnType<typeof usePaged<unknown>>; noun?: string }) {
+  const atStart = paged.page === 0;
+  const atEnd = paged.page >= paged.pages - 1;
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const n = Number.parseInt(draft, 10);
+    if (Number.isFinite(n)) paged.go(n - 1);
+    setDraft(null);
+  };
+  const seg =
+    "inline-grid h-7 w-7 place-items-center text-muted-foreground hover:bg-hover hover:text-hover-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:relative focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5";
+  return (
+    <div data-slot="pager" className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+      <span className="-order-1 mr-1 whitespace-nowrap">
+        {paged.total === 0 ? "0" : `${paged.from}–${paged.to}`} de {paged.total}
+        {noun ? ` ${noun}` : ""}
+      </span>
+      <nav aria-label="Paginação" className="ml-auto flex items-stretch divide-x overflow-hidden rounded-md border">
+        <button type="button" className={seg} aria-label="Primeira página" onClick={paged.first} disabled={atStart}>
+          <ChevronsLeftIcon />
+        </button>
+        <button type="button" className={seg} aria-label="Página anterior" onClick={paged.prev} disabled={atStart}>
+          <ChevronLeftIcon />
+        </button>
+        <input
+          aria-label="Página"
+          inputMode="numeric"
+          maxLength={6}
+          value={draft ?? String(paged.page + 1)}
+          onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") setDraft(null);
+          }}
+          disabled={paged.pages <= 1}
+          className="h-7 w-10 bg-transparent text-center text-foreground outline-none focus:bg-surface-2 disabled:opacity-60"
+        />
+        <span className="flex items-center px-2.5 whitespace-nowrap">de {paged.pages}</span>
+        <button type="button" className={seg} aria-label="Próxima página" onClick={paged.next} disabled={atEnd}>
+          <ChevronRightIcon />
+        </button>
+        <button type="button" className={seg} aria-label="Última página" onClick={paged.last} disabled={atEnd}>
+          <ChevronsRightIcon />
+        </button>
+      </nav>
+    </div>
+  );
+}

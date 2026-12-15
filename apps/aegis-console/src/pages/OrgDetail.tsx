@@ -1,8 +1,18 @@
-import { useState } from "react";
+import { KeyRoundIcon, PauseCircleIcon, PlayCircleIcon, UserMinusIcon } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
+import { PendingBar } from "@/components/pending-bar";
+import { RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
+import { notify } from "@/components/ui/sonner";
+import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
+import { Tip } from "@/components/ui/tooltip";
+import { resourceTree, setMany } from "@/lib/matrix";
+import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
+import { href } from "../layout/nav";
+import { useLeaveGuard } from "../router";
 import {
   Check,
   Empty,
@@ -38,11 +48,18 @@ function EditName({ id, name, onDone }: { id: string; name: string; onDone: () =
       submit={() => unwrap(client.PATCH("/admin/orgs/{id}", { params: { path: { id } }, body: { name: v } }))}
       onDone={onDone}
     >
-      <TextField label="Nome" required maxLength={120} value={v} onChange={(e) => setV(e.target.value)} />
+      <TextField label="Nome" name="name" required maxLength={120} value={v} onChange={(e) => setV(e.target.value)} />
     </FormDialog>
   );
 }
 
+const sameKey = (xs: string[]) => [...xs].sort().join(",");
+const fromKey = (k: string) => new Set(k ? k.split(",") : []);
+
+/**
+ * One app in a member's access: roles, and direct permission grants (exceptions on top of the roles). Both are a local
+ * draft; "Aplicar" saves what changed (roles, then grants: one audit event each). Grants need an org OWNER or staff.
+ */
 function AppRoles({
   orgId,
   member,
@@ -50,6 +67,7 @@ function AppRoles({
   appName,
   roles,
   current,
+  currentGrants,
   onSaved,
 }: {
   orgId: string;
@@ -58,30 +76,39 @@ function AppRoles({
   appName: string;
   roles: Role[];
   current: string[];
+  currentGrants: string[];
   onSaved: () => void;
 }) {
+  const perms = useLoad(() => unwrap(client.GET("/admin/apps/{id}/permissions", { params: { path: { id: appId } } })), [appId]);
   const [sel, setSel] = useState(new Set(current));
+  const [grants, setGrants] = useState(new Set(currentGrants));
+  // a new server state (after saving or reloading) resets the draft; keyed on the content, not the array
+  const curKey = sameKey(current);
+  const grantKey = sameKey(currentGrants);
+  useEffect(() => setSel(fromKey(curKey)), [curKey]);
+  useEffect(() => setGrants(fromKey(grantKey)), [grantKey]);
   const act = useAct();
+  const roleDiff = roles.filter((r) => sel.has(r.id) !== current.includes(r.id)).length;
+  const grantDiff = (perms.data ?? []).filter((p) => grants.has(p.id) !== currentGrants.includes(p.id)).length;
+  useLeaveGuard(roleDiff + grantDiff > 0);
+  const path = { params: { path: { id: orgId, memberId: member.id, appId } } };
   const save = () =>
     act.run(
-      () =>
-        unwrap(
-          client.PUT("/admin/orgs/{id}/members/{memberId}/apps/{appId}", {
-            params: { path: { id: orgId, memberId: member.id, appId } },
-            body: { roleIds: [...sel] },
-          }),
-        ),
-      onSaved,
+      async () => {
+        if (roleDiff)
+          await unwrap(client.PUT("/admin/orgs/{id}/members/{memberId}/apps/{appId}", { ...path, body: { roleIds: [...sel] } }));
+        if (grantDiff)
+          await unwrap(
+            client.PUT("/admin/orgs/{id}/members/{memberId}/apps/{appId}/permissions", { ...path, body: { permissionIds: [...grants] } }),
+          );
+      },
+      () => (notify("success", `Acesso a ${appName} aplicado.`), onSaved()),
     );
-  const toggle = (id: string, on: boolean) =>
-    setSel((s) => {
-      const n = new Set(s);
-      if (on) n.add(id);
-      else n.delete(id);
-      return n;
-    });
+  // what the selected roles already give, and through which role (shown greyed, not editable)
+  const via = new Map<string, string[]>();
+  for (const r of roles) if (sel.has(r.id)) for (const p of r.permissionIds) via.set(p, [...(via.get(p) ?? []), r.name]);
   return (
-    <fieldset className="mb-3">
+    <fieldset className="mb-4">
       <legend className="mb-1 font-medium">{appName}</legend>
       <ErrorBanner error={act.error} />
       {roles.length === 0 ? (
@@ -89,13 +116,60 @@ function AppRoles({
       ) : (
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {roles.map((r) => (
-            <Check key={r.id} label={r.name} checked={sel.has(r.id)} onChange={(v) => toggle(r.id, v)} />
+            <Check key={r.id} label={r.name} checked={sel.has(r.id)} onChange={(v) => setSel((x) => setMany(x, [r.id], v))} />
           ))}
         </div>
       )}
-      <Button size="sm" className="mt-2" onClick={save} disabled={act.busy}>
-        Salvar acesso
-      </Button>
+      {perms.data && perms.data.length > 0 && (
+        <details className="mt-3" open={currentGrants.length > 0 || undefined}>
+          <summary className="cursor-pointer text-sm text-muted-foreground">
+            Exceções: permissões além dos papéis {currentGrants.length > 0 && `(${currentGrants.length})`}
+          </summary>
+          <p className="mt-1 mb-2 text-xs text-muted-foreground">
+            Só o dono da organização ou a equipe da plataforma dá exceções. Cada mudança fica na auditoria.
+          </p>
+          <div className="grid gap-0.5">
+            {resourceTree(perms.data).map((n) => (
+              <Fragment key={n.path}>
+                <div className="font-mono text-xs font-semibold" style={{ paddingLeft: `${n.depth * 1.25}rem` }}>
+                  {n.label}
+                </div>
+                {n.perms.map((p) => {
+                  const inherited = via.get(p.id);
+                  const changed = grants.has(p.id) !== currentGrants.includes(p.id);
+                  return (
+                    <div
+                      key={p.id}
+                      className={cn("flex items-center gap-2 rounded px-1 font-mono text-xs", changed && "bg-warn-bg")}
+                      style={{ paddingLeft: `${0.75 + n.depth * 1.25}rem` }}
+                    >
+                      <Checkbox
+                        checked={inherited ? true : grants.has(p.id)}
+                        disabled={!!inherited || act.busy}
+                        onCheckedChange={(v) => setGrants((x) => setMany(x, [p.id], v === true))}
+                        id={`grant-${member.id}-${p.id}`}
+                        aria-label={`Exceção: ${p.key}`}
+                      />
+                      <label htmlFor={`grant-${member.id}-${p.id}`}>{p.action}</label>
+                      {inherited ? (
+                        <span className="text-muted-foreground">via {inherited.join(", ")}</span>
+                      ) : (
+                        grants.has(p.id) && <Badge tone="warning">exceção</Badge>
+                      )}
+                    </div>
+                  );
+                })}
+              </Fragment>
+            ))}
+          </div>
+        </details>
+      )}
+      <PendingBar
+        count={roleDiff + grantDiff}
+        busy={act.busy}
+        onApply={save}
+        onDiscard={() => (setSel(new Set(current)), setGrants(new Set(currentGrants)))}
+      />
     </fieldset>
   );
 }
@@ -131,6 +205,7 @@ function MemberAccess({
           appName={appName(a)}
           roles={roles[a] ?? []}
           current={cur.data?.find((x) => x.applicationId === a)?.roleIds ?? []}
+          currentGrants={cur.data?.find((x) => x.applicationId === a)?.permissionIds ?? []}
           onSaved={cur.reload}
         />
       ))}
@@ -169,7 +244,15 @@ function Invite({
         }}
         onDone={() => (setEmail(""), setSel([]), onDone())}
       >
-        <TextField label="E-mail" type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <TextField
+          label="E-mail"
+          name="email"
+          type="email"
+          required
+          maxLength={254}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
         <div className="grid gap-1">
           <label htmlFor="inv-role" className="text-xs font-medium text-muted-foreground">
             Papel na organização
@@ -248,7 +331,16 @@ function MemberRow({
   return (
     <>
       <TableRow>
-        <TableCell>{m.email}</TableCell>
+        <TableCell>
+          <span className="inline-flex items-center gap-2">
+            {m.email}
+            {m.customAccess && (
+              <Tip text="Tem exceções: permissões dadas direto, além dos papéis.">
+                <Badge tone="warning">personalizado</Badge>
+              </Tip>
+            )}
+          </span>
+        </TableCell>
         <TableCell>{m.name}</TableCell>
         <TableCell>
           <select
@@ -280,37 +372,39 @@ function MemberRow({
           <Badge variant={m.status === "ACTIVE" ? "outline" : "destructive"}>{MEMBER_STATUS_LABEL[m.status] ?? m.status}</Badge>
         </TableCell>
         <TableCell className="whitespace-nowrap">
-          <Button size="sm" variant="ghost" aria-expanded={open} onClick={onToggle}>
-            Acesso
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
+          <RowActions
+            label={`Ações de ${m.email}`}
             disabled={act.busy}
-            onClick={() =>
-              act.run(
-                () =>
-                  unwrap(
-                    m.status === "ACTIVE"
-                      ? client.POST("/admin/orgs/{id}/members/{memberId}/suspend", mp)
-                      : client.POST("/admin/orgs/{id}/members/{memberId}/unsuspend", mp),
+            actions={[
+              {
+                label: open ? "Fechar acesso aos aplicativos" : "Acesso aos aplicativos",
+                icon: <KeyRoundIcon />,
+                onSelect: onToggle,
+              },
+              {
+                label: m.status === "ACTIVE" ? "Suspender" : "Reativar",
+                icon: m.status === "ACTIVE" ? <PauseCircleIcon /> : <PlayCircleIcon />,
+                danger: m.status === "ACTIVE",
+                onSelect: () =>
+                  act.run(
+                    () =>
+                      unwrap(
+                        m.status === "ACTIVE"
+                          ? client.POST("/admin/orgs/{id}/members/{memberId}/suspend", mp)
+                          : client.POST("/admin/orgs/{id}/members/{memberId}/unsuspend", mp),
+                      ),
+                    reload,
                   ),
-                reload,
-              )
-            }
-          >
-            {m.status === "ACTIVE" ? "Suspender" : "Reativar"}
-          </Button>
-          <Button
-            size="sm"
-            variant="destructive"
-            disabled={act.busy}
-            onClick={() =>
-              confirm(`Remover ${m.email}?`) && act.run(() => unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}", mp)), reload)
-            }
-          >
-            Remover
-          </Button>
+              },
+              {
+                label: "Remover da organização",
+                icon: <UserMinusIcon />,
+                danger: true,
+                onSelect: () =>
+                  confirm(`Remover ${m.email}?`) && act.run(() => unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}", mp)), reload),
+              },
+            ]}
+          />
         </TableCell>
       </TableRow>
       {open && (
@@ -360,7 +454,8 @@ function OrgHeader({ org: o, act, reload }: { org: Org; act: ReturnType<typeof u
         <dd>{when(o.createdAt)}</dd>
       </dl>
       <SwitchRow
-        label="Exigir segundo fator (chave de acesso) de todos os membros"
+        label="Exigir segundo fator de todos os membros"
+        help="Todo membro precisa entrar com uma chave de acesso em qualquer aplicativo desta organização."
         checked={o.requireMfa}
         disabled={act.busy}
         onChange={(v) => act.run(() => unwrap(client.PATCH("/admin/orgs/{id}", { ...p, body: { requireMfa: v } })), reload)}
@@ -382,11 +477,12 @@ function Invitations({
   roles: RolesByApp;
 }) {
   const invites = useLoad(() => unwrap(client.GET("/admin/orgs/{id}/invitations", { params: { path: { id: orgId } } })), [orgId]);
+  const paged = usePaged(invites.data);
   return (
     <Section title="Convites">
-      <div className="mb-2">
+      <TableToolbar className="mb-2" pager={invites.data?.length ? <Pager paged={paged} noun="convites" /> : undefined}>
         <Invite orgId={orgId} appIds={appIds} appName={appName} roles={roles} onDone={invites.reload} />
-      </div>
+      </TableToolbar>
       <ErrorBanner error={invites.error} />
       {invites.loading ? (
         <Loading what="convites" />
@@ -403,7 +499,7 @@ function Invitations({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {invites.data?.map((i) => (
+            {paged.items.map((i) => (
               <TableRow key={i.id}>
                 <TableCell>{i.email}</TableCell>
                 <TableCell>{ORG_ROLE_LABEL[i.orgRole] ?? i.orgRole}</TableCell>
@@ -420,6 +516,78 @@ function Invitations({
   );
 }
 
+/** The members table: the "personalizado" flag marks direct grants, and a filter shows only those members. */
+function Members({
+  orgId,
+  members,
+  rolesError,
+  act,
+  appIds,
+  appName,
+  roles,
+}: {
+  orgId: string;
+  members: { data?: Member[]; loading: boolean; error: unknown; reload: () => void };
+  rolesError: unknown;
+  act: ReturnType<typeof useAct>;
+  appIds: string[];
+  appName: (id: string) => string;
+  roles: RolesByApp;
+}) {
+  const [openMember, setOpenMember] = useState<string>();
+  const [onlyCustom, setOnlyCustom] = useState(false);
+  const shown = onlyCustom ? members.data?.filter((m) => m.customAccess) : members.data;
+  const pagedMembers = usePaged(shown);
+  const customCount = members.data?.filter((m) => m.customAccess).length ?? 0;
+  const id = orgId;
+  return (
+    <Section title="Membros">
+      <ErrorBanner error={members.error} />
+      <ErrorBanner error={rolesError} />
+      {members.loading ? (
+        <Loading what="membros" />
+      ) : members.data?.length === 0 ? (
+        <Empty>Nenhum membro.</Empty>
+      ) : (
+        <>
+          <TableToolbar pager={<Pager paged={pagedMembers} noun="membros" />}>
+            {customCount > 0 && <Check label={`Só com exceções (${customCount})`} checked={onlyCustom} onChange={setOnlyCustom} />}
+          </TableToolbar>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>E-mail</TableHead>
+                <TableHead>Nome</TableHead>
+                <TableHead>Papel</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>
+                  <span className="sr-only">Ações</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pagedMembers.items.map((m) => (
+                <MemberRow
+                  key={m.id}
+                  orgId={id}
+                  member={m}
+                  open={openMember === m.id}
+                  onToggle={() => setOpenMember(openMember === m.id ? undefined : m.id)}
+                  act={act}
+                  reload={members.reload}
+                  appIds={appIds}
+                  appName={appName}
+                  roles={roles}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        </>
+      )}
+    </Section>
+  );
+}
+
 export default function OrgDetail({ id }: { id: string }) {
   const p = { params: { path: { id } } };
   const org = useLoad(() => unwrap(client.GET("/admin/orgs/{id}", p)), [id]);
@@ -427,7 +595,6 @@ export default function OrgDetail({ id }: { id: string }) {
   const entitled = useLoad(() => unwrap(client.GET("/admin/orgs/{id}/apps", p)), [id]);
   const apps = useLoad(() => unwrap(client.GET("/admin/apps")), []); // 403 for non-staff: fall back to ids
   const act = useAct();
-  const [openMember, setOpenMember] = useState<string>();
 
   const appIds = entitled.data ?? [];
   const names = new Map(apps.data?.map((a) => [a.id, a.name]));
@@ -442,7 +609,7 @@ export default function OrgDetail({ id }: { id: string }) {
   return (
     <>
       <p>
-        <a className="text-link underline" href="#/orgs">
+        <a className="text-link underline" href={href("orgs")}>
           ← Organizações
         </a>
       </p>
@@ -451,45 +618,7 @@ export default function OrgDetail({ id }: { id: string }) {
       {org.loading && <Loading what="organização" />}
       {o && <OrgHeader org={o} act={act} reload={org.reload} />}
 
-      <Section title="Membros">
-        <ErrorBanner error={members.error} />
-        <ErrorBanner error={roles.error} />
-        {members.loading ? (
-          <Loading what="membros" />
-        ) : members.data?.length === 0 ? (
-          <Empty>Nenhum membro.</Empty>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>E-mail</TableHead>
-                <TableHead>Nome</TableHead>
-                <TableHead>Papel</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>
-                  <span className="sr-only">Ações</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {members.data?.map((m) => (
-                <MemberRow
-                  key={m.id}
-                  orgId={id}
-                  member={m}
-                  open={openMember === m.id}
-                  onToggle={() => setOpenMember(openMember === m.id ? undefined : m.id)}
-                  act={act}
-                  reload={members.reload}
-                  appIds={appIds}
-                  appName={appName}
-                  roles={roles.data ?? {}}
-                />
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </Section>
+      <Members orgId={id} members={members} rolesError={roles.error} act={act} appIds={appIds} appName={appName} roles={roles.data ?? {}} />
 
       <Invitations orgId={id} appIds={appIds} appName={appName} roles={roles.data ?? {}} />
 

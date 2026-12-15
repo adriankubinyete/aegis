@@ -1,7 +1,9 @@
+import { Trash2Icon } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
 import { client, unwrap } from "../api";
 import { Empty, ErrorBanner, FormDialog, Loading, PageTitle, Section, TextField, useAct, useLoad, when } from "../ui";
 
@@ -36,7 +38,7 @@ function AuthenticatorApp() {
 
   return (
     <Section title="App autenticador">
-      <p className="mb-3 max-w-prose text-sm text-muted-foreground">
+      <p className="mb-3 text-sm text-muted-foreground">
         Códigos de 6 dígitos de um app como Google Authenticator ou Microsoft Authenticator. Depois da senha, o código confirma que é você.
         Uma chave de acesso é mais forte: alguns aplicativos pedem uma.
       </p>
@@ -126,7 +128,7 @@ function RecoveryCodes() {
 
   return (
     <Section title="Códigos de recuperação">
-      <p className="mb-3 max-w-prose text-sm text-muted-foreground">
+      <p className="mb-3 text-sm text-muted-foreground">
         Códigos de uso único para quando você perder sua chave de acesso ou seu app autenticador. Cada um permite entrar uma vez e trocar o
         fator perdido aqui.
       </p>
@@ -151,6 +153,7 @@ function RecoveryCodes() {
 export default function Security() {
   const passkeys = useLoad(() => unwrap(client.GET("/me/passkeys")), []);
   const act = useAct();
+  const paged = usePaged(passkeys.data);
   const [label, setLabel] = useState("");
   const supported = typeof PublicKeyCredential !== "undefined" && "parseCreationOptionsFromJSON" in PublicKeyCredential;
 
@@ -168,7 +171,7 @@ export default function Security() {
   return (
     <>
       <PageTitle>Segurança</PageTitle>
-      <p className="mb-4 max-w-prose text-sm text-muted-foreground">
+      <p className="mb-4 text-sm text-muted-foreground">
         Com chaves de acesso, você entra usando o bloqueio de tela do dispositivo ou uma chave de segurança. A equipe da plataforma precisa
         de um segundo fator: uma chave de acesso ou um app autenticador. Para adicionar ou remover um fator, a sessão precisa ter provado o
         seu fator mais forte; talvez peçamos uma confirmação.
@@ -189,6 +192,7 @@ export default function Security() {
         >
           <TextField
             label="Nome"
+            name="label"
             value={label}
             maxLength={64}
             placeholder="ex.: Notebook do trabalho"
@@ -201,42 +205,48 @@ export default function Security() {
       ) : passkeys.data?.length === 0 ? (
         <Empty>Nenhuma chave de acesso ainda.</Empty>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nome</TableHead>
-              <TableHead>Tipo</TableHead>
-              <TableHead>Adicionada em</TableHead>
-              <TableHead>Último uso</TableHead>
-              <TableHead>
-                <span className="sr-only">Ações</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {passkeys.data?.map((p) => (
-              <TableRow key={p.id}>
-                <TableCell className="max-w-48 truncate">{p.label}</TableCell>
-                <TableCell>
-                  <Badge variant="outline">{p.deviceType === "multiDevice" ? "Sincronizada" : "Este dispositivo"}</Badge>
-                </TableCell>
-                <TableCell>{when(p.createdAt)}</TableCell>
-                <TableCell>{p.lastUsedAt ? when(p.lastUsedAt) : "Nunca"}</TableCell>
-                <TableCell>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={act.busy}
-                    onClick={() => remove(p.id, p.label)}
-                    aria-label={`Remover chave de acesso ${p.label}`}
-                  >
-                    Remover
-                  </Button>
-                </TableCell>
+        <>
+          <TableToolbar pager={<Pager paged={paged} noun="chaves de acesso" />} />
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nome</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead>Adicionada em</TableHead>
+                <TableHead>Último uso</TableHead>
+                <TableHead>
+                  <span className="sr-only">Ações</span>
+                </TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {paged.items.map((p) => (
+                <TableRow key={p.id}>
+                  <TableCell className="max-w-48 truncate">{p.label}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{p.deviceType === "multiDevice" ? "Sincronizada" : "Este dispositivo"}</Badge>
+                  </TableCell>
+                  <TableCell>{when(p.createdAt)}</TableCell>
+                  <TableCell>{p.lastUsedAt ? when(p.lastUsedAt) : "Nunca"}</TableCell>
+                  <TableCell>
+                    <RowActions
+                      label={`Ações da chave de acesso ${p.label}`}
+                      disabled={act.busy}
+                      actions={[
+                        {
+                          label: "Remover",
+                          icon: <Trash2Icon />,
+                          danger: true,
+                          onSelect: () => remove(p.id, p.label),
+                        },
+                      ]}
+                    />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
       )}
       <AuthenticatorApp />
       <RecoveryCodes />

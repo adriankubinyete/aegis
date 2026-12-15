@@ -1,5 +1,11 @@
-import { Button } from "@/components/ui/button";
-import { client, unwrap } from "./api";
+import { lazy, Suspense, useCallback, useState } from "react";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/sonner";
+import { ApiError, client, unwrap } from "./api";
+import { AppSidebar } from "./layout/AppSidebar";
+import { CommandPalette, useCommandShortcut } from "./layout/CommandPalette";
+import { canOpen, crumbs, parseRoute, type Route as R } from "./layout/nav";
+import { type OrgOption, TitleBar } from "./layout/TitleBar";
 import AppDetail from "./pages/AppDetail";
 import Appearance from "./pages/Appearance";
 import Apps from "./pages/Apps";
@@ -9,21 +15,15 @@ import OrgDetail from "./pages/OrgDetail";
 import Orgs from "./pages/Orgs";
 import Security from "./pages/Security";
 import Users from "./pages/Users";
-import { useHash } from "./router";
-import { ErrorBanner, Loading, useAct, useLoad } from "./ui";
+import { usePath } from "./router";
+import { ErrorBanner, ErrorDetailsHost, Loading, useAct, useLoad } from "./ui";
 
-const NAV = [
-  ["/orgs", "Organizações"],
-  ["/apps", "Aplicativos"],
-  ["/users", "Usuários"],
-  ["/audit", "Auditoria"],
-  ["/health", "Saúde"],
-  ["/security", "Segurança"],
-  ["/appearance", "Aparência"],
-] as const;
+// staff-only gallery: kept out of the main bundle
+const Components = lazy(() => import("./pages/Components"));
 
-function Route({ path }: { path: string }) {
-  const [, section, id] = path.split("/");
+function Route({ route, staff }: { route: R; staff: boolean | undefined }) {
+  const { section, id } = route;
+  if (!canOpen(section, staff)) return <p>Página não encontrada.</p>;
   if (section === "orgs") return id ? <OrgDetail id={id} /> : <Orgs />;
   if (section === "apps") return id ? <AppDetail id={id} /> : <Apps />;
   if (section === "users") return <Users />;
@@ -31,46 +31,83 @@ function Route({ path }: { path: string }) {
   if (section === "health") return <Health />;
   if (section === "security") return <Security />;
   if (section === "appearance") return <Appearance />;
+  if (section === "componentes")
+    return (
+      <Suspense fallback={<Loading what="componentes" />}>
+        <Components />
+      </Suspense>
+    );
   return <p>Página não encontrada.</p>;
 }
 
+/**
+ * Platform staff: the session has no flag for it, so ask a staff-only endpoint. 200 = staff (and the app list
+ * feeds the breadcrumb), 403 = not staff. Any other failure leaves it unknown: staff-only pages stay hidden.
+ */
+async function probeStaff(): Promise<{ staff: boolean; apps: { id: string; name: string }[] }> {
+  try {
+    return { staff: true, apps: await unwrap(client.GET("/admin/apps")) };
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403) return { staff: false, apps: [] };
+    throw e;
+  }
+}
+
 export default function App() {
-  const path = useHash();
+  const path = usePath();
+  const route = parseRoute(path);
   const session = useLoad(() => unwrap(client.GET("/admin/session")), []);
+  const userId = session.data?.userId;
+  const probe = useLoad(() => (userId ? probeStaff() : Promise.resolve(undefined)), [userId]);
+  const orgs = useLoad(() => (userId ? unwrap(client.GET("/admin/orgs")) : Promise.resolve(undefined)), [userId]);
+  const staff = probe.data?.staff;
+
   const out = useAct();
-  const signOut = () =>
-    out.run(
-      () => unwrap(client.DELETE("/admin/session")),
-      () => window.location.assign("/login"),
-    );
+  const signOut = useCallback(
+    () =>
+      out.run(
+        () => unwrap(client.DELETE("/admin/session")),
+        () => window.location.assign("/login"),
+      ),
+    [out.run],
+  );
+  const [palette, setPalette] = useState(false);
+  useCommandShortcut(useCallback(() => setPalette(true), []));
+
+  const orgList: OrgOption[] | undefined = orgs.data?.map((o) => ({ id: o.id, name: o.name }));
+  const currentOrg = route.section === "orgs" && route.id ? orgList?.find((o) => o.id === route.id) : undefined;
+  const app = route.section === "apps" && route.id ? probe.data?.apps.find((a) => a.id === route.id) : undefined;
+  const trail = crumbs(route, { org: currentOrg?.name, app: app?.name });
+
+  // staff-only page: wait for the probe before answering "not found"
+  const waiting = session.loading || (!canOpen(route.section, staff) && (probe.loading || (staff === undefined && !probe.error)));
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="flex shrink-0 flex-col gap-4 border-b p-3 md:w-56 md:border-r md:border-b-0">
-        <strong className="px-2">Console Aegis</strong>
-        <nav aria-label="Principal" className="flex flex-wrap gap-1 md:flex-col">
-          {NAV.map(([href, label]) => (
-            <a
-              key={href}
-              href={`#${href}`}
-              aria-current={path.startsWith(href) ? "page" : undefined}
-              className="rounded-md px-2 py-1.5 hover:bg-hover hover:text-hover-foreground aria-[current=page]:bg-selected aria-[current=page]:text-selected-foreground aria-[current=page]:font-medium"
-            >
-              {label}
-            </a>
-          ))}
-        </nav>
-        <div className="grid gap-2 md:mt-auto">
-          <span className="truncate px-2 text-xs text-muted-foreground">{session.data?.email}</span>
-          <Button variant="ghost" onClick={signOut} disabled={out.busy}>
-            Sair
-          </Button>
+    <SidebarProvider>
+      <AppSidebar
+        section={route.section}
+        staff={staff}
+        user={session.data}
+        onSearch={() => setPalette(true)}
+        onSignOut={signOut}
+        signingOut={out.busy}
+      />
+      <SidebarInset className="min-w-0">
+        <TitleBar orgs={orgList} currentOrg={currentOrg} canCreateOrg={staff === true} trail={trail} />
+        <div className="w-full px-4 pt-6 pb-20 md:px-7">
+          <ErrorBanner error={out.error} />
+          {waiting ? (
+            <Loading what="sessão" />
+          ) : session.error ? (
+            <ErrorBanner error={session.error} onRetry={session.reload} />
+          ) : (
+            <Route route={route} staff={staff} />
+          )}
         </div>
-      </aside>
-      <main className="min-w-0 flex-1 p-4 md:p-6">
-        <ErrorBanner error={out.error} />
-        {session.loading ? <Loading what="sessão" /> : session.error ? <ErrorBanner error={session.error} /> : <Route path={path} />}
-      </main>
-    </div>
+      </SidebarInset>
+      <CommandPalette open={palette} onOpenChange={setPalette} staff={staff} orgs={orgList} onSignOut={signOut} />
+      <Toaster />
+      <ErrorDetailsHost />
+    </SidebarProvider>
   );
 }

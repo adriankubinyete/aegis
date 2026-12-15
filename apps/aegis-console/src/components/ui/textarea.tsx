@@ -1,11 +1,7 @@
 import { cn } from "@/lib/utils";
+import { fieldClass } from "./input";
 
+/** Grows only downwards (resize-y), between a minimum and a maximum height. */
 export const Textarea = ({ className, ...p }: React.ComponentProps<"textarea">) => (
-  <textarea
-    className={cn(
-      "min-h-16 w-full rounded-md border bg-background px-2.5 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-ring",
-      className,
-    )}
-    {...p}
-  />
+  <textarea data-slot="textarea" className={cn(fieldClass, "block max-h-80 min-h-21 resize-y py-2", className)} {...p} />
 );

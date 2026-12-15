@@ -1,12 +1,13 @@
 import { useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
 import { readyz } from "../api";
 import { ErrorBanner, Loading, PageTitle, useLoad } from "../ui";
 
 export default function Health() {
   const h = useLoad(readyz, []);
   const { reload } = h;
+  const paged = usePaged(h.data ? Object.entries(h.data.checks ?? {}) : undefined);
   useEffect(() => {
     const t = setInterval(reload, 10_000);
     return () => clearInterval(t);
@@ -25,6 +26,7 @@ export default function Health() {
               {h.data.status === "ready" ? "Pronto" : h.data.status === "not_ready" ? "Indisponível" : h.data.status}
             </Badge>
           </p>
+          <TableToolbar pager={<Pager paged={paged} noun="verificações" />} />
           <Table>
             <TableHeader>
               <TableRow>
@@ -35,7 +37,7 @@ export default function Health() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {Object.entries(h.data.checks ?? {}).map(([k, c]) => (
+              {paged.items.map(([k, c]) => (
                 <TableRow key={k}>
                   <TableCell>{k}</TableCell>
                   <TableCell>

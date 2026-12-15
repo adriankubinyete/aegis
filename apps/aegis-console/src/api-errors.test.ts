@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { Glob } from "bun";
-import { apiErrorText, BY_MESSAGE, browserErrorText } from "./api-errors";
+import { apiErrorText, BY_MESSAGE, browserErrorText, noResponse } from "./api-errors";
 
 test("a known API message becomes its Portuguese text", () => {
   expect(apiErrorText({ code: "conflict", message: "Organization slug already exists", status: 409 })).toBe(
@@ -44,4 +44,12 @@ test("errors raised in the browser keep their own text, except network failures 
   expect(browserErrorText(new DOMException("The operation either timed out or was not allowed.", "NotAllowedError"))).toBe(
     "A chave de acesso foi cancelada ou o tempo acabou.",
   );
+});
+
+test("no response: a 5xx with no API code, or a network failure", () => {
+  expect(noResponse({ code: "unknown", message: "HTTP 502", status: 502 })).toBe(true);
+  expect(noResponse({ code: "client_error", message: "Failed to fetch", status: 0 })).toBe(true);
+  expect(noResponse({ code: "internal_error", message: "Internal", status: 500 })).toBe(false); // the API answered
+  expect(noResponse({ code: "unknown", message: "HTTP 404", status: 404 })).toBe(false);
+  expect(noResponse({ code: "client_error", message: "Escolha um arquivo.", status: 0 })).toBe(false);
 });

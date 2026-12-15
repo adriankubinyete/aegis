@@ -25,7 +25,7 @@ const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 let csrf: string | null = null;
 
 function toLogin(path: string) {
-  window.location.assign(`${path}?return_to=${encodeURIComponent(location.pathname + location.search + location.hash)}`);
+  window.location.assign(`${path}?return_to=${encodeURIComponent(location.pathname + location.search)}`);
 }
 
 const mw: Middleware = {

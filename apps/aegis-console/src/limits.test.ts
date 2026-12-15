@@ -4,7 +4,7 @@ import { Glob } from "bun";
 
 // Rule (CLAUDE.md): every text field a user can type in has a maximum length.
 // Scans the console pages and the IdP's own pages. Generic wrappers (components/ui, ui.tsx) pass maxLength through.
-const FIELD = /<(TextField|Input|input|Textarea|textarea)\b([\s\S]*?)\/?>/g;
+const FIELD = /<(TextField|Input|input|Textarea|textarea|ChipInput)\b([\s\S]*?)\/?>/g;
 const EXEMPT = /type="(color|hidden|checkbox|radio|date|submit|button)"|readOnly/;
 
 test("every text field has a maxLength", async () => {

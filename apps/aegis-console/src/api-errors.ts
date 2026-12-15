@@ -80,3 +80,12 @@ const WEBAUTHN: Record<string, string> = {
 export function browserErrorText(e: unknown): string | null {
   return e instanceof DOMException ? (WEBAUTHN[e.name] ?? "Não foi possível usar a chave de acesso.") : null;
 }
+
+/**
+ * The server did not answer with an API error: a 5xx (or no status) with no JSON body, so no API code, or a
+ * network failure in the browser. The console shows "O servidor não respondeu." for these.
+ */
+export function noResponse(e: { code: string; message: string; status: number }): boolean {
+  if (e.code === "client_error") return NETWORK.test(e.message);
+  return e.code === "unknown" && (e.status >= 500 || e.status === 0);
+}

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /*
   Color tokens. Defaults = the "aegis" preset (src/theme.ts) for light and dark, so the page is right with no JS.
@@ -7,23 +8,71 @@
 */
 :root {
   color-scheme: light dark;
-  --background: light-dark(#ffffff, #111213);
-  --foreground: light-dark(#141414, #f4f2ee);
-  --surface: light-dark(#f6f6f6, #1a1b1c);
-  --surface-2: light-dark(#ededed, #222323);
-  --muted: light-dark(#ededed, #222323);
-  --muted-foreground: light-dark(#696969, #a2a19f);
-  --border: light-dark(#d5d5d5, #3a3a3a);
-  --primary: light-dark(#1d4ed8, #1d4ed8);
-  --primary-foreground: light-dark(#f4f2ee, #f4f2ee);
+  --background: light-dark(#eef3fb, #090f22);
+  --foreground: light-dark(#090f22, #eef3fb);
+  --surface: light-dark(#ffffff, #111a36);
+  --surface-2: light-dark(#e3eaf6, #18234a);
+  --muted: light-dark(#e3eaf6, #18234a);
+  --muted-foreground: light-dark(#4a5160, #a3abbd);
+  --border: light-dark(#d5dbe7, #26315a);
+  --primary: light-dark(#1e3a8a, #1e3a8a);
+  --primary-foreground: light-dark(#ffffff, #ffffff);
   --destructive: light-dark(#b4231a, #ff7a6e);
-  --ring: light-dark(#1d4ed8, #1d4ed8);
-  --link: light-dark(#1d4ed8, #7390e1);
-  --hover: light-dark(#f2f5ff, #262934);
-  --hover-foreground: light-dark(#141414, #f4f2ee);
-  --selected: light-dark(#f2f5ff, #262934);
-  --selected-foreground: light-dark(#141414, #f4f2ee);
+  --ring: light-dark(#1e3a8a, #22d3ee);
+  --link: light-dark(#1e3a8a, #8fb0ff);
+  --hover: light-dark(#e1eafc, #1c2641);
+  --hover-foreground: light-dark(#090f22, #eef3fb);
+  --selected: light-dark(#e1eafc, #1c2641);
+  --selected-foreground: light-dark(#090f22, #eef3fb);
 }
+
+/*
+  Tone tokens (not derived from the preset): status colors for badges, banners, tooltips and toasts.
+  Values from the approved mock (light, dark). The solid danger button is the only solid red.
+*/
+:root {
+  --destructive-bg: light-dark(#fdecea, #3a1414);
+  --ok: light-dark(#166534, #86efac);
+  --ok-bg: light-dark(#ecfdf3, #12301d);
+  --warn: light-dark(#854d0e, #fbbf24);
+  --warn-bg: light-dark(#fef9c3, #3a2a07);
+  --danger-solid: light-dark(#c0392b, #a3302a);
+  --danger-solid-hover: light-dark(#a93226, #b63a33);
+  --danger-solid-foreground: #ffffff;
+  /* modal backdrop and shadows (cgit turns shadows off) */
+  --overlay: #00000099;
+  --elev-pop: 0 10px 30px #0000004d;
+  --elev-toast: 0 10px 30px #0000005c;
+  --elev-tip: 0 6px 18px #0000003d;
+}
+
+/*
+  Names shadcn/ui components expect, mapped onto the tokens above (var() references, so they follow the
+  inline values src/appearance.ts writes on <html>). Never give these their own colors.
+*/
+:root {
+  --radius: 0.5rem;
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--hover);
+  --accent-foreground: var(--hover-foreground);
+  --input: var(--border);
+  /* not --info-bg: sonner defines that name on its toaster and would win inside toasts */
+  --info-tint: color-mix(in srgb, var(--primary) 18%, var(--surface));
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--hover);
+  --sidebar-accent-foreground: var(--hover-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -35,44 +84,130 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-bg: var(--destructive-bg);
   --color-ring: var(--ring);
   --color-link: var(--link);
   --color-hover: var(--hover);
   --color-hover-foreground: var(--hover-foreground);
   --color-selected: var(--selected);
   --color-selected-foreground: var(--selected-foreground);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-info-tint: var(--info-tint);
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-solid-hover: var(--danger-solid-hover);
+  --color-danger-solid-foreground: var(--danger-solid-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-input: var(--input);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }
 body {
   @apply bg-background text-foreground text-sm antialiased;
 }
-*,
-::before,
-::after {
-  border-color: var(--border);
+/* default border color, in the base layer: unlayered it would beat every border-* utility (border-transparent, border-ok/40...) */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after {
     transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
   }
 }
 
+/* parts that only one style shows: the help icon is "?" in a circle (modern) or "[?]" (cgit) */
+.cgit-only {
+  display: none;
+}
+
+/* toasts sit above modals and stay clickable while a modal locks the page (Radix sets pointer-events:none on body) */
+[data-sonner-toaster] {
+  pointer-events: auto;
+  /* biome-ignore lint/complexity/noImportantStyles: sonner injects its own font-family at runtime, after this sheet */
+  font-family: inherit !important;
+}
+
 /*
-  Style "cgit" (look of phonevox/upload-only-api, after cgit): monospace, square corners, flat,
-  zebra tables. "modern" is the default look and needs no rules. Colors come from the same tokens.
+  Style "cgit" (look of phonevox/upload-only-api, after cgit): monospace, square corners, flat, no motion,
+  zebra tables, hover = a block in the strong secondary color (--hover is c30 in cgit) with underlined text.
+  "modern" is the default look and needs no rules. Colors come from the same tokens.
+  These rules are unlayered on purpose: they beat Tailwind utilities (in @layer). !important only where
+  third-party CSS injected at runtime (sonner) would win on source order.
 */
 [data-style="cgit"] body {
-  font-family: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
 }
 [data-style="cgit"] *,
 [data-style="cgit"] ::before,
 [data-style="cgit"] ::after {
   border-radius: 0;
-  /* flat means instant: hover, focus, switches and dialogs change state with no motion */
-  transition: none; /* unlayered: beats Tailwind utilities (in @layer) without !important */
-  animation: none;
+  box-shadow: none;
+  /* flat means instant: hover, focus, switches, menus, dialogs and toasts change state with no motion.
+     !important: sonner injects its own transitions at runtime, after this sheet */
+  /* biome-ignore lint/complexity/noImportantStyles: must beat third-party CSS injected later (sonner) */
+  transition: none !important;
+  /* biome-ignore lint/complexity/noImportantStyles: must beat third-party CSS injected later (sonner) */
+  animation: none !important;
 }
+/* the one exception: a loading spinner keeps spinning (a still spinner reads as frozen) */
+[data-style="cgit"] .animate-spin {
+  /* biome-ignore lint/complexity/noImportantStyles: overrides the cgit "animation: none !important" above */
+  animation: var(--animate-spin) !important;
+}
+[data-style="cgit"] .modern-only {
+  display: none;
+}
+[data-style="cgit"] .cgit-only {
+  display: inline-block;
+}
+
+/* keyboard focus: outline in the strong secondary color */
+[data-style="cgit"] :focus-visible:not([cmdk-input], [data-chip-draft]) {
+  outline: 2px solid var(--hover);
+  outline-offset: 2px;
+}
+/* a chip list shows its focus on the whole box, not on the field inside it */
+[data-style="cgit"] [data-slot="chip-input"]:focus-within {
+  outline: 2px solid var(--hover);
+  outline-offset: 2px;
+}
+
+/* tables: zebra */
 [data-style="cgit"] tbody tr {
   border: 0;
 }
@@ -88,7 +223,96 @@ body {
 [data-style="cgit"] th {
   font-weight: 400;
 }
-[data-style="cgit"] a:hover,
-[data-style="cgit"] button:hover {
+[data-style="cgit"] a:hover {
   text-decoration: underline;
+}
+
+/*
+  hover blocks: buttons (not primary/danger), menu, select and command items, breadcrumb links, sidebar items.
+  :where() keeps every selector here at the same specificity, so source order decides.
+*/
+[data-style="cgit"]
+  :where(
+    [data-slot="button"]:not([data-variant="default"], [data-variant="danger"], [data-variant="link"]):hover:not(:disabled),
+    [data-slot="breadcrumb-link"]:hover,
+    [data-slot="sidebar-menu-button"]:hover:not([data-active="true"]),
+    [data-slot="dropdown-menu-item"][data-highlighted],
+    [data-slot="select-item"][data-highlighted],
+    [data-slot="command-item"][data-selected="true"],
+    [data-slot="icon-button"]:hover
+  ) {
+  background: var(--hover);
+  color: var(--hover-foreground);
+  text-decoration: underline;
+}
+/* primary and danger only underline */
+[data-style="cgit"] :where([data-slot="button"]:hover:not(:disabled)) {
+  text-decoration: underline;
+  filter: none;
+}
+[data-style="cgit"] :where([data-slot="button"][data-variant="danger"]:hover:not(:disabled)) {
+  background: var(--danger-solid);
+}
+[data-style="cgit"] :where([data-slot="dropdown-menu-item"][data-variant="destructive"][data-highlighted]) {
+  background: var(--danger-solid);
+  color: var(--danger-solid-foreground);
+}
+[data-style="cgit"] :where([data-slot="sidebar-menu-button"][data-active="true"]) {
+  background: var(--selected);
+  color: var(--selected-foreground);
+}
+/* inside a banner or a toast, buttons keep the tone color */
+[data-style="cgit"]
+  :where([data-slot="alert"], [data-slot="toast"])
+  :where([data-slot="button"], [data-slot="icon-button"]):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+  color: var(--tone);
+}
+/* anything inside a hovered item takes the item's ink (an accent check mark vanished on the c30 block) */
+[data-style="cgit"]
+  :where(
+    [data-slot="button"]:hover:not(:disabled),
+    [data-slot="breadcrumb-link"]:hover,
+    [data-slot="sidebar-menu-button"]:hover,
+    [data-slot="dropdown-menu-item"][data-highlighted],
+    [data-slot="select-item"][data-highlighted],
+    [data-slot="command-item"][data-selected="true"],
+    [data-slot="icon-button"]:hover
+  )
+  * {
+  color: inherit;
+}
+
+/* checkbox and radio: 2px accent border; checked = a filled square inside */
+[data-style="cgit"] [data-slot="checkbox"],
+[data-style="cgit"] [data-slot="radio-group-item"] {
+  border: 2px solid var(--primary);
+  background: transparent;
+}
+[data-style="cgit"] [data-slot="checkbox"][data-state="checked"],
+[data-style="cgit"] [data-slot="checkbox"][data-state="indeterminate"] {
+  background: transparent;
+}
+
+/* badges: [text] in the tone color, no background, no border */
+[data-style="cgit"] [data-slot="badge"] {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-weight: 400;
+}
+[data-style="cgit"] [data-slot="badge"] .badge-dot {
+  display: none;
+}
+[data-style="cgit"] [data-slot="badge-text"]::before {
+  content: "[";
+}
+[data-style="cgit"] [data-slot="badge-text"]::after {
+  content: "]";
+}
+
+/* toasts: a 3px stripe in the tone color */
+[data-style="cgit"] [data-slot="toast"] {
+  border-left-width: 3px;
+  border-left-color: var(--tone);
 }

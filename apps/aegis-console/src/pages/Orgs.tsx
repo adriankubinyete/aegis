@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
+import { HelpTip } from "@/components/ui/tooltip";
 import { client, unwrap } from "../api";
+import { href } from "../layout/nav";
 import { Empty, ErrorBanner, FormDialog, Loading, PageTitle, TextField, useLoad } from "../ui";
 
 const STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativa", SUSPENDED: "Suspensa" };
@@ -11,6 +13,7 @@ export default function Orgs() {
   const orgs = useLoad(() => unwrap(client.GET("/admin/orgs")), []);
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
+  const paged = usePaged(orgs.data);
 
   return (
     <>
@@ -25,13 +28,15 @@ export default function Orgs() {
         >
           <TextField
             label="Slug"
+            name="slug"
+            help="Identificador curto e fixo: letras minúsculas, números, - e _, começando por uma letra. Não muda depois."
             required
             maxLength={64}
             pattern="[a-z][a-z0-9_\-]*"
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
           />
-          <TextField label="Nome" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+          <TextField label="Nome" name="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
         </FormDialog>
       </div>
       <ErrorBanner error={orgs.error} />
@@ -40,34 +45,44 @@ export default function Orgs() {
       ) : orgs.data?.length === 0 ? (
         <Empty>Nenhuma organização.</Empty>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Slug</TableHead>
-              <TableHead>Nome</TableHead>
-              <TableHead>Tipo</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Exigir segundo fator</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {orgs.data?.map((o) => (
-              <TableRow key={o.id}>
-                <TableCell>
-                  <a className="text-link underline" href={`#/orgs/${o.id}`}>
-                    {o.slug}
-                  </a>
-                </TableCell>
-                <TableCell>{o.name}</TableCell>
-                <TableCell>{KIND_LABEL[o.kind] ?? o.kind}</TableCell>
-                <TableCell>
-                  <Badge variant={o.status === "ACTIVE" ? "outline" : "destructive"}>{STATUS_LABEL[o.status] ?? o.status}</Badge>
-                </TableCell>
-                <TableCell>{o.requireMfa ? "Sim" : "Não"}</TableCell>
+        <>
+          <TableToolbar pager={<Pager paged={paged} noun="organizações" />} />
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Slug</TableHead>
+                <TableHead>Nome</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>
+                  Exigir segundo fator{" "}
+                  <HelpTip
+                    small
+                    text="Todo membro precisa entrar com uma chave de acesso em qualquer aplicativo desta organização."
+                    label="Ajuda: Exigir segundo fator"
+                  />
+                </TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {paged.items.map((o) => (
+                <TableRow key={o.id}>
+                  <TableCell>
+                    <a className="text-link underline" href={href("orgs", o.id)}>
+                      {o.slug}
+                    </a>
+                  </TableCell>
+                  <TableCell>{o.name}</TableCell>
+                  <TableCell>{KIND_LABEL[o.kind] ?? o.kind}</TableCell>
+                  <TableCell>
+                    <Badge variant={o.status === "ACTIVE" ? "outline" : "destructive"}>{STATUS_LABEL[o.status] ?? o.status}</Badge>
+                  </TableCell>
+                  <TableCell>{o.requireMfa ? "Sim" : "Não"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
       )}
     </>
   );
