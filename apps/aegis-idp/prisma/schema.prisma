@@ -219,7 +219,6 @@ model Invitation {
   email       String
   orgRole     OrgRole   @default(MEMBER)
   roleIds     String[]  @db.Uuid
-  tokenHash   String    @unique
   invitedById String    @db.Uuid
   expiresAt   DateTime
   acceptedAt  DateTime?
@@ -227,6 +226,20 @@ model Invitation {
   lastSentAt  DateTime?
   createdAt   DateTime  @default(now())
   org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  links       InvitationLink[]
+}
+
+/// One link of an invitation. `emailed`: only the inbox saw it, so using it proves the address.
+model InvitationLink {
+  id           String     @id @default(uuid()) @db.Uuid
+  invitationId String     @db.Uuid
+  tokenHash    String     @unique
+  emailed      Boolean    @default(false)
+  expiresAt    DateTime
+  createdAt    DateTime   @default(now())
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+
+  @@index([invitationId])
 }
 
 model AuditEvent {

@@ -18,11 +18,14 @@ import { Card, Stat } from "@/components/cards";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { askConfirm } from "@/components/confirm-host";
 import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
+import { type Delivery, DeliveryField, INVITE_LINK, useInviteActions } from "@/components/link-actions";
+import { announceLink } from "@/components/link-host";
 import { ListCount, LoadMore } from "@/components/load-more";
 import { activeFilters, type MemberFilter, MemberFilters } from "@/components/member-filters";
 import { OrgDeleteDialog } from "@/components/org-delete";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { PendingBar } from "@/components/pending-bar";
+import { RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -33,6 +36,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToo
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { Tip } from "@/components/ui/tooltip";
 import { orgIcon, userAvatar } from "@/lib/avatar";
+import { useMail } from "@/lib/mail";
 import { resourceTree, setMany } from "@/lib/matrix";
 import { usePagedList } from "@/lib/paged";
 import { CanContext, useCan, usePermissions } from "@/lib/perms";
@@ -52,7 +56,6 @@ import {
   Loading,
   LockedTip,
   NoAccess,
-  Secret,
   SwitchRow,
   TextField,
   useAct,
@@ -570,67 +573,56 @@ function Invite({
   const [email, setEmail] = useState("");
   const [orgRole, setOrgRole] = useState<OrgRole>("MEMBER");
   const [sel, setSel] = useState<string[]>([]);
-  const [created, setCreated] = useState<{ email: string; link: string; emailed: boolean } | null>(null);
+  const mail = useMail();
+  const [chosen, setDelivery] = useState<Delivery | null>(null);
+  const delivery = chosen === "link" || !mail ? "link" : "email";
   return (
-    <>
-      <FormDialog
-        trigger="Convidar membro"
-        triggerClassName={wide ? "w-full" : undefined}
-        create
-        title="Convidar membro"
-        submitLabel="Enviar convite"
-        submit={async () => {
-          const r = await unwrap(
-            client.POST("/admin/orgs/{id}/invitations", { params: { path: { id: orgId } }, body: { email, orgRole, roleIds: sel } }),
-          );
-          setCreated({ email: r.email, link: r.link, emailed: r.emailed });
-        }}
-        onDone={() => (setEmail(""), setSel([]), onDone())}
-      >
-        <TextField
-          label="E-mail"
-          name="email"
-          type="email"
-          required
-          maxLength={254}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <div className="grid gap-1">
-          <label htmlFor="inv-role" className="text-xs font-medium text-muted-foreground">
-            Papel na organização
-          </label>
-          <Select value={orgRole} onValueChange={(v) => setOrgRole(v as OrgRole)}>
-            <SelectTrigger id="inv-role">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ORG_ROLES.map((r) => (
-                <SelectItem key={r} value={r}>
-                  {ORG_ROLE_LABEL[r]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <InviteAppRoles appIds={appIds} appName={appName} roles={roles} sel={sel} setSel={setSel} />
-      </FormDialog>
-      {created &&
-        (created.emailed ? (
-          <p role="status" className="my-3 rounded-md border p-3">
-            Convite enviado por e-mail para <strong>{created.email}</strong>.{" "}
-            <Button size="sm" variant="ghost" onClick={() => setCreated(null)}>
-              Fechar
-            </Button>
-          </p>
-        ) : (
-          <Secret
-            label={`Link de convite para ${created.email}. Nenhum e-mail foi enviado: envie você mesmo (válido por 7 dias, uso único).`}
-            value={created.link}
-            onDismiss={() => setCreated(null)}
-          />
-        ))}
-    </>
+    <FormDialog
+      trigger="Convidar membro"
+      triggerClassName={wide ? "w-full" : undefined}
+      create
+      title="Convidar membro"
+      submitLabel={delivery === "email" ? "Enviar convite" : "Criar convite"}
+      submit={async () => {
+        const r = await unwrap(
+          client.POST("/admin/orgs/{id}/invitations", {
+            params: { path: { id: orgId } },
+            body: { email, orgRole, roleIds: sel, delivery },
+          }),
+        );
+        announceLink(r, r.email, { ...INVITE_LINK, asked: delivery === "email" });
+      }}
+      onDone={() => (setEmail(""), setSel([]), setDelivery(null), onDone())}
+    >
+      <TextField
+        label="E-mail"
+        name="email"
+        type="email"
+        required
+        maxLength={254}
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <div className="grid gap-1">
+        <label htmlFor="inv-role" className="text-xs font-medium text-muted-foreground">
+          Papel na organização
+        </label>
+        <Select value={orgRole} onValueChange={(v) => setOrgRole(v as OrgRole)}>
+          <SelectTrigger id="inv-role">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ORG_ROLES.map((r) => (
+              <SelectItem key={r} value={r}>
+                {ORG_ROLE_LABEL[r]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <InviteAppRoles appIds={appIds} appName={appName} roles={roles} sel={sel} setSel={setSel} />
+      <DeliveryField value={delivery} onChange={setDelivery} />
+    </FormDialog>
   );
 }
 
@@ -798,8 +790,9 @@ function OrgSettings({
 
 /** Pending and accepted invitations of an org, with the invite dialog. */
 /** Where an invitation stands: accepted, expired or still waiting (and until when). */
-function inviteState(i: { acceptedAt: string | null; expiresAt: string }) {
+function inviteState(i: { acceptedAt: string | null; revokedAt: string | null; expiresAt: string }) {
   if (i.acceptedAt) return { label: "Aceito", tone: "success" as const, when: `aceito em ${when(i.acceptedAt)}` };
+  if (i.revokedAt) return { label: "Cancelado", tone: "neutral" as const, when: `cancelado em ${when(i.revokedAt)}` };
   if (Date.parse(i.expiresAt) < Date.now()) return { label: "Expirado", tone: "neutral" as const, when: `expirou em ${when(i.expiresAt)}` };
   return { label: "Pendente", tone: "warning" as const, when: `expira em ${when(i.expiresAt)}` };
 }
@@ -813,6 +806,7 @@ const INVITE_FILTERS: FilterField[] = [
       ["pending", "Pendente"],
       ["accepted", "Aceito"],
       ["expired", "Expirado"],
+      ["canceled", "Cancelado"],
     ],
   },
 ];
@@ -837,22 +831,27 @@ function Invitations({
 }) {
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<Filters>({ state: "pending" });
-  const state = filters.state as "pending" | "accepted" | "expired" | undefined;
+  const state = filters.state as "pending" | "accepted" | "expired" | "canceled" | undefined;
   const invites = usePagedList(
     (a) => unwrap(client.GET("/admin/orgs/{id}/invitations", { params: { path: { id: orgId }, query: { ...a, state } } })),
     [orgId, state],
     q,
   );
+  const can = useCan();
+  const invite = useInviteActions(() => (invites.reload(), onChanged()));
+  /** still open, and not for a role beyond what this person may give (the API refuses it anyway) */
+  const mayTouch = (i: (typeof invites.items)[number]) =>
+    !i.acceptedAt && !i.revokedAt && can("members:invite") && (i.orgRole === "MEMBER" || can("members.roles:manage"));
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Quem recebe o convite cria a própria senha pelo link do e-mail e entra como membro. O link vale 7 dias e só pode ser usado uma
-          vez.
+          Quem recebe o convite abre o link, cria a própria senha e entra na organização. O link vale 7 dias e só pode ser usado uma vez.
         </p>
         <Invite orgId={orgId} appIds={appIds} appName={appName} roles={roles} onDone={() => (invites.reload(), onChanged())} />
       </div>
       <ErrorBanner error={invites.error} />
+      <ErrorBanner error={invite.act.error} />
       <TableToolbar>
         <div className="flex items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por e-mail..." label="Buscar convites" />
@@ -876,6 +875,7 @@ function Invitations({
                 <TableHead>Nos aplicativos</TableHead>
                 <TableHead>Situação</TableHead>
                 <TableHead>Validade</TableHead>
+                <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -892,6 +892,11 @@ function Invitations({
                       <Badge tone={st.tone}>{st.label}</Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{st.when}</TableCell>
+                    <TableCell>
+                      {mayTouch(i) && (
+                        <RowActions label={`Ações do convite de ${i.email}`} disabled={invite.act.busy} actions={invite.actions(i)} />
+                      )}
+                    </TableCell>
                   </TableRow>
                 );
               })}

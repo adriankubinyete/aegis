@@ -46,6 +46,8 @@ export interface paths {
                              */
                             avatarUpdatedAt: string | null;
                             csrfToken: string;
+                            /** @description the server can send email (SMTP_URL is set) */
+                            mailEnabled: boolean;
                             mfa: {
                                 /** @description a password-only session is restricted: the user is a platform member or has enrolled a second factor */
                                 required: boolean;
@@ -125,6 +127,8 @@ export interface paths {
                              */
                             avatarUpdatedAt: string | null;
                             csrfToken: string;
+                            /** @description the server can send email (SMTP_URL is set) */
+                            mailEnabled: boolean;
                             mfa: {
                                 /** @description a password-only session is restricted: the user is a platform member or has enrolled a second factor */
                                 required: boolean;
@@ -217,6 +221,256 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a password link
+         * @description Emails a link (1 hour, single use) if an active account has this email. The answer is the same for any email. At most one mail per person every 5 minutes.
+         *
+         *     **Who may call:** Public. Rate limited.
+         *
+         *     **Audit event:** `auth.password_forgot`
+         *
+         *     **Errors:** `400`, `409`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/password/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look at a password link
+         * @description Whose it is, and whether it activates the account or resets its password. Used by the /password page.
+         *
+         *     **Who may call:** Public; the token is the credential.
+         *
+         *     **Errors:** `400`, `410`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        token: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            email: string;
+                            name: string;
+                            /**
+                             * @description activate: the account has no password yet
+                             * @enum {string}
+                             */
+                            kind: "activate" | "reset";
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/password/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the password with a link
+         * @description Single use; the person's other links stop working. Does not sign in, and a second factor is still asked at the next sign-in.
+         *
+         *     **Who may call:** Public; the token is the credential.
+         *
+         *     **Side effects:** Revokes every browser session and refresh-token family of the person. An emailed link also verifies the email.
+         *
+         *     **Audit event:** `user.activate / user.password_reset`
+         *
+         *     **Errors:** `400`, `410`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        token: string;
+                        password: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1986,7 +2240,8 @@ export interface paths {
                     dir?: "asc" | "desc";
                     /** @description only members of this organization */
                     orgId?: string;
-                    status?: "ACTIVE" | "SUSPENDED";
+                    /** @description PENDING: active, but waits for activation (no password) */
+                    status?: "ACTIVE" | "SUSPENDED" | "PENDING";
                     kind?: "HUMAN" | "SERVICE";
                 };
                 header?: never;
@@ -2018,6 +2273,8 @@ export interface paths {
                                  * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
                                  */
                                 avatarUpdatedAt: string | null;
+                                /** @description false: the account waits for the person to choose a password */
+                                activated: boolean;
                                 /** @description the organizations this person belongs to, by name */
                                 orgs: {
                                     /** Format: uuid */
@@ -2074,7 +2331,113 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Create an account
+         * @description Creates the account without a password: it waits for activation until the person opens an activation link and chooses one. An organization is optional. With `delivery: email` and no SMTP (or a failed send), the link comes back instead.
+         *
+         *     **Who may call:** users:create at platform scope; with `org`, also members:invite there and every power of the role.
+         *
+         *     **Audit event:** `user.create, org.member.add, user.password_link`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        name: string;
+                        /** @description join this organization at once; never the platform org */
+                        org?: {
+                            /** Format: uuid */
+                            id: string;
+                            /**
+                             * @default MEMBER
+                             * @enum {string}
+                             */
+                            role?: "OWNER" | "ADMIN" | "MEMBER";
+                        };
+                        /**
+                         * @description what to do with the activation link; none: make one later
+                         * @default none
+                         * @enum {string}
+                         */
+                        delivery?: "email" | "link" | "none";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            email: string;
+                            /** @description true: the link went out by email */
+                            emailed: boolean;
+                            /** @description shown once, to hand over; null when it was emailed or none was made */
+                            link: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -6020,7 +6383,7 @@ export interface paths {
         };
         /**
          * List invitations
-         * @description Lists invitations of the organization, newest first, keyset paged (`limit`, `cursor`); `q` searches the email; `state` is pending, accepted or expired.
+         * @description Lists invitations of the organization, newest first, keyset paged (`limit`, `cursor`); `q` searches the email; `state` is pending, accepted, expired or canceled.
          *
          *     **Who may call:** Org OWNER/ADMIN or platform staff.
          *
@@ -6036,7 +6399,7 @@ export interface paths {
                     offset?: number;
                     /** @description search */
                     q?: string;
-                    state?: "pending" | "accepted" | "expired";
+                    state?: "pending" | "accepted" | "expired" | "canceled";
                 };
                 header?: never;
                 path: {
@@ -6066,6 +6429,16 @@ export interface paths {
                                 expiresAt: string;
                                 /** Format: date-time */
                                 acceptedAt: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description canceled at
+                                 */
+                                revokedAt: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description when a link last went out by email
+                                 */
+                                lastSentAt: string | null;
                             }[];
                             /** @description pass it as cursor for the next page; null = no more */
                             nextCursor: string | null;
@@ -6115,7 +6488,7 @@ export interface paths {
         put?: never;
         /**
          * Invite a member
-         * @description Creates an invitation and emails the link when SMTP is set up (`emailed`). Otherwise deliver `link` yourself: it is shown once.
+         * @description Creates an invitation and emails the link (`emailed`). With `delivery: link`, without SMTP, or when the send fails, deliver `link` yourself: it is shown once.
          *
          *     **Who may call:** Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.
          *
@@ -6144,6 +6517,12 @@ export interface paths {
                         orgRole?: "OWNER" | "ADMIN" | "MEMBER";
                         /** @default [] */
                         roleIds?: string[];
+                        /**
+                         * @description email: only the inbox gets the link; link: it comes back to hand over
+                         * @default email
+                         * @enum {string}
+                         */
+                        delivery?: "email" | "link";
                     };
                 };
             };
@@ -6167,11 +6546,21 @@ export interface paths {
                             expiresAt: string;
                             /** Format: date-time */
                             acceptedAt: string | null;
-                            /** @description shown once */
-                            token: string;
-                            /** @description invite page for the invitee (token in the URL fragment, never sent to servers); shown once */
-                            link: string;
-                            /** @description true: the link was emailed (SMTP_URL set and the send worked). false: deliver the link yourself */
+                            /**
+                             * Format: date-time
+                             * @description canceled at
+                             */
+                            revokedAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when a link last went out by email
+                             */
+                            lastSentAt: string | null;
+                            /** @description shown once; null when it was emailed */
+                            token: string | null;
+                            /** @description invite page for the invitee (token in the URL fragment, never sent to servers); shown once, null when it was emailed */
+                            link: string | null;
+                            /** @description true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_URL, or the send failed) */
                             emailed: boolean;
                         };
                     };
@@ -6229,6 +6618,237 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/orgs/{id}/invitations/{invitationId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send or copy an invitation again
+         * @description Makes one more link for an invitation that was not accepted or canceled, valid for 7 days from now (an expired invitation is open again). Earlier links work until they expire or one is used; at most 10.
+         *
+         *     **Who may call:** Whoever could create the same invitation now (its org role and app roles).
+         *
+         *     **Audit event:** `invitation.link`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        delivery: "email" | "link";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            orgId: string;
+                            email: string;
+                            /** @enum {string} */
+                            orgRole: "OWNER" | "ADMIN" | "MEMBER";
+                            roleIds: string[];
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            acceptedAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description canceled at
+                             */
+                            revokedAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when a link last went out by email
+                             */
+                            lastSentAt: string | null;
+                            /** @description shown once; null when it was emailed */
+                            token: string | null;
+                            /** @description invite page for the invitee (token in the URL fragment, never sent to servers); shown once, null when it was emailed */
+                            link: string | null;
+                            /** @description true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_URL, or the send failed) */
+                            emailed: boolean;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orgs/{id}/invitations/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel an invitation
+         * @description None of its links work any more. The invitation stays in the list as canceled.
+         *
+         *     **Who may call:** Whoever could create the same invitation now.
+         *
+         *     **Audit event:** `invitation.cancel`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description no content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": null;
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/invitations": {
         parameters: {
             query?: never;
@@ -6255,7 +6875,7 @@ export interface paths {
                     /** @description search */
                     q?: string;
                     orgId?: string;
-                    state?: "pending" | "accepted" | "expired";
+                    state?: "pending" | "accepted" | "expired" | "canceled";
                 };
                 header?: never;
                 path?: never;
@@ -6283,6 +6903,16 @@ export interface paths {
                                 expiresAt: string;
                                 /** Format: date-time */
                                 acceptedAt: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description canceled at
+                                 */
+                                revokedAt: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description when a link last went out by email
+                                 */
+                                lastSentAt: string | null;
                                 orgName: string;
                             }[];
                             /** @description pass it as cursor for the next page; null = no more */
@@ -6475,6 +7105,8 @@ export interface paths {
                             orgRole: "OWNER" | "ADMIN" | "MEMBER";
                             /** @description the invited email already has an Aegis account: sign in as it to accept */
                             hasAccount: boolean;
+                            /** @description the account has no password yet: it must be activated with its own link first */
+                            needsActivation: boolean;
                             /** @description email of this browser's session (with its second factor done), if any */
                             signedInAs: string | null;
                         };
@@ -7401,6 +8033,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users/{id}/password-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make an activation or password link
+         * @description For an account that waits for activation (7 days), or to reset the password of an active one (24 hours). Emailed, or returned to hand over: whoever opens it sets the password, so confirm who is asking. Earlier links keep working until one is used; at most 10 live ones.
+         *
+         *     **Who may call:** users.password:reset at platform scope. Platform OWNER/ADMIN accounts: a platform OWNER only. Not yourself.
+         *
+         *     **Audit event:** `user.password_link (kind and delivery, never the link)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        delivery: "email" | "link";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            kind: "activate" | "reset";
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** @description true: the link went out by email */
+                            emailed: boolean;
+                            /** @description shown once, to hand over; null when it was emailed or none was made */
+                            link: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users/{id}/overview": {
         parameters: {
             query?: never;
@@ -7445,6 +8185,13 @@ export interface paths {
                                 createdAt: string;
                                 /** Format: date-time */
                                 avatarUpdatedAt: string | null;
+                                /** @description false: the account waits for the person to choose a password */
+                                activated: boolean;
+                                /**
+                                 * Format: date-time
+                                 * @description when the person first used a link that only their inbox had
+                                 */
+                                emailVerifiedAt: string | null;
                             };
                             factors: {
                                 passkeys: number;

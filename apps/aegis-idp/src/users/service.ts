@@ -7,6 +7,14 @@ import type { UsersService } from "./contract";
 type Kind = "HUMAN" | "SERVICE";
 type Status = "ACTIVE" | "SUSPENDED";
 
+/** PENDING: a person who never chose a password (ACTIVE leaves them out) */
+function statusWhere(status?: Status | "PENDING") {
+  const waiting = { AND: [{ kind: "HUMAN" as const }, { password: null }] };
+  if (status === "PENDING") return { status: "ACTIVE" as const, ...waiting };
+  if (status === "ACTIVE") return { status, NOT: waiting };
+  return status ? { status } : {};
+}
+
 export class PrismaUsersService implements UsersService {
   constructor(private db: Db) {}
 
@@ -45,6 +53,9 @@ export class PrismaUsersService implements UsersService {
     const rows = await this.db.user.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, email: true } });
     return Object.fromEntries(rows.map((u) => [u.id, u.email]));
   }
+  async markEmailVerified(id: string) {
+    await this.db.user.updateMany({ where: { id, emailVerifiedAt: null }, data: { emailVerifiedAt: new Date() } });
+  }
   async mustGet(id: string) {
     return (
       (await this.byId(id)) ??
@@ -54,7 +65,7 @@ export class PrismaUsersService implements UsersService {
     );
   }
   /** newest first, keyset paged; `q` searches email and name over every user; `orgId` keeps that org's members */
-  async list(page: PageQuery & Sort & { orgId?: string; status?: "ACTIVE" | "SUSPENDED"; kind?: "HUMAN" | "SERVICE" }) {
+  async list(page: PageQuery & Sort & { orgId?: string; status?: "ACTIVE" | "SUSPENDED" | "PENDING"; kind?: "HUMAN" | "SERVICE" }) {
     const where = {
       ...(page.q
         ? {
@@ -65,7 +76,7 @@ export class PrismaUsersService implements UsersService {
           }
         : {}),
       ...(page.orgId ? { memberships: { some: { orgId: page.orgId } } } : {}),
-      ...(page.status ? { status: page.status } : {}),
+      ...statusWhere(page.status),
       ...(page.kind ? { kind: page.kind } : {}),
     };
     const o = sorted(page, cursorOf(page));
@@ -73,6 +84,7 @@ export class PrismaUsersService implements UsersService {
       this.db.user.findMany({
         where: { AND: [where, o.after] },
         orderBy: o.orderBy,
+        include: { password: { select: { userId: true } } },
         skip: page.offset,
         take: page.limit + 1,
       }),
@@ -90,7 +102,10 @@ export class PrismaUsersService implements UsersService {
       { id: string; name: string; iconUpdatedAt: Date | null; memberId: string; status: "ACTIVE" | "SUSPENDED" }[]
     >();
     for (const m of ms) orgsOf.set(m.userId, [...(orgsOf.get(m.userId) ?? []), { ...m.org, memberId: m.id, status: m.status }]);
-    return { ...p, items: p.items.map((u) => ({ ...u, orgs: orgsOf.get(u.id) ?? [] })) };
+    return {
+      ...p,
+      items: p.items.map(({ password, ...u }) => ({ ...u, activated: !!password || u.kind === "SERVICE", orgs: orgsOf.get(u.id) ?? [] })),
+    };
   }
   setStatus(id: string, status: Status) {
     return this.db.user.update({ where: { id }, data: { status } });

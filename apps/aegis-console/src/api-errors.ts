@@ -21,6 +21,12 @@ export const BY_MESSAGE: Record<string, string> = {
   "Organization is suspended": "A organização está suspensa.",
   "You cannot reset your own factors": "Você não pode redefinir os seus próprios fatores.",
   "You cannot suspend yourself": "Você não pode suspender a si mesmo.",
+  "You cannot make a password link for yourself": 'Para trocar a sua própria senha, use "Esqueci minha senha" na tela de login.',
+  "The account is suspended": "A conta está suspensa. Reative antes de gerar um link.",
+  "A service account has no password": "Contas de serviço não têm senha.",
+  "The invitation was already accepted": "Este convite já foi aceito.",
+  "The invitation was canceled": "Este convite foi cancelado.",
+  "The invitation is no longer pending": "Este convite não está mais pendente. Recarregue a lista.",
   // 422 / 400
   "Permission belongs to another application": "Essa permissão pertence a outro aplicativo.",
   "Unknown role or role of another application": "Papel desconhecido ou de outro aplicativo.",

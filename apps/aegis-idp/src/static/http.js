@@ -6,6 +6,8 @@ const MESSAGES = {
   totp_failed: "Código inválido.",
   totp_locked: "Muitos códigos errados. Tente de novo em 15 minutos.",
   mfa_required: "Confirme com um segundo fator (chave de acesso ou app autenticador) antes.",
+  link_invalid: "Este link é inválido, expirou ou já foi usado.",
+  mail_unavailable: "O envio de e-mails não está configurado. Fale com um administrador.",
   invitation_invalid: "Este convite é inválido, expirou ou já foi usado.",
   unauthorized: "Sua sessão expirou. Entre de novo.",
   forbidden: "Você não tem permissão para isso.",

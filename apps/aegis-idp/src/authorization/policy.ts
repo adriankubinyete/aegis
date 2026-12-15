@@ -45,6 +45,10 @@ export class RulesPolicyService implements PolicyService {
   resetFactors(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision {
     return this.touchUser(a, targetPlatformRole, "users.factors:reset");
   }
+  /** a link that sets someone's password is control of their account */
+  resetPassword(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision {
+    return this.touchUser(a, targetPlatformRole, "users.password:reset");
+  }
   private touchUser(a: PolicyActor, targetPlatformRole: OrgRole | null, p: AegisPermission): Decision {
     if (!this.has(a, p)) return no("not_platform_staff");
     if ((targetPlatformRole === "OWNER" || targetPlatformRole === "ADMIN") && a.platformRole !== "OWNER")

@@ -65,8 +65,9 @@ export interface AuthorizationService {
   removeAccess(userId: string, orgId: string, memberId: string, appId: string): Promise<AccessChange>;
   /** Sets the member's direct permission grants in one app (exceptions to the roles). OWNER / staff only. */
   setGrants(userId: string, orgId: string, memberId: string, appId: string, permissionIds: string[]): Promise<GrantChange>;
-  /** Policy check for the roles an invitation would grant. Returns the role rows. */
-  checkInviteRoles(userId: string, orgId: string, invitedRole: OrgRole, roleIds: string[]): Promise<Role[]>;
+  /** Policy check for the roles an invitation would grant. Returns the role rows. `again`: an invitation made before, whose
+   *  deleted roles and apps no longer released are left out (accepting skips them too). */
+  checkInviteRoles(userId: string, orgId: string, invitedRole: OrgRole, roleIds: string[], again?: boolean): Promise<Role[]>;
   /** Applies already-approved roles (invitation accept). */
   grantApproved(orgId: string, memberId: string, roleIds: string[]): Promise<void>;
 }
@@ -91,6 +92,8 @@ export interface PolicyService {
   suspendUser(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision;
   /** Clearing a user's second factors: same reach as suspending them. */
   resetFactors(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision;
+  /** platform OWNER/ADMIN accounts: a platform OWNER only */
+  resetPassword(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision;
   inviteMember(a: PolicyActor, grant: OrgRole): Decision;
   changeOrgRole(a: PolicyActor, t: PolicyTarget, next: OrgRole): Decision;
   /** suspend or remove a member */

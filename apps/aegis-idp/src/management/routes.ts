@@ -11,22 +11,24 @@ import { idParam, okSchema, uuid } from "../common/schemas";
 import type { OidcService } from "../oidc";
 import type { OrganizationsService } from "../organizations";
 import type { UsersService } from "../users";
+import { type AccountDeps, accountRoutes } from "./accounts";
 import { imageRoutes } from "./images";
 import { type UserPageDeps, userPageRoutes } from "./user-page";
 
-type Deps = UserPageDeps & {
-  policy: PolicyService;
-  aegisPerms: AegisPermissionsService;
-  users: UsersService;
-  orgs: OrganizationsService;
-  auth: AuthService;
-  oidc: OidcService;
-  audit: AuditService;
-  /** removes the chosen factors of the user (every passkey, the authenticator app, the recovery codes) */
-  clearFactors: (userId: string, which: readonly Factor[]) => Promise<void>;
-  /** readiness checks with their error text (staff only: it can name hosts and users) */
-  health: () => Promise<{ ok: boolean; checks: Record<string, { ok: boolean; ms: number; error?: string }> }>;
-};
+type Deps = UserPageDeps &
+  AccountDeps & {
+    policy: PolicyService;
+    aegisPerms: AegisPermissionsService;
+    users: UsersService;
+    orgs: OrganizationsService;
+    auth: AuthService;
+    oidc: OidcService;
+    audit: AuditService;
+    /** removes the chosen factors of the user (every passkey, the authenticator app, the recovery codes) */
+    clearFactors: (userId: string, which: readonly Factor[]) => Promise<void>;
+    /** readiness checks with their error text (staff only: it can name hosts and users) */
+    health: () => Promise<{ ok: boolean; checks: Record<string, { ok: boolean; ms: number; error?: string }> }>;
+  };
 const memberParams = z.object({ id: uuid, memberId: uuid });
 const FACTORS = ["passkeys", "totp", "recovery"] as const;
 type Factor = (typeof FACTORS)[number];
@@ -233,6 +235,7 @@ export const managementRoutes =
       for (const register of [userSuspension, orgSuspension, memberSuspension]) register(app, d, g, path, status);
     orgDeletion(app, d, g);
     factorReset(app, d, g);
+    accountRoutes(app, d, g);
     userPageRoutes(app, d, g);
     app.get(
       "/admin/me/permissions",

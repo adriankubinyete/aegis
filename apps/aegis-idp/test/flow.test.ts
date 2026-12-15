@@ -352,11 +352,22 @@ describe("OIDC", () => {
     expect(at.acr).toBeTruthy();
     expect(at.exp - at.iat).toBe(c.env.ACCESS_TOKEN_TTL);
     const id = await claims(t.id_token);
-    expect(id).toMatchObject({ nonce: "abc", aud: f.clientId, sub: f.carolUser, name: "carol", email: "carol@acme.test" });
+    expect(id).toMatchObject({
+      nonce: "abc",
+      aud: f.clientId,
+      sub: f.carolUser,
+      name: "carol",
+      email: "carol@acme.test",
+      email_verified: false,
+    });
     expect(id.permissions).toBeUndefined();
     const ui = await newClient().req("GET", "/userinfo", { headers: { authorization: `Bearer ${t.access_token}` } });
     ok(ui);
-    expect(ui.json()).toMatchObject({ sub: f.carolUser, org_slug: "acme" });
+    expect(ui.json()).toMatchObject({ sub: f.carolUser, org_slug: "acme", email_verified: false });
+    await c.services.users.markEmailVerified(f.carolUser!);
+    const again = await newClient().req("GET", "/userinfo", { headers: { authorization: `Bearer ${t.access_token}` } });
+    expect(again.json().email_verified).toBe(true);
+    await c.services.db.user.update({ where: { id: f.carolUser }, data: { emailVerifiedAt: null } });
     ok(await newClient().req("GET", "/userinfo"), 401);
   });
 

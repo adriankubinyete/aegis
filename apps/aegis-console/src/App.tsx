@@ -2,8 +2,10 @@ import type * as React from "react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
 import { ConfirmHost } from "@/components/confirm-host";
+import { LinkHost } from "@/components/link-host";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { notify, Toaster } from "@/components/ui/sonner";
+import { MailContext } from "@/lib/mail";
 import { usePermissions } from "@/lib/perms";
 import { ApiError, client, unwrap } from "./api";
 import { takeSignedIn } from "./flash";
@@ -147,7 +149,9 @@ export default function App() {
             <ErrorBanner error={session.error} onRetry={session.reload} />
           ) : (
             <div key={path} data-page className="contents">
-              <Route route={route} staff={staff} can={perms.can} />
+              <MailContext.Provider value={session.data?.mailEnabled === true}>
+                <Route route={route} staff={staff} can={perms.can} />
+              </MailContext.Provider>
             </div>
           )}
         </div>
@@ -155,6 +159,7 @@ export default function App() {
       <CommandPalette open={palette} onOpenChange={setPalette} staff={staff} can={perms.can} orgs={orgList} onSignOut={signOut} />
       <Toaster />
       <ConfirmHost />
+      <LinkHost />
       <BackToTop />
       <ErrorDetailsHost />
     </SidebarProvider>

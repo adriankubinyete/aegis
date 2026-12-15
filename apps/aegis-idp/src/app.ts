@@ -30,7 +30,7 @@ import { type Mailer, smtpMailer } from "./common/mailer";
 import { genReqId } from "./common/request-id";
 import { sealer } from "./common/seal";
 import { registerStatic } from "./common/static";
-import type { CredentialsService } from "./credentials";
+import { type CredentialsService, credentialsPlugin } from "./credentials";
 import { PrismaCredentialsService } from "./credentials/service";
 import { createDb, type Db } from "./database";
 import type { Env } from "./env";
@@ -249,7 +249,12 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     const a = clientId && clientId.length <= 64 ? await apps.getByClientId(clientId) : null;
     return a ? { name: a.name, iconUrl: toAppDto(a).iconUrl } : null;
   };
-  await app.register(authPlugin(auth, users, audit, guards, env, mfaState, appNameFor));
+  await app.register(authPlugin(auth, users, audit, guards, env, mfaState, appNameFor, mailer !== null));
+  await app.register(
+    credentialsPlugin(credentials, audit, guards, env, mailer, async (userId) => {
+      await Promise.all([auth.revokeUserSessions(userId), oidc.revoke({ userId })]);
+    }),
+  );
   await app.register(passkeysPlugin(passkeys, auth, users, audit, metrics, guards, env, factors, (id) => orgs.isPlatformMember(id)));
   await app.register(totpPlugin(totp, auth, users, audit, guards, env, factors, (id) => orgs.isPlatformMember(id)));
   await app.register(recoveryPlugin(recovery, auth, audit, guards, env, factors));
@@ -267,7 +272,22 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   });
   await app.register(
     managementPlugin(
-      { policy, aegisPerms, users, orgs, authz, auth, oidc, audit, clearFactors, factorSummary, health: () => runChecks(checks) },
+      {
+        policy,
+        aegisPerms,
+        users,
+        orgs,
+        authz,
+        auth,
+        oidc,
+        audit,
+        credentials,
+        mailer,
+        issuer: env.ISSUER,
+        clearFactors,
+        factorSummary,
+        health: () => runChecks(checks),
+      },
       guards,
     ),
   );

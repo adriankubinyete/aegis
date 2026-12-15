@@ -1,23 +1,26 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { AuthorizationService, OrgRole, PolicyService } from "../authorization";
-import { AppError, badRequest, forbidden, notFound } from "../common/errors";
+import { AppError, badRequest, conflict, forbidden, notFound } from "../common/errors";
 import { afterCursor, cursorOf, orderOf, type PageQuery, toPage } from "../common/paging";
 import type { CredentialsService } from "../credentials";
 import type { Db } from "../database";
 import type { OrganizationsService } from "../organizations";
 import type { UsersService } from "../users";
-import type { InvitationsService } from "./contract";
+import type { InvitationsService, InviteState } from "./contract";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const TTL_MS = 7 * 24 * 3600 * 1000;
 const gone = () => new AppError(410, "invitation_invalid", "Invitation is invalid, expired or already used");
 
-/** pending: not accepted and not expired; accepted; expired: not accepted and past its date */
-function stateWhere(state?: "pending" | "accepted" | "expired") {
+const MAX_LINKS = 10;
+
+/** pending: not accepted, canceled or expired; expired: past its date and neither accepted nor canceled */
+function stateWhere(state?: InviteState) {
   const now = new Date();
   if (state === "accepted") return { acceptedAt: { not: null } };
-  if (state === "expired") return { acceptedAt: null, expiresAt: { lte: now } };
-  if (state === "pending") return { acceptedAt: null, expiresAt: { gt: now } };
+  if (state === "canceled") return { acceptedAt: null, revokedAt: { not: null } };
+  if (state === "expired") return { acceptedAt: null, revokedAt: null, expiresAt: { lte: now } };
+  if (state === "pending") return { acceptedAt: null, revokedAt: null, expiresAt: { gt: now } };
   return {};
 }
 
@@ -41,22 +44,62 @@ export class PrismaInvitationsService implements InvitationsService {
     policy.assert(policy.inviteMember(facts, i.orgRole));
     await orgs.assertGivesRoles(facts, [i.orgRole]);
     if (i.roleIds.length) await authz.checkInviteRoles(actorId, orgId, i.orgRole, i.roleIds);
-    const token = `aegis_inv_${randomBytes(32).toString("base64url")}`;
     const inv = await this.db.invitation.create({
       data: {
         orgId,
         email: i.email,
         orgRole: i.orgRole,
         roleIds: i.roleIds,
-        tokenHash: sha(token),
         invitedById: actorId,
         expiresAt: new Date(Date.now() + TTL_MS),
       },
     });
-    return { inv, token, orgName: org.name };
+    return { inv, link: await this.addLink(inv.id), orgName: org.name };
+  }
+  /** past MAX_LINKS the oldest goes */
+  private async addLink(invitationId: string) {
+    const token = `aegis_inv_${randomBytes(32).toString("base64url")}`;
+    const l = await this.db.invitationLink.create({
+      data: { invitationId, tokenHash: sha(token), expiresAt: new Date(Date.now() + TTL_MS) },
+    });
+    const old = await this.db.invitationLink.findMany({ where: { invitationId }, orderBy: { createdAt: "desc" }, skip: MAX_LINKS });
+    if (old.length) await this.db.invitationLink.deleteMany({ where: { id: { in: old.map((o) => o.id) } } });
+    return { id: l.id, token };
+  }
+  /** The invitation, when it still stands and the actor could have made it. */
+  private async standing(actorId: string, orgId: string, id: string) {
+    const { orgs, policy } = this.d;
+    await orgs.assertCanRead(actorId, orgId); // another tenant: 404, not 403
+    const inv = await this.db.invitation.findFirst({ where: { id, orgId } });
+    if (!inv) throw notFound("Invitation");
+    const facts = await orgs.actorFacts(actorId, orgId);
+    policy.assert(policy.inviteMember(facts, inv.orgRole as OrgRole));
+    await orgs.assertGivesRoles(facts, [inv.orgRole as OrgRole]);
+    if (inv.acceptedAt) throw conflict("The invitation was already accepted");
+    if (inv.revokedAt) throw conflict("The invitation was canceled");
+    return inv;
+  }
+  async newLink(actorId: string, orgId: string, id: string) {
+    const org = await this.d.orgs.mustGet(orgId);
+    const old = await this.standing(actorId, orgId, id);
+    if (org.status !== "ACTIVE") throw conflict("Organization is suspended");
+    // holding the link is holding its roles: the same check as making the invitation
+    if (old.roleIds.length) await this.d.authz.checkInviteRoles(actorId, orgId, old.orgRole as OrgRole, old.roleIds, true);
+    const inv = await this.db.invitation.update({ where: { id }, data: { expiresAt: new Date(Date.now() + TTL_MS) } });
+    return { inv, link: await this.addLink(id), orgName: org.name };
+  }
+  async markEmailed(linkId: string) {
+    const l = await this.db.invitationLink.update({ where: { id: linkId }, data: { emailed: true } });
+    await this.db.invitation.update({ where: { id: l.invitationId }, data: { lastSentAt: new Date() } });
+  }
+  async cancel(actorId: string, orgId: string, id: string) {
+    await this.standing(actorId, orgId, id);
+    const r = await this.db.invitation.updateMany({ where: { id, acceptedAt: null, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (r.count !== 1) throw conflict("The invitation is no longer pending"); // accepted in the meantime
+    return this.mustGet(id);
   }
 
-  async listAll(page: PageQuery & { orgId?: string; state?: "pending" | "accepted" | "expired" }) {
+  async listAll(page: PageQuery & { orgId?: string; state?: InviteState }) {
     const where = {
       ...stateWhere(page.state),
       ...(page.orgId ? { orgId: page.orgId } : {}),
@@ -76,7 +119,7 @@ export class PrismaInvitationsService implements InvitationsService {
     return { ...p, items: p.items.map(({ org, ...i }) => ({ ...i, orgName: org.name })) };
   }
 
-  async list(actorId: string, orgId: string, page: PageQuery & { state?: "pending" | "accepted" | "expired" }) {
+  async list(actorId: string, orgId: string, page: PageQuery & { state?: InviteState }) {
     const f = await this.d.orgs.assertCanRead(actorId, orgId);
     if (!this.d.policy.isStaff(f) && f.orgRole === "MEMBER") throw forbidden();
     const where = { orgId, ...stateWhere(page.state), ...(page.q ? { email: { contains: page.q, mode: "insensitive" as const } } : {}) };
@@ -94,21 +137,27 @@ export class PrismaInvitationsService implements InvitationsService {
 
   /** The invitation behind a token, only while it can still be accepted. */
   private async live(token: string) {
-    const inv = await this.db.invitation.findUnique({ where: { tokenHash: sha(token) } });
-    if (!inv || inv.acceptedAt || inv.expiresAt <= new Date()) throw gone();
+    const link = await this.db.invitationLink.findUnique({ where: { tokenHash: sha(token) }, include: { invitation: true } });
+    const inv = link?.invitation;
+    const now = new Date();
+    if (!link || !inv || inv.acceptedAt || inv.revokedAt || inv.expiresAt <= now || link.expiresAt <= now) throw gone();
     const org = await this.d.orgs.mustGet(inv.orgId);
     if (org.status !== "ACTIVE") throw gone();
-    return { inv, org };
+    return { inv, org, emailed: link.emailed };
   }
 
   async preview(token: string, sessionUserId: string | null) {
     const { inv, org } = await this.live(token);
     const me = sessionUserId ? await this.d.users.mustGet(sessionUserId) : null;
+    const user = await this.d.users.byEmail(inv.email);
     return {
       orgName: org.name,
       email: inv.email,
       orgRole: inv.orgRole as OrgRole,
-      hasAccount: (await this.d.users.byEmail(inv.email)) !== null,
+      hasAccount: user !== null,
+      // no password yet: the person cannot sign in to accept. Only an activation link (never this one, which whoever
+      // invited may hold) lets them in.
+      needsActivation: user !== null && !(await this.d.credentials.hasPassword(user.id)),
       signedInAs: me?.email ?? null,
     };
   }
@@ -116,7 +165,7 @@ export class PrismaInvitationsService implements InvitationsService {
   /** `sessionUserId`: the signed-in user, required when the invited email already has an account. */
   async accept(token: string, body: { name?: string; password?: string }, sessionUserId: string | null) {
     const { users, orgs, credentials, authz } = this.d;
-    const { inv } = await this.live(token);
+    const { inv, emailed } = await this.live(token);
 
     let user = await users.byEmail(inv.email);
     if (user) {
@@ -126,7 +175,7 @@ export class PrismaInvitationsService implements InvitationsService {
 
     // single use: only one caller wins the claim
     const claimed = await this.db.invitation.updateMany({
-      where: { id: inv.id, acceptedAt: null, expiresAt: { gt: new Date() } },
+      where: { id: inv.id, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
       data: { acceptedAt: new Date() },
     });
     if (claimed.count !== 1) throw gone();
@@ -135,6 +184,7 @@ export class PrismaInvitationsService implements InvitationsService {
       user = await users.create({ email: inv.email, name: body.name! });
       await credentials.setPassword(user.id, body.password!);
     }
+    if (emailed) await users.markEmailVerified(user.id);
     const member = (await orgs.getMember(inv.orgId, user.id)) ?? (await orgs.addMember(inv.orgId, user.id, inv.orgRole as OrgRole));
     await authz.grantApproved(inv.orgId, member.id, inv.roleIds);
     return { orgId: inv.orgId, userId: user.id, inviteId: inv.id };

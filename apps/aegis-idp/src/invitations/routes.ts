@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AuditService } from "../audit";
 import { actorOf } from "../common/auth";
 import type { Guards } from "../common/guards";
-import type { Mailer } from "../common/mailer";
+import { deliver, type Mailer } from "../common/mailer";
 import { op } from "../common/openapi";
 import { pageOf, pageQuery } from "../common/paging";
 import { idParam, uuid } from "../common/schemas";
@@ -15,6 +15,9 @@ import {
   createdInvitation,
   createInvitationBody,
   invitationDto,
+  invitationParams,
+  inviteState,
+  newLinkBody,
   previewBody,
   previewResponse,
 } from "./schemas";
@@ -30,27 +33,21 @@ export const invitationsRoutes =
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limited = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
-    /** Never throws: a failed send leaves the link for the admin to deliver. The link is never logged. */
-    const email = async (to: string, orgName: string, link: string) => {
-      if (!mailer) return false;
-      try {
-        await mailer.send({
+    /** Emails the link, or gives it back to hand over (also when the send fails). */
+    const send = async (how: "email" | "link", to: string, orgName: string, l: { id: string; token: string }) => {
+      const link = `${env.ISSUER}/invite#${l.token}`;
+      const emailed =
+        how === "email" &&
+        (await deliver(mailer, app.log, {
           to,
-          subject: `Invitation to ${orgName}`,
-          text: `You were invited to join ${orgName}.\n\nOpen this link to accept (valid for 7 days, works once):\n${link}\n\nIf you did not expect this invitation, ignore this email.`,
-        });
-        return true;
-      } catch (e) {
-        app.log.warn({ ns: "mail", err: (e as Error).message }, "invitation email failed");
-        return false;
-      }
+          subject: `Convite para ${orgName}`,
+          text: `Você recebeu um convite para entrar em ${orgName}.\n\nAbra este link para aceitar (vale 7 dias e funciona uma vez):\n${link}\n\nSe você não esperava este convite, ignore este e-mail.`,
+        }));
+      if (!emailed) return { emailed, token: l.token, link };
+      await inv.markEmailed(l.id);
+      return { emailed, token: null, link: null };
     };
-    const view = <T extends { tokenHash: unknown; invitedById: unknown; createdAt: unknown }>({
-      tokenHash: _t,
-      invitedById: _i,
-      createdAt: _c,
-      ...rest
-    }: T) => rest;
+    const view = <T extends { invitedById: unknown; createdAt: unknown }>({ invitedById: _i, createdAt: _c, ...rest }: T) => rest;
 
     app.post(
       "/admin/orgs/:id/invitations",
@@ -61,7 +58,7 @@ export const invitationsRoutes =
             tag: "Members",
             summary: "Invite a member",
             description:
-              "Creates an invitation and emails the link when SMTP is set up (`emailed`). Otherwise deliver `link` yourself: it is shown once.",
+              "Creates an invitation and emails the link (`emailed`). With `delivery: link`, without SMTP, or when the send fails, deliver `link` yourself: it is shown once.",
             who: "Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.",
             audit: "invitation.create",
             errors: [404, 422],
@@ -70,17 +67,75 @@ export const invitationsRoutes =
         ),
       },
       async (req, reply) => {
-        const { inv: i, token, orgName } = await inv.create(actorOf(req).userId, req.params.id, req.body);
-        const link = `${env.ISSUER}/invite#${token}`;
-        const emailed = await email(i.email, orgName, link);
+        const { inv: i, link, orgName } = await inv.create(actorOf(req).userId, req.params.id, req.body);
+        const sent = await send(req.body.delivery, i.email, orgName, link);
         await audit.recordFrom(req, {
           action: "invitation.create",
           orgId: i.orgId,
           targetType: "invitation",
           targetId: i.id,
-          metadata: { orgRole: i.orgRole, emailed },
+          metadata: { orgRole: i.orgRole, emailed: sent.emailed },
         });
-        return reply.status(201).send({ ...view(i), token, link, emailed });
+        return reply.status(201).send({ ...view(i), ...sent });
+      },
+    );
+    app.post(
+      "/admin/orgs/:id/invitations/:invitationId/link",
+      {
+        preHandler: g.session,
+        config: limited,
+        schema: op(
+          {
+            tag: "Members",
+            summary: "Send or copy an invitation again",
+            description:
+              "Makes one more link for an invitation that was not accepted or canceled, valid for 7 days from now (an expired invitation is open again). Earlier links work until they expire or one is used; at most 10.",
+            who: "Whoever could create the same invitation now (its org role and app roles).",
+            audit: "invitation.link",
+            errors: [404, 409, 429],
+          },
+          { params: invitationParams, body: newLinkBody, response: { 200: createdInvitation } },
+        ),
+      },
+      async (req) => {
+        const { inv: i, link, orgName } = await inv.newLink(actorOf(req).userId, req.params.id, req.params.invitationId);
+        const sent = await send(req.body.delivery, i.email, orgName, link);
+        await audit.recordFrom(req, {
+          action: "invitation.link",
+          orgId: i.orgId,
+          targetType: "invitation",
+          targetId: i.id,
+          metadata: { email: i.email, delivery: sent.emailed ? "email" : "link" },
+        });
+        return { ...view(i), ...sent };
+      },
+    );
+    app.delete(
+      "/admin/orgs/:id/invitations/:invitationId",
+      {
+        preHandler: g.session,
+        schema: op(
+          {
+            tag: "Members",
+            summary: "Cancel an invitation",
+            description: "None of its links work any more. The invitation stays in the list as canceled.",
+            who: "Whoever could create the same invitation now.",
+            audit: "invitation.cancel",
+            errors: [404, 409],
+          },
+          { params: invitationParams, response: { 204: z.null().describe("no content") } },
+        ),
+      },
+      async (req, reply) => {
+        const i = await inv.cancel(actorOf(req).userId, req.params.id, req.params.invitationId);
+        await audit.recordFrom(req, {
+          action: "invitation.cancel",
+          orgId: i.orgId,
+          targetType: "invitation",
+          targetId: i.id,
+          metadata: { email: i.email, orgRole: i.orgRole },
+        });
+        return reply.status(204).send(null);
       },
     );
     app.get(
@@ -99,7 +154,7 @@ export const invitationsRoutes =
           {
             querystring: pageQuery.extend({
               orgId: uuid.optional(),
-              state: z.enum(["pending", "accepted", "expired"]).optional(),
+              state: inviteState.optional(),
             }),
             response: { 200: pageOf(invitationDto.extend({ orgName: z.string() })) },
           },
@@ -119,13 +174,13 @@ export const invitationsRoutes =
             tag: "Members",
             summary: "List invitations",
             description:
-              "Lists invitations of the organization, newest first, keyset paged (`limit`, `cursor`); `q` searches the email; `state` is pending, accepted or expired.",
+              "Lists invitations of the organization, newest first, keyset paged (`limit`, `cursor`); `q` searches the email; `state` is pending, accepted, expired or canceled.",
             who: "Org OWNER/ADMIN or platform staff.",
             errors: [400, 404],
           },
           {
             params: idParam,
-            querystring: pageQuery.extend({ state: z.enum(["pending", "accepted", "expired"]).optional() }),
+            querystring: pageQuery.extend({ state: inviteState.optional() }),
             response: { 200: pageOf(invitationDto) },
           },
         ),

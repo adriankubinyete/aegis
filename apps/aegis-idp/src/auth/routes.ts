@@ -37,6 +37,7 @@ export const authRoutes =
     mfaState: (userId: string, amr: readonly string[]) => Promise<MfaState>,
     /** The application a `return_to` leads to (`/authorize?client_id=...`), for "to continue to <app>". */
     appNameFor: (returnTo: string) => Promise<{ name: string; iconUrl: string | null } | null>,
+    mailEnabled: boolean,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
@@ -116,6 +117,7 @@ export const authRoutes =
           name: r.user.name,
           avatarUpdatedAt: r.user.avatarUpdatedAt,
           csrfToken: await reply.generateCsrf(),
+          mailEnabled,
           mfa: await mfaState(r.user.id, AMR.password),
         };
       },
@@ -143,6 +145,7 @@ export const authRoutes =
           name: u.name,
           avatarUpdatedAt: u.avatarUpdatedAt,
           csrfToken: await reply.generateCsrf(),
+          mailEnabled,
           mfa: await mfaState(u.id, a.amr),
         };
       },

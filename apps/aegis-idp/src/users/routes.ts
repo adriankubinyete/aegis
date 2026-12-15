@@ -30,12 +30,16 @@ export const usersRoutes =
             querystring: pageQuery.extend({
               ...sortQuery(["createdAt", "email", "name"] as const, "createdAt", "desc").shape,
               orgId: uuid.optional().describe("only members of this organization"),
-              status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
+              status: z
+                .enum(["ACTIVE", "SUSPENDED", "PENDING"])
+                .optional()
+                .describe("PENDING: active, but waits for activation (no password)"),
               kind: z.enum(["HUMAN", "SERVICE"]).optional(),
             }),
             response: {
               200: pageOf(
                 userDto.extend({
+                  activated: z.boolean().describe("false: the account waits for the person to choose a password"),
                   orgs: z
                     .array(
                       z.object({

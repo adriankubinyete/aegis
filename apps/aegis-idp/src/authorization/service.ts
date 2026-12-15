@@ -49,11 +49,32 @@ export class PrismaAuthorizationService implements AuthorizationService {
     throw new AppError(403, "forbidden", "Forbidden");
   }
 
-  async ensureSystemCatalog(appId: string) {
-    await this.db.permission.createMany({
-      data: ALL_PERMISSIONS.map((p) => ({ applicationId: appId, ...parsePermission(p) })),
-      skipDuplicates: true,
+  /** A permission new to this database also joins the existing system roles meant to hold it. One that was already here
+   *  is left alone: staff may have taken it away from a role. */
+  private async addNewPermissions(appId: string) {
+    const have = new Set((await this.db.permission.findMany({ where: { applicationId: appId } })).map((p) => `${p.resource}:${p.action}`));
+    const fresh = ALL_PERMISSIONS.filter((p) => !have.has(p));
+    if (!fresh.length) return;
+    await this.db.$transaction(async (tx) => {
+      await tx.permission.createMany({
+        data: fresh.map((p) => ({ applicationId: appId, ...parsePermission(p) })),
+        skipDuplicates: true,
+      });
+      const rows = await tx.permission.findMany({ where: { applicationId: appId } });
+      const roles = await tx.role.findMany({ where: { applicationId: appId, systemKey: { not: null } } });
+      await tx.rolePermission.createMany({
+        data: roles.flatMap((role) => {
+          const seed = SYSTEM_ROLES[role.systemKey as keyof typeof SYSTEM_ROLES]?.perms ?? [];
+          return rows
+            .filter((p) => fresh.some((k) => k === `${p.resource}:${p.action}` && seed.includes(k)))
+            .map((p) => ({ roleId: role.id, permissionId: p.id, applicationId: appId }));
+        }),
+        skipDuplicates: true,
+      });
     });
+  }
+  async ensureSystemCatalog(appId: string) {
+    await this.addNewPermissions(appId);
     const perms = await this.db.permission.findMany({ where: { applicationId: appId } });
     const idOf = new Map(perms.map((p) => [`${p.resource}:${p.action}`, p.id]));
     for (const [systemKey, seed] of Object.entries(SYSTEM_ROLES)) {
@@ -365,13 +386,14 @@ export class PrismaAuthorizationService implements AuthorizationService {
 
   // ---- invitations
   /** Policy check for the roles an invitation would grant. Returns the role rows. */
-  async checkInviteRoles(userId: string, orgId: string, invitedRole: OrgRole, roleIds: string[]) {
+  async checkInviteRoles(userId: string, orgId: string, invitedRole: OrgRole, roleIds: string[], again = false) {
     const { orgs, policy } = this.d;
     const facts = await orgs.actorFacts(userId, orgId);
-    const roles = await this.db.role.findMany({ where: { id: { in: uniq(roleIds) } } });
-    if (roles.length !== uniq(roleIds).length) throw unprocessable("Unknown role");
+    const found = await this.db.role.findMany({ where: { id: { in: uniq(roleIds) } } });
+    if (!again && found.length !== uniq(roleIds).length) throw unprocessable("Unknown role");
     const ent = new Map<string, boolean>();
-    for (const r of roles) if (!ent.has(r.applicationId)) ent.set(r.applicationId, await orgs.entitled(orgId, r.applicationId));
+    for (const r of found) if (!ent.has(r.applicationId)) ent.set(r.applicationId, await orgs.entitled(orgId, r.applicationId));
+    const roles = again ? found.filter((r) => ent.get(r.applicationId)) : found;
     policy.assert(
       policy.assignAppRoles(
         facts,

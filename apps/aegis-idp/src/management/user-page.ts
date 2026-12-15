@@ -2,14 +2,15 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
-import type { AuthorizationService } from "../authorization";
+import type { AuthorizationService, PolicyService } from "../authorization";
 import { actorOf } from "../common/auth";
-import { AppError } from "../common/errors";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import { idParam, uuid } from "../common/schemas";
+import type { CredentialsService } from "../credentials";
 import type { OrganizationsService } from "../organizations";
 import type { UsersService } from "../users";
+import { assertCanAdd } from "./accounts";
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
 export type UserPageDeps = {
@@ -17,6 +18,8 @@ export type UserPageDeps = {
   orgs: OrganizationsService;
   authz: AuthorizationService;
   audit: AuditService;
+  policy: PolicyService;
+  credentials: CredentialsService;
   /** counts only: never a secret */
   factorSummary: (userId: string) => Promise<{ passkeys: number; totp: boolean; recoveryCodes: number }>;
 };
@@ -31,6 +34,8 @@ const overview = z.object({
     status: z.enum(["ACTIVE", "SUSPENDED"]),
     createdAt: z.date(),
     avatarUpdatedAt: z.date().nullable(),
+    activated: z.boolean().describe("false: the account waits for the person to choose a password"),
+    emailVerifiedAt: z.date().nullable().describe("when the person first used a link that only their inbox had"),
   }),
   factors: z.object({ passkeys: z.number(), totp: z.boolean(), recoveryCodes: z.number() }),
   lastLoginAt: z.date().nullable(),
@@ -87,6 +92,8 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
           status: user.status,
           createdAt: user.createdAt,
           avatarUpdatedAt: user.avatarUpdatedAt,
+          activated: user.kind === "SERVICE" || (await d.credentials.hasPassword(user.id)),
+          emailVerifiedAt: user.emailVerifiedAt,
         },
         factors,
         lastLoginAt: logins.items[0]?.at ?? null,
@@ -167,8 +174,7 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
       ),
     },
     async (req, reply) => {
-      const org = await orgs.mustGet(req.params.id);
-      if (org.kind === "PLATFORM") throw new AppError(403, "forbidden", "The platform org takes invitations only");
+      const org = await assertCanAdd(d, actorOf(req).userId, req.params.id, req.body.orgRole);
       const user = await users.mustGet(req.body.userId);
       const m = await orgs.addMember(org.id, user.id, req.body.orgRole);
       await audit.recordFrom(req, {

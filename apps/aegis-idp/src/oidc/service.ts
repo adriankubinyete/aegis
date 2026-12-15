@@ -268,7 +268,7 @@ export class PrismaOidcService implements OidcService {
           auth_time: Math.floor(g.authTime.getTime() / 1000),
           ...(nonce ? { nonce } : {}),
           ...(scopes.includes("profile") ? { name: ctx.user.name } : {}),
-          ...(scopes.includes("email") ? { email: ctx.user.email, email_verified: false } : {}),
+          ...(scopes.includes("email") ? { email: ctx.user.email, email_verified: ctx.user.emailVerifiedAt !== null } : {}),
         },
         "JWT",
       );
@@ -315,7 +315,7 @@ export class PrismaOidcService implements OidcService {
       org_slug: m.orgSlug,
       org_role: m.orgRole,
       ...(scopes.includes("profile") ? { name: user.name } : {}),
-      ...(scopes.includes("email") ? { email: user.email, email_verified: false } : {}),
+      ...(scopes.includes("email") ? { email: user.email, email_verified: user.emailVerifiedAt !== null } : {}),
     };
   }
 

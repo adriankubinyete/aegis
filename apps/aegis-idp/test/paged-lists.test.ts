@@ -137,7 +137,8 @@ describe("sorting and filters on the main lists (keyset paging keeps working in 
     const u = (await owner.req("GET", "/admin/users?q=pm1@paged")).json().items[0];
     await c.services.db.user.update({ where: { id: u.id }, data: { status: "SUSPENDED" } });
     expect((await owner.req("GET", "/admin/users?q=paged.test&status=SUSPENDED")).json().total).toBe(1);
-    expect((await owner.req("GET", "/admin/users?q=paged.test&status=ACTIVE")).json().total).toBe(4);
+    expect((await owner.req("GET", "/admin/users?q=paged.test&status=PENDING")).json().total).toBe(4); // no password yet
+    expect((await owner.req("GET", "/admin/users?q=paged.test&status=ACTIVE")).json().total).toBe(0);
     expect((await owner.req("GET", "/admin/orgs?q=pg&status=SUSPENDED")).json().total).toBe(0);
     expect((await owner.req("GET", "/admin/apps?q=pga&status=ACTIVE")).json().total).toBe(5);
     expect((await owner.req("GET", "/admin/users?sort=password")).statusCode).toBe(400);

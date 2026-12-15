@@ -15,6 +15,19 @@ export function smtpMailer(url: string, from: string): Mailer {
   };
 }
 
+export type MailLog = { warn(o: object, msg: string): void };
+/** Never throws: false when there is no mailer or the send failed. What was in the mail is never logged. */
+export async function deliver(mailer: Mailer | null, log: MailLog, m: { to: string; subject: string; text: string }) {
+  if (!mailer) return false;
+  try {
+    await mailer.send(m);
+    return true;
+  } catch (e) {
+    log.warn({ ns: "mail", err: (e as Error).message }, "email failed");
+    return false;
+  }
+}
+
 /** Tests: keeps what was sent; `fail` makes every send throw. */
 export function fakeMailer(o: { fail?: boolean } = {}) {
   const sent: { to: string; subject: string; text: string }[] = [];

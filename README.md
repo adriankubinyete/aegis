@@ -21,7 +21,8 @@
 - **Multi-tenant**: os usuários são globais; o acesso é por organização e por aplicativo, com papéis e permissões (`<app>:<recurso>:<ação>`) no token.
 - **Segundo fator**: chaves de acesso (passkeys), apps autenticadores e códigos de recuperação. Apps e organizações podem exigir segundo fator; um app pode pedir uma chave de acesso (`acr_values`).
 - **Delegação**: os administradores de uma organização cliente gerenciam os próprios membros, dentro de limites que o servidor garante.
-- **Convites**: link por e-mail (SMTP) ou enviado à mão, com uma página para criar a conta ou aceitar com uma conta existente.
+- **Convites**: link por e-mail (SMTP) ou enviado à mão, com uma página para criar a conta ou aceitar com uma conta existente. Dá para reenviar, copiar outro link ou cancelar.
+- **Contas sem organização**: a equipe cria a conta e envia o link de ativação na hora ou depois. A pessoa escolhe a própria senha, e também pode redefini-la pelo login.
 - **Console de administração** em `/console/`: organizações, aplicativos, papéis, usuários, auditoria, saúde, dois visuais (`modern` e `cgit`) com cores personalizadas.
 - **Operação**: auditoria, métricas Prometheus, health checks, logs legíveis no console e em JSON num arquivo com rotação (segredos ocultos), Redis opcional para várias réplicas.
 
@@ -96,7 +97,7 @@ Defina em `apps/aegis-idp/.env` (desenvolvimento) ou no ambiente do deploy.
 | `METRICS_TOKEN`                           | em produção | Bearer token do `/metrics`                                                                    |
 | `WEBAUTHN_RP_ID`                          |             | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                      |
 | `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD` |             | Primeiro dono da plataforma, criado no primeiro boot. Em produção: um e-mail e 12+ caracteres |
-| `SMTP_URL`, `MAIL_FROM`                   |             | Convites por e-mail. Sem eles, o console mostra o link                                        |
+| `SMTP_URL`, `MAIL_FROM`                   |             | E-mails de convite, ativação e nova senha. Sem eles, o console mostra o link                  |
 | `REDIS_URL`                               |             | Rate limit e cache de leitura compartilhados entre réplicas                                   |
 | `TRUST_PROXY`                             |             | Quantidade de proxies na frente do IdP (1 atrás do Dokploy)                                   |
 | `CONSOLE_LOG_LEVEL`, `LOG_LEVEL`          |             | Nível do log no console (padrão `info`) e no arquivo (padrão `debug`)                         |
@@ -157,7 +158,7 @@ Os documentos técnicos estão em inglês.
 - [x] Listas paginadas no servidor (cursor, busca, ordem e filtros) e auditoria por aplicativo
 - [x] Ícones de organização e fotos de usuário; o Aegis como app de sistema, liberado em toda organização
 - [x] Permissões do Aegis vindas dos papéis no banco, editáveis na matriz, sem escalada (o dono vê usuários e auditoria da própria empresa)
-- [ ] Redefinição de senha e verificação de e-mail
+- [x] Redefinição de senha, ativação de conta e verificação de e-mail (pelo link enviado por e-mail)
 - [ ] Limpeza de sessões e códigos expirados
 - [ ] Login com Google
 - [ ] `prompt=login` e `max_age`

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
 import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
+import { ACTIVATION_LINK, type Delivery, DeliveryField, useInviteActions, usePasswordLinks } from "@/components/link-actions";
+import { announceLink } from "@/components/link-host";
 import { ListCount, LoadMore } from "@/components/load-more";
 import { bandTab, TabCount } from "@/components/page-tabs";
 import { type RowAction, RowActions } from "@/components/row-actions";
@@ -17,7 +19,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToo
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tip } from "@/components/ui/tooltip";
 import { orgIcon, userAvatar } from "@/lib/avatar";
+import { useMail } from "@/lib/mail";
 import { usePagedList } from "@/lib/paged";
+import { usePermissions } from "@/lib/perms";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useOrgScope } from "../org-scope";
@@ -26,15 +30,17 @@ import { Empty, ErrorBanner, Field, FormDialog, isForbidden, Loading, NoAccess, 
 const STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativo", SUSPENDED: "Suspenso" };
 const KIND_LABEL: Record<string, string> = { HUMAN: "Pessoa", SERVICE: "Serviço" };
 
-/** The row menu of one user: suspend or reactivate, reset factors. */
+/** The row menu of one user: links (activation or new password), suspend or reactivate, reset factors. */
 function userActions(
   u: User,
+  links: RowAction[],
   toggle: (id: string, suspended: boolean) => void,
   resetFactors: (id: string, email: string) => void,
   onOrg: (u: User, mode: OrgMode) => void,
 ): RowAction[] {
   const inOrgs = u.orgs.length > 0;
   return [
+    ...links,
     {
       label: u.status === "SUSPENDED" ? "Reativar conta" : "Suspender conta",
       icon: u.status === "SUSPENDED" ? <PlayCircleIcon /> : <PauseCircleIcon />,
@@ -144,34 +150,43 @@ function OrgMembershipDialog({ u, mode, onClose, onDone }: { u: User; mode: OrgM
 type OrgRole = "OWNER" | "ADMIN" | "MEMBER";
 const ORG_ROLE_LABEL: Record<OrgRole, string> = { MEMBER: "Membro", ADMIN: "Administrador", OWNER: "Dono" };
 
+const NO_ORG = "none";
 /**
- * A new user is an invitation to an organization: the person opens the link, sets their own name and password, and
- * the account exists from then on (nobody else ever picks their password).
+ * A new account: a name and an email. The organization is optional, and so is sending the activation link now: the row
+ * menu and the person's page make one later. Nobody else ever picks the person's password.
  */
 function NewUser({ onDone }: { onDone: () => void }) {
+  const mail = useMail();
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [orgId, setOrgId] = useState("");
+  const [orgId, setOrgId] = useState(NO_ORG);
   const [orgRole, setOrgRole] = useState<OrgRole>("MEMBER");
-  const orgs = useLoad(() => unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200 } } })).then((p) => p.items), []);
+  const [chosen, setDelivery] = useState<Delivery | null>(null);
+  const delivery = chosen ?? (mail ? "email" : "link");
+  const orgs = useLoad(() => unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200, sort: "name", dir: "asc" } } })), []);
   return (
     <FormDialog
       trigger="Novo usuário"
       create
       title="Novo usuário"
-      description="O Aegis envia um convite: a pessoa abre o link, escolhe nome e senha e entra na organização."
-      submitLabel="Enviar convite"
+      description="A conta fica aguardando ativação até a pessoa abrir o link e escolher a senha."
+      submitLabel="Criar usuário"
       submit={async () => {
-        if (!orgId) throw new Error("Escolha a organização.");
         const r = await unwrap(
-          client.POST("/admin/orgs/{id}/invitations", { params: { path: { id: orgId } }, body: { email, orgRole, roleIds: [] } }),
+          client.POST("/admin/users", {
+            body: { name, email, delivery, ...(orgId === NO_ORG ? {} : { org: { id: orgId, role: orgRole } }) },
+          }),
         );
-        notify("success", "Convite criado.", {
-          description: r.emailed ? `Enviado para ${r.email}.` : "O e-mail não está configurado: copie o link e envie à pessoa.",
-          action: { label: "Copiar link", onClick: () => void navigator.clipboard.writeText(r.link) },
-        });
+        notify(
+          "success",
+          "Usuário criado.",
+          delivery === "none" ? { description: "Envie o link de ativação quando quiser, no menu da linha." } : {},
+        );
+        announceLink(r, r.email, { ...ACTIVATION_LINK, asked: delivery === "email" });
       }}
-      onDone={() => (setEmail(""), setOrgId(""), setOrgRole("MEMBER"), onDone())}
+      onDone={() => (setName(""), setEmail(""), setOrgId(NO_ORG), setOrgRole("MEMBER"), setDelivery(null), onDone())}
     >
+      <TextField label="Nome" name="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
       <TextField
         label="E-mail"
         name="email"
@@ -181,39 +196,44 @@ function NewUser({ onDone }: { onDone: () => void }) {
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
-      <Field label="Organização" name="orgId">
+      <Field label="Organização (opcional)" name="org">
         {(id) => (
           <Select value={orgId} onValueChange={setOrgId}>
-            <SelectTrigger id={id}>
-              <SelectValue placeholder="Escolha" />
-            </SelectTrigger>
-            <SelectContent>
-              {(orgs.data ?? []).map((o) => (
-                <SelectItem key={o.id} value={o.id}>
-                  {o.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      </Field>
-      <Field label="Papel na organização" name="orgRole">
-        {(id) => (
-          <Select value={orgRole} onValueChange={(v) => setOrgRole(v as OrgRole)}>
             <SelectTrigger id={id}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {(Object.keys(ORG_ROLE_LABEL) as OrgRole[]).map((r) => (
-                <SelectItem key={r} value={r}>
-                  {ORG_ROLE_LABEL[r]}
-                </SelectItem>
-              ))}
+              <SelectItem value={NO_ORG}>Nenhuma</SelectItem>
+              {(orgs.data?.items ?? [])
+                .filter((o) => o.kind !== "PLATFORM" && o.status === "ACTIVE") // the platform org takes invitations only
+                .map((o) => (
+                  <SelectItem key={o.id} value={o.id}>
+                    {o.name}
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
         )}
       </Field>
-      <p className="text-xs text-muted-foreground">Os papéis nos aplicativos se configuram depois, na página do usuário.</p>
+      {orgId !== NO_ORG && (
+        <Field label="Papel na organização" name="orgRole">
+          {(id) => (
+            <Select value={orgRole} onValueChange={(v) => setOrgRole(v as OrgRole)}>
+              <SelectTrigger id={id}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(ORG_ROLE_LABEL) as OrgRole[]).map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {ORG_ROLE_LABEL[r]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </Field>
+      )}
+      <DeliveryField value={delivery} onChange={setDelivery} later />
     </FormDialog>
   );
 }
@@ -225,6 +245,7 @@ const USER_FILTERS: FilterField[] = [
     all: "Todas as situações",
     options: [
       ["ACTIVE", "Ativo"],
+      ["PENDING", "Aguardando ativação"],
       ["SUSPENDED", "Suspenso"],
     ],
   },
@@ -257,13 +278,14 @@ export default function Users({ staff = true }: { staff?: boolean }) {
       ),
     [scope, tick],
   );
+  const { can } = usePermissions(null); // accounts are the platform's, whatever org is chosen
   return (
     <>
       <PageHeader
         title="Usuários"
         description="As contas de todas as organizações. Cada pessoa tem uma conta só, mesmo estando em várias empresas."
       >
-        <NewUser onDone={() => setTick((t) => t + 1)} />
+        {can("users:create") && <NewUser onDone={() => setTick((t) => t + 1)} />}
       </PageHeader>
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4 gap-6 border-b">
@@ -278,7 +300,7 @@ export default function Users({ staff = true }: { staff?: boolean }) {
           <UserList scope={scope} tick={tick} staff={staff} />
         </TabsContent>
         <TabsContent value="invites">
-          <InviteList scope={scope} tick={tick} />
+          <InviteList scope={scope} tick={tick} onChanged={() => setTick((t) => t + 1)} />
         </TabsContent>
       </Tabs>
     </>
@@ -289,12 +311,17 @@ type Invite = Res<"/admin/invitations", "get">["items"][number];
 const INVITE_STATE = {
   accepted: { label: "Aceito", tone: "success" },
   expired: { label: "Expirado", tone: "neutral" },
+  canceled: { label: "Cancelado", tone: "neutral" },
   pending: { label: "Pendente", tone: "warning" },
 } as const;
 /** One invitation: who, where, as what, and where it stands; the row opens the org's "Convites" tab. */
-function InviteRow({ i, showOrg }: { i: Invite; showOrg: boolean }) {
-  const st = i.acceptedAt ? "accepted" : Date.parse(i.expiresAt) < Date.now() ? "expired" : "pending";
-  const validity = i.acceptedAt ? `aceito em ${when(i.acceptedAt)}` : `${st === "expired" ? "expirou" : "expira"} em ${when(i.expiresAt)}`;
+function InviteRow({ i, showOrg, actions, busy }: { i: Invite; showOrg: boolean; actions: RowAction[]; busy: boolean }) {
+  const st = i.acceptedAt ? "accepted" : i.revokedAt ? "canceled" : Date.parse(i.expiresAt) < Date.now() ? "expired" : "pending";
+  const validity = i.acceptedAt
+    ? `aceito em ${when(i.acceptedAt)}`
+    : i.revokedAt
+      ? `cancelado em ${when(i.revokedAt)}`
+      : `${st === "expired" ? "expirou" : "expira"} em ${when(i.expiresAt)}`;
   return (
     <TableRow href={`${href("orgs", i.orgId)}#convites`}>
       <TableCell className="font-medium">{i.email}</TableCell>
@@ -304,23 +331,28 @@ function InviteRow({ i, showOrg }: { i: Invite; showOrg: boolean }) {
         <Badge tone={INVITE_STATE[st].tone}>{INVITE_STATE[st].label}</Badge>
       </TableCell>
       <TableCell className="text-muted-foreground">{validity}</TableCell>
+      <TableCell>
+        {actions.length > 0 && <RowActions label={`Ações do convite de ${i.email}`} disabled={busy} actions={actions} />}
+      </TableCell>
     </TableRow>
   );
 }
 
 /** Every organization's invitations (or the chosen org's): newest first, searched and filtered on the server. */
-function InviteList({ scope, tick }: { scope: string | null; tick: number }) {
+function InviteList({ scope, tick, onChanged }: { scope: string | null; tick: number; onChanged: () => void }) {
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<Filters>({ state: "pending" });
-  const state = filters.state as "pending" | "accepted" | "expired" | undefined;
+  const state = filters.state as "pending" | "accepted" | "expired" | "canceled" | undefined;
   const list = usePagedList(
     (a) => unwrap(client.GET("/admin/invitations", { params: { query: { ...a, state, orgId: scope ?? undefined } } })),
     [scope, state, tick],
     q,
   );
+  const invite = useInviteActions(onChanged);
   return (
     <>
       <ErrorBanner error={list.error} />
+      <ErrorBanner error={invite.act.error} />
       <TableToolbar>
         <div className="flex items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por e-mail..." />
@@ -334,6 +366,7 @@ function InviteList({ scope, tick }: { scope: string | null; tick: number }) {
                   ["pending", "Pendente"],
                   ["accepted", "Aceito"],
                   ["expired", "Expirado"],
+                  ["canceled", "Cancelado"],
                 ],
               },
             ]}
@@ -357,11 +390,12 @@ function InviteList({ scope, tick }: { scope: string | null; tick: number }) {
                 <TableHead>Papel</TableHead>
                 <TableHead>Situação</TableHead>
                 <TableHead>Validade</TableHead>
+                <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {list.items.map((i) => (
-                <InviteRow key={i.id} i={i} showOrg={!scope} />
+                <InviteRow key={i.id} i={i} showOrg={!scope} actions={invite.actions(i)} busy={invite.act.busy} />
               ))}
             </TableBody>
           </Table>
@@ -417,6 +451,11 @@ function NoUsers({ q, filtered }: { q: string; filtered: boolean }) {
 }
 
 /** The accounts table: the sortable headers and one row per account. */
+function AccountStatus({ u }: { u: User }) {
+  if (u.status === "ACTIVE" && !u.activated) return <Badge tone="warning">Aguardando ativação</Badge>;
+  return <Badge variant={u.status === "ACTIVE" ? "outline" : "destructive"}>{STATUS_LABEL[u.status] ?? u.status}</Badge>;
+}
+
 function UserTable({
   users,
   sort,
@@ -474,7 +513,7 @@ function UserTable({
             </TableCell>
             <TableCell>{KIND_LABEL[u.kind] ?? u.kind}</TableCell>
             <TableCell>
-              <Badge variant={u.status === "ACTIVE" ? "outline" : "destructive"}>{STATUS_LABEL[u.status] ?? u.status}</Badge>
+              <AccountStatus u={u} />
             </TableCell>
             <TableCell>{when(u.createdAt)}</TableCell>
             <TableCell>{staff && <RowActions label={`Ações de ${u.email}`} disabled={busy} actions={actions(u)} />}</TableCell>
@@ -511,7 +550,7 @@ function UserList({ scope, tick, staff }: { scope: string | null; tick: number; 
               sort: sort.sort,
               dir: sort.dir,
               orgId: scope ?? filters.org,
-              status: filters.status as "ACTIVE" | "SUSPENDED" | undefined,
+              status: filters.status as "ACTIVE" | "SUSPENDED" | "PENDING" | undefined,
               kind: filters.kind as "HUMAN" | "SERVICE" | undefined,
             },
           },
@@ -541,6 +580,8 @@ function UserList({ scope, tick, staff }: { scope: string | null; tick: number; 
       users.reload,
     );
   };
+  const links = usePasswordLinks();
+  const { can } = usePermissions(null);
   const [orgAction, setOrgAction] = useState<{ u: User; mode: OrgMode } | null>(null);
   const resetFactors = async (id: string, email: string) => {
     if (
@@ -557,6 +598,7 @@ function UserList({ scope, tick, staff }: { scope: string | null; tick: number; 
     <>
       <ErrorBanner error={users.error} />
       <ErrorBanner error={act.error} />
+      <ErrorBanner error={links.act.error} />
       {/* the search and the filters stay while loading, so a new filter never makes them jump */}
       <TableToolbar>
         <div className="flex items-center gap-2">
@@ -574,9 +616,13 @@ function UserList({ scope, tick, staff }: { scope: string | null; tick: number; 
           <UserTable
             users={shown ?? []}
             sort={sort}
-            busy={act.busy}
+            busy={act.busy || links.act.busy}
             staff={staff}
-            actions={(u) => userActions(u, toggle, resetFactors, (user, mode) => setOrgAction({ u: user, mode }))}
+            actions={(u) =>
+              userActions(u, can("users.password:reset") ? links.actions(u) : [], toggle, resetFactors, (user, mode) =>
+                setOrgAction({ u: user, mode }),
+              )
+            }
           />
           {orgAction && (
             <OrgMembershipDialog u={orgAction.u} mode={orgAction.mode} onClose={() => setOrgAction(null)} onDone={users.reload} />

@@ -11,6 +11,7 @@
   <% if (it.error) { %><p class="err" role="alert" data-toast-error><%= it.error %></p><% } %>
   <button type="submit">Entrar</button>
 </form>
+<p class="foot"><a href="/forgot">Esqueci minha senha</a></p>
 <p class="or">ou</p>
 <button type="button" class="secondary" data-passkey="login" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Entrar com chave de acesso</button>
 <script type="module" src="/static/passkey.js?v=<%= it.v %>"></script>

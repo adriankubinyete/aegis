@@ -300,6 +300,10 @@
                     "csrfToken": {
                       "type": "string"
                     },
+                    "mailEnabled": {
+                      "type": "boolean",
+                      "description": "the server can send email (SMTP_URL is set)"
+                    },
                     "mfa": {
                       "type": "object",
                       "properties": {
@@ -344,6 +348,7 @@
                     "name",
                     "avatarUpdatedAt",
                     "csrfToken",
+                    "mailEnabled",
                     "mfa"
                   ],
                   "additionalProperties": false
@@ -438,6 +443,10 @@
                     "csrfToken": {
                       "type": "string"
                     },
+                    "mailEnabled": {
+                      "type": "boolean",
+                      "description": "the server can send email (SMTP_URL is set)"
+                    },
                     "mfa": {
                       "type": "object",
                       "properties": {
@@ -482,6 +491,7 @@
                     "name",
                     "avatarUpdatedAt",
                     "csrfToken",
+                    "mailEnabled",
                     "mfa"
                   ],
                   "additionalProperties": false
@@ -570,6 +580,317 @@
               "application/json": {
                 "schema": {
                   "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/password/forgot": {
+      "post": {
+        "summary": "Ask for a password link",
+        "tags": [
+          "Recovery"
+        ],
+        "description": "Emails a link (1 hour, single use) if an active account has this email. The answer is the same for any email. At most one mail per person every 5 minutes.\n\n**Who may call:** Public. Rate limited.\n\n**Audit event:** `auth.password_forgot`\n\n**Errors:** `400`, `409`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per instance, per client IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per instance, per client IP).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/password/preview": {
+      "post": {
+        "summary": "Look at a password link",
+        "tags": [
+          "Recovery"
+        ],
+        "description": "Whose it is, and whether it activates the account or resets its password. Used by the /password page.\n\n**Who may call:** Public; the token is the credential.\n\n**Errors:** `400`, `410`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "email": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "activate",
+                        "reset"
+                      ],
+                      "description": "activate: the account has no password yet"
+                    }
+                  },
+                  "required": [
+                    "email",
+                    "name",
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Error",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per instance, per client IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per instance, per client IP).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/password/redeem": {
+      "post": {
+        "summary": "Set the password with a link",
+        "tags": [
+          "Recovery"
+        ],
+        "description": "Single use; the person's other links stop working. Does not sign in, and a second factor is still asked at the next sign-in.\n\n**Who may call:** Public; the token is the credential.\n\n**Side effects:** Revokes every browser session and refresh-token family of the person. An emailed link also verifies the email.\n\n**Audit event:** `user.activate / user.password_reset`\n\n**Errors:** `400`, `410`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 200
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "token",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Error",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per instance, per client IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per instance, per client IP).",
                   "allOf": [
                     {
                       "$ref": "#/components/schemas/ErrorResponse"
@@ -3036,12 +3357,14 @@
               "type": "string",
               "enum": [
                 "ACTIVE",
-                "SUSPENDED"
+                "SUSPENDED",
+                "PENDING"
               ]
             },
             "in": "query",
             "name": "status",
-            "required": false
+            "required": false,
+            "description": "PENDING: active, but waits for activation (no password)"
           },
           {
             "schema": {
@@ -3110,6 +3433,10 @@
                             "type": "string",
                             "format": "date-time"
                           },
+                          "activated": {
+                            "type": "boolean",
+                            "description": "false: the account waits for the person to choose a password"
+                          },
                           "orgs": {
                             "type": "array",
                             "items": {
@@ -3163,6 +3490,7 @@
                           "status",
                           "createdAt",
                           "avatarUpdatedAt",
+                          "activated",
                           "orgs"
                         ],
                         "additionalProperties": false
@@ -3226,6 +3554,192 @@
               "application/json": {
                 "schema": {
                   "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create an account",
+        "tags": [
+          "Users"
+        ],
+        "description": "Creates the account without a password: it waits for activation until the person opens an activation link and chooses one. An organization is optional. With `delivery: email` and no SMTP (or a failed send), the link comes back instead.\n\n**Who may call:** users:create at platform scope; with `org`, also members:invite there and every power of the role.\n\n**Audit event:** `user.create, org.member.add, user.password_link`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "org": {
+                    "description": "join this organization at once; never the platform org",
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "role": {
+                        "default": "MEMBER",
+                        "type": "string",
+                        "enum": [
+                          "OWNER",
+                          "ADMIN",
+                          "MEMBER"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ]
+                  },
+                  "delivery": {
+                    "default": "none",
+                    "description": "what to do with the activation link; none: make one later",
+                    "type": "string",
+                    "enum": [
+                      "email",
+                      "link",
+                      "none"
+                    ]
+                  }
+                },
+                "required": [
+                  "email",
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "emailed": {
+                      "type": "boolean",
+                      "description": "true: the link went out by email"
+                    },
+                    "link": {
+                      "nullable": true,
+                      "description": "shown once, to hand over; null when it was emailed or none was made",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "email",
+                    "emailed",
+                    "link"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
                   "allOf": [
                     {
                       "$ref": "#/components/schemas/ErrorResponse"
@@ -9851,7 +10365,7 @@
         "tags": [
           "Members"
         ],
-        "description": "Creates an invitation and emails the link when SMTP is set up (`emailed`). Otherwise deliver `link` yourself: it is shown once.\n\n**Who may call:** Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.\n\n**Audit event:** `invitation.create`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Creates an invitation and emails the link (`emailed`). With `delivery: link`, without SMTP, or when the send fails, deliver `link` yourself: it is shown once.\n\n**Who may call:** Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.\n\n**Audit event:** `invitation.create`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -9883,6 +10397,15 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
+                  },
+                  "delivery": {
+                    "default": "email",
+                    "description": "email: only the inbox gets the link; link: it comes back to hand over",
+                    "type": "string",
+                    "enum": [
+                      "email",
+                      "link"
+                    ]
                   }
                 },
                 "required": [
@@ -9956,17 +10479,31 @@
                       "type": "string",
                       "format": "date-time"
                     },
-                    "token": {
+                    "revokedAt": {
+                      "nullable": true,
+                      "description": "canceled at",
                       "type": "string",
-                      "description": "shown once"
+                      "format": "date-time"
+                    },
+                    "lastSentAt": {
+                      "nullable": true,
+                      "description": "when a link last went out by email",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "token": {
+                      "nullable": true,
+                      "description": "shown once; null when it was emailed",
+                      "type": "string"
                     },
                     "link": {
-                      "type": "string",
-                      "description": "invite page for the invitee (token in the URL fragment, never sent to servers); shown once"
+                      "nullable": true,
+                      "description": "invite page for the invitee (token in the URL fragment, never sent to servers); shown once, null when it was emailed",
+                      "type": "string"
                     },
                     "emailed": {
                       "type": "boolean",
-                      "description": "true: the link was emailed (SMTP_URL set and the send worked). false: deliver the link yourself"
+                      "description": "true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_URL, or the send failed)"
                     }
                   },
                   "required": [
@@ -9977,6 +10514,8 @@
                     "roleIds",
                     "expiresAt",
                     "acceptedAt",
+                    "revokedAt",
+                    "lastSentAt",
                     "token",
                     "link",
                     "emailed"
@@ -10068,7 +10607,7 @@
         "tags": [
           "Members"
         ],
-        "description": "Lists invitations of the organization, newest first, keyset paged (`limit`, `cursor`); `q` searches the email; `state` is pending, accepted or expired.\n\n**Who may call:** Org OWNER/ADMIN or platform staff.\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Lists invitations of the organization, newest first, keyset paged (`limit`, `cursor`); `q` searches the email; `state` is pending, accepted, expired or canceled.\n\n**Who may call:** Org OWNER/ADMIN or platform staff.\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -10118,7 +10657,8 @@
               "enum": [
                 "pending",
                 "accepted",
-                "expired"
+                "expired",
+                "canceled"
               ]
             },
             "in": "query",
@@ -10192,6 +10732,18 @@
                             "nullable": true,
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "revokedAt": {
+                            "nullable": true,
+                            "description": "canceled at",
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lastSentAt": {
+                            "nullable": true,
+                            "description": "when a link last went out by email",
+                            "type": "string",
+                            "format": "date-time"
                           }
                         },
                         "required": [
@@ -10201,7 +10753,9 @@
                           "orgRole",
                           "roleIds",
                           "expiresAt",
-                          "acceptedAt"
+                          "acceptedAt",
+                          "revokedAt",
+                          "lastSentAt"
                         ],
                         "additionalProperties": false
                       }
@@ -10291,6 +10845,377 @@
         }
       }
     },
+    "/admin/orgs/{id}/invitations/{invitationId}/link": {
+      "post": {
+        "summary": "Send or copy an invitation again",
+        "tags": [
+          "Members"
+        ],
+        "description": "Makes one more link for an invitation that was not accepted or canceled, valid for 7 days from now (an expired invitation is open again). Earlier links work until they expire or one is used; at most 10.\n\n**Who may call:** Whoever could create the same invitation now (its org role and app roles).\n\n**Audit event:** `invitation.link`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "delivery": {
+                    "type": "string",
+                    "enum": [
+                      "email",
+                      "link"
+                    ]
+                  }
+                },
+                "required": [
+                  "delivery"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "invitationId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "orgId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "orgRole": {
+                      "type": "string",
+                      "enum": [
+                        "OWNER",
+                        "ADMIN",
+                        "MEMBER"
+                      ]
+                    },
+                    "roleIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "acceptedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "revokedAt": {
+                      "nullable": true,
+                      "description": "canceled at",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastSentAt": {
+                      "nullable": true,
+                      "description": "when a link last went out by email",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "token": {
+                      "nullable": true,
+                      "description": "shown once; null when it was emailed",
+                      "type": "string"
+                    },
+                    "link": {
+                      "nullable": true,
+                      "description": "invite page for the invitee (token in the URL fragment, never sent to servers); shown once, null when it was emailed",
+                      "type": "string"
+                    },
+                    "emailed": {
+                      "type": "boolean",
+                      "description": "true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_URL, or the send failed)"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "orgId",
+                    "email",
+                    "orgRole",
+                    "roleIds",
+                    "expiresAt",
+                    "acceptedAt",
+                    "revokedAt",
+                    "lastSentAt",
+                    "token",
+                    "link",
+                    "emailed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per instance, per client IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per instance, per client IP).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/orgs/{id}/invitations/{invitationId}": {
+      "delete": {
+        "summary": "Cancel an invitation",
+        "tags": [
+          "Members"
+        ],
+        "description": "None of its links work any more. The invitation stays in the list as canceled.\n\n**Who may call:** Whoever could create the same invitation now.\n\n**Audit event:** `invitation.cancel`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "invitationId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "no content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    null
+                  ],
+                  "description": "no content"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/invitations": {
       "get": {
         "summary": "List every organization's invitations",
@@ -10357,7 +11282,8 @@
               "enum": [
                 "pending",
                 "accepted",
-                "expired"
+                "expired",
+                "canceled"
               ]
             },
             "in": "query",
@@ -10422,6 +11348,18 @@
                             "type": "string",
                             "format": "date-time"
                           },
+                          "revokedAt": {
+                            "nullable": true,
+                            "description": "canceled at",
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lastSentAt": {
+                            "nullable": true,
+                            "description": "when a link last went out by email",
+                            "type": "string",
+                            "format": "date-time"
+                          },
                           "orgName": {
                             "type": "string"
                           }
@@ -10434,6 +11372,8 @@
                           "roleIds",
                           "expiresAt",
                           "acceptedAt",
+                          "revokedAt",
+                          "lastSentAt",
                           "orgName"
                         ],
                         "additionalProperties": false
@@ -10705,6 +11645,10 @@
                       "type": "boolean",
                       "description": "the invited email already has an Aegis account: sign in as it to accept"
                     },
+                    "needsActivation": {
+                      "type": "boolean",
+                      "description": "the account has no password yet: it must be activated with its own link first"
+                    },
                     "signedInAs": {
                       "nullable": true,
                       "description": "email of this browser's session (with its second factor done), if any",
@@ -10716,6 +11660,7 @@
                     "email",
                     "orgRole",
                     "hasAccount",
+                    "needsActivation",
                     "signedInAs"
                   ],
                   "additionalProperties": false
@@ -12148,6 +13093,171 @@
         }
       }
     },
+    "/admin/users/{id}/password-link": {
+      "post": {
+        "summary": "Make an activation or password link",
+        "tags": [
+          "Users"
+        ],
+        "description": "For an account that waits for activation (7 days), or to reset the password of an active one (24 hours). Emailed, or returned to hand over: whoever opens it sets the password, so confirm who is asking. Earlier links keep working until one is used; at most 10 live ones.\n\n**Who may call:** users.password:reset at platform scope. Platform OWNER/ADMIN accounts: a platform OWNER only. Not yourself.\n\n**Audit event:** `user.password_link (kind and delivery, never the link)`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "delivery": {
+                    "type": "string",
+                    "enum": [
+                      "email",
+                      "link"
+                    ]
+                  }
+                },
+                "required": [
+                  "delivery"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "activate",
+                        "reset"
+                      ]
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "emailed": {
+                      "type": "boolean",
+                      "description": "true: the link went out by email"
+                    },
+                    "link": {
+                      "nullable": true,
+                      "description": "shown once, to hand over; null when it was emailed or none was made",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "expiresAt",
+                    "emailed",
+                    "link"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/users/{id}/overview": {
       "get": {
         "summary": "A user across every organization",
@@ -12210,6 +13320,16 @@
                           "nullable": true,
                           "type": "string",
                           "format": "date-time"
+                        },
+                        "activated": {
+                          "type": "boolean",
+                          "description": "false: the account waits for the person to choose a password"
+                        },
+                        "emailVerifiedAt": {
+                          "nullable": true,
+                          "description": "when the person first used a link that only their inbox had",
+                          "type": "string",
+                          "format": "date-time"
                         }
                       },
                       "required": [
@@ -12218,7 +13338,9 @@
                         "name",
                         "status",
                         "createdAt",
-                        "avatarUpdatedAt"
+                        "avatarUpdatedAt",
+                        "activated",
+                        "emailVerifiedAt"
                       ],
                       "additionalProperties": false
                     },

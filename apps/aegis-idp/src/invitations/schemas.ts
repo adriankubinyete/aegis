@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { email, uuid } from "../common/schemas";
+import { delivery } from "../credentials";
 
 export const invitationDto = z.object({
   id: uuid,
@@ -9,16 +10,27 @@ export const invitationDto = z.object({
   roleIds: z.array(uuid),
   expiresAt: z.date(),
   acceptedAt: z.date().nullable(),
+  revokedAt: z.date().nullable().describe("canceled at"),
+  lastSentAt: z.date().nullable().describe("when a link last went out by email"),
 });
+export const inviteState = z.enum(["pending", "accepted", "expired", "canceled"]);
+export const invitationParams = z.object({ id: uuid, invitationId: uuid });
+export const newLinkBody = z.object({ delivery });
 export const createInvitationBody = z.object({
   email,
   orgRole: z.enum(["OWNER", "ADMIN", "MEMBER"]).default("MEMBER"),
   roleIds: z.array(uuid).max(100).default([]),
+  delivery: delivery.default("email").describe("email: only the inbox gets the link; link: it comes back to hand over"),
 });
 export const createdInvitation = invitationDto.extend({
-  token: z.string().describe("shown once"),
-  link: z.string().describe("invite page for the invitee (token in the URL fragment, never sent to servers); shown once"),
-  emailed: z.boolean().describe("true: the link was emailed (SMTP_URL set and the send worked). false: deliver the link yourself"),
+  token: z.string().nullable().describe("shown once; null when it was emailed"),
+  link: z
+    .string()
+    .nullable()
+    .describe("invite page for the invitee (token in the URL fragment, never sent to servers); shown once, null when it was emailed"),
+  emailed: z
+    .boolean()
+    .describe("true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_URL, or the send failed)"),
 });
 export const acceptBody = z.object({
   token: z.string().min(20).max(200),
@@ -32,5 +44,6 @@ export const previewResponse = z.object({
   email: z.string(),
   orgRole: z.enum(["OWNER", "ADMIN", "MEMBER"]),
   hasAccount: z.boolean().describe("the invited email already has an Aegis account: sign in as it to accept"),
+  needsActivation: z.boolean().describe("the account has no password yet: it must be activated with its own link first"),
   signedInAs: z.string().nullable().describe("email of this browser's session (with its second factor done), if any"),
 });

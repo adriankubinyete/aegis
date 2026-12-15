@@ -62,6 +62,11 @@ async function main() {
       const ok = await accept({ name: String(f.get("name")).trim(), password: f.get("password") }, form.querySelector("button"));
       if (ok) done(`Conta criada para ${p.email}. Entre pelo aplicativo para o qual você foi convidado.`);
     });
+  } else if (p.needsActivation) {
+    status(
+      `${as} Sua conta ainda não foi ativada. Abra primeiro o link de ativação que você recebeu, ou peça um em "Esqueci minha senha", e depois volte a este convite.`,
+    );
+    $("forgot").hidden = false;
   } else if (p.signedInAs === p.email) {
     status(as);
     const b = $("accept");

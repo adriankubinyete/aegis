@@ -15,8 +15,9 @@ import { type FormEvent, useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
+import { usePasswordLinks } from "@/components/link-actions";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
-import { RowActions } from "@/components/row-actions";
+import { ActionLabel, RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
@@ -33,6 +34,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { orgIcon, userAvatar } from "@/lib/avatar";
 import { EVENT } from "@/lib/events";
+import { usePermissions } from "@/lib/perms";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
@@ -82,9 +84,15 @@ export default function UserDetail({ id }: { id: string }) {
                 {/* the status next to the name; the email alone on the line below */}
                 <div className="flex min-w-0 items-center gap-2">
                   <h1 className="truncate text-xl font-semibold">{d.user.name}</h1>
-                  <Badge tone={statusTone(d.user.status)}>{STATUS_LABEL[d.user.status] ?? d.user.status}</Badge>
+                  {d.user.status === "ACTIVE" && !d.user.activated ? (
+                    <Badge tone="warning">Aguardando ativação</Badge>
+                  ) : (
+                    <Badge tone={statusTone(d.user.status)}>{STATUS_LABEL[d.user.status] ?? d.user.status}</Badge>
+                  )}
                 </div>
-                <div className="truncate text-sm text-muted-foreground">{d.user.email}</div>
+                <div className="truncate text-sm text-muted-foreground">
+                  {d.user.email} · {d.user.emailVerifiedAt ? "e-mail verificado" : "e-mail não verificado"}
+                </div>
               </div>
             </div>
             <AccountActions user={d.user} onDone={o.reload} />
@@ -256,6 +264,9 @@ function OrgAccess({ m }: { m: Membership }) {
 /** Suspend / reactivate and reset factors: rare and heavy, so behind one menu in the header. */
 function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () => void }) {
   const act = useAct();
+  const links = usePasswordLinks();
+  const { can } = usePermissions(null);
+  const linkItems = can("users.password:reset") ? links.actions(user) : [];
   const suspended = user.status === "SUSPENDED";
   const p = { params: { path: { id: user.id } } };
   const toggle = async () => {
@@ -285,14 +296,21 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
   };
   return (
     <>
-      {act.error ? <ErrorBanner error={act.error} /> : null}
+      {act.error || links.act.error ? <ErrorBanner error={act.error ?? links.act.error} /> : null}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" disabled={act.busy}>
+          <Button variant="outline" disabled={act.busy || links.act.busy}>
             Ações
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {linkItems.map((a) => (
+            <DropdownMenuItem key={a.label} disabled={!!a.locked} onSelect={a.onSelect}>
+              {a.icon}
+              <ActionLabel {...a} />
+            </DropdownMenuItem>
+          ))}
+          {linkItems.length > 0 && <DropdownMenuSeparator />}
           <DropdownMenuItem onSelect={reset} variant="destructive">
             <ShieldOffIcon />
             Redefinir fatores

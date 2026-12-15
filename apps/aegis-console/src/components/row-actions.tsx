@@ -17,7 +17,19 @@ export interface RowAction {
   /** red, and listed after the others behind a separator */
   danger?: boolean;
   disabled?: boolean;
+  /** why it cannot be used: the item is off and says so on a second line */
+  locked?: string;
 }
+
+export const ActionLabel = ({ label, locked }: Pick<RowAction, "label" | "locked">) =>
+  locked ? (
+    <span className="grid">
+      {label}
+      <span className="text-xs">{locked}</span>
+    </span>
+  ) : (
+    label
+  );
 
 /**
  * The actions of one table row: a "⋯" icon button that opens a menu of icon + label items.
@@ -46,9 +58,14 @@ export function RowActions({ label, actions, disabled }: { label: string; action
             <Fragment key={i === 0 ? "safe" : "danger"}>
               {i === 1 && safe.length > 0 && <DropdownMenuSeparator />}
               {group.map((a) => (
-                <DropdownMenuItem key={a.label} variant={a.danger ? "destructive" : "default"} disabled={a.disabled} onSelect={a.onSelect}>
+                <DropdownMenuItem
+                  key={a.label}
+                  variant={a.danger ? "destructive" : "default"}
+                  disabled={a.disabled || !!a.locked}
+                  onSelect={a.onSelect}
+                >
                   {a.icon}
-                  {a.label}
+                  <ActionLabel {...a} />
                 </DropdownMenuItem>
               ))}
             </Fragment>

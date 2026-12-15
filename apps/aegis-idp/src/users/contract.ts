@@ -13,11 +13,15 @@ export interface UsersService {
   byEmail(email: string): Promise<User | null>;
   /** id -> email for a set of users (one query; unknown ids are absent). */
   emailsOf(ids: string[]): Promise<Record<string, string>>;
+  /** the person used a link that only their inbox had; keeps the first date */
+  markEmailVerified(id: string): Promise<void>;
   /** 404 when missing */
   mustGet(id: string): Promise<User>;
   /** newest first, keyset paged; `q` searches email and name; `orgId` keeps that org's members */
-  list(page: PageQuery & Sort & { orgId?: string; status?: "ACTIVE" | "SUSPENDED"; kind?: "HUMAN" | "SERVICE" }): Promise<{
+  list(page: PageQuery & Sort & { orgId?: string; status?: "ACTIVE" | "SUSPENDED" | "PENDING"; kind?: "HUMAN" | "SERVICE" }): Promise<{
     items: (User & {
+      /** has a password (or is a service account); false = waits for activation, `PENDING` in the status filter */
+      activated: boolean;
       orgs: { id: string; name: string; iconUpdatedAt: Date | null; memberId: string; status: "ACTIVE" | "SUSPENDED" }[];
     })[];
     nextCursor: string | null;
