@@ -152,6 +152,8 @@ Os documentos técnicos estão em inglês.
 - [x] Console de administração, auditoria, convites por e-mail
 - [x] Logs legíveis com arquivo JSON e rotação
 - [x] Telas de login e console em português
+- [x] Console sobre shadcn: barra lateral, Ctrl K, breadcrumb, tabelas paginadas, toasts
+- [x] Matriz de papéis × permissões em lote, sub-recursos (`panel.alerts`) e exceções por membro, com auditoria
 - [ ] Redefinição de senha e verificação de e-mail
 - [ ] Limpeza de sessões e códigos expirados
 - [ ] Login com Google

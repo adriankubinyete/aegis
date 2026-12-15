@@ -6,7 +6,7 @@ Issuer: `https://auth.aegis.falevox.com.br` (`ISSUER` env). Discovery: `{issuer}
 
 ## 1. Register the app (platform admin)
 
-Done once, with the Management API (`/docs/admin`). In short: create the app (`POST /admin/apps`, exact redirect URIs; `confidential: true` for server-side apps, which returns a `clientSecret` once), create its permissions (`POST /admin/apps/:id/permissions`, `{resource, action}`; the full key is `<slug>:<resource>:<action>`), create roles and attach permissions, entitle client orgs (`PUT /admin/orgs/:id/apps/:appId`), then org owners/admins assign roles to members.
+Done once, with the Management API (`/docs/admin`). In short: create the app (`POST /admin/apps`, exact redirect URIs: absolute `http` or `https`, no fragment; prefer `https`, the code travels in the URL; `confidential: true` for server-side apps, which returns a `clientSecret` once), create its permissions (`POST /admin/apps/:id/permissions`, `{resource, action}`; the full key is `<slug>:<resource>:<action>`, and the resource may have sub-resources joined by dots, `panel.alerts`), create roles and set the matrix (`PUT /admin/apps/:id/role-permissions`, every role in one call), entitle client orgs (`PUT /admin/orgs/:id/apps/:appId`), then org owners/admins assign roles to members. An org owner can also give one member a permission outside their roles (a direct grant).
 
 A user can only sign in to your app if their org is entitled to it **and** they have an `AppAccess` (roles may be empty). Platform admins get no automatic access.
 
@@ -77,15 +77,15 @@ Always verify `aud` (= your `client_id`): tokens for other apps must not work on
 
 ## 4. Claims
 
-| claim                                     | meaning                                                                                                                                                                                |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sub`                                     | user id (stable, global across orgs)                                                                                                                                                   |
-| `org_id`, `org_slug`, `org_role`          | the one active org, and the user's role in it (`OWNER`/`ADMIN`/`MEMBER`)                                                                                                               |
-| `roles`                                   | role names the user holds **in your app**                                                                                                                                              |
-| `permissions`                             | full keys `<app-slug>:<resource>:<action>` of **your app only**. No wildcards. Aegis does not interpret them; you do                                                                   |
-| `sid`                                     | Aegis SSO session id                                                                                                                                                                   |
-| `amr`, `acr`                              | how the user authenticated: `pwd` → `urn:aegis:acr:password`; + `otp` (authenticator app) or `rec` (recovery code) → `urn:aegis:acr:mfa`; `hwk`,`user` (passkey) → `urn:aegis:acr:phr` |
-| `scope`, `client_id`, `jti`, `iat`, `exp` | usual                                                                                                                                                                                  |
+| claim                                     | meaning                                                                                                                                                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sub`                                     | user id (stable, global across orgs)                                                                                                                                                                                                                                |
+| `org_id`, `org_slug`, `org_role`          | the one active org, and the user's role in it (`OWNER`/`ADMIN`/`MEMBER`)                                                                                                                                                                                            |
+| `roles`                                   | role names the user holds **in your app**                                                                                                                                                                                                                           |
+| `permissions`                             | full keys `<app-slug>:<resource>:<action>` of **your app only**: the roles' permissions plus the member's direct grants. No wildcards, and a parent does not imply its sub-resources (`panel` does not grant `panel.alerts`). Aegis does not interpret them; you do |
+| `sid`                                     | Aegis SSO session id                                                                                                                                                                                                                                                |
+| `amr`, `acr`                              | how the user authenticated: `pwd` → `urn:aegis:acr:password`; + `otp` (authenticator app) or `rec` (recovery code) → `urn:aegis:acr:mfa`; `hwk`,`user` (passkey) → `urn:aegis:acr:phr`                                                                              |
+| `scope`, `client_id`, `jti`, `iat`, `exp` | usual                                                                                                                                                                                                                                                               |
 
 Authorize with a plain membership check: `claims.permissions.includes("uoe:users:write")`.
 
