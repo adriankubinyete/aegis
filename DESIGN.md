@@ -5,16 +5,17 @@ colors:
   # brand
   brand: "#1E3A8A"        # azul-noite: shield, hero, app icon, primary button
   accent: "#22D3EE"       # ciano: the Δ, the dot in "aegis.", status, focus (dark surfaces only)
-  ink: "#090F22"          # dark background, text on light
+  ink: "#090F22"          # text on light, the shield's night blue family
+  graphite: "#0B0B0D"     # dark background (neutral: the brand blue stays on buttons, links and focus)
   paper: "#EEF3FB"        # light background, text on dark
   white: "#FFFFFF"
   # dark scheme
-  dark-background: "{colors.ink}"
-  dark-surface: "#111A36"
-  dark-surface-2: "#18234A"
-  dark-foreground: "{colors.paper}"
-  dark-muted-foreground: "#A3ABBD"
-  dark-border: "#26315A"
+  dark-background: "{colors.graphite}"
+  dark-surface: "#131316"
+  dark-surface-2: "#1C1C21"
+  dark-foreground: "#EDEDF0"
+  dark-muted-foreground: "#9A9AA5"
+  dark-border: "#26262D"
   dark-link: "#8FB0FF"
   dark-ring: "{colors.accent}"
   dark-destructive: "#FF7A6E"
@@ -172,26 +173,26 @@ The finished files (SVG, PNG, ICO, manifest, Open Graph image) live in the brand
 
 ## Colors
 
-Four colors make the brand: **brand** `#1E3A8A`, **accent** `#22D3EE`, **ink** `#090F22`, **paper** `#EEF3FB`. Every UI token is derived from them for a light and a dark scheme (front matter, `light-*` and `dark-*`).
+Four colors make the brand: **brand** `#1E3A8A`, **accent** `#22D3EE`, **ink** `#090F22`, **paper** `#EEF3FB`. The dark scheme sits on a neutral **graphite** `#0B0B0D` rather than on ink: a navy background tinted the whole console, so the blue is kept for buttons, links and focus. Every UI token is derived from them for a light and a dark scheme (front matter, `light-*` and `dark-*`).
 
 Contrast (WCAG 2; body text needs 4.5:1):
 
 | Pair | Ratio | Use |
 | --- | --- | --- |
 | white on brand | 10.4:1 | primary button, hero text |
-| accent on ink | 10.5:1 | accent on dark |
+| accent on graphite | 10.9:1 | accent on dark |
 | accent on brand | 5.7:1 | Δ and dot on the brand color |
 | brand on paper | 9.3:1 | links and headings, light |
 | ink on paper | 17.1:1 | body text, light |
-| dark-link on ink | 8.9:1 | links, dark |
-| dark-muted-foreground on ink | 8.3:1 | secondary text, dark |
+| dark-link on graphite | 9.2:1 | links, dark |
+| dark-muted-foreground on graphite | 7.1:1 | secondary text, dark |
 | light-muted-foreground on paper | 7.2:1 | secondary text, light |
 | accent on white | 1.8:1 | **never**: on light, the accent role goes to brand |
 
 Rules:
 
-- Cyan only on ink, dark surfaces or brand. On a light surface the accent role is taken by brand.
-- Brand on ink is 1.8:1: on dark, never use brand for text or thin lines. Use it for filled areas (buttons, the shield) only.
+- Cyan only on graphite, dark surfaces or brand. On a light surface the accent role is taken by brand.
+- Brand on graphite is 1.9:1: on dark, never use brand for text or thin lines. Use it for filled areas (buttons, the shield) only.
 - Status colors (destructive, success, warning) are for state, never decoration. Pair each one with an icon or a word, not with color alone.
 
 ### Mapping to the console
@@ -200,7 +201,7 @@ The console derives every token from four base colors (`apps/aegis-console/src/t
 
 | `Base` field | Value |
 | --- | --- |
-| `bgDark` | `#090F22` (ink) |
+| `bgDark` | `#0B0B0D` (graphite) |
 | `bgLight` | `#EEF3FB` (paper) |
 | `c10` (primary, links, active tab) | `#1E3A8A` (brand) |
 | `c30` (hover blocks, row tint) | open question: `#22D3EE` (accent) or a calmer light blue |
@@ -225,11 +226,26 @@ Keep the preset id `aegis`: ids are stored in each browser. The CSS defaults in 
 - 4 px base unit; spacing steps in the front matter.
 - IdP pages: one centered card, `min(100%, 380px)` wide, the light or dark logo above it.
 - Console: a sidebar plus content (see `docs/superpowers/specs/2026-12-14-console-layout-design.md`); content uses the full width; tables scroll horizontally inside their own box on narrow screens.
+- Spacing is semantic: things that belong together sit closer. A title and its description: 4 px. A section header and its content: 16 px. Sections: 40 px. A create or edit action sits on its section title row, never on its own line above the content.
 - Touch targets are at least 40 px tall (44 px on the IdP pages, which are often used on phones).
 
 ## Elevation and depth
 
 Flat by default. Depth comes from surface color steps (`background` → `surface` → `surface-2`) and a 1 px border, not from shadows. The only shadows: a 1 px hairline under the IdP card (`0 1px 2px #0000000d`) and popovers/dialogs (`0 8px 24px #0000002e`). No gradients, no glow.
+
+## Motion and loading
+
+Things appear; they do not pop. Motion is short and quiet, and only tells what changed.
+
+- **Enter**: fade in plus 4 px of upward travel, 180 ms, `cubic-bezier(0.2, 0, 0, 1)` (`.animate-enter` in the console). Used on every page change, on every table, and on content that replaces a skeleton.
+- **Pages**: the blocks of a page (header, cards, sections) follow each other in, 40 ms apart, the first 7 only.
+- **Lists**: the first 12 rows of a table follow each other in, 18 ms apart. Never more: a long cascade feels slow.
+- **Names**: our keyframes are `aegis-enter`, never `enter`: tw-animate-css (shadcn) ships its own `enter`, which would win and move nothing.
+- **Hover and state**: color only, 100 ms (`transition-colors duration-100`). No movement, no scaling on hover.
+- **Overlays** (menus, selects, popovers, dialogs, sheets, toasts): the library's open and close animations; nothing extra.
+- **Loading**: a skeleton in the shape of what is coming (a table, a page header with a card, a few lines), never a "Carregando..." text alone. The skeleton waits 150 ms before it shows, so a fast answer never flashes it; screen readers still hear "Carregando ...". A button that sends a request shows a spinner and is disabled while it runs.
+- **Off**: `prefers-reduced-motion` and the `cgit` style turn every animation off (the cgit loading spinner is the one exception: a still spinner reads as frozen).
+- **New screens** follow the same rules: no element appears without the enter animation, and no data area waits without a skeleton.
 
 ## Shapes
 
@@ -244,7 +260,13 @@ Flat by default. Depth comes from surface color steps (`background` → `surface
 - **Danger button**: solid, `danger-solid-dark` / `danger-solid-light`, white text. Deleting asks the user to type the name.
 - **Input**: surface fill, 1 px border; focus = border in ring color plus a 3 px ring at 20% opacity. Every text input has a `maxLength` equal to its zod `.max()` (see `CLAUDE.md`).
 - **Card**: surface fill, 1 px border, `lg` corners, 24 px padding.
-- **Badge**: pill, tinted background of its status color, text in the status color.
+- **Badge**: pill, tinted background of its status color, text in the status color. The dot means a state (Ativo, Suspenso); a label that is not a state (an event: Criado, Excluído) has no dot (`dot={false}`).
+- **Technical names**: where people trace things (the audit), show the keys as recorded (`auth.login`, `orgRole`) in monospace; translate only the grouping (the kind of resource).
+- **Locked control**: a control the person may not use is hidden when it is an action (a button, a menu item) and shown disabled when it shows a state (a switch, a value), with a padlock whose tooltip names the missing permission ("Você não tem a permissão de mudar papéis (members.roles:manage)."), never a role: roles grant permissions and can change. Never disable without saying why.
+- **Main page header** (`PageHeader`): every main page has a title and a one-line description under it. The page's actions ("+ Novo …", "Exportar") sit on the right, aligned with the top of the title, in the small button size: an action never outweighs the title.
+- **Detail page**: a header band (avatar, name, status, actions) with tabs on its bottom line (`PageBand`, `bandTab`); each tab has a count when it lists things.
+- **Search**: `/` focuses the search on any screen that shows exactly one (each tab counts on its own, since hidden tabs are not on the page).
+- **Focus ring after a click**: never. `<html data-modality>` tracks the last input (pointer or keyboard); after pointer use no focus ring is drawn anywhere, whatever a component does with focus.
 - **Focus**: always visible on keyboard focus (`:focus-visible`), ring color per scheme. Never remove an outline without replacing it.
 
 ### The `cgit` style

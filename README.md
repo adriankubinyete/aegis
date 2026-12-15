@@ -154,10 +154,15 @@ Os documentos técnicos estão em inglês.
 - [x] Telas de login e console em português
 - [x] Console sobre shadcn: barra lateral, Ctrl K, breadcrumb, tabelas paginadas, toasts
 - [x] Matriz de papéis × permissões em lote, sub-recursos (`panel.alerts`) e exceções por membro, com auditoria
+- [x] Listas paginadas no servidor (cursor, busca, ordem e filtros) e auditoria por aplicativo
+- [x] Ícones de organização e fotos de usuário; o Aegis como app de sistema, liberado em toda organização
+- [ ] Permissões do Aegis vindas dos papéis no banco (hoje: regras fixas por papel na organização)
 - [ ] Redefinição de senha e verificação de e-mail
 - [ ] Limpeza de sessões e códigos expirados
 - [ ] Login com Google
 - [ ] `prompt=login` e `max_age`
+- [ ] Provisionamento por app: `client_credentials` e uma API de vínculos (o app cria, liga e desliga membros só nas organizações e nos papéis dele, com auditoria)
+- [x] Ícone por app: PNG, JPEG ou WebP (até 256 KB, guardado no Aegis), mostrado na tela de login e no console (o app vem do `return_to`, sem parâmetro novo)
 
 ## Contribuindo
 
