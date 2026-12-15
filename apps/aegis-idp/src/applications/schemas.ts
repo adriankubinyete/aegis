@@ -2,19 +2,18 @@ import { z } from "zod";
 import { ex } from "../common/openapi";
 import { segment, uuid } from "../common/schemas";
 
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
-/** Absolute URI, no fragment; https only (http allowed for loopback dev). */
+/** Absolute http or https URI, no fragment. Plain http is allowed (internal hosts without TLS): the owner chose it. */
 export const redirectUri = z
   .string()
   .max(2000)
   .refine((v) => {
     try {
       const u = new URL(v);
-      return !u.hash && (u.protocol === "https:" || (u.protocol === "http:" && LOOPBACK.has(u.hostname)));
+      return !u.hash && (u.protocol === "https:" || u.protocol === "http:");
     } catch {
       return false;
     }
-  }, "must be an absolute https URI (http only for localhost) without fragment");
+  }, "must be an absolute http or https URI without fragment");
 
 export const appDto = z.object({
   id: uuid,
