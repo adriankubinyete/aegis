@@ -9,6 +9,8 @@ const dir = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 export async function registerStatic(app: FastifyInstance) {
   const assets = dir("../static");
   if (existsSync(assets)) await app.register(fastifyStatic, { root: assets, prefix: "/static/", decorateReply: false, maxAge: "1h" });
+  // browsers ask for /favicon.ico at the root of any page (the API docs too)
+  app.get("/favicon.ico", { schema: { hide: true } }, (_req, reply) => reply.redirect("/static/brand/favicon.ico", 301));
   const consoleDist = dir("../../../aegis-console/dist");
   if (existsSync(consoleDist)) {
     await app.register(fastifyStatic, { root: consoleDist, prefix: "/console/", decorateReply: true, maxAge: "5m", wildcard: false });
