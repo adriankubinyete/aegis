@@ -156,7 +156,7 @@ Os documentos técnicos estão em inglês.
 - [x] Matriz de papéis × permissões em lote, sub-recursos (`panel.alerts`) e exceções por membro, com auditoria
 - [x] Listas paginadas no servidor (cursor, busca, ordem e filtros) e auditoria por aplicativo
 - [x] Ícones de organização e fotos de usuário; o Aegis como app de sistema, liberado em toda organização
-- [ ] Permissões do Aegis vindas dos papéis no banco (hoje: regras fixas por papel na organização)
+- [x] Permissões do Aegis vindas dos papéis no banco, editáveis na matriz, sem escalada (o dono vê usuários e auditoria da própria empresa)
 - [ ] Redefinição de senha e verificação de e-mail
 - [ ] Limpeza de sessões e códigos expirados
 - [ ] Login com Google

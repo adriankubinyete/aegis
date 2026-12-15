@@ -240,7 +240,8 @@ const USER_FILTERS: FilterField[] = [
 ];
 
 /** The two tabs of the page: the accounts, and the invitations not accepted yet (every org's, or the chosen one's). */
-export default function Users() {
+/** `staff`: the person's page and the account actions are platform-wide (other companies, every session) */
+export default function Users({ staff = true }: { staff?: boolean }) {
   const scope = useOrgScope();
   const [tab, setTab] = useState("users");
   const [tick, setTick] = useState(0);
@@ -274,7 +275,7 @@ export default function Users() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="users">
-          <UserList scope={scope} tick={tick} />
+          <UserList scope={scope} tick={tick} staff={staff} />
         </TabsContent>
         <TabsContent value="invites">
           <InviteList scope={scope} tick={tick} />
@@ -421,11 +422,14 @@ function UserTable({
   sort,
   busy,
   actions,
+  staff,
 }: {
   users: User[];
   sort: ReturnType<typeof useSort<"createdAt" | "email" | "name">>;
   busy: boolean;
   actions: (u: User) => RowAction[];
+  /** an org owner sees their company's people: no link to the person's page, no account actions */
+  staff: boolean;
 }) {
   return (
     <Table>
@@ -450,14 +454,18 @@ function UserTable({
       </TableHeader>
       <TableBody>
         {users.map((u) => (
-          <TableRow key={u.id} href={href("users", u.id)}>
+          <TableRow key={u.id} href={staff ? href("users", u.id) : undefined}>
             {/* the picture (or the initials made from the name) goes with the name */}
             <TableCell>
               <span className="flex items-center gap-2.5">
                 <Avatar url={userAvatar(u.id, u.avatarUpdatedAt)} name={u.name || u.email} seed={u.id} size={22} round />
-                <a href={href("users", u.id)} className="font-medium">
-                  {u.name || u.email}
-                </a>
+                {staff ? (
+                  <a href={href("users", u.id)} className="font-medium">
+                    {u.name || u.email}
+                  </a>
+                ) : (
+                  <span className="font-medium">{u.name || u.email}</span>
+                )}
               </span>
             </TableCell>
             <TableCell className="text-muted-foreground">{u.email}</TableCell>
@@ -469,9 +477,7 @@ function UserTable({
               <Badge variant={u.status === "ACTIVE" ? "outline" : "destructive"}>{STATUS_LABEL[u.status] ?? u.status}</Badge>
             </TableCell>
             <TableCell>{when(u.createdAt)}</TableCell>
-            <TableCell>
-              <RowActions label={`Ações de ${u.email}`} disabled={busy} actions={actions(u)} />
-            </TableCell>
+            <TableCell>{staff && <RowActions label={`Ações de ${u.email}`} disabled={busy} actions={actions(u)} />}</TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -480,7 +486,7 @@ function UserTable({
 }
 
 /** The accounts: sorted by a click on a column, filtered by status and kind, 50 at a time as the list scrolls. */
-function UserList({ scope, tick }: { scope: string | null; tick: number }) {
+function UserList({ scope, tick, staff }: { scope: string | null; tick: number; staff: boolean }) {
   const [q, setQ] = useState("");
   const sort = useSort<"createdAt" | "email" | "name">({ sort: "createdAt", dir: "desc" }, ["createdAt"]);
   const [filters, setFilters] = useState<Filters>({});
@@ -569,6 +575,7 @@ function UserList({ scope, tick }: { scope: string | null; tick: number }) {
             users={shown ?? []}
             sort={sort}
             busy={act.busy}
+            staff={staff}
             actions={(u) => userActions(u, toggle, resetFactors, (user, mode) => setOrgAction({ u: user, mode }))}
           />
           {orgAction && (

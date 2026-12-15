@@ -86,7 +86,7 @@ export const invitationsRoutes =
     app.get(
       "/admin/invitations",
       {
-        preHandler: g.staff,
+        preHandler: g.canInOrg("members:invite"),
         schema: op(
           {
             tag: "Members",

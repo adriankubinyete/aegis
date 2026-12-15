@@ -37,7 +37,9 @@ export class PrismaInvitationsService implements InvitationsService {
     const { orgs, authz, policy } = this.d;
     const org = await orgs.mustGet(orgId);
     if (org.status !== "ACTIVE") throw new AppError(409, "conflict", "Organization is suspended");
-    policy.assert(policy.inviteMember(await orgs.actorFacts(actorId, orgId), i.orgRole));
+    const facts = await orgs.actorFacts(actorId, orgId);
+    policy.assert(policy.inviteMember(facts, i.orgRole));
+    await orgs.assertGivesRoles(facts, [i.orgRole]);
     if (i.roleIds.length) await authz.checkInviteRoles(actorId, orgId, i.orgRole, i.roleIds);
     const token = `aegis_inv_${randomBytes(32).toString("base64url")}`;
     const inv = await this.db.invitation.create({

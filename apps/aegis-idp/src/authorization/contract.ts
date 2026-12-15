@@ -71,6 +71,14 @@ export interface AuthorizationService {
   grantApproved(orgId: string, memberId: string, roleIds: string[]): Promise<void>;
 }
 
+/** What a person may do in the Aegis console (`aegis:*` keys without the prefix), read from the database. */
+export interface AegisPermissionsService {
+  /** in one org, or at platform scope with `null`; computed on every call, never cached */
+  scope(userId: string, orgId: string | null): Promise<Set<string>>;
+  /** the org-scope permissions an org role carries (its system role: Dono, Administrador, Membro) */
+  roleKeys(orgRole: "OWNER" | "ADMIN" | "MEMBER"): Promise<string[]>;
+}
+
 /** Every delegation rule. Pure: facts in, decision out. */
 export interface PolicyService {
   isStaff(a: PolicyActor): boolean;
@@ -90,6 +98,10 @@ export interface PolicyService {
   /** `changed` = roles added or removed by the operation (the diff, not the final set) */
   assignAppRoles(a: PolicyActor, target: { orgRole: OrgRole }, changed: RoleChange[]): Decision;
   grantPermissions(a: PolicyActor, entitled: boolean): Decision;
+  /** giving Aegis roles or exceptions: every permission they carry must be held by the actor */
+  giveAegis(a: PolicyActor, keys: string[]): Decision;
+  /** editing the Aegis roles themselves */
+  manageAegisRoles(a: PolicyActor): Decision;
   /** Throws 403 and reports the rule to the metrics hook. */
   assert(d: Decision): void;
 }

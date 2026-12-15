@@ -2,8 +2,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
 import type { AuthService } from "../auth";
-import type { PolicyService } from "../authorization";
-import { aegisKey, defaultPerms } from "../authorization";
+import type { AegisPermissionsService, PolicyService } from "../authorization";
 import { actorOf } from "../common/auth";
 import { AppError } from "../common/errors";
 import type { Guards } from "../common/guards";
@@ -17,6 +16,7 @@ import { type UserPageDeps, userPageRoutes } from "./user-page";
 
 type Deps = UserPageDeps & {
   policy: PolicyService;
+  aegisPerms: AegisPermissionsService;
   users: UsersService;
   orgs: OrganizationsService;
   auth: AuthService;
@@ -49,7 +49,7 @@ function userSuspension(app: App, d: Deps, g: Guards, path: Path, status: Status
   app.post(
     `/admin/users/:id/${path}`,
     {
-      preHandler: g.staff,
+      preHandler: g.can("users:suspend"),
       schema: op(
         {
           tag: "Users",
@@ -84,7 +84,7 @@ function factorReset(app: App, d: Deps, g: Guards) {
   app.post(
     "/admin/users/:id/reset-factors",
     {
-      preHandler: g.staff,
+      preHandler: g.can("users.factors:reset"),
       schema: op(
         {
           tag: "Users",
@@ -255,14 +255,15 @@ export const managementRoutes =
       },
       async (req) => {
         const { userId } = actorOf(req);
-        const facts = req.query.orgId ? await d.orgs.assertCanRead(userId, req.query.orgId) : await d.orgs.platformFacts(userId);
-        return { permissions: [...defaultPerms(facts)].map(aegisKey).sort() };
+        if (req.query.orgId) await d.orgs.assertCanRead(userId, req.query.orgId); // 404 for an org they cannot see
+        const held = await d.aegisPerms.scope(userId, req.query.orgId ?? null);
+        return { permissions: [...held].map((p) => `aegis:${p}`).sort() };
       },
     );
     app.get(
       "/admin/health",
       {
-        preHandler: g.staff,
+        preHandler: g.can("health:read"),
         schema: op(
           {
             tag: "Observability",
@@ -313,7 +314,7 @@ export const managementRoutes =
     app.post(
       "/admin/signing-keys/rotate",
       {
-        preHandler: g.staff,
+        preHandler: g.can("catalog:manage"),
         schema: op(
           {
             tag: "Signing keys",

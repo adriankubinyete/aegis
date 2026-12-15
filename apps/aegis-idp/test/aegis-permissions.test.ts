@@ -60,9 +60,12 @@ describe("the aegis system app", () => {
   test("an edited system role keeps its edit across boots", async () => {
     const app = await aegisApp();
     const member = await c.services.db.role.findFirstOrThrow({ where: { applicationId: app.id, systemKey: "MEMBER" } });
+    const before = await c.services.db.rolePermission.findMany({ where: { roleId: member.id } });
     await c.services.db.rolePermission.deleteMany({ where: { roleId: member.id } });
     await bootstrap(c.services, c.env, silent);
     expect(await c.services.db.rolePermission.count({ where: { roleId: member.id } })).toBe(0);
+    // put it back: the roles are read on every request, so the tests below depend on the seeded Membro role
+    await c.services.db.rolePermission.createMany({ data: before });
   });
 });
 

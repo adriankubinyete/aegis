@@ -4,6 +4,7 @@ import { BackToTop } from "@/components/back-to-top";
 import { ConfirmHost } from "@/components/confirm-host";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { notify, Toaster } from "@/components/ui/sonner";
+import { usePermissions } from "@/lib/perms";
 import { ApiError, client, unwrap } from "./api";
 import { takeSignedIn } from "./flash";
 import { AppSidebar } from "./layout/AppSidebar";
@@ -34,7 +35,7 @@ const PAGES: Record<string, (id: string | undefined, staff: boolean) => React.Re
   overview: (_id, staff) => <Overview staff={staff} />,
   orgs: (id, staff) => (id ? <OrgDetail id={id} /> : <Orgs staff={staff} />),
   apps: (id) => (id ? <AppDetail id={id} /> : <Apps />),
-  users: (id) => (id ? <UserDetail id={id} /> : <Users />),
+  users: (id, staff) => (id ? <UserDetail id={id} /> : <Users staff={staff} />),
   audit: () => <Audit />,
   health: () => <Health />,
   profile: () => <Profile />,
@@ -47,9 +48,9 @@ const PAGES: Record<string, (id: string | undefined, staff: boolean) => React.Re
   ),
 };
 
-function Route({ route, staff }: { route: R; staff: boolean | undefined }) {
+function Route({ route, staff, can }: { route: R; staff: boolean | undefined; can: (p: string) => boolean }) {
   const page = PAGES[route.section];
-  if (!page || !canOpen(route.section, staff)) return <NotFound />;
+  if (!page || !canOpen(route.section, staff, can)) return <NotFound />;
   return page(route.id, staff === true);
 }
 
@@ -101,6 +102,7 @@ export default function App() {
   const orgList: OrgOption[] | undefined = orgs.data?.map((o) => ({ id: o.id, name: o.name, iconUpdatedAt: o.iconUpdatedAt }));
   // the org chosen in the top bar filters every table (null = all, the staff view)
   const scope = useOrgScope();
+  const perms = usePermissions(scope);
   const scopedOrg = orgList?.find((o) => o.id === scope);
   const viewedOrg = route.section === "orgs" && route.id ? orgList?.find((o) => o.id === route.id) : undefined;
   useEffect(() => {
@@ -119,11 +121,15 @@ export default function App() {
   const trail = crumbs(route, { org: viewedOrg?.name, app: app?.name, user: viewedUser.data?.name });
 
   // staff-only page: wait for the probe before answering "not found"
-  const waiting = session.loading || (!canOpen(route.section, staff) && (probe.loading || (staff === undefined && !probe.error)));
+  // a page some people may open: wait for the probe and the permissions before answering "not found"
+  const waiting =
+    session.loading ||
+    (!canOpen(route.section, staff, perms.can) && (probe.loading || !perms.loaded || (staff === undefined && !probe.error)));
 
   return (
     <SidebarProvider>
       <AppSidebar
+        can={perms.can}
         section={route.section}
         staff={staff}
         user={session.data}
@@ -141,12 +147,12 @@ export default function App() {
             <ErrorBanner error={session.error} onRetry={session.reload} />
           ) : (
             <div key={path} data-page className="contents">
-              <Route route={route} staff={staff} />
+              <Route route={route} staff={staff} can={perms.can} />
             </div>
           )}
         </div>
       </SidebarInset>
-      <CommandPalette open={palette} onOpenChange={setPalette} staff={staff} orgs={orgList} onSignOut={signOut} />
+      <CommandPalette open={palette} onOpenChange={setPalette} staff={staff} can={perms.can} orgs={orgList} onSignOut={signOut} />
       <Toaster />
       <ConfirmHost />
       <BackToTop />

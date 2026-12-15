@@ -3,7 +3,7 @@ import { AppError, conflict, notFound, unprocessable } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import type { Db } from "../database";
 import type { OrganizationsService } from "../organizations";
-import { ALL_PERMISSIONS, parsePermission, SYSTEM_ROLES } from "./aegis-catalog";
+import { AEGIS_PERMISSIONS, ALL_PERMISSIONS, parsePermission, SYSTEM_ROLES } from "./aegis-catalog";
 import type { AccessChange, AuthorizationService, GrantChange, MatrixChange, PolicyService } from "./contract";
 import type { OrgRole } from "./policy";
 
@@ -23,6 +23,26 @@ export class PrismaAuthorizationService implements AuthorizationService {
   private async staff(userId: string) {
     this.d.policy.assert(this.d.policy.manageCatalog(await this.d.orgs.platformFacts(userId)));
   }
+  /** editing an app's roles: the catalog right; for the Aegis app itself, also the right to manage permissions */
+  private async rolesEditor(userId: string, appId: string) {
+    const facts = await this.d.orgs.platformFacts(userId);
+    this.d.policy.assert(this.d.policy.manageCatalog(facts));
+    if ((await this.db.application.findUnique({ where: { id: appId }, select: { system: true } }))?.system)
+      this.d.policy.assert(this.d.policy.manageAegisRoles(facts));
+  }
+  /** the org-scope Aegis permissions (`resource:action`) that these roles or permissions carry; only those take effect */
+  private async aegisKeys(q: { roleIds?: string[]; permissionIds?: string[] }) {
+    const perms = q.roleIds
+      ? (await this.db.rolePermission.findMany({ where: { roleId: { in: q.roleIds } }, select: { permission: true } })).map(
+          (x) => x.permission,
+        )
+      : await this.db.permission.findMany({ where: { id: { in: q.permissionIds ?? [] } } });
+    return uniq(perms.map((p) => `${p.resource}:${p.action}`)).filter(
+      (k) => AEGIS_PERMISSIONS[k as keyof typeof AEGIS_PERMISSIONS] === "org",
+    );
+  }
+  private isSystemApp = async (appId: string) =>
+    !!(await this.db.application.findUnique({ where: { id: appId }, select: { system: true } }))?.system;
   async assertCanReadCatalog(userId: string) {
     if (await this.d.orgs.isStaff(userId)) return;
     if ((await this.d.orgs.activeMemberships(userId)).some((m) => m.orgRole !== "MEMBER")) return;
@@ -53,7 +73,7 @@ export class PrismaAuthorizationService implements AuthorizationService {
     }
   }
   async createRole(userId: string, appId: string, i: { name: string; delegable: boolean }) {
-    await this.staff(userId);
+    await this.rolesEditor(userId, appId);
     await this.d.apps.mustGet(appId);
     if ((await this.db.role.count({ where: { applicationId: appId } })) >= MAX_ROLES)
       throw conflict(`An application has at most ${MAX_ROLES} roles`);
@@ -69,7 +89,9 @@ export class PrismaAuthorizationService implements AuthorizationService {
     return this.db.role.findMany({ where: { applicationId: appId }, include: { permissions: true }, orderBy: { name: "asc" } });
   }
   async updateRole(userId: string, roleId: string, data: { name?: string; delegable?: boolean }) {
-    await this.staff(userId);
+    const target = await this.db.role.findUnique({ where: { id: roleId }, select: { applicationId: true } });
+    if (target) await this.rolesEditor(userId, target.applicationId);
+    else await this.staff(userId);
     try {
       return await this.db.role.update({ where: { id: roleId }, data, include: { permissions: true } });
     } catch (e) {
@@ -77,14 +99,15 @@ export class PrismaAuthorizationService implements AuthorizationService {
     }
   }
   async deleteRole(userId: string, roleId: string) {
-    await this.staff(userId);
     const role = await this.db.role.findUnique({ where: { id: roleId } });
+    if (role) await this.rolesEditor(userId, role.applicationId);
+    else await this.staff(userId);
     if (role?.systemKey) throw conflict("System roles cannot be deleted");
     await this.db.role.delete({ where: { id: roleId } });
     return { applicationId: role?.applicationId ?? null };
   }
   async deleteRoles(userId: string, appId: string, roleIds: string[]) {
-    await this.staff(userId);
+    await this.rolesEditor(userId, appId);
     await this.d.apps.mustGet(appId);
     const roles = await this.db.role.findMany({ where: { id: { in: uniq(roleIds) }, applicationId: appId } });
     if (roles.length !== uniq(roleIds).length) throw unprocessable("Unknown role or role of another application");
@@ -152,7 +175,7 @@ export class PrismaAuthorizationService implements AuthorizationService {
   }
 
   async setMatrix(userId: string, appId: string, roles: { roleId: string; permissionIds: string[] }[]): Promise<MatrixChange[]> {
-    await this.staff(userId);
+    await this.rolesEditor(userId, appId);
     const app = await this.d.apps.mustGet(appId);
     const ids = uniq(roles.map((r) => r.roleId));
     if (ids.length !== roles.length) throw unprocessable("A role is listed twice");
@@ -244,6 +267,9 @@ export class PrismaAuthorizationService implements AuthorizationService {
       ),
     );
     const app = await this.d.apps.mustGet(appId);
+    // Aegis roles: only powers the actor holds may be given
+    if (app.system)
+      policy.assert(policy.giveAegis(facts, await this.aegisKeys({ roleIds: roles.filter((x) => !have.has(x.id)).map((x) => x.id) })));
     const change: AccessChange = {
       app: app.slug,
       member: await this.emailOf(member.userId),
@@ -297,6 +323,7 @@ export class PrismaAuthorizationService implements AuthorizationService {
     const have = new Map((current?.permissions ?? []).map((g) => [g.permissionId, g.permission]));
     const key = (p: { resource: string; action: string }) => permKey(app.slug, p);
     const added = perms.filter((p) => !have.has(p.id));
+    if (app.system) policy.assert(policy.giveAegis(facts, await this.aegisKeys({ permissionIds: added.map((p) => p.id) })));
     const removed = [...have.entries()].filter(([id]) => !wanted.includes(id));
     if (added.length || removed.length)
       await this.db.$transaction(async (tx) => {
@@ -352,6 +379,9 @@ export class PrismaAuthorizationService implements AuthorizationService {
         roles.map((r) => ({ delegable: r.delegable, entitled: ent.get(r.applicationId)! })),
       ),
     );
+    const aegisRoles = [];
+    for (const x of roles) if (await this.isSystemApp(x.applicationId)) aegisRoles.push(x.id);
+    if (aegisRoles.length) policy.assert(policy.giveAegis(facts, await this.aegisKeys({ roleIds: aegisRoles })));
     return roles;
   }
   /** Applies already-approved roles (invitation accept). Entitlement is still enforced by the DB. */

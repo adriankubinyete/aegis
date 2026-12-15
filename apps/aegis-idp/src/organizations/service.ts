@@ -1,4 +1,4 @@
-import type { OrgRole, PolicyActor, PolicyService } from "../authorization";
+import type { AegisPermissionsService, OrgRole, PolicyActor, PolicyService } from "../authorization";
 import { type Cache, cached } from "../common/cache";
 import { conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
@@ -34,6 +34,8 @@ export class PrismaOrganizationsService implements OrganizationsService {
     private db: Db,
     private policy: PolicyService,
     private cache: Cache,
+    /** what the actor may do, read from the database (the policy decides with it) */
+    private aegisPerms: AegisPermissionsService,
   ) {}
 
   // ---- facts for the PolicyService
@@ -52,6 +54,7 @@ export class PrismaOrganizationsService implements OrganizationsService {
       platformRole: rows.find((r) => r.org.kind === "PLATFORM")?.orgRole ?? null,
       orgRole: rows.find((r) => r.orgId === org.id)?.orgRole ?? null,
       targetIsPlatform: org.kind === "PLATFORM",
+      perms: await this.aegisPerms.scope(userId, org.id),
     };
   }
   async actorFacts(userId: string, orgId: string) {
@@ -59,15 +62,23 @@ export class PrismaOrganizationsService implements OrganizationsService {
   }
   /** Facts for platform-wide actions (no target org). */
   async platformFacts(userId: string): Promise<PolicyActor> {
+    return {
+      platformRole: await this.readPlatformRole(userId),
+      orgRole: null,
+      targetIsPlatform: false,
+      perms: await this.aegisPerms.scope(userId, null),
+    };
+  }
+  private async readPlatformRole(userId: string) {
     const m = await this.db.orgMember.findFirst({
       where: { userId, status: "ACTIVE", org: { kind: "PLATFORM", status: "ACTIVE" }, user: { status: "ACTIVE" } },
     });
-    return { platformRole: m?.orgRole ?? null, orgRole: null, targetIsPlatform: false };
+    return m?.orgRole ?? null;
   }
   /** The gates' hot path. Only a platform role is cached, never "none": joining or reactivation counts at once. Member
    *  writes below forget the key; a suspended user's stale role is harmless (suspension revokes every session). */
   private platformRole(userId: string) {
-    return cached(this.cache, platformKey(userId), async () => (await this.platformFacts(userId)).platformRole);
+    return cached(this.cache, platformKey(userId), () => this.readPlatformRole(userId));
   }
   async isStaff(userId: string) {
     return this.policy.isStaff({ platformRole: await this.platformRole(userId), orgRole: null, targetIsPlatform: false });
@@ -242,11 +253,17 @@ export class PrismaOrganizationsService implements OrganizationsService {
     const activeOwners = await tx.orgMember.count({ where: { orgId, orgRole: "OWNER", status: "ACTIVE", user: { status: "ACTIVE" } } });
     return { m, t: { orgRole: m.orgRole as OrgRole, activeOwners } };
   }
+  /** giving, taking or touching an org role needs every power it carries (no promotion beyond what you hold) */
+  async assertGivesRoles(f: PolicyActor, roles: OrgRole[]) {
+    const keys = (await Promise.all([...new Set(roles)].map((r) => this.aegisPerms.roleKeys(r)))).flat();
+    this.policy.assert(this.policy.giveAegis(f, keys));
+  }
   async changeRole(userId: string, orgId: string, memberId: string, next: OrgRole) {
     const f = await this.actorFacts(userId, orgId);
     const r = await this.locked(orgId, async (tx) => {
       const { m, t } = await this.target(tx, orgId, memberId);
       this.policy.assert(this.policy.changeOrgRole(f, t, next));
+      await this.assertGivesRoles(f, [next, t.orgRole]);
       return memberView(await tx.orgMember.update({ where: { id: m.id }, data: { orgRole: next }, include: withUser }));
     });
     await this.cache.del(platformKey(r.userId)); // after the commit, so a concurrent read cannot re-cache the old role
@@ -259,6 +276,7 @@ export class PrismaOrganizationsService implements OrganizationsService {
       const { m, t } = await this.target(tx, orgId, memberId);
       if (action !== "ACTIVE") this.policy.assert(this.policy.disableMember(f, t));
       else this.policy.assert(this.policy.inviteMember(f, m.orgRole)); // re-activating needs the power to grant that role
+      await this.assertGivesRoles(f, [t.orgRole]);
       if (action === "REMOVED") {
         await tx.orgMember.delete({ where: { id: m.id } });
         return { ...memberView(m), status: "SUSPENDED" as Status };

@@ -47,12 +47,14 @@ export function CommandPalette({
   open,
   onOpenChange,
   staff,
+  can,
   orgs,
   onSignOut,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   staff: boolean | undefined;
+  can?: (p: string) => boolean;
   orgs?: OrgOption[];
   onSignOut: () => void;
 }) {
@@ -62,7 +64,7 @@ export function CommandPalette({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the appearance is read fresh each time the palette opens
   const entries = useMemo<Entry[]>(() => {
     const a = loadAppearance();
-    const pages: Entry[] = visibleNav(staff).map((n) => ({
+    const pages: Entry[] = visibleNav(staff, can).map((n) => ({
       id: `page:${n.section}`,
       label: n.label,
       kind: "Página",
@@ -106,7 +108,7 @@ export function CommandPalette({
       { id: "signout", label: "Sair", kind: "Ação", keywords: "logout encerrar sessão", icon: LogOutIcon, run: onSignOut },
     ];
     return [...pages, ...orgItems, ...actions];
-  }, [staff, orgs, toggleSidebar, onSignOut, open]);
+  }, [staff, can, orgs, toggleSidebar, onSignOut, open]);
 
   const shown = capKind(filterCommands(entries, q), "Organização", ORGS_SHOWN);
   const kinds = [...new Set(shown.map((e) => e.kind))];

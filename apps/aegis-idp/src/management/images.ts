@@ -166,7 +166,7 @@ function staffAvatar(app: App, { users, audit }: ImageDeps, g: Guards) {
   app.put(
     "/admin/users/:id/avatar",
     {
-      preHandler: g.staff,
+      preHandler: g.can("users.avatar:manage"),
       schema: op(
         { tag: "Users", summary: "Set a user's picture", description: image, who, audit: "user.avatar_update", errors: [400, 404] },
         { params: idParam, body: imageBody, response: { 200: userDto } },
@@ -182,7 +182,7 @@ function staffAvatar(app: App, { users, audit }: ImageDeps, g: Guards) {
   app.delete(
     "/admin/users/:id/avatar",
     {
-      preHandler: g.staff,
+      preHandler: g.can("users.avatar:manage"),
       schema: op(
         {
           tag: "Users",

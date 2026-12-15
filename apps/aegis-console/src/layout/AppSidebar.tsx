@@ -18,6 +18,7 @@ import { UserMenu } from "./UserMenu";
 export function AppSidebar({
   section,
   staff,
+  can,
   user,
   onSearch,
   onSignOut,
@@ -25,12 +26,14 @@ export function AppSidebar({
 }: {
   section: string;
   staff: boolean | undefined;
+  /** the Aegis permissions in the chosen org (menu items that open to their holders) */
+  can?: (p: string) => boolean;
   user?: { userId: string; name: string; email: string; avatarUpdatedAt?: string | null };
   onSearch: () => void;
   onSignOut: () => void;
   signingOut: boolean;
 }) {
-  const items = visibleNav(staff);
+  const items = visibleNav(staff, can);
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="gap-2.5 px-2 pt-2.5">

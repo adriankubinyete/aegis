@@ -18,6 +18,14 @@ describe("staff-only page (Componentes)", () => {
     }
     expect(canOpen("nope", false)).toBe(true); // the router answers "Página não encontrada."
   });
+  test("audit and users open to whoever holds the permission in the chosen org (an org owner), never apps or health", () => {
+    const owner = (p: string) => p === "audit:read" || p === "users:read";
+    expect(canOpen("audit", false, owner)).toBe(true);
+    expect(canOpen("users", false, owner)).toBe(true);
+    expect(canOpen("apps", false, owner)).toBe(false);
+    expect(visibleNav(false, owner).map((n) => n.section)).toEqual(expect.arrayContaining(["audit", "users"]));
+    expect(visibleNav(false, owner).some((n) => n.section === "health")).toBe(false);
+  });
   test("the menu shows it only to staff", () => {
     expect(visibleNav(true).some((n) => n.section === "componentes")).toBe(true);
     expect(visibleNav(false).some((n) => n.section === "componentes")).toBe(false);

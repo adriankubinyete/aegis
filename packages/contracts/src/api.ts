@@ -1966,7 +1966,7 @@ export interface paths {
          * List users
          * @description Lists global user identities, newest first. A user is one identity that can belong to many organizations. `q` searches email and name (contains, any case) over every user; `orgId` keeps only members of that organization. Keyset paged (`limit`, `cursor`).
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** users:read at platform scope; with `orgId`, users:read in that org (then each person shows that org only).
          *
          *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
@@ -6535,7 +6535,7 @@ export interface paths {
          * List audit events
          * @description Business events recorded in the database (not application logs), newest first. Filters: `orgId`, `actor` (email), `action` (prefix), `from`/`to` (ISO dates). Pages: pass `nextCursor` back as `cursor`. Metadata never contains secrets or tokens.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** audit:read at platform scope; with `orgId`, audit:read in that org (its own events only).
          *
          *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
@@ -6636,7 +6636,7 @@ export interface paths {
          * List one application's audit events
          * @description The events about this application only (the app itself, its roles and permissions, members' access to it, sign-ins to it), newest first. The application is fixed by the server: the filters (`orgId`, `actor`, `action`, `from`/`to`) narrow inside it and never widen it. Pages: pass `nextCursor` back as `cursor`.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only (later: whoever manages this application).
+         *     **Who may call:** audit:read at platform scope (later: whoever manages this application).
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */

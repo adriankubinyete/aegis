@@ -20,7 +20,7 @@ export const applicationsRoutes =
     app.post(
       "/admin/apps",
       {
-        preHandler: g.staff,
+        preHandler: g.can("catalog:manage"),
         schema: op(
           {
             tag,
@@ -49,7 +49,7 @@ export const applicationsRoutes =
     app.get(
       "/admin/apps",
       {
-        preHandler: g.staff,
+        preHandler: g.can("catalog:read"),
         schema: op(
           {
             tag,
@@ -76,7 +76,7 @@ export const applicationsRoutes =
     app.get(
       "/admin/apps/:id",
       {
-        preHandler: g.staff,
+        preHandler: g.can("catalog:read"),
         schema: op(
           {
             tag,
@@ -93,7 +93,7 @@ export const applicationsRoutes =
     app.patch(
       "/admin/apps/:id",
       {
-        preHandler: g.staff,
+        preHandler: g.can("catalog:manage"),
         schema: op(
           {
             tag,
@@ -118,7 +118,7 @@ export const applicationsRoutes =
     app.put(
       "/admin/apps/:id/icon",
       {
-        preHandler: g.staff,
+        preHandler: g.can("catalog:manage"),
         schema: op(
           {
             tag,
@@ -142,7 +142,7 @@ export const applicationsRoutes =
     app.delete(
       "/admin/apps/:id/icon",
       {
-        preHandler: g.staff,
+        preHandler: g.can("catalog:manage"),
         schema: op(
           {
             tag,
@@ -188,7 +188,7 @@ export const applicationsRoutes =
       app.post(
         `/admin/apps/:id/${path}`,
         {
-          preHandler: g.staff,
+          preHandler: g.can("catalog:manage"),
           schema: op(
             {
               tag,
@@ -220,7 +220,7 @@ export const applicationsRoutes =
     app.delete(
       "/admin/apps/:id",
       {
-        preHandler: g.staff,
+        preHandler: g.can("catalog:manage"),
         schema: op(
           {
             tag,
@@ -249,7 +249,7 @@ export const applicationsRoutes =
     app.post(
       "/admin/apps/:id/rotate-secret",
       {
-        preHandler: g.staff,
+        preHandler: g.can("catalog:manage"),
         schema: op(
           {
             tag,

@@ -67,6 +67,8 @@ export interface OrganizationsService {
   ): Promise<{ items: Organization[]; nextCursor: string | null; total: number }>;
   update(userId: string, orgId: string, data: { name?: string; requireMfa?: boolean }): Promise<Organization>;
   setStatus(userId: string, orgId: string, status: OrgStatus): Promise<Organization>;
+  /** giving, taking or touching an org role needs every power it carries (403 otherwise) */
+  assertGivesRoles(f: PolicyActor, roles: OrgRole[]): Promise<void>;
   /** deletes a client org and what hangs from it (members, invitations, entitlements, access); never the platform org */
   remove(userId: string, orgId: string): Promise<{ slug: string; name: string }>;
   /**

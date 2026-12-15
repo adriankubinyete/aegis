@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { orgIcon } from "@/lib/avatar";
 import { EVENT } from "@/lib/events";
+import { usePermissions } from "@/lib/perms";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useOrgScope } from "../org-scope";
@@ -139,6 +140,7 @@ function Stats({ staff, scope, org, orgCount }: { staff: boolean; scope: string 
 
 export default function Overview({ staff }: { staff: boolean }) {
   const scope = useOrgScope();
+  const perms = usePermissions(scope);
   const me = useLoad(() => unwrap(client.GET("/admin/session")), []);
   const orgs = useLoad(() => unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200 } } })), []);
   const org = orgs.data?.items.find((o) => o.id === scope);
@@ -163,7 +165,7 @@ export default function Overview({ staff }: { staff: boolean }) {
       </div>
       <Stats staff={staff} scope={scope} org={org} orgCount={orgCount} />
       <div className="flex flex-wrap items-start gap-4">
-        <div className="min-w-0 flex-[2_1_28rem] empty:hidden">{staff && <Activity scope={scope} />}</div>
+        <div className="min-w-0 flex-[2_1_28rem] empty:hidden">{(staff || perms.can("audit:read")) && <Activity scope={scope} />}</div>
         <div className="max-w-xl min-w-0 flex-[1_1_20rem]">
           <MySecurity />
         </div>

@@ -57,7 +57,7 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
   app.get(
     "/admin/users/:id/overview",
     {
-      preHandler: g.staff,
+      preHandler: g.can("users:read"),
       schema: op(
         {
           tag: "Users",
@@ -98,7 +98,7 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
   app.get(
     "/admin/users/:id/activity",
     {
-      preHandler: g.staff,
+      preHandler: g.can("users:read"),
       schema: op(
         {
           tag: "Users",
@@ -148,7 +148,7 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
   app.post(
     "/admin/orgs/:id/members",
     {
-      preHandler: g.staff,
+      preHandler: g.can("members:invite"),
       schema: op(
         {
           tag: "Members",

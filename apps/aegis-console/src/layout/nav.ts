@@ -12,15 +12,16 @@ export interface NavItem {
   icon: Icon;
   /** shown and reachable only for platform staff */
   staffOnly?: boolean;
+  /** shown and reachable for staff, or for whoever holds this Aegis permission in the org chosen in "Ver como" */
+  perm?: string;
 }
 
 export const NAV: readonly NavItem[] = [
   { section: "overview", label: "Visão geral", group: "Gestão", icon: "overview" },
   { section: "orgs", label: "Organizações", group: "Gestão", icon: "orgs" },
   { section: "apps", label: "Aplicativos", group: "Gestão", icon: "apps", staffOnly: true },
-  { section: "users", label: "Usuários", group: "Gestão", icon: "users", staffOnly: true },
-  // the API serves the audit to platform staff only (owners get it with the Aegis permissions work, audit:read)
-  { section: "audit", label: "Auditoria", group: "Registros", icon: "audit", staffOnly: true },
+  { section: "users", label: "Usuários", group: "Gestão", icon: "users", perm: "users:read" },
+  { section: "audit", label: "Auditoria", group: "Registros", icon: "audit", perm: "audit:read" },
   { section: "health", label: "Saúde", group: "Registros", icon: "health", staffOnly: true },
   { section: "profile", label: "Perfil", group: "Conta", icon: "profile" },
   { section: "security", label: "Segurança", group: "Conta", icon: "security" },
@@ -49,13 +50,18 @@ function safeDecode(s: string) {
   }
 }
 
+const none = () => false;
+/** may this session see the item: staff see everything; a permission item also opens to whoever holds it */
+const allowed = (n: NavItem, staff: boolean | undefined, can: (p: string) => boolean) =>
+  staff === true || (n.perm ? can(n.perm) : !n.staffOnly);
+
 /** Menu items for this session. `staff` is undefined while unknown: staff-only items stay hidden until it is known. */
-export const visibleNav = (staff: boolean | undefined) => NAV.filter((n) => !n.staffOnly || staff === true);
+export const visibleNav = (staff: boolean | undefined, can: (p: string) => boolean = none) => NAV.filter((n) => allowed(n, staff, can));
 
 /** May this session open the section? Unknown sections are left to the router ("Página não encontrada."). */
-export function canOpen(section: string, staff: boolean | undefined): boolean {
+export function canOpen(section: string, staff: boolean | undefined, can: (p: string) => boolean = none): boolean {
   const item = NAV.find((n) => n.section === section);
-  return !item?.staffOnly || staff === true;
+  return !item || allowed(item, staff, can);
 }
 
 export const navItem = (section: string) => NAV.find((n) => n.section === section);

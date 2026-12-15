@@ -15,7 +15,8 @@ import { type AuditService, auditPlugin } from "./audit";
 import { PrismaAuditService } from "./audit/service";
 import { type AuthService, authPlugin, SID_COOKIE } from "./auth";
 import { PrismaAuthService } from "./auth/service";
-import { type AuthorizationService, authorizationPlugin, type PolicyService } from "./authorization";
+import { type AegisPermissionsService, type AuthorizationService, authorizationPlugin, type PolicyService } from "./authorization";
+import { PrismaAegisPermissionsService } from "./authorization/aegis-permissions";
 import { RulesPolicyService } from "./authorization/policy";
 import { PrismaAuthorizationService } from "./authorization/service";
 import { atLeast, canManageFactors, type Factors, hasFactor } from "./common/acr";
@@ -66,11 +67,12 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
 
   // ---- services
   const policy: PolicyService = new RulesPolicyService((rule) => metrics.authzDenied.inc({ rule }));
+  const aegisPerms: AegisPermissionsService = new PrismaAegisPermissionsService(db);
   const users: UsersService = new PrismaUsersService(db);
   const credentials: CredentialsService = new PrismaCredentialsService(db);
   const audit: AuditService = new PrismaAuditService(db);
   const apps: ApplicationsService = new PrismaApplicationsService(db, cache);
-  const orgs: OrganizationsService = new PrismaOrganizationsService(db, policy, cache);
+  const orgs: OrganizationsService = new PrismaOrganizationsService(db, policy, cache, aegisPerms);
   const authz: AuthorizationService = new PrismaAuthorizationService(db, { orgs, apps, policy });
   const issuer = new URL(env.ISSUER);
   const passkeys: PasskeysService = new PrismaPasskeysService(db, {
@@ -108,6 +110,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const invitations: InvitationsService = new PrismaInvitationsService(db, { orgs, authz, users, credentials, policy });
   const services: Services = {
     db,
+    aegisPerms,
     users,
     credentials,
     audit,
@@ -212,7 +215,17 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     account: [requireAuth, csrfHook],
     factors: [requireAuth, csrfHook, factorGate],
     session: [requireAuth, csrfHook, mfaGate],
-    staff: [requireAuth, csrfHook, mfaGate, requirePermission("platform_staff", (a) => orgs.isStaff(a.userId))],
+    // the Aegis permissions, read from the database on every request (never cached)
+    can: (p) => [requireAuth, csrfHook, mfaGate, requirePermission(p, async (a) => (await aegisPerms.scope(a.userId, null)).has(p))],
+    canInOrg: (p) => [
+      requireAuth,
+      csrfHook,
+      mfaGate,
+      requirePermission(p, async (a, req) => {
+        const orgId = (req.query as { orgId?: unknown } | undefined)?.orgId; // validated by the route schema before this hook
+        return (await aegisPerms.scope(a.userId, typeof orgId === "string" ? orgId : null)).has(p);
+      }),
+    ],
   };
   const mfaState = async (userId: string, amr: readonly string[]) => {
     const f = await factors(userId);
@@ -241,7 +254,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   await app.register(totpPlugin(totp, auth, users, audit, guards, env, factors, (id) => orgs.isPlatformMember(id)));
   await app.register(recoveryPlugin(recovery, auth, audit, guards, env, factors));
   await app.register(oidcPlugin(oidc, apps, auth, audit, env));
-  await app.register(usersPlugin(users, guards));
+  await app.register(usersPlugin(users, aegisPerms, guards));
   await app.register(applicationsPlugin(apps, audit, guards, (applicationId) => oidc.revoke({ applicationId })));
   await app.register(organizationsPlugin(orgs, audit, guards));
   await app.register(authorizationPlugin(authz, audit, guards));
@@ -254,7 +267,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   });
   await app.register(
     managementPlugin(
-      { policy, users, orgs, authz, auth, oidc, audit, clearFactors, factorSummary, health: () => runChecks(checks) },
+      { policy, aegisPerms, users, orgs, authz, auth, oidc, audit, clearFactors, factorSummary, health: () => runChecks(checks) },
       guards,
     ),
   );
@@ -265,6 +278,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
 /** Everything the composition root builds, typed by contract: callers (bootstrap, tests) never see an implementation. */
 export type Services = {
   db: Db;
+  aegisPerms: AegisPermissionsService;
   metrics: Metrics;
   policy: PolicyService;
   users: UsersService;
