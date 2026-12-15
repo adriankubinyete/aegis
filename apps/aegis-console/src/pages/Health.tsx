@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
-import { readyz } from "../api";
-import { ErrorBanner, Loading, PageTitle, useLoad } from "../ui";
+import { client, unwrap } from "../api";
+import { ErrorBanner, Loading, PageHeader, useLoad } from "../ui";
 
 export default function Health() {
-  const h = useLoad(readyz, []);
+  // staff only: the checks with their error text (the public /readyz hides it)
+  const h = useLoad(() => unwrap(client.GET("/admin/health")), []);
   const { reload } = h;
   const paged = usePaged(h.data ? Object.entries(h.data.checks ?? {}) : undefined);
   useEffect(() => {
@@ -15,16 +16,16 @@ export default function Health() {
 
   return (
     <>
-      <PageTitle>Saúde</PageTitle>
+      <PageHeader
+        title="Saúde"
+        description="O estado do IdP e do que ele usa (banco, migrações, chave de assinatura). Atualiza a cada 10 segundos."
+      />
       <ErrorBanner error={h.error} />
       {h.loading && !h.data ? <Loading what="status" /> : null}
       {h.data && (
         <>
           <p aria-live="polite" className="mb-3">
-            Geral:{" "}
-            <Badge variant={h.data.status === "ok" || h.data.status === "ready" ? "solid" : "destructive"}>
-              {h.data.status === "ready" ? "Pronto" : h.data.status === "not_ready" ? "Indisponível" : h.data.status}
-            </Badge>
+            Geral: <Badge variant={h.data.ok ? "solid" : "destructive"}>{h.data.ok ? "Pronto" : "Indisponível"}</Badge>
           </p>
           <TableToolbar pager={<Pager paged={paged} noun="verificações" />} />
           <Table>
@@ -51,7 +52,6 @@ export default function Health() {
           </Table>
         </>
       )}
-      <p className="mt-3 text-xs text-muted-foreground">Atualiza a cada 10 segundos.</p>
     </>
   );
 }

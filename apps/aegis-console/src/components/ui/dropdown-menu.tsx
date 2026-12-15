@@ -2,6 +2,7 @@ import { ChevronRightIcon, CircleIcon } from "lucide-react";
 import { DropdownMenu as M } from "radix-ui";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
+import { useKeyboardRefocus } from "./keyboard-refocus";
 
 export const DropdownMenu = M.Root;
 export const DropdownMenuTrigger = M.Trigger;
@@ -14,7 +15,8 @@ export const floatingClass =
 export const itemClass =
   "relative flex cursor-default items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap outline-none select-none data-[highlighted]:bg-hover data-[highlighted]:text-hover-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
-export function DropdownMenuContent({ className, sideOffset = 6, ...p }: React.ComponentProps<typeof M.Content>) {
+export function DropdownMenuContent({ className, sideOffset = 6, ...rest }: React.ComponentProps<typeof M.Content>) {
+  const p = useKeyboardRefocus(rest);
   return (
     <M.Portal>
       <M.Content
@@ -36,7 +38,11 @@ export function DropdownMenuItem({
     <M.Item
       data-slot="dropdown-menu-item"
       data-variant={variant}
-      className={cn(itemClass, variant === "destructive" && "text-destructive data-[highlighted]:text-destructive", className)}
+      className={cn(
+        itemClass,
+        variant === "destructive" && "text-destructive data-[highlighted]:bg-destructive/12 data-[highlighted]:text-destructive",
+        className,
+      )}
       {...p}
     />
   );

@@ -25,7 +25,7 @@ export function AppSidebar({
 }: {
   section: string;
   staff: boolean | undefined;
-  user?: { name: string; email: string };
+  user?: { userId: string; name: string; email: string; avatarUpdatedAt?: string | null };
   onSearch: () => void;
   onSignOut: () => void;
   signingOut: boolean;

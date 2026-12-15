@@ -66,13 +66,3 @@ export async function unwrap<T>(p: Promise<{ data?: T; error?: unknown; response
   }
   return data as T;
 }
-
-export interface Ready {
-  status: string;
-  checks: Record<string, { ok: boolean; ms: number; error?: string }>;
-}
-// /readyz is not in the OpenAPI spec; 503 still carries a JSON body.
-export async function readyz(): Promise<Ready> {
-  const r = await fetch("/readyz", { headers: { accept: "application/json" } });
-  return (await r.json()) as Ready;
-}

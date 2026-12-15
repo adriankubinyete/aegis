@@ -24,7 +24,7 @@ const BG = { bgDark: "#121314", bgLight: "#f3f1ec" };
 // ids are stored in each browser: never rename an id (names can change)
 export const PRESETS: { id: string; name: string; base: Base }[] = [
   // Aegis identity (DESIGN.md): ink, paper, brand; c30 = calmer light blue (cyan stays rare)
-  { id: "aegis", name: "aegis", base: { bgDark: "#090f22", bgLight: "#eef3fb", c30: "#8fb0ff", c10: "#1e3a8a" } },
+  { id: "aegis", name: "aegis", base: { bgDark: "#0b0b0d", bgLight: "#eef3fb", c30: "#8fb0ff", c10: "#1e3a8a" } },
   { id: "uoe", name: "uoe", base: { ...BG, c30: "#ff70fa", c10: "#1954b3" } },
   { id: "laranja-lilas", name: "dacctal", base: { ...BG, c30: "#d9a8ff", c10: "#ff9e5e" } },
   { id: "lima-violeta", name: "terminal", base: { ...BG, c30: "#b7a4ff", c10: "#c3f26b" } },
@@ -116,11 +116,12 @@ export type Tokens = {
 /** The Aegis identity (DESIGN.md front matter): exact tokens instead of derived ones, while the "aegis" preset is untouched. */
 const AEGIS_EXACT: Record<Scheme, Partial<Tokens>> = {
   dark: {
-    surface: "#111a36",
-    "surface-2": "#18234a",
-    line: "#26315a",
-    ink: "#eef3fb",
-    muted: "#a3abbd",
+    // grafite neutro: the brand blue stays on buttons, links and focus only
+    surface: "#131316",
+    "surface-2": "#1c1c21",
+    line: "#26262d",
+    ink: "#ededf0",
+    muted: "#9a9aa5",
     link: "#8fb0ff",
     danger: "#ff7a6e",
     "accent-ink": "#ffffff",
@@ -204,17 +205,27 @@ const STYLES: Style[] = ["modern", "cgit"];
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 
 /** Anything invalid becomes the default (the value comes from localStorage). */
+/** The aegis preset before the graphite dark palette (navy background): a saved copy of it moves to the new base. */
+const OLD_AEGIS_DARK = "#090f22";
+
 export function parseAppearance(x: unknown): Appearance {
   if (!isObj(x) || x.v !== 1 || !isObj(x.base)) return DEFAULT_APPEARANCE;
   const b = x.base;
   if (![b.bgDark, b.bgLight, b.c30, b.c10].every(isHex)) return DEFAULT_APPEARANCE;
   const low = (s: unknown) => (s as string).toLowerCase();
+  const aegis = PRESETS[0]!;
+  const oldAegis =
+    x.preset === aegis.id &&
+    low(b.bgDark) === OLD_AEGIS_DARK &&
+    low(b.bgLight) === aegis.base.bgLight &&
+    low(b.c30) === aegis.base.c30 &&
+    low(b.c10) === aegis.base.c10;
   return {
     v: 1,
     style: STYLES.includes(x.style as Style) ? (x.style as Style) : "modern",
     mode: MODES.includes(x.mode as Mode) ? (x.mode as Mode) : "system",
     preset: typeof x.preset === "string" && /^[a-z0-9-]{1,32}$/.test(x.preset) ? x.preset : "custom",
-    base: { bgDark: low(b.bgDark), bgLight: low(b.bgLight), c30: low(b.c30), c10: low(b.c10) },
+    base: { bgDark: oldAegis ? aegis.base.bgDark : low(b.bgDark), bgLight: low(b.bgLight), c30: low(b.c30), c10: low(b.c10) },
   };
 }
 

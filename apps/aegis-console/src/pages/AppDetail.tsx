@@ -1,28 +1,56 @@
-import { PencilIcon, Trash2Icon } from "lucide-react";
+import { ChevronRightIcon, ListChecksIcon, PencilIcon, SearchXIcon, Trash2Icon } from "lucide-react";
+import type * as React from "react";
 import { type FormEvent, Fragment, useEffect, useMemo, useState } from "react";
+import { AppIconEditor } from "@/components/app-icon";
+import { Card } from "@/components/cards";
 import { ChipInput } from "@/components/chip-input";
+import { askConfirm } from "@/components/confirm-host";
+import { CopyField } from "@/components/copy-button";
+import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
+import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { PendingBar } from "@/components/pending-bar";
 import { RowActions } from "@/components/row-actions";
+import { SelectAllBox, SelectBox, SelectionBar } from "@/components/selection-bar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { IfResults, SearchInput } from "@/components/ui/search-input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { notify } from "@/components/ui/sonner";
-import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
+import {
+  Pager,
+  PagerCount,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  TableToolbar,
+  usePaged,
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { HelpTip } from "@/components/ui/tooltip";
 import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
 import { changedRoles, groupState, resourceTree, setMany } from "@/lib/matrix";
+import { matches } from "@/lib/search";
+import { useSelection } from "@/lib/selection";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
-import { useLeaveGuard } from "../router";
+import { navigate, useLeaveGuard } from "../router";
 import {
   Empty,
   ErrorBanner,
   Field,
   FormDialog,
   FormErrors,
+  isForbidden,
+  ListState,
   Loading,
-  PageTitle,
+  NoAccess,
   Secret,
   Section,
   SwitchRow,
@@ -32,6 +60,7 @@ import {
   useAct,
   useLoad,
 } from "../ui";
+import { AuditEvents } from "./Audit";
 
 type App = Res<"/admin/apps/{id}", "get">;
 
@@ -115,7 +144,9 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
 
 /** The pager, only once the list has rows (not while loading or empty). */
 const pagerIfAny = (paged: ReturnType<typeof usePaged<unknown>>, noun: string) =>
-  paged.total > 0 ? <Pager paged={paged} noun={noun} /> : undefined;
+  paged.total > 0 ? <Pager paged={paged} noun={noun} countBelow /> : undefined;
+const countIfAny = (paged: ReturnType<typeof usePaged<unknown>>, noun: string) =>
+  paged.total > 0 ? <PagerCount paged={paged} noun={noun} className="mt-2 block" /> : null;
 
 type Role = Res<"/admin/apps/{id}/roles", "get">[number];
 type Perm = Res<"/admin/apps/{id}/permissions", "get">[number];
@@ -128,7 +159,28 @@ const toMap = (roles: Role[]) => new Map(roles.map((r) => [r.id, new Set(r.permi
  * changed role in one request (one transaction, one audit event), "Descartar" goes back to the server state.
  * A resource row has a box per role that sets all of that resource's actions at once (dash = some of them).
  */
-function RoleMatrix({ appId, roles, perms, onSaved }: { appId: string; roles: Role[]; perms: Perm[]; onSaved: () => void }) {
+function RoleMatrix({
+  appId,
+  roles,
+  perms,
+  onSaved,
+  forceOpen,
+  closed,
+  setClosed,
+}: {
+  appId: string;
+  roles: Role[];
+  perms: Perm[];
+  onSaved: () => void;
+  /** a search or a filter is on: show every match, whatever is collapsed */
+  forceOpen?: boolean;
+  /** collapsed resources (by path): their actions and sub-resources are hidden, the group box still works */
+  closed: Set<string>;
+  setClosed: (f: (c: Set<string>) => Set<string>) => void;
+}) {
+  const isClosed = (path: string) => !forceOpen && closed.has(path);
+  const underClosed = (path: string) => !forceOpen && [...closed].some((c) => path.startsWith(`${c}.`));
+  const flip = (path: string) => setClosed((c) => (c.has(path) ? new Set([...c].filter((x) => x !== path)) : new Set([...c, path])));
   const server = useMemo(() => toMap(roles), [roles]);
   const [draft, setDraft] = useState(server);
   useEffect(() => setDraft(toMap(roles)), [roles]);
@@ -163,11 +215,25 @@ function RoleMatrix({ appId, roles, perms, onSaved }: { appId: string; roles: Ro
         <TableBody>
           {tree.map((g) => {
             const ids = g.ids;
+            if (underClosed(g.path)) return null;
+            const open = !isClosed(g.path);
             return (
               <Fragment key={g.path}>
                 <TableRow className="bg-surface-2/60">
-                  <TableCell className="font-mono font-semibold" style={{ paddingLeft: `${0.75 + g.depth * 1.25}rem` }} title={g.path}>
-                    {g.label}
+                  <TableCell className="font-mono font-semibold" style={{ paddingLeft: `${0.4 + g.depth * 1.25}rem` }} title={g.path}>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      aria-label={`${open ? "Recolher" : "Expandir"} ${g.path}`}
+                      onClick={() => flip(g.path)}
+                      className="inline-flex items-center gap-1 rounded px-1 hover:text-foreground"
+                    >
+                      <ChevronRightIcon
+                        className={cn("size-3.5 text-muted-foreground transition-transform duration-100", open && "rotate-90")}
+                      />
+                      {g.label}
+                      {!open && <span className="ml-1 font-sans text-xs font-normal text-muted-foreground">({ids.length})</span>}
+                    </button>
                   </TableCell>
                   {roles.map((r) => {
                     const st = groupState(draft.get(r.id) ?? new Set(), ids);
@@ -184,24 +250,25 @@ function RoleMatrix({ appId, roles, perms, onSaved }: { appId: string; roles: Ro
                     );
                   })}
                 </TableRow>
-                {g.perms.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="font-mono text-xs text-muted-foreground" style={{ paddingLeft: `${2 + g.depth * 1.25}rem` }}>
-                      {p.action}
-                    </TableCell>
-                    {roles.map((r) => (
-                      <TableCell key={r.id} className={cn("text-center", pending(r.id, p.id) && "bg-warn-bg")}>
-                        <Checkbox
-                          className="mx-auto"
-                          aria-label={`${r.name} tem ${p.key}`}
-                          checked={draft.get(r.id)?.has(p.id) ?? false}
-                          disabled={act.busy}
-                          onCheckedChange={(v) => set(r.id, [p.id], v === true)}
-                        />
+                {open &&
+                  g.perms.map((p) => (
+                    <TableRow key={p.id}>
+                      <TableCell className="font-mono text-xs text-muted-foreground" style={{ paddingLeft: `${2 + g.depth * 1.25}rem` }}>
+                        {p.action}
                       </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
+                      {roles.map((r) => (
+                        <TableCell key={r.id} className={cn("text-center", pending(r.id, p.id) && "bg-warn-bg")}>
+                          <Checkbox
+                            className="mx-auto"
+                            aria-label={`${r.name} tem ${p.key}`}
+                            checked={draft.get(r.id)?.has(p.id) ?? false}
+                            disabled={act.busy}
+                            onCheckedChange={(v) => set(r.id, [p.id], v === true)}
+                          />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
               </Fragment>
             );
           })}
@@ -213,14 +280,207 @@ function RoleMatrix({ appId, roles, perms, onSaved }: { appId: string; roles: Ro
 }
 
 function MatrixSection({ appId, roles, perms, onSaved }: { appId: string; roles?: Role[]; perms?: Perm[]; onSaved: () => void }) {
+  const [q, setQ] = useState("");
+  const [filters, setFilters] = useState<Filters>({});
+  const [closed, setClosed] = useState<Set<string>>(new Set());
+  const inRole = new Set((roles ?? []).flatMap((r) => r.permissionIds));
+  const top = (p: Perm) => p.resource.split(".")[0] ?? p.resource;
+  const resources = [...new Set((perms ?? []).map(top))].sort();
+  const shown = perms?.filter(
+    (p) =>
+      matches(q, p.key, p.resource, p.action) &&
+      (!filters.resource || top(p) === filters.resource) &&
+      (!filters.use || (filters.use === "used") === inRole.has(p.id)),
+  );
+  const groups = [...new Set((shown ?? []).map(top))];
+  const narrowed = q.trim() !== "" || activeCount(filters) > 0;
+  const fields: FilterField[] = [
+    { key: "resource", label: "Recurso", all: "Todos os recursos", options: resources.map((r) => [r, r] as const) },
+    {
+      key: "use",
+      label: "Uso",
+      all: "Todas as permissões",
+      options: [
+        ["used", "Em algum papel"],
+        ["unused", "Em nenhum papel"],
+      ],
+    },
+  ];
+  if (!roles?.length || !perms?.length) return <Empty>Crie pelo menos um papel e uma permissão.</Empty>;
   return (
-    <Section title="Matriz de papéis × permissões">
-      {roles?.length && perms?.length ? (
-        <RoleMatrix appId={appId} roles={roles} perms={perms} onSaved={onSaved} />
+    <section>
+      {/* one line: what to see on the left, how much and how open on the right */}
+      <TableToolbar>
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchInput value={q} onChange={setQ} shortcut label="Buscar permissões na matriz" placeholder="Buscar permissões..." />
+          <FilterMenu fields={fields} value={filters} onChange={setFilters} />
+        </div>
+        <div className="ml-auto flex items-center gap-3 text-xs">
+          <span className="text-muted-foreground tabular-nums">
+            {shown?.length === perms.length ? perms.length : `${shown?.length ?? 0} de ${perms.length}`} permissões
+          </span>
+          {!narrowed && groups.length > 1 && (
+            <>
+              <button type="button" className="text-link hover:underline" onClick={() => setClosed(() => new Set(groups))}>
+                Recolher tudo
+              </button>
+              <button type="button" className="text-link hover:underline" onClick={() => setClosed(() => new Set())}>
+                Expandir tudo
+              </button>
+            </>
+          )}
+        </div>
+      </TableToolbar>
+      {shown?.length ? (
+        <RoleMatrix
+          appId={appId}
+          roles={roles}
+          perms={shown}
+          onSaved={onSaved}
+          forceOpen={narrowed}
+          closed={closed}
+          setClosed={setClosed}
+        />
       ) : (
-        <Empty>Crie pelo menos um papel e uma permissão.</Empty>
+        <Empty icon={<SearchXIcon />}>{q.trim() ? <>Nenhum resultado para “{q}”.</> : "Nenhuma permissão com esses filtros."}</Empty>
       )}
-    </Section>
+    </section>
+  );
+}
+
+/**
+ * One role's permissions in a side panel: the resource tree with one column (this role), a box per resource for the
+ * whole branch, a search, and the same draft as the matrix ("Aplicar" saves with the batch endpoint, one audit event).
+ */
+function RolePermsSheet({
+  appId,
+  role,
+  perms,
+  onClose,
+  onSaved,
+}: {
+  appId: string;
+  role: Role | null;
+  perms: Perm[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const key = role ? `${role.id}:${[...role.permissionIds].sort().join(",")}` : "";
+  const [draft, setDraft] = useState<Set<string>>(new Set());
+  const [q, setQ] = useState("");
+  // a new role, or the saved state after "Aplicar", resets the draft (keyed on the content)
+  useEffect(() => {
+    const [, ids = ""] = key.split(":");
+    setDraft(new Set(ids ? ids.split(",") : []));
+  }, [key]);
+  const act = useAct();
+  const server = new Set(role?.permissionIds ?? []);
+  const diff = perms.filter((p) => draft.has(p.id) !== server.has(p.id)).length;
+  useLeaveGuard(diff > 0);
+  const shown = perms.filter((p) => matches(q, p.key, p.resource, p.action));
+  const save = () =>
+    role &&
+    act.run(
+      () =>
+        unwrap(
+          client.PUT("/admin/apps/{id}/role-permissions", {
+            params: { path: { id: appId } },
+            body: { roles: [{ roleId: role.id, permissionIds: [...draft].sort() }] },
+          }),
+        ),
+      () => (notify("success", `Permissões de ${role.name} aplicadas.`), onSaved()),
+    );
+  const close = async (open: boolean) => {
+    if (open) return;
+    if (
+      diff > 0 &&
+      !(await askConfirm("Descartar as alterações? Há mudanças na matriz que ainda não foram aplicadas.", { actionLabel: "Descartar" }))
+    )
+      return;
+    setQ("");
+    onClose();
+  };
+  return (
+    <Sheet open={!!role} onOpenChange={close}>
+      <SheetContent className="w-full gap-0 p-0 sm:max-w-md">
+        <SheetHeader className="border-b">
+          <SheetTitle>Permissões de {role?.name}</SheetTitle>
+          <SheetDescription>
+            {draft.size} de {perms.length} permissões · {role?.delegable ? "delegável" : "não delegável"}
+          </SheetDescription>
+          <SearchInput
+            value={q}
+            onChange={setQ}
+            label="Buscar permissões do papel"
+            placeholder="Buscar permissões..."
+            className="mt-2 w-full"
+          />
+        </SheetHeader>
+        <div className="flex-1 overflow-y-auto px-2 py-3">
+          <ErrorBanner error={act.error} />
+          {shown.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Nenhum resultado para “{q}”.</p>}
+          {resourceTree(shown).map((n) => {
+            const st = groupState(draft, n.ids);
+            return (
+              <Fragment key={n.path}>
+                <div
+                  className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-surface-2"
+                  style={{ paddingLeft: `${0.5 + n.depth * 1.25}rem` }}
+                >
+                  <Checkbox
+                    id={`rp-${n.path}`}
+                    checked={st === "all" ? true : st === "some" ? "indeterminate" : false}
+                    disabled={act.busy}
+                    onCheckedChange={() => setDraft((d) => setMany(d, n.ids, st !== "all"))}
+                    aria-label={`Todas as ações de ${n.path}`}
+                  />
+                  <label htmlFor={`rp-${n.path}`} className="font-mono text-xs font-semibold">
+                    {n.label}
+                  </label>
+                </div>
+                {n.perms.map((p) => {
+                  const changed = draft.has(p.id) !== server.has(p.id);
+                  return (
+                    <div
+                      key={p.id}
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-surface-2",
+                        changed && "bg-warn-bg hover:bg-warn-bg",
+                      )}
+                      style={{ paddingLeft: `${1.75 + n.depth * 1.25}rem` }}
+                    >
+                      <Checkbox
+                        id={`rp-${p.id}`}
+                        checked={draft.has(p.id)}
+                        disabled={act.busy}
+                        onCheckedChange={(v) => setDraft((d) => setMany(d, [p.id], v === true))}
+                      />
+                      <label htmlFor={`rp-${p.id}`} className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
+                        <span className="text-sm">{p.action}</span>
+                        <span className="truncate font-mono text-[11px] text-muted-foreground">{p.key}</span>
+                      </label>
+                    </div>
+                  );
+                })}
+              </Fragment>
+            );
+          })}
+        </div>
+        <div className="flex items-center justify-between gap-2 border-t p-4">
+          <span className={cn("text-sm", diff ? "text-warn" : "text-muted-foreground")}>
+            {diff ? `${diff} ${diff === 1 ? "alteração não aplicada" : "alterações não aplicadas"}` : "Sem alterações"}
+          </span>
+          <span className="flex gap-2">
+            <Button variant="ghost" disabled={!diff || act.busy} onClick={() => setDraft(new Set(server))}>
+              Descartar
+            </Button>
+            <Button variant="default" disabled={!diff || act.busy} onClick={save}>
+              Aplicar
+            </Button>
+          </span>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -293,6 +553,249 @@ function EditRole({
   );
 }
 
+function UriList({ uris, empty }: { uris: string[]; empty: string }) {
+  if (!uris.length) return <span className="text-muted-foreground">{empty}</span>;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {uris.map((u) => (
+        <span key={u} className="max-w-full truncate rounded-md bg-foreground/9 px-2 py-0.5 font-mono text-xs" title={u}>
+          {u}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Name, type badges and actions on top; the app's settings in a two-column card. */
+function AppHeader({
+  app: a,
+  secret,
+  onDismissSecret,
+  edit,
+  rotate,
+  busy,
+  onIconChanged,
+  onToggleStatus,
+}: {
+  app: App;
+  secret?: string;
+  onDismissSecret: () => void;
+  edit: React.ReactNode;
+  rotate: () => void;
+  busy: boolean;
+  onIconChanged: () => void;
+  onToggleStatus: () => void;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <AppIconEditor appId={a.id} url={a.iconUrl} name={a.name} onDone={onIconChanged} />
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate text-xl font-semibold">{a.name}</h1>
+              {a.status === "SUSPENDED" && <Badge tone="error">Suspenso</Badge>}
+              {a.system && <Badge tone="info">Sistema</Badge>}
+              <Badge tone={a.confidential ? "info" : "neutral"}>{a.confidential ? "Confidencial" : "Público"}</Badge>
+              {a.requireMfa && <Badge tone="warning">Exige segundo fator</Badge>}
+            </div>
+            <CopyField value={a.clientId} done="Client ID copiado." label="Copiar o client ID" className="mt-0.5 text-muted-foreground" />
+          </div>
+        </div>
+        <div className="flex gap-2">
+          {edit}
+          {!a.system && (
+            <Button
+              variant={a.status === "SUSPENDED" ? "default" : "outline"}
+              className={a.status === "SUSPENDED" ? undefined : "text-destructive hover:bg-destructive/10 hover:text-destructive"}
+              disabled={busy}
+              onClick={onToggleStatus}
+            >
+              {a.status === "SUSPENDED" ? "Reativar" : "Suspender"}
+            </Button>
+          )}
+          {/* only confidential apps have a secret: the button is an action, so it is not shown at all for public ones */}
+          {a.confidential && (
+            <Button onClick={rotate} disabled={busy}>
+              Gerar novo secret
+            </Button>
+          )}
+        </div>
+      </div>
+      {secret && <Secret label="Novo client secret." value={secret} onDismiss={onDismissSecret} />}
+    </>
+  );
+}
+
+/** Delete a whole resource branch: pick `panel` and `panel` + `panel.alerts` go; shows what will go first. */
+function DeleteResource({ appId, perms, onDone }: { appId: string; perms: Perm[]; onDone: () => void }) {
+  const [resource, setResource] = useState("");
+  const paths = [...new Set(perms.flatMap((p) => p.resource.split(".").map((_, i, a) => a.slice(0, i + 1).join("."))))].sort();
+  const going = perms.filter((p) => p.resource === resource || p.resource.startsWith(`${resource}.`));
+  return (
+    <FormDialog
+      trigger="Excluir recurso…"
+      title="Excluir um recurso"
+      description="Apaga todas as permissões do recurso e dos sub-recursos dele. Os papéis perdem essas permissões."
+      submitLabel={going.length ? `Excluir ${going.length} permiss${going.length === 1 ? "ão" : "ões"}` : "Excluir"}
+      submit={async () => {
+        if (!resource) throw new Error("Escolha o recurso.");
+        if (!(await askConfirm(`Excluir ${going.length} permissões de "${resource}"? Não dá para desfazer.`)))
+          throw new Error("Cancelado.");
+        const r = await unwrap(client.POST("/admin/apps/{id}/permissions/delete", { params: { path: { id: appId } }, body: { resource } }));
+        notify("success", `${r.deleted.length} permissões excluídas.`);
+      }}
+      onDone={() => (setResource(""), onDone())}
+    >
+      <Field label="Recurso" name="resource">
+        {(id) => (
+          <Select value={resource} onValueChange={setResource}>
+            <SelectTrigger id={id}>
+              <SelectValue placeholder="Escolha" />
+            </SelectTrigger>
+            <SelectContent>
+              {paths.map((p) => (
+                <SelectItem key={p} value={p}>
+                  <span className="font-mono text-xs">{p}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </Field>
+      {resource && (
+        <div className="rounded-lg border bg-surface-2 p-3 text-xs">
+          <div className="mb-1.5 font-medium">Vão sair {going.length}:</div>
+          <ul className="grid max-h-40 gap-0.5 overflow-y-auto font-mono">
+            {going.map((p) => (
+              <li key={p.id}>{p.key}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </FormDialog>
+  );
+}
+
+/** Deleting the app: typed slug to confirm (refused by the API while an org still uses it, with their names). */
+function DangerZone({ app: a }: { app: App }) {
+  const [typed, setTyped] = useState("");
+  return (
+    <Section title="Zona de perigo">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-destructive/40 bg-destructive/5 p-4">
+        <div className="min-w-0 max-w-2xl">
+          <div className="font-medium">Excluir este aplicativo</div>
+          <p className="text-sm text-muted-foreground">
+            Apaga o app com os papéis, as permissões e o ícone. Antes, tire o acesso de todas as organizações. Não dá para desfazer.
+          </p>
+        </div>
+        <FormDialog
+          trigger="Excluir aplicativo"
+          title="Excluir o aplicativo"
+          description={`Para confirmar, digite o slug: ${a.slug}`}
+          submitLabel="Excluir para sempre"
+          submit={async () => {
+            if (typed !== a.slug) throw new Error("O slug digitado não confere.");
+            await unwrap(client.DELETE("/admin/apps/{id}", { params: { path: { id: a.id } } }));
+            notify("success", `${a.name} excluído.`);
+          }}
+          onDone={() => navigate(href("apps"))}
+        >
+          <TextField label="Slug" name="slug" maxLength={64} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+        </FormDialog>
+      </div>
+    </Section>
+  );
+}
+
+/** The overview tab: every setting of the app, in one list. */
+function AppDetails({ items, system, app }: { items: [string, React.ReactNode][]; system: boolean; app: App }) {
+  return (
+    <div className="grid gap-4">
+      {system && (
+        <p className="max-w-3xl text-sm text-muted-foreground">
+          Este é o próprio Aegis: os papéis e a matriz daqui decidem o que cada pessoa pode fazer no console. Ele não pode ser apagado e as
+          permissões dele são fixas.
+        </p>
+      )}
+      <Card title="Detalhes">
+        <dl className="divide-y">
+          {items.map(([k, v]) => (
+            <div key={k} className="grid gap-1 px-4 py-3 text-sm sm:grid-cols-[14rem_1fr] sm:gap-4">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="min-w-0">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+      {!system && <DangerZone app={app} />}
+    </div>
+  );
+}
+
+/** The settings of an app as label/value rows. */
+function appItems(a: App): [string, React.ReactNode][] {
+  return [
+    ["Client ID", <CopyField key="cid" value={a.clientId} done="Client ID copiado." label="Copiar o client ID" />],
+    [
+      "Slug",
+      <code key="slug" className="font-mono text-xs">
+        {a.slug}
+      </code>,
+    ],
+    ["Tipo", a.confidential ? "Confidencial (com client secret)" : "Público (só PKCE)"],
+    ["Segundo fator", a.requireMfa ? "Exigido em toda entrada" : "Não exigido"],
+    ["URIs de redirecionamento", <UriList key="r" uris={a.redirectUris} empty="nenhuma" />],
+    ["URIs pós-logout", <UriList key="l" uris={a.postLogoutRedirectUris} empty="nenhuma" />],
+  ];
+}
+
+/** Suspend / reactivate the app, and the bulk delete of roles and permissions (with their selections). */
+function useAppActions({
+  params,
+  app,
+  act,
+  roleIds,
+  permIds,
+  reloadAll,
+}: {
+  params: { params: { path: { id: string } } };
+  app: { data?: App; reload: () => void };
+  act: ReturnType<typeof useAct>;
+  roleIds: string[];
+  permIds: string[];
+  reloadAll: () => void;
+}) {
+  const toggleStatus = async () => {
+    const a0 = app.data;
+    if (!a0) return;
+    const suspend = a0.status !== "SUSPENDED";
+    if (suspend && !(await askConfirm(`Suspender ${a0.name}? Ninguém entra nele e os tokens de renovação são revogados até reativar.`)))
+      return;
+    act.run(
+      () => unwrap(client.POST(suspend ? "/admin/apps/{id}/suspend" : "/admin/apps/{id}/unsuspend", params)),
+      () => (notify("success", suspend ? `${a0.name} suspenso.` : `${a0.name} reativado.`), app.reload()),
+    );
+  };
+  // system roles and the aegis app's permissions cannot be deleted, so the caller leaves them out
+  const selRoles = useSelection(roleIds);
+  const selPerms = useSelection(permIds);
+  const bulkDelete = async (kind: "roles" | "perms") => {
+    const sel = kind === "roles" ? selRoles : selPerms;
+    if (!(await askConfirm(`Excluir ${sel.count} ${kind === "roles" ? "papéis" : "permissões"}? Não dá para desfazer.`))) return;
+    act.run(
+      () =>
+        unwrap(
+          kind === "roles"
+            ? client.POST("/admin/apps/{id}/roles/delete", { ...params, body: { roleIds: sel.ids } })
+            : client.POST("/admin/apps/{id}/permissions/delete", { ...params, body: { permissionIds: sel.ids } }),
+        ),
+      () => (notify("success", `${sel.count} excluíd${sel.count === 1 ? "o" : "os"}.`), sel.clear(), reloadAll()),
+    );
+  };
+  return { toggleStatus, selRoles, selPerms, bulkDelete };
+}
+
 export default function AppDetail({ id }: { id: string }) {
   const params = { params: { path: { id } } };
   const app = useLoad(() => unwrap(client.GET("/admin/apps/{id}", params)), [id]);
@@ -304,213 +807,298 @@ export default function AppDetail({ id }: { id: string }) {
   const [delegable, setDelegable] = useState(false);
   const [resource, setResource] = useState("");
   const [action, setAction] = useState("");
-  const pagedRoles = usePaged(roles.data);
+  const [qRoles, setQRoles] = useState("");
+  const shownRoles = roles.data?.filter((r) => matches(qRoles, r.name));
+  const pagedRoles = usePaged(shownRoles);
   const [editing, setEditing] = useState<Role | null>(null);
-  const pagedPerms = usePaged(perms.data);
+  const [permsOfId, setPermsOfId] = useState<string | null>(null);
+  const setPermsOf = (r: Role) => setPermsOfId(r.id);
+  // the live row (after "Aplicar" the list reloads and the panel shows the saved state)
+  const permsOf = roles.data?.find((r) => r.id === permsOfId) ?? null;
+  const [qPerms, setQPerms] = useState("");
+  const shownPerms = perms.data?.filter((p) => matches(qPerms, p.key, p.resource, p.action));
+  const pagedPerms = usePaged(shownPerms);
 
   const reloadAll = () => (roles.reload(), perms.reload());
-  const rotate = () => {
-    if (!confirm("Gerar um novo client secret? O secret atual para de funcionar.")) return;
+  const { toggleStatus, selRoles, selPerms, bulkDelete } = useAppActions({
+    params,
+    app,
+    act,
+    roleIds: pagedRoles.items.filter((r) => !r.systemKey).map((r) => r.id),
+    permIds: app.data?.system ? [] : pagedPerms.items.map((p) => p.id),
+    reloadAll,
+  });
+  const rotate = async () => {
+    if (!(await askConfirm("Gerar um novo client secret? O secret atual para de funcionar na hora.", { danger: true }))) return;
     act.run(async () => setSecret((await unwrap(client.POST("/admin/apps/{id}/rotate-secret", params))).clientSecret ?? undefined));
   };
 
   const a = app.data;
+  const [tab, setTab] = useState("overview");
+  if (isForbidden(app.error)) return <NoAccess what="este aplicativo" />;
   return (
     <>
-      <p>
-        <a className="text-link underline" href={href("apps")}>
-          ← Aplicativos
-        </a>
-      </p>
       <ErrorBanner error={app.error} />
-      {app.loading && <Loading what="aplicativo" />}
+      {app.loading && <Loading what="aplicativo" shape="page" />}
       {a && (
-        <>
-          <div className="flex items-center justify-between">
-            <PageTitle>{a.name}</PageTitle>
-            <div className="flex gap-2">
-              <EditApp app={a} onDone={app.reload} />
-              <Button onClick={rotate} disabled={act.busy || !a.confidential}>
-                Gerar novo secret
-              </Button>
-            </div>
-          </div>
-          {secret && <Secret label="Novo client secret." value={secret} onDismiss={() => setSecret(undefined)} />}
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1">
-            <dt className="text-muted-foreground">Slug</dt>
-            <dd>{a.slug}</dd>
-            <dt className="text-muted-foreground">Client ID</dt>
-            <dd className="font-mono text-xs">{a.clientId}</dd>
-            <dt className="text-muted-foreground">Tipo</dt>
-            <dd>{a.confidential ? "confidencial" : "público"}</dd>
-            <dt className="text-muted-foreground">Exigir segundo fator</dt>
-            <dd>{a.requireMfa ? "sim" : "não"}</dd>
-            <dt className="text-muted-foreground">URIs de redirecionamento</dt>
-            <dd className="break-all">{a.redirectUris.join(", ")}</dd>
-            <dt className="text-muted-foreground">URIs pós-logout</dt>
-            <dd className="break-all">{a.postLogoutRedirectUris.join(", ") || "nenhuma"}</dd>
-          </dl>
-        </>
-      )}
-      <ErrorBanner error={act.error} />
-
-      <Section title="Papéis">
-        <TableToolbar className="mb-2" pager={pagerIfAny(pagedRoles, "papéis")}>
-          <FormDialog
-            trigger="Novo papel"
-            title="Criar papel"
-            submitLabel="Criar"
-            submit={() => unwrap(client.POST("/admin/apps/{id}/roles", { ...params, body: { name: roleName, delegable } }))}
-            onDone={() => (setRoleName(""), roles.reload())}
+        <Tabs value={tab} onValueChange={setTab}>
+          <PageBand
+            header={
+              <AppHeader
+                app={a}
+                secret={secret}
+                onDismissSecret={() => setSecret(undefined)}
+                edit={<EditApp app={a} onDone={app.reload} />}
+                rotate={rotate}
+                busy={act.busy}
+                onIconChanged={app.reload}
+                onToggleStatus={toggleStatus}
+              />
+            }
           >
-            <TextField
-              label="Nome"
-              name="name"
-              required
-              maxLength={64}
-              pattern="[a-z][a-z0-9_\-]*"
-              value={roleName}
-              onChange={(e) => setRoleName(e.target.value)}
-            />
-            <SwitchRow
-              label="Delegável"
-              help="Administradores da organização podem dar e tirar este papel dos membros. Sem isso, só o dono da organização e a equipe da plataforma."
-              checked={delegable}
-              onChange={setDelegable}
-            />
-          </FormDialog>
-        </TableToolbar>
-        <ErrorBanner error={roles.error} />
-        {roles.loading ? (
-          <Loading what="papéis" />
-        ) : roles.data?.length === 0 ? (
-          <Empty>Nenhum papel.</Empty>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nome</TableHead>
-                <TableHead>
-                  Delegável{" "}
-                  <HelpTip
-                    small
-                    text="Administradores da organização podem dar e tirar este papel dos membros. Sem isso, só o dono da organização e a equipe da plataforma."
-                    label="Ajuda: Delegável"
+            <TabsTrigger value="overview" className={bandTab}>
+              Visão geral
+            </TabsTrigger>
+            <TabsTrigger value="roles" className={bandTab}>
+              Papéis <TabCount n={roles.data?.length} />
+            </TabsTrigger>
+            <TabsTrigger value="perms" className={bandTab}>
+              Permissões <TabCount n={perms.data?.length} />
+            </TabsTrigger>
+            <TabsTrigger value="matrix" className={bandTab}>
+              Matriz
+            </TabsTrigger>
+            <TabsTrigger value="audit" className={bandTab}>
+              Auditoria
+            </TabsTrigger>
+          </PageBand>
+          <ErrorBanner error={act.error} />
+          <TabsContent value="overview">
+            <AppDetails items={appItems(a)} system={a.system} app={a} />
+          </TabsContent>
+          <TabsContent value="roles">
+            <TableToolbar
+              className="mb-2"
+              pager={pagerIfAny(pagedRoles, "papéis")}
+              end={
+                <FormDialog
+                  trigger="Novo papel"
+                  create
+                  title="Criar papel"
+                  submitLabel="Criar"
+                  submit={() => unwrap(client.POST("/admin/apps/{id}/roles", { ...params, body: { name: roleName, delegable } }))}
+                  onDone={() => (setRoleName(""), roles.reload())}
+                >
+                  <TextField
+                    label="Nome"
+                    name="name"
+                    required
+                    maxLength={64}
+                    pattern="[a-z][a-z0-9_\-]*"
+                    value={roleName}
+                    onChange={(e) => setRoleName(e.target.value)}
                   />
-                </TableHead>
-                <TableHead>
-                  <span className="sr-only">Ações</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {pagedRoles.items.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>{r.name}</TableCell>
-                  <TableCell>{r.delegable ? "sim" : "não"}</TableCell>
-                  <TableCell>
-                    <RowActions
-                      label={`Ações do papel ${r.name}`}
-                      disabled={act.busy}
-                      actions={[
-                        { label: "Editar", icon: <PencilIcon />, onSelect: () => setEditing(r) },
-                        {
-                          label: "Excluir",
-                          icon: <Trash2Icon />,
-                          danger: true,
-                          onSelect: () =>
-                            confirm(`Excluir o papel ${r.name}?`) &&
-                            act.run(() => unwrap(client.DELETE("/admin/roles/{id}", { params: { path: { id: r.id } } })), reloadAll),
-                        },
-                      ]}
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-        {editing && <EditRole role={editing} open onOpenChange={(o) => !o && setEditing(null)} onDone={reloadAll} />}
-      </Section>
-
-      <Section title="Permissões">
-        <TableToolbar className="mb-2" pager={pagerIfAny(pagedPerms, "permissões")}>
-          <FormDialog
-            trigger="Nova permissão"
-            title="Criar permissão"
-            submitLabel="Criar"
-            submit={() => unwrap(client.POST("/admin/apps/{id}/permissions", { ...params, body: { resource, action } }))}
-            onDone={() => (setResource(""), setAction(""), perms.reload())}
-          >
-            <TextField
-              label="Recurso"
-              name="resource"
-              help="Use ponto para sub-recursos: panel.alerts. Na matriz, a caixa de panel marca todo o ramo."
-              required
-              maxLength={128}
-              pattern="[a-z][a-z0-9_\-]*(\.[a-z][a-z0-9_\-]*)*"
-              placeholder="files ou panel.alerts"
-              value={resource}
-              onChange={(e) => setResource(e.target.value)}
-            />
-            <TextField
-              label="Ação"
-              name="action"
-              required
-              maxLength={64}
-              pattern="[a-z][a-z0-9_\-]*"
-              value={action}
-              onChange={(e) => setAction(e.target.value)}
-            />
-          </FormDialog>
-        </TableToolbar>
-        <ErrorBanner error={perms.error} />
-        {perms.loading ? (
-          <Loading what="permissões" />
-        ) : perms.data?.length === 0 ? (
-          <Empty>Nenhuma permissão.</Empty>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Chave</TableHead>
-                <TableHead>Recurso</TableHead>
-                <TableHead>Ação</TableHead>
-                <TableHead>
-                  <span className="sr-only">Ações</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {pagedPerms.items.map((p) => (
-                <TableRow key={p.id}>
-                  <TableCell className="font-mono text-xs">{p.key}</TableCell>
-                  <TableCell>{p.resource}</TableCell>
-                  <TableCell>{p.action}</TableCell>
-                  <TableCell>
-                    <RowActions
-                      label={`Ações da permissão ${p.key}`}
-                      disabled={act.busy}
-                      actions={[
-                        {
-                          label: "Excluir",
-                          icon: <Trash2Icon />,
-                          danger: true,
-                          onSelect: () =>
-                            confirm(`Excluir a permissão ${p.key}?`) &&
-                            act.run(() => unwrap(client.DELETE("/admin/permissions/{id}", { params: { path: { id: p.id } } })), reloadAll),
-                        },
-                      ]}
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </Section>
-
-      <MatrixSection appId={id} roles={roles.data} perms={perms.data} onSaved={roles.reload} />
+                  <SwitchRow
+                    label="Delegável"
+                    help="Administradores da organização podem dar e tirar este papel dos membros. Sem isso, só o dono da organização e a equipe da plataforma."
+                    checked={delegable}
+                    onChange={setDelegable}
+                  />
+                </FormDialog>
+              }
+            >
+              <SearchInput value={qRoles} onChange={setQRoles} shortcut label="Buscar papéis" placeholder="Buscar papéis..." />
+            </TableToolbar>
+            <ErrorBanner error={roles.error} />
+            <ListState loading={roles.loading} empty={roles.data?.length === 0 && "Nenhum papel."} what="papéis">
+              <SelectionBar sel={selRoles} noun={["papel", "papéis"]}>
+                <Button size="sm" variant="destructive" disabled={act.busy} onClick={() => bulkDelete("roles")}>
+                  Excluir
+                </Button>
+              </SelectionBar>
+              <IfResults list={shownRoles} q={qRoles}>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-10">
+                        <SelectAllBox sel={selRoles} label="Selecionar os papéis da página" />
+                      </TableHead>
+                      <TableHead>Nome</TableHead>
+                      <TableHead>Permissões</TableHead>
+                      <TableHead>
+                        Delegável{" "}
+                        <HelpTip
+                          small
+                          text="Administradores da organização podem dar e tirar este papel dos membros. Sem isso, só o dono da organização e a equipe da plataforma."
+                          label="Ajuda: Delegável"
+                        />
+                      </TableHead>
+                      <TableHead>
+                        <span className="sr-only">Ações</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pagedRoles.items.map((r) => (
+                      <TableRow
+                        key={r.id}
+                        className="cursor-pointer"
+                        onClick={(e) => !(e.target as Element).closest("button, a, [role=menuitem]") && setPermsOf(r)}
+                      >
+                        <TableCell>{!r.systemKey && <SelectBox sel={selRoles} id={r.id} label={`Selecionar ${r.name}`} />}</TableCell>
+                        <TableCell className="font-medium">{r.name}</TableCell>
+                        <TableCell className="text-muted-foreground tabular-nums">
+                          {r.permissionIds.length} de {perms.data?.length ?? 0}
+                        </TableCell>
+                        <TableCell>{r.delegable ? "sim" : "não"}</TableCell>
+                        <TableCell>
+                          <RowActions
+                            label={`Ações do papel ${r.name}`}
+                            disabled={act.busy}
+                            actions={[
+                              { label: "Editar permissões", icon: <ListChecksIcon />, onSelect: () => setPermsOf(r) },
+                              { label: "Editar", icon: <PencilIcon />, onSelect: () => setEditing(r) },
+                              {
+                                label: "Excluir",
+                                icon: <Trash2Icon />,
+                                danger: true,
+                                onSelect: () =>
+                                  void askConfirm(`Excluir o papel ${r.name}? Quem tem esse papel perde as permissões dele.`).then((ok) => {
+                                    if (ok)
+                                      act.run(
+                                        () => unwrap(client.DELETE("/admin/roles/{id}", { params: { path: { id: r.id } } })),
+                                        reloadAll,
+                                      );
+                                  }),
+                              },
+                            ]}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </IfResults>
+            </ListState>
+            {countIfAny(pagedRoles, "papéis")}
+            <RolePermsSheet appId={id} role={permsOf} perms={perms.data ?? []} onClose={() => setPermsOfId(null)} onSaved={roles.reload} />
+            {editing && <EditRole role={editing} open onOpenChange={(o) => !o && setEditing(null)} onDone={reloadAll} />}
+          </TabsContent>
+          <TabsContent value="perms">
+            <TableToolbar
+              className="mb-2"
+              pager={pagerIfAny(pagedPerms, "permissões")}
+              end={
+                !a.system && (
+                  <>
+                    <FormDialog
+                      trigger="Nova permissão"
+                      create
+                      title="Criar permissão"
+                      submitLabel="Criar"
+                      submit={() => unwrap(client.POST("/admin/apps/{id}/permissions", { ...params, body: { resource, action } }))}
+                      onDone={() => (setResource(""), setAction(""), perms.reload())}
+                    >
+                      <TextField
+                        label="Recurso"
+                        name="resource"
+                        help="Use ponto para sub-recursos: panel.alerts. Na matriz, a caixa de panel marca todo o ramo."
+                        required
+                        maxLength={128}
+                        pattern="[a-z][a-z0-9_\-]*(\.[a-z][a-z0-9_\-]*)*"
+                        placeholder="files ou panel.alerts"
+                        value={resource}
+                        onChange={(e) => setResource(e.target.value)}
+                      />
+                      <TextField
+                        label="Ação"
+                        name="action"
+                        required
+                        maxLength={64}
+                        pattern="[a-z][a-z0-9_\-]*"
+                        value={action}
+                        onChange={(e) => setAction(e.target.value)}
+                      />
+                    </FormDialog>
+                    {(perms.data?.length ?? 0) > 0 && <DeleteResource appId={id} perms={perms.data ?? []} onDone={reloadAll} />}
+                  </>
+                )
+              }
+            >
+              <SearchInput value={qPerms} onChange={setQPerms} shortcut label="Buscar permissões" placeholder="Buscar permissões..." />
+            </TableToolbar>
+            <ErrorBanner error={perms.error} />
+            <ListState loading={perms.loading} empty={perms.data?.length === 0 && "Nenhuma permissão."} what="permissões">
+              <SelectionBar sel={selPerms} noun={["permissão", "permissões"]}>
+                <Button size="sm" variant="destructive" disabled={act.busy} onClick={() => bulkDelete("perms")}>
+                  Excluir
+                </Button>
+              </SelectionBar>
+              <IfResults list={shownPerms} q={qPerms}>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      {!a.system && (
+                        <TableHead className="w-10">
+                          <SelectAllBox sel={selPerms} label="Selecionar as permissões da página" />
+                        </TableHead>
+                      )}
+                      <TableHead>Chave</TableHead>
+                      <TableHead>Recurso</TableHead>
+                      <TableHead>Ação</TableHead>
+                      <TableHead>
+                        <span className="sr-only">Ações</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pagedPerms.items.map((p) => (
+                      <TableRow key={p.id}>
+                        {!a.system && (
+                          <TableCell>
+                            <SelectBox sel={selPerms} id={p.id} label={`Selecionar ${p.key}`} />
+                          </TableCell>
+                        )}
+                        <TableCell className="font-mono text-xs">{p.key}</TableCell>
+                        <TableCell>{p.resource}</TableCell>
+                        <TableCell>{p.action}</TableCell>
+                        <TableCell>
+                          <RowActions
+                            label={`Ações da permissão ${p.key}`}
+                            disabled={act.busy}
+                            actions={[
+                              {
+                                label: "Excluir",
+                                icon: <Trash2Icon />,
+                                danger: true,
+                                onSelect: () =>
+                                  void askConfirm(`Excluir a permissão ${p.key}? Os papéis perdem essa permissão.`).then((ok) => {
+                                    if (ok)
+                                      act.run(
+                                        () => unwrap(client.DELETE("/admin/permissions/{id}", { params: { path: { id: p.id } } })),
+                                        reloadAll,
+                                      );
+                                  }),
+                              },
+                            ]}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </IfResults>
+            </ListState>
+            {countIfAny(pagedPerms, "permissões")}
+          </TabsContent>
+          <TabsContent value="matrix">
+            <MatrixSection appId={id} roles={roles.data} perms={perms.data} onSaved={roles.reload} />
+          </TabsContent>
+          <TabsContent value="audit">
+            <AuditEvents appId={id} />
+          </TabsContent>
+        </Tabs>
+      )}
     </>
   );
 }

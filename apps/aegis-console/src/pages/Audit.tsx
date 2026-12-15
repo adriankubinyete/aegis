@@ -1,140 +1,345 @@
-import { type FormEvent, useState } from "react";
+import { ArrowRightIcon, SearchXIcon } from "lucide-react";
+import type * as React from "react";
+import { useState } from "react";
+import { Avatar } from "@/components/avatar";
+import { CopyField } from "@/components/copy-button";
+import { ListCount, LoadMore } from "@/components/load-more";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { DatePicker } from "@/components/ui/date-picker";
+import { DateRangePicker } from "@/components/ui/date-picker";
+import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
+import { actionsOf, RESOURCES, resourceOf, verbOf } from "@/lib/events";
+import { type PagedList, usePagedList } from "@/lib/paged";
+import { useDebounced } from "@/lib/search";
 import { client, type Res, unwrap } from "../api";
-import { Empty, ErrorBanner, Field, Loading, PageTitle, TextField, useAct, useLoad, when } from "../ui";
+import { useOrgScope } from "../org-scope";
+import { Empty, ErrorBanner, isForbidden, Loading, NoAccess, PageHeader, useLoad, when } from "../ui";
 
 type Page = Res<"/admin/audit", "get">;
 type Event = Page["items"][number];
-/** "any organization" (a Select item cannot have an empty value) */
+/** "any" in a Select (an item cannot have an empty value) */
 const ALL = "all";
 type Filter = { action?: string; actor?: string; orgId?: string; from?: string; to?: string };
 
-/** The date pickers give a local day ("YYYY-MM-DD"): from = its start, to = its end. */
+/** The period gives local days ("YYYY-MM-DD"): from = its start, to = its end (one day picked: that whole day). */
 const day = (d: string, end: boolean) => (d ? new Date(`${d}T${end ? "23:59:59.999" : "00:00:00"}`).toISOString() : undefined);
-const fetchPage = (f: Filter, cursor?: string) => unwrap(client.GET("/admin/audit", { params: { query: { ...f, cursor, limit: 50 } } }));
+/** every event, or one application's (its own route: the server fixes the app, a filter cannot widen it) */
+const fetchPage = (f: Filter, cursor?: string, appId?: string) =>
+  appId
+    ? unwrap(client.GET("/admin/apps/{id}/audit", { params: { path: { id: appId }, query: { ...f, cursor, limit: 50 } } }))
+    : unwrap(client.GET("/admin/audit", { params: { query: { ...f, cursor, limit: 50 } } }));
 
-function Filters({ orgs, onApply }: { orgs: { id: string; slug: string }[]; onApply: (f: Filter) => void }) {
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const v = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-    onApply({
-      action: v.action?.trim() || undefined,
-      actor: v.actor?.trim() || undefined,
-      orgId: v.orgId && v.orgId !== ALL ? v.orgId : undefined,
-      from: day(v.from ?? "", false),
-      to: day(v.to ?? "", true),
-    });
+/**
+ * The filters, in one row and without labels (each control says what it is). They apply by themselves: the selects at
+ * once, the email after the typing pauses.
+ */
+function useFilters(scoped: boolean) {
+  const [orgId, setOrgId] = useState(ALL);
+  const [resource, setResource] = useState(ALL);
+  const [action, setAction] = useState(ALL);
+  const [actor, setActor] = useState("");
+  const [period, setPeriod] = useState({ from: "", to: "" });
+  const typed = useDebounced(actor.trim(), 300);
+  const filter: Filter = {
+    action: action !== ALL ? action : resource !== ALL ? resource : undefined,
+    actor: typed || undefined,
+    orgId: !scoped && orgId !== ALL ? orgId : undefined,
+    from: day(period.from, false),
+    to: period.from ? day(period.to || period.from, true) : undefined,
   };
+  return { filter, orgId, setOrgId, resource, setResource, action, setAction, actor, setActor, period, setPeriod };
+}
+
+function Filters({ f, orgs, scoped }: { f: ReturnType<typeof useFilters>; orgs: { id: string; slug: string }[]; scoped: boolean }) {
   return (
-    <form onSubmit={submit} className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
-      <TextField label="Ação começa com" name="action" maxLength={64} placeholder="auth. ou user.suspend" />
-      <TextField label="E-mail do autor" name="actor" type="email" maxLength={254} />
-      <Field label="Organização">
-        {(id) => (
-          <Select name="orgId" defaultValue={ALL}>
-            <SelectTrigger id={id}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Todas</SelectItem>
-              {orgs.map((o) => (
-                <SelectItem key={o.id} value={o.id}>
-                  {o.slug}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      </Field>
-      <Field label="De">{(id) => <DatePicker id={id} name="from" />}</Field>
-      <Field label="Até">{(id) => <DatePicker id={id} name="to" />}</Field>
-      <Button type="submit">Filtrar</Button>
-    </form>
+    <div className="flex flex-wrap items-center gap-2">
+      {!scoped && (
+        <Select value={f.orgId} onValueChange={f.setOrgId}>
+          <SelectTrigger aria-label="Organização" className="h-8 w-auto min-w-48">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Todas as organizações</SelectItem>
+            {orgs.map((o) => (
+              <SelectItem key={o.id} value={o.id}>
+                {o.slug}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      <Select value={f.resource} onValueChange={(v) => (f.setResource(v), f.setAction(ALL))}>
+        <SelectTrigger aria-label="Recurso" className="h-8 w-auto min-w-44">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>Todos os recursos</SelectItem>
+          {RESOURCES.map(([prefix, label]) => (
+            <SelectItem key={prefix} value={prefix}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={f.action} onValueChange={f.setAction} disabled={f.resource === ALL}>
+        <SelectTrigger
+          aria-label="Ação"
+          className="h-8 w-auto min-w-44"
+          title={f.resource === ALL ? "Escolha um recurso primeiro" : undefined}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>Todas as ações</SelectItem>
+          {f.resource !== ALL &&
+            actionsOf(f.resource).map((a) => (
+              <SelectItem key={a} value={a}>
+                <span className="font-mono text-xs">{a}</span>
+              </SelectItem>
+            ))}
+        </SelectContent>
+      </Select>
+      <DateRangePicker from={f.period.from} to={f.period.to} onChange={f.setPeriod} className="h-8 w-52" />
+      <Input
+        type="email"
+        aria-label="E-mail de quem fez"
+        maxLength={254}
+        placeholder="E-mail de quem fez"
+        value={f.actor}
+        onChange={(e) => f.setActor(e.target.value)}
+        className="h-8 w-56"
+      />
+    </div>
   );
 }
 
-function Row({ e, org }: { e: Event; org?: string }) {
-  const meta = e.metadata && typeof e.metadata === "object" && Object.keys(e.metadata).length ? JSON.stringify(e.metadata) : "";
+/** the recorded names as they are (the technical names are what people search and grep for) */
+const label = (k: string) => k;
+
+/** Tags: "+" in green for what was added, "−" in red for what was removed, plain otherwise. */
+function Tags({ items, kind }: { items: unknown[]; kind?: "added" | "removed" }) {
+  if (!items.length) return <span className="text-muted-foreground">nenhum</span>;
+  const tone = kind === "added" ? "bg-ok/12 text-ok" : kind === "removed" ? "bg-destructive/12 text-destructive" : "bg-foreground/9";
   return (
-    <TableRow>
-      <TableCell className="whitespace-nowrap">{when(e.at)}</TableCell>
+    <span className="flex min-w-0 flex-wrap gap-1">
+      {items.map((x) => (
+        <code key={String(x)} className={`inline-flex max-w-full gap-1 rounded px-1.5 py-px font-mono text-[11px] ${tone}`}>
+          {kind && <span className="shrink-0">{kind === "added" ? "+" : "−"}</span>}
+          <span className="min-w-0 break-all">{String(x)}</span>
+        </code>
+      ))}
+    </span>
+  );
+}
+
+const kindOf = (k: string) => (/added/i.test(k) ? "added" : /removed/i.test(k) ? "removed" : undefined);
+
+/** One recorded value: lists as tags, lists of objects as small blocks, "a → b" as struck-out red to green. */
+function Value({ v, k }: { v: unknown; k: string }) {
+  if (Array.isArray(v)) {
+    if (v.some((x) => x && typeof x === "object")) return <Blocks items={v as Record<string, unknown>[]} />;
+    return <Tags items={v} kind={kindOf(k)} />;
+  }
+  if (v && typeof v === "object" && "from" in v && "to" in v) {
+    const c = v as { from: unknown; to: unknown };
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5 font-mono text-xs">
+        <s className="text-destructive">{String(c.from)}</s>
+        <ArrowRightIcon className="size-3 text-muted-foreground" />
+        <span className="text-ok">{String(c.to)}</span>
+      </span>
+    );
+  }
+  if (v && typeof v === "object") return <Blocks items={[v as Record<string, unknown>]} />;
+  if (typeof v === "boolean") return <span>{v ? "sim" : "não"}</span>;
+  return <span className="break-all">{String(v)}</span>;
+}
+
+/** Objects (e.g. one per role in a matrix save): a block each, titled by its name when it has one. */
+function Blocks({ items }: { items: Record<string, unknown>[] }) {
+  return (
+    <div className="grid gap-2">
+      {items.map((o, i) => {
+        const title = typeof o.role === "string" ? o.role : typeof o.name === "string" ? o.name : null;
+        const rest = Object.entries(o).filter(([k]) => !(title && (k === "role" || k === "name")));
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: one event's static list, never reordered
+          <div key={i} className="min-w-0 rounded-md border bg-surface-2/60 px-2.5 py-2">
+            {title && <div className="mb-1.5 text-sm font-medium">{title}</div>}
+            <div className="grid gap-1.5">
+              {rest.map(([k, v]) => (
+                <div key={k} className="grid gap-1 text-xs sm:grid-cols-[4.5rem_minmax(0,1fr)]">
+                  <span className="font-mono text-muted-foreground">{label(k)}</span>
+                  <Value k={k} v={v} />
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** "Ver": the event in full: what, on what, what it recorded, and its id. */
+function EventDetails({ e, org, onClose }: { e: Event; org?: string; onClose: () => void }) {
+  const fields = Object.entries((e.metadata as Record<string, unknown> | null) ?? {});
+  const resource = resourceOf(e.action)?.[1] ?? e.action;
+  const rows: [string, React.ReactNode][] = [
+    [
+      "action",
+      <code key="ev" className="font-mono text-xs">
+        {e.action}
+      </code>,
+    ],
+    ...(org ? ([["org", org]] as [string, React.ReactNode][]) : []),
+    ...(e.targetType
+      ? ([
+          [
+            "target",
+            <span key="t" className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <code className="font-mono text-xs">{e.targetType}</code>
+              {e.targetId && <code className="truncate font-mono text-[11px] text-muted-foreground">{e.targetId}</code>}
+            </span>,
+          ],
+        ] as [string, React.ReactNode][])
+      : []),
+    ...fields.map(([k, v]) => [label(k), <Value key={k} k={k} v={v} />] as [string, React.ReactNode]),
+    ["id", <CopyField key="id" value={e.id} done="ID copiado." label="Copiar o ID do evento" className="text-muted-foreground" />],
+  ];
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        title={`${resource} · ${verbOf(e.action).label}`}
+        description={`${e.actorEmail ?? "sistema"} · ${when(e.at)}`}
+        className="w-[min(94vw,760px)]"
+      >
+        <DialogBody>
+          <dl className="divide-y rounded-lg border">
+            {rows.map(([k, v]) => (
+              <div key={k} className="grid gap-1 px-3 py-2.5 text-sm sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
+                <dt className="font-mono text-xs leading-5 text-muted-foreground">{k}</dt>
+                <dd className="min-w-0">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Row({ e, onOpen }: { e: Event; onOpen: () => void }) {
+  const verb = verbOf(e.action);
+  return (
+    <TableRow className="cursor-pointer" onClick={onOpen}>
+      <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{when(e.at)}</TableCell>
       <TableCell>
-        <Badge variant={/failed|reuse|reset|suspend|remove|delete/.test(e.action) ? "destructive" : "outline"}>{e.action}</Badge>
+        {e.actorEmail ? (
+          <span className="flex items-center gap-2.5">
+            <Avatar url={null} name={e.actorEmail} seed={e.actorId ?? e.actorEmail} size={22} round />
+            <span className="font-medium">{e.actorEmail}</span>
+          </span>
+        ) : (
+          <span className="text-muted-foreground">sistema</span>
+        )}
       </TableCell>
-      <TableCell>{e.actorEmail ?? (e.actorId ? e.actorId : <span className="text-muted-foreground">sistema</span>)}</TableCell>
-      <TableCell>{e.orgId ? (org ?? e.orgId) : ""}</TableCell>
-      <TableCell className="break-all">{e.targetType ? `${e.targetType} ${e.targetId ?? ""}` : ""}</TableCell>
-      <TableCell className="max-w-xs break-all font-mono text-xs">{meta}</TableCell>
+      <TableCell>
+        <Badge tone={verb.tone} dot={false}>
+          {verb.label}
+        </Badge>
+      </TableCell>
+      <TableCell>
+        <div>{resourceOf(e.action)?.[1] ?? e.action}</div>
+        <code className="font-mono text-xs text-muted-foreground">{e.action}</code>
+      </TableCell>
+      {/* the table makes a last cell with a button hug the right (row actions): this one is centered on purpose */}
+      <TableCell className="w-28! text-center!">
+        <button type="button" className="text-link hover:underline" onClick={(ev) => (ev.stopPropagation(), onOpen())}>
+          Ver
+        </button>
+      </TableCell>
     </TableRow>
   );
 }
 
-export default function Audit() {
-  const orgs = useLoad(() => unwrap(client.GET("/admin/orgs")), []);
-  const [filter, setFilter] = useState<Filter>({});
-  const first = useLoad(() => fetchPage(filter), [filter]);
-  const [more, setMore] = useState<{ items: Event[]; cursor: string | null } | null>(null);
-  const act = useAct();
-  const items = [...(first.data?.items ?? []), ...(more?.items ?? [])];
-  const cursor = more ? more.cursor : (first.data?.nextCursor ?? null);
-  const paged = usePaged(items);
-  const slugs = Object.fromEntries((orgs.data ?? []).map((o) => [o.id, o.slug]));
-  const apply = (f: Filter) => {
-    setMore(null);
-    setFilter(f);
-  };
-  const loadMore = () =>
-    act.run(async () => {
-      if (!cursor) return;
-      const p = await fetchPage(filter, cursor);
-      setMore((m) => ({ items: [...(m?.items ?? []), ...p.items], cursor: p.nextCursor }));
-    });
-
+/** The events: skeleton while loading, an empty state, or the table; the next page loads as the end scrolls in. */
+function EventList({ list, onOpen }: { list: PagedList<Event>; onOpen: (e: Event) => void }) {
+  if (list.loading) return <Loading what="eventos" />;
+  if (list.items.length === 0)
+    return (
+      <Empty icon={<SearchXIcon />} hint="Mude ou limpe os filtros acima.">
+        Nenhum evento corresponde a esses filtros.
+      </Empty>
+    );
   return (
     <>
-      <PageTitle>Auditoria</PageTitle>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Eventos do negócio, dos mais recentes aos mais antigos. Secrets e tokens nunca são registrados.
-      </p>
-      <Filters orgs={orgs.data ?? []} onApply={apply} />
-      <ErrorBanner error={first.error} />
-      <ErrorBanner error={act.error} />
-      {first.loading ? (
-        <Loading what="eventos" />
-      ) : items.length === 0 ? (
-        <Empty>Nenhum evento corresponde a esses filtros.</Empty>
-      ) : (
-        <>
-          <TableToolbar pager={<Pager paged={paged} noun="eventos" />}>
-            {cursor && (
-              <Button variant="outline" size="sm" disabled={act.busy} onClick={loadMore}>
-                {act.busy ? "Carregando…" : "Carregar mais"}
-              </Button>
-            )}
-          </TableToolbar>
-          <Table className="min-w-[56rem]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Data</TableHead>
-                <TableHead>Ação</TableHead>
-                <TableHead>Autor</TableHead>
-                <TableHead>Organização</TableHead>
-                <TableHead>Alvo</TableHead>
-                <TableHead>Detalhes</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {paged.items.map((e) => (
-                <Row key={e.id} e={e} org={e.orgId ? slugs[e.orgId] : undefined} />
-              ))}
-            </TableBody>
-          </Table>
-        </>
-      )}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Data/Hora</TableHead>
+            <TableHead>Usuário</TableHead>
+            <TableHead>Ação</TableHead>
+            <TableHead>Recurso</TableHead>
+            <TableHead className="w-28! text-center!">Detalhes</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.items.map((e) => (
+            <Row key={e.id} e={e} onOpen={() => onOpen(e)} />
+          ))}
+        </TableBody>
+      </Table>
+      <LoadMore
+        shown={list.items.length}
+        total={list.total}
+        noun="eventos"
+        hasMore={list.hasMore}
+        busy={list.loadingMore}
+        onMore={list.loadMore}
+      />
+    </>
+  );
+}
+
+/** The audit page. */
+export default function Audit() {
+  return (
+    <>
+      <PageHeader
+        title="Auditoria"
+        description="Quem fez o quê, quando e em quê. Do mais recente ao mais antigo; secrets e tokens nunca são registrados."
+      />
+      <AuditEvents />
+    </>
+  );
+}
+
+/** The filters, the events and their details; with `appId`, only that application's (the app page's tab). */
+export function AuditEvents({ appId }: { appId?: string }) {
+  const orgs = useLoad(() => unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200 } } })).then((p) => p.items), []);
+  const scope = useOrgScope();
+  const f = useFilters(!!scope);
+  // scoped: only the chosen org's events (the org filter is then hidden)
+  const filter: Filter = scope ? { ...f.filter, orgId: scope } : f.filter;
+  const key = JSON.stringify(filter);
+  const list = usePagedList((a) => fetchPage(filter, a.cursor, appId), [key, appId]);
+  const [open, setOpen] = useState<Event | null>(null);
+  const slugs = Object.fromEntries((orgs.data ?? []).map((o) => [o.id, o.slug]));
+
+  if (isForbidden(list.error)) return <NoAccess what="a auditoria" />;
+  return (
+    <>
+      {/* one line: the filters on the left, how many on the right */}
+      <TableToolbar>
+        <Filters f={f} orgs={orgs.data ?? []} scoped={!!scope} />
+        <ListCount shown={list.items.length} total={list.total} noun="eventos" />
+      </TableToolbar>
+      <ErrorBanner error={list.error} />
+      <EventList list={list} onOpen={setOpen} />
+      {open && <EventDetails e={open} org={open.orgId ? slugs[open.orgId] : undefined} onClose={() => setOpen(null)} />}
     </>
   );
 }

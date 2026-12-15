@@ -36,14 +36,14 @@ import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, T
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { HelpTip, Tip } from "@/components/ui/tooltip";
+import { initials } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
 import { ApiError } from "../api";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { CopyButton } from "../components/copy-button";
 import { FileDrop } from "../components/file-drop";
 import { ImageSlot } from "../components/image-slot";
-import { initials } from "../layout/nav";
-import { ErrorBanner, notifyError, PageTitle } from "../ui";
+import { ErrorBanner, notifyError, PageHeader } from "../ui";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -765,10 +765,10 @@ const fakeUpload = async (_f: File, progress: (p: number) => void) => {
 export default function Components() {
   return (
     <>
-      <PageTitle>Componentes</PageTitle>
-      <p className="-mt-2 text-muted-foreground">
-        Todos os primitivos do console, no estilo atual. Troque o estilo em Aparência ou pela busca (Ctrl K).
-      </p>
+      <PageHeader
+        title="Componentes"
+        description="Todos os primitivos do console, no estilo atual. Troque o estilo em Aparência ou pela busca (Ctrl K)."
+      />
       <Sect title="Botões">
         <Buttons />
       </Sect>

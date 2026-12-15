@@ -4,6 +4,7 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 import { floatingClass, itemClass } from "./dropdown-menu";
 import { fieldClass } from "./input";
+import { useKeyboardRefocus } from "./keyboard-refocus";
 
 export const Select = S.Root;
 export const SelectGroup = S.Group;
@@ -29,7 +30,14 @@ export function SelectTrigger({ className, children, ...p }: React.ComponentProp
 }
 
 /** A list below the trigger, at least as wide as it, growing to fit the longest option (text never wraps). */
-export function SelectContent({ className, children, position = "popper", sideOffset = 6, ...p }: React.ComponentProps<typeof S.Content>) {
+export function SelectContent({
+  className,
+  children,
+  position = "popper",
+  sideOffset = 6,
+  ...rest
+}: React.ComponentProps<typeof S.Content>) {
+  const p = useKeyboardRefocus(rest);
   return (
     <S.Portal>
       <S.Content

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type Command, canOpen, capKind, crumbs, filterCommands, initials, parseRoute, visibleNav } from "./nav";
+import { type Command, canOpen, capKind, crumbs, filterCommands, parseRoute, visibleNav } from "./nav";
 
 describe("staff-only page (Componentes)", () => {
   test("only platform staff may open it", () => {
@@ -8,7 +8,14 @@ describe("staff-only page (Componentes)", () => {
     expect(canOpen("componentes", undefined)).toBe(false); // not known yet: hidden
   });
   test("other pages stay open to everyone", () => {
-    for (const s of ["orgs", "apps", "users", "audit", "health", "security", "appearance"]) expect(canOpen(s, false)).toBe(true);
+    for (const s of ["orgs", "profile", "security", "appearance"]) expect(canOpen(s, false)).toBe(true);
+  });
+  test("apps, users, audit and health are staff only (the API refuses them to everyone else)", () => {
+    for (const s of ["apps", "users", "audit", "health"]) {
+      expect(canOpen(s, false)).toBe(false);
+      expect(canOpen(s, true)).toBe(true);
+      expect(visibleNav(false).some((n) => n.section === s)).toBe(false);
+    }
     expect(canOpen("nope", false)).toBe(true); // the router answers "Página não encontrada."
   });
   test("the menu shows it only to staff", () => {
@@ -26,18 +33,16 @@ describe("routes and breadcrumb", () => {
   });
   test("section, then the item name", () => {
     expect(crumbs({ section: "orgs" }, {})).toEqual([{ label: "Organizações" }]);
+    expect(crumbs({ section: "users", id: "u1" }, { user: "Adrian" })).toEqual([
+      { label: "Usuários", href: "/console/users" },
+      { label: "Adrian" },
+    ]);
     expect(crumbs({ section: "orgs", id: "1" }, { org: "Falevox" })).toEqual([
       { label: "Organizações", href: "/console/orgs" },
       { label: "Falevox" },
     ]);
     expect(crumbs({ section: "apps", id: "1" }, {})[1]).toEqual({ label: "…" });
     expect(crumbs({ section: "nope" }, {})).toEqual([]);
-  });
-  test("initials", () => {
-    expect(initials("Falevox Telecom")).toBe("FT");
-    expect(initials("root")).toBe("RO");
-    expect(initials("jane@demo.test")).toBe("JD");
-    expect(initials("")).toBe("?");
   });
 });
 

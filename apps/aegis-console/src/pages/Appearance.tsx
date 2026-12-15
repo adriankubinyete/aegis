@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ColorPicker } from "@/components/ui/color-picker";
 import { cn } from "@/lib/utils";
 import { loadAppearance, saveAppearance } from "../appearance";
 import { type Appearance as A, type Base, DEFAULT_APPEARANCE, isDarkOnly, isHex, type Mode, PRESETS, type Style } from "../theme";
-import { PageTitle, Section } from "../ui";
+import { PageHeader, Section } from "../ui";
 
 const STYLES: { id: Style; label: string; hint: string }[] = [
   { id: "modern", label: "Modern", hint: "arredondado, sem serifa" },
@@ -54,20 +55,14 @@ function Choice<T extends string>({
   );
 }
 
-/** Color picker + hex field (#rrggbb only; applied on blur or Enter). */
+/** Color picker (popover) + hex field (#rrggbb only; the field applies on blur or Enter). */
 function ColorInput({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   const commit = () => (isHex(text) ? onChange(text.toLowerCase()) : setText(value));
   return (
     <span className="flex items-center gap-2">
-      <input
-        type="color"
-        aria-label={`${label} (seletor)`}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-8 w-10 cursor-pointer border-0 bg-transparent p-0"
-      />
+      <ColorPicker label={label} value={value} onChange={onChange} />
       <input
         aria-label={`${label} (hex)`}
         maxLength={7}
@@ -95,8 +90,10 @@ export default function Appearance() {
 
   return (
     <>
-      <PageTitle>Aparência</PageTitle>
-      <p className="text-sm text-muted-foreground">Salvo só neste navegador. As mudanças valem na hora.</p>
+      <PageHeader
+        title="Aparência"
+        description="O estilo, o modo e as cores do console. Salvo só neste navegador; as mudanças valem na hora."
+      />
 
       <Section title="Estilo">
         <Choice label="Estilo" value={a.style} options={STYLES} onChange={(style) => set({ style })} />

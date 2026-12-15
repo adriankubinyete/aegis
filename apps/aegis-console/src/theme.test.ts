@@ -35,7 +35,7 @@ test("garbage from localStorage becomes the default", () => {
 test("the Aegis preset uses the DESIGN.md tokens, and they read (WCAG 4.5:1)", () => {
   for (const s of ["dark", "light"] as const) {
     const t = tokensFor(DEFAULT_APPEARANCE, s);
-    expect(t.surface).toBe(s === "dark" ? "#111a36" : "#ffffff");
+    expect(t.surface).toBe(s === "dark" ? "#131316" : "#ffffff");
     for (const [fg, bg] of [
       [t.ink, t.bg],
       [t.ink, t.surface],
@@ -52,4 +52,19 @@ test("the Aegis preset uses the DESIGN.md tokens, and they read (WCAG 4.5:1)", (
   }
   // custom colors on top of the preset fall back to the derived tokens
   expect(tokensFor({ preset: "aegis", base: { ...DEFAULT_APPEARANCE.base, c30: "#ff0000" } }, "light").surface).not.toBe("#ffffff");
+});
+
+test("a saved untouched aegis preset from before the graphite palette moves to the new base", async () => {
+  const { parseAppearance, PRESETS } = await import("./theme");
+  const old = {
+    v: 1,
+    style: "cgit",
+    mode: "dark",
+    preset: "aegis",
+    base: { bgDark: "#090F22", bgLight: "#eef3fb", c30: "#8fb0ff", c10: "#1e3a8a" },
+  };
+  expect(parseAppearance(old)).toMatchObject({ preset: "aegis", style: "cgit", mode: "dark", base: PRESETS[0]!.base });
+  // a custom navy background stays as the user chose it
+  const custom = { ...old, preset: "custom" };
+  expect(parseAppearance(custom).base.bgDark).toBe("#090f22");
 });

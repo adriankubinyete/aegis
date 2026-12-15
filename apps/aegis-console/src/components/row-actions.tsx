@@ -8,6 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tip } from "@/components/ui/tooltip";
 
 export interface RowAction {
   label: string;
@@ -27,11 +28,18 @@ export function RowActions({ label, actions, disabled }: { label: string; action
   const danger = actions.filter((a) => a.danger);
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild disabled={disabled || actions.length === 0}>
-        <IconButton label={label}>
-          <MoreHorizontalIcon />
-        </IconButton>
-      </DropdownMenuTrigger>
+      {/* a real flat button (border, no fill), with a neutral "Mais ações" tooltip; aria-label keeps the full name */}
+      <Tip text="Mais ações">
+        <DropdownMenuTrigger asChild disabled={disabled || actions.length === 0}>
+          <IconButton
+            label={label}
+            title=""
+            className="size-7 border border-border bg-transparent text-foreground/80 hover:bg-surface-2 hover:text-foreground data-[state=open]:bg-surface-2 data-[state=open]:text-foreground"
+          >
+            <MoreHorizontalIcon />
+          </IconButton>
+        </DropdownMenuTrigger>
+      </Tip>
       <DropdownMenuContent align="end">
         {[safe, danger].map((group, i) =>
           group.length === 0 ? null : (

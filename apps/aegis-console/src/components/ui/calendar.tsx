@@ -24,7 +24,7 @@ export function Calendar({ className, classNames, showOutsideDays = true, ...pro
       className={cn("p-3 [--cell:2rem]", className)}
       classNames={{
         root: cn("w-fit", d.root),
-        months: cn("relative flex flex-col gap-4", d.months),
+        months: cn("relative flex flex-col gap-4 sm:flex-row sm:gap-6", d.months),
         month: cn("flex w-full flex-col gap-3", d.month),
         nav: cn("absolute inset-x-0 top-0 flex items-center justify-between", d.nav),
         button_previous: cn(
@@ -49,6 +49,13 @@ export function Calendar({ className, classNames, showOutsideDays = true, ...pro
         selected: cn(
           "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary [&>button]:hover:text-primary-foreground",
           d.selected,
+        ),
+        // a range: the two ends are like a selected day, the days between get a tint (and no rounded gap between them)
+        range_start: cn("rounded-l-md bg-primary/15", d.range_start),
+        range_end: cn("rounded-r-md bg-primary/15", d.range_end),
+        range_middle: cn(
+          "bg-primary/15 [&>button]:rounded-none [&>button]:bg-transparent [&>button]:text-foreground [&>button]:hover:bg-primary/25 [&>button]:hover:text-foreground",
+          d.range_middle,
         ),
         outside: cn("text-muted-foreground opacity-50", d.outside),
         disabled: cn("text-muted-foreground opacity-40", d.disabled),

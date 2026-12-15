@@ -1,13 +1,16 @@
-import { RotateCwIcon } from "lucide-react";
+import { ArrowLeftIcon, InboxIcon, LockIcon, PlusIcon, RotateCwIcon, SearchXIcon, ShieldXIcon } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useState } from "react";
 import { Alert, AlertDetails, alertButtonClass } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Empty as EmptyBox, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { HelpTip } from "@/components/ui/tooltip";
+import { HelpTip, Tip } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { ApiError } from "./api";
 import { apiErrorText, browserErrorText, noResponse } from "./api-errors";
 import { CopyButton } from "./components/copy-button";
@@ -34,7 +37,70 @@ const NEXT: Record<string, string> = {
  * request id inside "Detalhes técnicos". A 5xx with no API body, or a network failure, shows the yellow
  * "O servidor não respondeu." variant; pass `onRetry` to offer "Tentar de novo".
  */
+/** The page's main load was refused (403): the whole page becomes this, with a toast. */
+export const isForbidden = (e: unknown) => e instanceof ApiError && e.status === 403;
+
+/** A full-page state: big icon, a title, one line of help and a way out. */
+function PageState({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <EmptyBox className="min-h-[calc(100svh-14rem)] border-0">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">{icon}</EmptyMedia>
+        <EmptyTitle className="text-lg">{title}</EmptyTitle>
+        <EmptyDescription>{children}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <a
+          href={import.meta.env.BASE_URL}
+          className="inline-flex items-center gap-1.5 text-sm text-link underline-offset-4 hover:underline [&_svg]:size-3.5"
+        >
+          <ArrowLeftIcon />
+          Voltar ao início
+        </a>
+      </EmptyContent>
+    </EmptyBox>
+  );
+}
+
+export function NoAccess({ what = "esta página" }: { what?: string }) {
+  useEffect(() => {
+    // one toast even when the effect runs twice (dev) or the page re-renders
+    notify("error", "Você não tem permissão para isso.", { id: "no-access", description: `Sua conta não pode ver ${what}.` });
+  }, [what]);
+  return (
+    <PageState icon={<ShieldXIcon />} title="Sem acesso">
+      Sua conta não tem permissão para ver {what}. Se precisar, peça acesso a quem administra a organização.
+    </PageState>
+  );
+}
+
+export const NotFound = () => (
+  <PageState icon={<SearchXIcon />} title="Página não encontrada">
+    O endereço não existe, ou a página foi removida.
+  </PageState>
+);
+
+/** The toast twin of an ErrorBanner: one per kind of error (same code and status), not one per render. */
+function ErrorToast({ error, title, down }: { error: unknown; title: string; down: boolean }) {
+  useEffect(() => {
+    const e = toErr(error);
+    const id = `err:${down ? "down" : `${e.status}:${e.code}`}`;
+    if (down) notify("warning", title, { id, description: "O IdP pode estar reiniciando. Tente de novo em instantes." });
+    else if (e.status !== 403)
+      notifyError(error, title, id); // 403: NoAccess has its own toast
+    else notify("error", "Você não tem permissão para isso.", { id: "no-access", description: NEXT.forbidden });
+  }, [error, title, down]);
+  return null;
+}
+
 export function ErrorBanner({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  // a passing outage (the IdP restarting) is a toast only; the page keeps what it shows. On screen only where nothing
+  // could load at all: that place gets onRetry
+  if (error && !onRetry && noResponse(toErr(error))) return <ErrorToast error={error} title="O servidor não respondeu." down />;
+  return <ErrorAlert error={error} onRetry={onRetry} />;
+}
+
+function ErrorAlert({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const [dismissed, setDismissed] = useState<unknown>(null);
   const fe = useContext(FormErrors);
   if (!error || dismissed === error) return null;
@@ -45,30 +111,34 @@ export function ErrorBanner({ error, onRetry }: { error: unknown; onRetry?: () =
   const down = noResponse(e);
   const title = down ? "O servidor não respondeu." : claimed.length > 0 ? "Confira os campos destacados." : apiErrorText(e);
   return (
-    <Alert tone={down ? "warning" : "error"} title={title} onClose={down ? undefined : () => setDismissed(error)}>
-      {down ? (
-        <p className="mt-0.5">{e.status === 0 ? apiErrorText(e) : "O IdP pode estar reiniciando. Tente de novo em instantes."}</p>
-      ) : (
-        NEXT[e.code] && <p className="mt-0.5">{NEXT[e.code]}</p>
-      )}
-      {leftover.length > 0 && (
-        <ul className="mt-1 list-disc pl-5">
-          {leftover.map((m, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: static list from one error, never reordered
-            <li key={i}>{m}</li>
-          ))}
-        </ul>
-      )}
-      {down && onRetry && (
-        <div className="mt-2.5">
-          <Button variant="outline" size="sm" className={alertButtonClass} onClick={onRetry}>
-            <RotateCwIcon />
-            Tentar de novo
-          </Button>
-        </div>
-      )}
-      <TechDetails e={e} down={down} />
-    </Alert>
+    <>
+      {/* toast + screen: the toast only when the error is not already on a form field */}
+      {claimed.length === 0 && <ErrorToast error={error} title={title} down={down} />}
+      <Alert tone={down ? "warning" : "error"} title={title} onClose={down ? undefined : () => setDismissed(error)}>
+        {down ? (
+          <p className="mt-0.5">{e.status === 0 ? apiErrorText(e) : "O IdP pode estar reiniciando. Tente de novo em instantes."}</p>
+        ) : (
+          NEXT[e.code] && <p className="mt-0.5">{NEXT[e.code]}</p>
+        )}
+        {leftover.length > 0 && (
+          <ul className="mt-1 list-disc pl-5">
+            {leftover.map((m, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static list from one error, never reordered
+              <li key={i}>{m}</li>
+            ))}
+          </ul>
+        )}
+        {down && onRetry && (
+          <div className="mt-2.5">
+            <Button variant="outline" size="sm" className={alertButtonClass} onClick={onRetry}>
+              <RotateCwIcon />
+              Tentar de novo
+            </Button>
+          </div>
+        )}
+        <TechDetails e={e} down={down} />
+      </Alert>
+    </>
   );
 }
 
@@ -199,17 +269,148 @@ export function useAct() {
   return { error, busy, run };
 }
 
-export const Loading = ({ what }: { what: string }) => (
-  <p role="status" className="py-4 text-muted-foreground">
-    Carregando {what}…
-  </p>
-);
-export const Empty = ({ children }: { children: ReactNode }) => <p className="py-4 text-muted-foreground">{children}</p>;
+/**
+ * A skeleton in the shape of what is coming (a table, a page header, a few lines), not a "Carregando..." text.
+ * It waits 150 ms before showing, so a fast answer never flashes it. Screen readers still hear "Carregando ...".
+ */
+export function Loading({ what, shape = "table" }: { what: string; shape?: "table" | "page" | "lines" }) {
+  return (
+    <div role="status" className="animate-enter-late py-2">
+      <span className="sr-only">Carregando {what}…</span>
+      {shape === "page" ? <PageSkeleton /> : shape === "lines" ? <LinesSkeleton /> : <TableSkeleton />}
+    </div>
+  );
+}
+const widths = ["w-2/5", "w-1/4", "w-1/3", "w-1/5"];
+function TableSkeleton() {
+  return (
+    <div className="overflow-hidden rounded-lg border">
+      <div className="flex gap-6 border-b px-3 py-3">
+        {widths.map((w) => (
+          <Skeleton key={w} className={cn("h-2.5", w)} />
+        ))}
+      </div>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className="flex items-center gap-6 border-b px-3 py-3 last:border-0">
+          <Skeleton className="size-5.5 shrink-0 rounded-md" />
+          {widths.map((w) => (
+            <Skeleton key={w} className={cn("h-3", w)} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+function PageSkeleton() {
+  return (
+    <div className="grid gap-5">
+      <div className="flex items-center gap-3">
+        <Skeleton className="size-11 rounded-lg" />
+        <div className="grid flex-1 gap-2">
+          <Skeleton className="h-5 w-56" />
+          <Skeleton className="h-3 w-36" />
+        </div>
+      </div>
+      <div className="grid gap-4 rounded-[10px] border p-4 sm:grid-cols-2">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="grid gap-2">
+            <Skeleton className="h-2.5 w-20" />
+            <Skeleton className="h-3.5 w-3/5" />
+          </div>
+        ))}
+      </div>
+      <TableSkeleton />
+    </div>
+  );
+}
+function LinesSkeleton() {
+  return (
+    <div className="grid gap-2.5">
+      <Skeleton className="h-3.5 w-1/2" />
+      <Skeleton className="h-3.5 w-2/5" />
+      <Skeleton className="h-3.5 w-1/3" />
+    </div>
+  );
+}
+/** A list's three states: the skeleton while loading, the empty message when there is nothing, else the list. */
+export function ListState({
+  loading,
+  empty,
+  what,
+  children,
+}: {
+  loading: boolean;
+  empty: ReactNode | false;
+  what: string;
+  children: ReactNode;
+}) {
+  if (loading) return <Loading what={what} />;
+  if (empty) return <Empty>{empty}</Empty>;
+  return <>{children}</>;
+}
+
+/**
+ * An empty area (no rows yet, no search result): the shadcn Empty in a dashed box, with an icon, the message and, when
+ * there is one, the next step (`action`, e.g. the create button) and a `hint`.
+ */
+export function Empty({ children, icon, hint, action }: { children: ReactNode; icon?: ReactNode; hint?: ReactNode; action?: ReactNode }) {
+  return (
+    <EmptyBox className="border py-8 md:py-10">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">{icon ?? <InboxIcon />}</EmptyMedia>
+        <EmptyTitle className="text-sm font-medium">{children}</EmptyTitle>
+        {hint && <EmptyDescription>{hint}</EmptyDescription>}
+      </EmptyHeader>
+      {action && <EmptyContent>{action}</EmptyContent>}
+    </EmptyBox>
+  );
+}
 
 export const PageTitle = ({ children }: { children: ReactNode }) => <h1 className="mb-4 text-xl font-semibold">{children}</h1>;
-export const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="mt-8">
-    <h2 className="mb-2 text-base font-semibold">{title}</h2>
+
+/**
+ * Every main page starts with this: the title, a one-line description under it, and the page's actions (e.g.
+ * "+ Novo …") on the right, aligned with the title and in the small button size (an action never outweighs the title).
+ */
+export function PageHeader({ title, description, children }: { title: string; description?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="text-xl font-semibold">{title}</h1>
+        {description && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>}
+      </div>
+      {children && (
+        <div className="flex min-w-0 items-center gap-2 [&_[data-slot=button]]:h-8 [&_[data-slot=button]]:px-3 [&_[data-slot=button]]:text-[13px]">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+/** A page section: its title, and its action (e.g. a create button) on the right of the title. */
+/**
+ * A page section. Spacing is semantic: the title and its description are one unit (4 px apart), the header sits
+ * 16 px above its content, and sections are 40 px apart. `action` (e.g. a create button) goes on the title row.
+ */
+export const Section = ({
+  title,
+  description,
+  action,
+  children,
+}: {
+  title: string;
+  description?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+}) => (
+  <section className="mt-10 first:mt-0">
+    <div className="mb-4 flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h2 className="text-base font-semibold">{title}</h2>
+        {description && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>}
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
     {children}
   </section>
 );
@@ -325,6 +526,8 @@ export function FormDialog({
   title,
   description,
   submitLabel = "Salvar",
+  create,
+  triggerClassName,
   submit,
   onDone,
   children,
@@ -333,6 +536,10 @@ export function FormDialog({
   title: string;
   description?: string;
   submitLabel?: string;
+  /** a "create" dialog: the trigger is the primary button with a "+" */
+  create?: boolean;
+  /** extra classes for the trigger button (e.g. full width in a side column) */
+  triggerClassName?: string;
   submit: () => Promise<unknown>;
   onDone?: () => void;
   children: ReactNode;
@@ -343,7 +550,10 @@ export function FormDialog({
   return (
     <Dialog open={open} onOpenChange={(o) => (setOpen(o), act.run(async () => undefined))}>
       <DialogTrigger asChild>
-        <Button>{trigger}</Button>
+        <Button variant={create ? "default" : "outline"} className={triggerClassName}>
+          {create && <PlusIcon />}
+          {trigger}
+        </Button>
       </DialogTrigger>
       <DialogContent title={title} description={description}>
         <form
@@ -406,28 +616,48 @@ export const lines = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
+/** Why a control is locked: a small padlock with the reason on hover (never disable without saying why). */
+export function LockedTip({ reason }: { reason: string }) {
+  return (
+    <Tip text={reason}>
+      {/* a button only so the reason is reachable by keyboard too (the tooltip opens on focus) */}
+      <button
+        type="button"
+        aria-label={reason}
+        className="inline-grid cursor-help place-items-center rounded text-muted-foreground [&_svg]:size-3.5"
+      >
+        <LockIcon />
+      </button>
+    </Tip>
+  );
+}
+
 export const SwitchRow = ({
   label,
   checked,
   onChange,
   disabled,
+  locked,
   help,
 }: {
   label: string;
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
+  /** the person may not change it: the switch is disabled and a padlock tells why */
+  locked?: string;
   /** a [?] after the label with this explanation */
   help?: ReactNode;
 }) => {
   const id = useId();
   return (
     <div className="flex items-center gap-2">
-      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      <Switch id={id} checked={checked} disabled={disabled || !!locked} onCheckedChange={onChange} />
       <Label htmlFor={id} className="text-sm font-normal text-foreground">
         {label}
       </Label>
       {help && <HelpTip small text={help} label={`Ajuda: ${label}`} />}
+      {locked && <LockedTip reason={locked} />}
     </div>
   );
 };

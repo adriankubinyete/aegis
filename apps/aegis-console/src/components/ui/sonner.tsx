@@ -36,6 +36,8 @@ const LOOK: Record<ToastTone, { card: string; icon: string; title: string; tone:
 
 /** Visible time: 4 s; an error stays until closed. Sonner pauses the timer on hover. */
 export const TOAST_MS = 4000;
+/** errors stay longer (and pause on hover, like every toast) */
+const ERROR_TOAST_MS = 10_000;
 
 export interface NotifyOptions {
   description?: string;
@@ -44,16 +46,32 @@ export interface NotifyOptions {
   id?: string | number;
 }
 
-function ToastCard({ id, tone, title, description, action }: { id: string | number; tone: ToastTone; title: string } & NotifyOptions) {
+function ToastCard({
+  id,
+  tone,
+  title,
+  description,
+  action,
+  ms,
+}: { id: string | number; tone: ToastTone; title: string; ms: number } & NotifyOptions) {
   const l = LOOK[tone];
   const tinted = tone === "error" || tone === "warning";
   return (
     <div
       data-slot="toast"
       data-tone={tone}
-      style={{ "--tone": l.tone } as React.CSSProperties}
-      className={cn("flex w-[min(92vw,360px)] items-start gap-2.5 rounded-[10px] border px-3 py-2.75 shadow-(--elev-toast)", l.card)}
+      style={{ "--tone": l.tone, "--toast-ms": `${ms}ms` } as React.CSSProperties}
+      className={cn(
+        "relative flex w-[min(92vw,360px)] items-start gap-2.5 rounded-[10px] border px-3 pt-2.75 pb-3.5 shadow-(--elev-toast)",
+        l.card,
+      )}
     >
+      {/* how long until it goes: a 2 px line inside the bottom edge that empties (paused while hovered, like the timer) */}
+      {Number.isFinite(ms) && (
+        <span aria-hidden className="absolute inset-x-3 bottom-1.5 h-0.5 overflow-hidden rounded-full bg-(--tone)/12">
+          <span data-slot="toast-progress" className="block h-full origin-left rounded-full bg-(--tone)/60" />
+        </span>
+      )}
       <span className={cn("grid size-5.5 shrink-0 place-items-center rounded-md [&_svg]:size-3.5", l.icon)}>
         <l.Icon className={tone === "loading" ? "animate-spin" : undefined} />
       </span>
@@ -86,9 +104,11 @@ function ToastCard({ id, tone, title, description, action }: { id: string | numb
 
 /** Shows a toast. Text is rendered as text (React escapes it). Errors and loading stay until closed or replaced. */
 export function notify(tone: ToastTone, title: string, { id, ...opts }: NotifyOptions = {}) {
-  return toast.custom((tid) => <ToastCard id={tid} tone={tone} title={title} {...opts} />, {
+  // loading stays until its result replaces it; an error lasts longer than the rest, so there is time to read it
+  const duration = tone === "loading" ? Number.POSITIVE_INFINITY : tone === "error" ? ERROR_TOAST_MS : TOAST_MS;
+  return toast.custom((tid) => <ToastCard id={tid} tone={tone} title={title} ms={duration} {...opts} />, {
     id,
-    duration: tone === "error" || tone === "loading" ? Number.POSITIVE_INFINITY : TOAST_MS,
+    duration,
   });
 }
 

@@ -1,11 +1,12 @@
 import { Trash2Icon } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { askConfirm } from "@/components/confirm-host";
 import { RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
 import { client, unwrap } from "../api";
-import { Empty, ErrorBanner, FormDialog, Loading, PageTitle, Section, TextField, useAct, useLoad, when } from "../ui";
+import { Empty, ErrorBanner, FormDialog, Loading, PageHeader, Section, TextField, useAct, useLoad, when } from "../ui";
 
 /** Native WebAuthn JSON helpers (Chrome 129+, Safari 18.4+, Firefox 119+); no client library. */
 async function createPasskey(options: unknown) {
@@ -31,21 +32,20 @@ function AuthenticatorApp() {
       () => (setSetup(null), setCode(""), session.reload()),
     );
   };
-  const remove = () => {
-    if (!confirm("Remover o app autenticador? Os códigos dele deixam de funcionar nesta conta.")) return;
+  const remove = async () => {
+    if (!(await askConfirm("Remover o app autenticador? Os códigos dele deixam de funcionar nesta conta."))) return;
     act.run(() => unwrap(client.DELETE("/me/totp")), session.reload);
   };
 
   return (
-    <Section title="App autenticador">
-      <p className="mb-3 text-sm text-muted-foreground">
-        Códigos de 6 dígitos de um app como Google Authenticator ou Microsoft Authenticator. Depois da senha, o código confirma que é você.
-        Uma chave de acesso é mais forte: alguns aplicativos pedem uma.
-      </p>
+    <Section
+      title="App autenticador"
+      description="Códigos de 6 dígitos de um app como Google Authenticator ou Microsoft Authenticator. Depois da senha, o código confirma que é você. Uma chave de acesso é mais forte: alguns aplicativos pedem uma."
+    >
       <ErrorBanner error={session.error} />
       <ErrorBanner error={act.error} />
       {session.loading ? (
-        <Loading what="app autenticador" />
+        <Loading what="app autenticador" shape="lines" />
       ) : session.data?.mfa.totp ? (
         <div className="flex items-center gap-3">
           <Badge variant="outline">Ativado</Badge>
@@ -121,21 +121,21 @@ function RecoveryCodes() {
   const mfa = session.data?.mfa;
   const hasFactor = !!mfa && (mfa.passkeys > 0 || mfa.totp);
 
-  const generate = () => {
-    if (mfa?.recoveryCodes && !confirm("Gerar novos códigos de recuperação? Os atuais deixam de funcionar.")) return;
+  const generate = async () => {
+    if (mfa?.recoveryCodes && !(await askConfirm("Gerar novos códigos de recuperação? Os atuais deixam de funcionar.", { danger: true })))
+      return;
     act.run(async () => setCodes((await unwrap(client.POST("/me/recovery-codes"))).codes), session.reload);
   };
 
   return (
-    <Section title="Códigos de recuperação">
-      <p className="mb-3 text-sm text-muted-foreground">
-        Códigos de uso único para quando você perder sua chave de acesso ou seu app autenticador. Cada um permite entrar uma vez e trocar o
-        fator perdido aqui.
-      </p>
+    <Section
+      title="Códigos de recuperação"
+      description="Códigos de uso único para quando você perder sua chave de acesso ou seu app autenticador. Cada um permite entrar uma vez e trocar o fator perdido aqui."
+    >
       <ErrorBanner error={session.error} />
       <ErrorBanner error={act.error} />
       {session.loading ? (
-        <Loading what="códigos de recuperação" />
+        <Loading what="códigos de recuperação" shape="lines" />
       ) : !hasFactor ? (
         <p className="text-sm">Configure primeiro uma chave de acesso ou um app autenticador.</p>
       ) : (
@@ -163,91 +163,98 @@ export default function Security() {
     await unwrap(client.POST("/me/passkeys", { body: { response: response as never, label: label.trim() || "Chave de acesso" } }));
     setLabel("");
   };
-  const remove = (id: string, name: string) => {
-    if (!confirm(`Remover a chave de acesso "${name}"? Você não vai mais conseguir entrar com ela.`)) return;
+  const remove = async (id: string, name: string) => {
+    if (!(await askConfirm(`Remover a chave de acesso "${name}"? Você não vai mais conseguir entrar com ela.`))) return;
     act.run(() => unwrap(client.DELETE("/me/passkeys/{id}", { params: { path: { id } } })), passkeys.reload);
   };
 
   return (
     <>
-      <PageTitle>Segurança</PageTitle>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Com chaves de acesso, você entra usando o bloqueio de tela do dispositivo ou uma chave de segurança. A equipe da plataforma precisa
-        de um segundo fator: uma chave de acesso ou um app autenticador. Para adicionar ou remover um fator, a sessão precisa ter provado o
-        seu fator mais forte; talvez peçamos uma confirmação.
-      </p>
-      <ErrorBanner error={passkeys.error} />
-      <ErrorBanner error={act.error} />
-      {!supported ? (
-        <p role="status" className="my-3 text-sm">
-          Este navegador não consegue criar chaves de acesso.
-        </p>
-      ) : (
-        <FormDialog
-          trigger="Adicionar chave de acesso"
-          title="Adicionar uma chave de acesso"
-          submitLabel="Criar chave de acesso"
-          submit={add}
-          onDone={passkeys.reload}
-        >
-          <TextField
-            label="Nome"
-            name="label"
-            value={label}
-            maxLength={64}
-            placeholder="ex.: Notebook do trabalho"
-            onChange={(e) => setLabel(e.target.value)}
-          />
-        </FormDialog>
-      )}
-      {passkeys.loading ? (
-        <Loading what="chaves de acesso" />
-      ) : passkeys.data?.length === 0 ? (
-        <Empty>Nenhuma chave de acesso ainda.</Empty>
-      ) : (
-        <>
-          <TableToolbar pager={<Pager paged={paged} noun="chaves de acesso" />} />
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nome</TableHead>
-                <TableHead>Tipo</TableHead>
-                <TableHead>Adicionada em</TableHead>
-                <TableHead>Último uso</TableHead>
-                <TableHead>
-                  <span className="sr-only">Ações</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {paged.items.map((p) => (
-                <TableRow key={p.id}>
-                  <TableCell className="max-w-48 truncate">{p.label}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{p.deviceType === "multiDevice" ? "Sincronizada" : "Este dispositivo"}</Badge>
-                  </TableCell>
-                  <TableCell>{when(p.createdAt)}</TableCell>
-                  <TableCell>{p.lastUsedAt ? when(p.lastUsedAt) : "Nunca"}</TableCell>
-                  <TableCell>
-                    <RowActions
-                      label={`Ações da chave de acesso ${p.label}`}
-                      disabled={act.busy}
-                      actions={[
-                        {
-                          label: "Remover",
-                          icon: <Trash2Icon />,
-                          danger: true,
-                          onSelect: () => remove(p.id, p.label),
-                        },
-                      ]}
-                    />
-                  </TableCell>
+      <PageHeader
+        title="Segurança"
+        description="O que protege a sua conta: chaves de acesso, app autenticador e códigos de recuperação. A sua foto fica em Perfil."
+      />
+      <Section
+        title="Chaves de acesso"
+        description="Você entra usando o bloqueio de tela do dispositivo ou uma chave de segurança. A equipe da plataforma precisa de um segundo fator (uma chave de acesso ou um app autenticador). Para adicionar ou remover um fator, talvez peçamos para confirmar o seu fator mais forte."
+        action={
+          supported && (
+            <FormDialog
+              trigger="Adicionar chave de acesso"
+              create
+              title="Adicionar uma chave de acesso"
+              submitLabel="Criar chave de acesso"
+              submit={add}
+              onDone={passkeys.reload}
+            >
+              <TextField
+                label="Nome"
+                name="label"
+                value={label}
+                maxLength={64}
+                placeholder="ex.: Notebook do trabalho"
+                onChange={(e) => setLabel(e.target.value)}
+              />
+            </FormDialog>
+          )
+        }
+      >
+        <ErrorBanner error={passkeys.error} />
+        <ErrorBanner error={act.error} />
+        {!supported && (
+          <p role="status" className="mb-3 text-sm">
+            Este navegador não consegue criar chaves de acesso.
+          </p>
+        )}
+        {passkeys.loading ? (
+          <Loading what="chaves de acesso" />
+        ) : passkeys.data?.length === 0 ? (
+          <Empty>Nenhuma chave de acesso ainda.</Empty>
+        ) : (
+          <>
+            <TableToolbar pager={<Pager paged={paged} noun="chaves de acesso" />} />
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nome</TableHead>
+                  <TableHead>Tipo</TableHead>
+                  <TableHead>Adicionada em</TableHead>
+                  <TableHead>Último uso</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Ações</span>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </>
-      )}
+              </TableHeader>
+              <TableBody>
+                {paged.items.map((p) => (
+                  <TableRow key={p.id}>
+                    <TableCell className="max-w-48 truncate">{p.label}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{p.deviceType === "multiDevice" ? "Sincronizada" : "Este dispositivo"}</Badge>
+                    </TableCell>
+                    <TableCell>{when(p.createdAt)}</TableCell>
+                    <TableCell>{p.lastUsedAt ? when(p.lastUsedAt) : "Nunca"}</TableCell>
+                    <TableCell>
+                      <RowActions
+                        label={`Ações da chave de acesso ${p.label}`}
+                        disabled={act.busy}
+                        actions={[
+                          {
+                            label: "Remover",
+                            icon: <Trash2Icon />,
+                            danger: true,
+                            onSelect: () => remove(p.id, p.label),
+                          },
+                        ]}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </>
+        )}
+      </Section>
       <AuthenticatorApp />
       <RecoveryCodes />
     </>

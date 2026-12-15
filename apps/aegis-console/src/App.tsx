@@ -1,4 +1,7 @@
+import type * as React from "react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { BackToTop } from "@/components/back-to-top";
+import { ConfirmHost } from "@/components/confirm-host";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { notify, Toaster } from "@/components/ui/sonner";
 import { ApiError, client, unwrap } from "./api";
@@ -7,6 +10,7 @@ import { AppSidebar } from "./layout/AppSidebar";
 import { CommandPalette, useCommandShortcut } from "./layout/CommandPalette";
 import { canOpen, crumbs, parseRoute, type Route as R } from "./layout/nav";
 import { type OrgOption, TitleBar } from "./layout/TitleBar";
+import { setOrgScope, useOrgScope } from "./org-scope";
 import AppDetail from "./pages/AppDetail";
 import Appearance from "./pages/Appearance";
 import Apps from "./pages/Apps";
@@ -14,31 +18,39 @@ import Audit from "./pages/Audit";
 import Health from "./pages/Health";
 import OrgDetail from "./pages/OrgDetail";
 import Orgs from "./pages/Orgs";
+import Overview from "./pages/Overview";
+import Profile from "./pages/Profile";
 import Security from "./pages/Security";
+import UserDetail from "./pages/UserDetail";
 import Users from "./pages/Users";
 import { usePath } from "./router";
-import { ErrorBanner, ErrorDetailsHost, Loading, useAct, useLoad } from "./ui";
+import { ErrorBanner, ErrorDetailsHost, Loading, NotFound, useAct, useLoad } from "./ui";
 
 // staff-only gallery: kept out of the main bundle
 const Components = lazy(() => import("./pages/Components"));
 
+/** One page per section; detail pages take the id. */
+const PAGES: Record<string, (id: string | undefined, staff: boolean) => React.ReactNode> = {
+  overview: (_id, staff) => <Overview staff={staff} />,
+  orgs: (id, staff) => (id ? <OrgDetail id={id} /> : <Orgs staff={staff} />),
+  apps: (id) => (id ? <AppDetail id={id} /> : <Apps />),
+  users: (id) => (id ? <UserDetail id={id} /> : <Users />),
+  audit: () => <Audit />,
+  health: () => <Health />,
+  profile: () => <Profile />,
+  security: () => <Security />,
+  appearance: () => <Appearance />,
+  componentes: () => (
+    <Suspense fallback={<Loading what="componentes" shape="page" />}>
+      <Components />
+    </Suspense>
+  ),
+};
+
 function Route({ route, staff }: { route: R; staff: boolean | undefined }) {
-  const { section, id } = route;
-  if (!canOpen(section, staff)) return <p>Página não encontrada.</p>;
-  if (section === "orgs") return id ? <OrgDetail id={id} /> : <Orgs />;
-  if (section === "apps") return id ? <AppDetail id={id} /> : <Apps />;
-  if (section === "users") return <Users />;
-  if (section === "audit") return <Audit />;
-  if (section === "health") return <Health />;
-  if (section === "security") return <Security />;
-  if (section === "appearance") return <Appearance />;
-  if (section === "componentes")
-    return (
-      <Suspense fallback={<Loading what="componentes" />}>
-        <Components />
-      </Suspense>
-    );
-  return <p>Página não encontrada.</p>;
+  const page = PAGES[route.section];
+  if (!page || !canOpen(route.section, staff)) return <NotFound />;
+  return page(route.id, staff === true);
 }
 
 /**
@@ -47,7 +59,7 @@ function Route({ route, staff }: { route: R; staff: boolean | undefined }) {
  */
 async function probeStaff(): Promise<{ staff: boolean; apps: { id: string; name: string }[] }> {
   try {
-    return { staff: true, apps: await unwrap(client.GET("/admin/apps")) };
+    return { staff: true, apps: (await unwrap(client.GET("/admin/apps", { params: { query: { limit: 200 } } }))).items };
   } catch (e) {
     if (e instanceof ApiError && e.status === 403) return { staff: false, apps: [] };
     throw e;
@@ -60,7 +72,12 @@ export default function App() {
   const session = useLoad(() => unwrap(client.GET("/admin/session")), []);
   const userId = session.data?.userId;
   const probe = useLoad(() => (userId ? probeStaff() : Promise.resolve(undefined)), [userId]);
-  const orgs = useLoad(() => (userId ? unwrap(client.GET("/admin/orgs")) : Promise.resolve(undefined)), [userId]);
+  // the "Ver como" choices: the first 200 orgs (by slug)
+  const orgs = useLoad(
+    () =>
+      userId ? unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200 } } })).then((p) => p.items) : Promise.resolve(undefined),
+    [userId],
+  );
   const staff = probe.data?.staff;
   // just signed in on the IdP pages: greet once (the note is read and removed)
   useEffect(() => {
@@ -81,10 +98,25 @@ export default function App() {
   const [palette, setPalette] = useState(false);
   useCommandShortcut(useCallback(() => setPalette(true), []));
 
-  const orgList: OrgOption[] | undefined = orgs.data?.map((o) => ({ id: o.id, name: o.name }));
-  const currentOrg = route.section === "orgs" && route.id ? orgList?.find((o) => o.id === route.id) : undefined;
+  const orgList: OrgOption[] | undefined = orgs.data?.map((o) => ({ id: o.id, name: o.name, iconUpdatedAt: o.iconUpdatedAt }));
+  // the org chosen in the top bar filters every table (null = all, the staff view)
+  const scope = useOrgScope();
+  const scopedOrg = orgList?.find((o) => o.id === scope);
+  const viewedOrg = route.section === "orgs" && route.id ? orgList?.find((o) => o.id === route.id) : undefined;
+  useEffect(() => {
+    if (!orgList || staff === undefined) return;
+    // the choice is the person's alone (opening an org's page does not change it); a stale choice (org gone) goes;
+    // a member always has one chosen
+    if (scope && !orgList.some((o) => o.id === scope)) setOrgScope(null);
+    else if (!scope && staff === false && orgList[0]) setOrgScope(orgList[0].id);
+  }, [orgList, staff, scope]);
   const app = route.section === "apps" && route.id ? probe.data?.apps.find((a) => a.id === route.id) : undefined;
-  const trail = crumbs(route, { org: currentOrg?.name, app: app?.name });
+  const viewedUserId = route.section === "users" && route.id && staff ? route.id : undefined;
+  const viewedUser = useLoad(
+    () => (viewedUserId ? unwrap(client.GET("/admin/users/{id}", { params: { path: { id: viewedUserId } } })) : Promise.resolve(undefined)),
+    [viewedUserId],
+  );
+  const trail = crumbs(route, { org: viewedOrg?.name, app: app?.name, user: viewedUser.data?.name });
 
   // staff-only page: wait for the probe before answering "not found"
   const waiting = session.loading || (!canOpen(route.section, staff) && (probe.loading || (staff === undefined && !probe.error)));
@@ -100,20 +132,24 @@ export default function App() {
         signingOut={out.busy}
       />
       <SidebarInset className="min-w-0">
-        <TitleBar orgs={orgList} currentOrg={currentOrg} canCreateOrg={staff === true} trail={trail} />
+        <TitleBar orgs={orgList} currentOrg={scopedOrg} staff={staff === true} trail={trail} />
         <div className="w-full px-4 pt-6 pb-20 md:px-7">
           <ErrorBanner error={out.error} />
           {waiting ? (
-            <Loading what="sessão" />
+            <Loading what="sessão" shape="page" />
           ) : session.error ? (
             <ErrorBanner error={session.error} onRetry={session.reload} />
           ) : (
-            <Route route={route} staff={staff} />
+            <div key={path} data-page className="contents">
+              <Route route={route} staff={staff} />
+            </div>
           )}
         </div>
       </SidebarInset>
       <CommandPalette open={palette} onOpenChange={setPalette} staff={staff} orgs={orgList} onSignOut={signOut} />
       <Toaster />
+      <ConfirmHost />
+      <BackToTop />
       <ErrorDetailsHost />
     </SidebarProvider>
   );

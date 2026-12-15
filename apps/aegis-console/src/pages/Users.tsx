@@ -1,26 +1,52 @@
-import { PauseCircleIcon, PlayCircleIcon, ShieldOffIcon } from "lucide-react";
+import { MailIcon, PauseCircleIcon, PlayCircleIcon, SearchXIcon, ShieldOffIcon, UserMinusIcon } from "lucide-react";
+import { useState } from "react";
+import { Avatar } from "@/components/avatar";
+import { askConfirm } from "@/components/confirm-host";
+import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
+import { ListCount, LoadMore } from "@/components/load-more";
+import { bandTab, TabCount } from "@/components/page-tabs";
 import { type RowAction, RowActions } from "@/components/row-actions";
+import { SortHead, useSort } from "@/components/sort-head";
 import { Badge } from "@/components/ui/badge";
-import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
-import { client, unwrap } from "../api";
-import { Empty, ErrorBanner, Loading, PageTitle, useAct, useLoad, when } from "../ui";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { SearchInput } from "@/components/ui/search-input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { notify } from "@/components/ui/sonner";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tip } from "@/components/ui/tooltip";
+import { orgIcon, userAvatar } from "@/lib/avatar";
+import { usePagedList } from "@/lib/paged";
+import { client, type Res, unwrap } from "../api";
+import { href } from "../layout/nav";
+import { useOrgScope } from "../org-scope";
+import { Empty, ErrorBanner, Field, FormDialog, isForbidden, Loading, NoAccess, PageHeader, TextField, useAct, useLoad, when } from "../ui";
 
 const STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativo", SUSPENDED: "Suspenso" };
 const KIND_LABEL: Record<string, string> = { HUMAN: "Pessoa", SERVICE: "Serviço" };
 
 /** The row menu of one user: suspend or reactivate, reset factors. */
 function userActions(
-  u: { id: string; email: string; status: string },
+  u: User,
   toggle: (id: string, suspended: boolean) => void,
   resetFactors: (id: string, email: string) => void,
+  onOrg: (u: User, mode: OrgMode) => void,
 ): RowAction[] {
+  const inOrgs = u.orgs.length > 0;
   return [
     {
-      label: u.status === "SUSPENDED" ? "Reativar" : "Suspender",
+      label: u.status === "SUSPENDED" ? "Reativar conta" : "Suspender conta",
       icon: u.status === "SUSPENDED" ? <PlayCircleIcon /> : <PauseCircleIcon />,
       danger: u.status !== "SUSPENDED",
       onSelect: () => toggle(u.id, u.status === "SUSPENDED"),
     },
+    ...(inOrgs
+      ? [
+          { label: "Suspender em uma organização…", icon: <PauseCircleIcon />, onSelect: () => onOrg(u, "suspend") },
+          { label: "Remover de uma organização…", icon: <UserMinusIcon />, danger: true, onSelect: () => onOrg(u, "remove") },
+        ]
+      : []),
     {
       label: "Redefinir fatores",
       icon: <ShieldOffIcon />,
@@ -30,11 +56,475 @@ function userActions(
   ];
 }
 
-export default function Users() {
-  const users = useLoad(() => unwrap(client.GET("/admin/users", {})), []);
+type OrgMode = "suspend" | "remove";
+/**
+ * Suspend (or reactivate) a person in one of their orgs, or remove them from it: pick the org, read what happens,
+ * confirm. The dialog is the confirmation; the button is off until an org is chosen and while the request runs.
+ */
+function OrgMembershipDialog({ u, mode, onClose, onDone }: { u: User; mode: OrgMode; onClose: () => void; onDone: () => void }) {
+  const [orgId, setOrgId] = useState(u.orgs.length === 1 ? (u.orgs[0]?.id ?? "") : "");
   const act = useAct();
-  const paged = usePaged(users.data);
-  const toggle = (id: string, suspended: boolean) =>
+  const m = u.orgs.find((o) => o.id === orgId);
+  const reactivate = mode === "suspend" && m?.status === "SUSPENDED";
+  const who = u.name || u.email;
+  const run = () => {
+    if (!m) return;
+    const mp = { params: { path: { id: m.id, memberId: m.memberId } } };
+    act.run(
+      () =>
+        unwrap(
+          mode === "remove"
+            ? client.DELETE("/admin/orgs/{id}/members/{memberId}", mp)
+            : reactivate
+              ? client.POST("/admin/orgs/{id}/members/{memberId}/unsuspend", mp)
+              : client.POST("/admin/orgs/{id}/members/{memberId}/suspend", mp),
+        ),
+      () => {
+        notify(
+          "success",
+          mode === "remove"
+            ? `${who} removido de ${m.name}.`
+            : reactivate
+              ? `${who} reativado em ${m.name}.`
+              : `${who} suspenso em ${m.name}.`,
+        );
+        onClose();
+        onDone();
+      },
+    );
+  };
+  const consequence =
+    mode === "remove"
+      ? "A pessoa perde o acesso aos aplicativos desta organização e sai dela. A conta continua existindo; para voltar, precisa de um novo convite."
+      : reactivate
+        ? "A pessoa volta a entrar nos aplicativos desta organização, com os papéis que tinha."
+        : "A pessoa deixa de entrar nos aplicativos desta organização até ser reativada. As outras organizações dela não mudam.";
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        title={mode === "remove" ? `Remover ${who} de uma organização` : `Suspender ${who} em uma organização`}
+        icon={mode === "remove" ? <UserMinusIcon /> : <PauseCircleIcon />}
+        tone="danger"
+      >
+        <DialogBody>
+          <ErrorBanner error={act.error} />
+          <Field label="Organização">
+            {(id) => (
+              <Select value={orgId} onValueChange={setOrgId}>
+                <SelectTrigger id={id}>
+                  <SelectValue placeholder="Escolha a organização" />
+                </SelectTrigger>
+                <SelectContent>
+                  {u.orgs.map((o) => (
+                    <SelectItem key={o.id} value={o.id}>
+                      <span className="flex items-center gap-2">
+                        <Avatar url={orgIcon(o)} name={o.name} seed={o.id} size={18} />
+                        {o.name}
+                        {o.status === "SUSPENDED" && <span className="text-xs text-muted-foreground">(suspenso)</span>}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </Field>
+          {m && <p className="text-sm text-muted-foreground">{consequence}</p>}
+        </DialogBody>
+        <DialogFooter>
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button variant={reactivate ? "default" : "danger"} disabled={!m || act.busy} onClick={run}>
+            {mode === "remove" ? "Remover" : reactivate ? "Reativar" : "Suspender"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type OrgRole = "OWNER" | "ADMIN" | "MEMBER";
+const ORG_ROLE_LABEL: Record<OrgRole, string> = { MEMBER: "Membro", ADMIN: "Administrador", OWNER: "Dono" };
+
+/**
+ * A new user is an invitation to an organization: the person opens the link, sets their own name and password, and
+ * the account exists from then on (nobody else ever picks their password).
+ */
+function NewUser({ onDone }: { onDone: () => void }) {
+  const [email, setEmail] = useState("");
+  const [orgId, setOrgId] = useState("");
+  const [orgRole, setOrgRole] = useState<OrgRole>("MEMBER");
+  const orgs = useLoad(() => unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200 } } })).then((p) => p.items), []);
+  return (
+    <FormDialog
+      trigger="Novo usuário"
+      create
+      title="Novo usuário"
+      description="O Aegis envia um convite: a pessoa abre o link, escolhe nome e senha e entra na organização."
+      submitLabel="Enviar convite"
+      submit={async () => {
+        if (!orgId) throw new Error("Escolha a organização.");
+        const r = await unwrap(
+          client.POST("/admin/orgs/{id}/invitations", { params: { path: { id: orgId } }, body: { email, orgRole, roleIds: [] } }),
+        );
+        notify("success", "Convite criado.", {
+          description: r.emailed ? `Enviado para ${r.email}.` : "O e-mail não está configurado: copie o link e envie à pessoa.",
+          action: { label: "Copiar link", onClick: () => void navigator.clipboard.writeText(r.link) },
+        });
+      }}
+      onDone={() => (setEmail(""), setOrgId(""), setOrgRole("MEMBER"), onDone())}
+    >
+      <TextField
+        label="E-mail"
+        name="email"
+        type="email"
+        required
+        maxLength={254}
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <Field label="Organização" name="orgId">
+        {(id) => (
+          <Select value={orgId} onValueChange={setOrgId}>
+            <SelectTrigger id={id}>
+              <SelectValue placeholder="Escolha" />
+            </SelectTrigger>
+            <SelectContent>
+              {(orgs.data ?? []).map((o) => (
+                <SelectItem key={o.id} value={o.id}>
+                  {o.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </Field>
+      <Field label="Papel na organização" name="orgRole">
+        {(id) => (
+          <Select value={orgRole} onValueChange={(v) => setOrgRole(v as OrgRole)}>
+            <SelectTrigger id={id}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(ORG_ROLE_LABEL) as OrgRole[]).map((r) => (
+                <SelectItem key={r} value={r}>
+                  {ORG_ROLE_LABEL[r]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </Field>
+      <p className="text-xs text-muted-foreground">Os papéis nos aplicativos se configuram depois, na página do usuário.</p>
+    </FormDialog>
+  );
+}
+
+const USER_FILTERS: FilterField[] = [
+  {
+    key: "status",
+    label: "Situação",
+    all: "Todas as situações",
+    options: [
+      ["ACTIVE", "Ativo"],
+      ["SUSPENDED", "Suspenso"],
+    ],
+  },
+  {
+    key: "kind",
+    label: "Tipo",
+    all: "Todos os tipos",
+    options: [
+      ["HUMAN", "Pessoa"],
+      ["SERVICE", "Serviço"],
+    ],
+  },
+];
+
+/** The two tabs of the page: the accounts, and the invitations not accepted yet (every org's, or the chosen one's). */
+export default function Users() {
+  const scope = useOrgScope();
+  const [tab, setTab] = useState("users");
+  const [tick, setTick] = useState(0);
+  // how many accounts exist (in the chosen org, with "Ver como"): never the search or the table's filters
+  const total = useLoad(
+    () => unwrap(client.GET("/admin/users", { params: { query: { limit: 1, orgId: scope ?? undefined } } })).then((p) => p.total),
+    [scope, tick],
+  );
+  const pending = useLoad(
+    () =>
+      unwrap(client.GET("/admin/invitations", { params: { query: { limit: 1, state: "pending", orgId: scope ?? undefined } } })).then(
+        (p) => p.total,
+      ),
+    [scope, tick],
+  );
+  return (
+    <>
+      <PageHeader
+        title="Usuários"
+        description="As contas de todas as organizações. Cada pessoa tem uma conta só, mesmo estando em várias empresas."
+      >
+        <NewUser onDone={() => setTick((t) => t + 1)} />
+      </PageHeader>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="mb-4 gap-6 border-b">
+          <TabsTrigger value="users" className={bandTab}>
+            Usuários <TabCount n={total.data} />
+          </TabsTrigger>
+          <TabsTrigger value="invites" className={bandTab}>
+            Convites pendentes <TabCount n={pending.data} />
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="users">
+          <UserList scope={scope} tick={tick} />
+        </TabsContent>
+        <TabsContent value="invites">
+          <InviteList scope={scope} tick={tick} />
+        </TabsContent>
+      </Tabs>
+    </>
+  );
+}
+
+type Invite = Res<"/admin/invitations", "get">["items"][number];
+const INVITE_STATE = {
+  accepted: { label: "Aceito", tone: "success" },
+  expired: { label: "Expirado", tone: "neutral" },
+  pending: { label: "Pendente", tone: "warning" },
+} as const;
+/** One invitation: who, where, as what, and where it stands; the row opens the org's "Convites" tab. */
+function InviteRow({ i, showOrg }: { i: Invite; showOrg: boolean }) {
+  const st = i.acceptedAt ? "accepted" : Date.parse(i.expiresAt) < Date.now() ? "expired" : "pending";
+  const validity = i.acceptedAt ? `aceito em ${when(i.acceptedAt)}` : `${st === "expired" ? "expirou" : "expira"} em ${when(i.expiresAt)}`;
+  return (
+    <TableRow href={`${href("orgs", i.orgId)}#convites`}>
+      <TableCell className="font-medium">{i.email}</TableCell>
+      {showOrg && <TableCell>{i.orgName}</TableCell>}
+      <TableCell>{ORG_ROLE_LABEL[i.orgRole] ?? i.orgRole}</TableCell>
+      <TableCell>
+        <Badge tone={INVITE_STATE[st].tone}>{INVITE_STATE[st].label}</Badge>
+      </TableCell>
+      <TableCell className="text-muted-foreground">{validity}</TableCell>
+    </TableRow>
+  );
+}
+
+/** Every organization's invitations (or the chosen org's): newest first, searched and filtered on the server. */
+function InviteList({ scope, tick }: { scope: string | null; tick: number }) {
+  const [q, setQ] = useState("");
+  const [filters, setFilters] = useState<Filters>({ state: "pending" });
+  const state = filters.state as "pending" | "accepted" | "expired" | undefined;
+  const list = usePagedList(
+    (a) => unwrap(client.GET("/admin/invitations", { params: { query: { ...a, state, orgId: scope ?? undefined } } })),
+    [scope, state, tick],
+    q,
+  );
+  return (
+    <>
+      <ErrorBanner error={list.error} />
+      <TableToolbar>
+        <div className="flex items-center gap-2">
+          <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por e-mail..." />
+          <FilterMenu
+            fields={[
+              {
+                key: "state",
+                label: "Situação",
+                all: "Todas as situações",
+                options: [
+                  ["pending", "Pendente"],
+                  ["accepted", "Aceito"],
+                  ["expired", "Expirado"],
+                ],
+              },
+            ]}
+            value={filters}
+            onChange={setFilters}
+          />
+        </div>
+        <ListCount shown={list.items.length} total={list.total} noun="convites" />
+      </TableToolbar>
+      {list.loading ? (
+        <Loading what="convites" />
+      ) : list.items.length === 0 ? (
+        <Empty icon={<MailIcon />}>{q.trim() ? `Nenhum convite para “${q}”.` : "Nenhum convite com esses filtros."}</Empty>
+      ) : (
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>E-mail</TableHead>
+                {!scope && <TableHead>Organização</TableHead>}
+                <TableHead>Papel</TableHead>
+                <TableHead>Situação</TableHead>
+                <TableHead>Validade</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.items.map((i) => (
+                <InviteRow key={i.id} i={i} showOrg={!scope} />
+              ))}
+            </TableBody>
+          </Table>
+          <LoadMore
+            shown={list.items.length}
+            total={list.total}
+            noun="convites"
+            hasMore={list.hasMore}
+            busy={list.loadingMore}
+            onMore={list.loadMore}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+type User = Res<"/admin/users", "get">["items"][number];
+const CHIPS = 2;
+/** The orgs a person is in: the first two as chips that open the org (icon and name), the rest as "+N" with their names on hover. */
+function OrgChips({ orgs }: { orgs: User["orgs"] }) {
+  if (orgs.length === 0) return <span className="text-muted-foreground">nenhuma</span>;
+  const rest = orgs.slice(CHIPS);
+  return (
+    <span className="flex max-w-80 flex-wrap items-center gap-1">
+      {orgs.slice(0, CHIPS).map((o) => (
+        // a soft tint (not a surface color): it reads the same on a plain row and on a hovered one
+        <a
+          key={o.id}
+          href={href("orgs", o.id)}
+          title={`Abrir ${o.name}`}
+          className="inline-flex h-6 max-w-44 items-center gap-1.5 rounded-md bg-foreground/8 pr-2 pl-1 text-xs transition-colors hover:bg-foreground/14"
+        >
+          <Avatar url={orgIcon(o)} name={o.name} seed={o.id} size={18} />
+          <span className="truncate">{o.name}</span>
+        </a>
+      ))}
+      {rest.length > 0 && (
+        <Tip text={rest.map((o) => o.name).join(", ")}>
+          <span className="inline-flex h-6 items-center rounded-md bg-foreground/8 px-1.5 text-xs text-muted-foreground tabular-nums">
+            +{rest.length}
+          </span>
+        </Tip>
+      )}
+    </span>
+  );
+}
+/** No rows: none at all, or none for this search or these filters. */
+function NoUsers({ q, filtered }: { q: string; filtered: boolean }) {
+  if (q.trim()) return <Empty icon={<SearchXIcon />}>Nenhum resultado para “{q}”.</Empty>;
+  if (filtered) return <Empty icon={<SearchXIcon />}>Ninguém com esses filtros.</Empty>;
+  return <Empty>Nenhum usuário.</Empty>;
+}
+
+/** The accounts table: the sortable headers and one row per account. */
+function UserTable({
+  users,
+  sort,
+  busy,
+  actions,
+}: {
+  users: User[];
+  sort: ReturnType<typeof useSort<"createdAt" | "email" | "name">>;
+  busy: boolean;
+  actions: (u: User) => RowAction[];
+}) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <SortHead field="name" sort={sort}>
+            Nome
+          </SortHead>
+          <SortHead field="email" sort={sort}>
+            E-mail
+          </SortHead>
+          <TableHead>Organizações</TableHead>
+          <TableHead>Tipo</TableHead>
+          <TableHead>Status</TableHead>
+          <SortHead field="createdAt" sort={sort}>
+            Criado em
+          </SortHead>
+          <TableHead>
+            <span className="sr-only">Ações</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {users.map((u) => (
+          <TableRow key={u.id} href={href("users", u.id)}>
+            {/* the picture (or the initials made from the name) goes with the name */}
+            <TableCell>
+              <span className="flex items-center gap-2.5">
+                <Avatar url={userAvatar(u.id, u.avatarUpdatedAt)} name={u.name || u.email} seed={u.id} size={22} round />
+                <a href={href("users", u.id)} className="font-medium">
+                  {u.name || u.email}
+                </a>
+              </span>
+            </TableCell>
+            <TableCell className="text-muted-foreground">{u.email}</TableCell>
+            <TableCell>
+              <OrgChips orgs={u.orgs} />
+            </TableCell>
+            <TableCell>{KIND_LABEL[u.kind] ?? u.kind}</TableCell>
+            <TableCell>
+              <Badge variant={u.status === "ACTIVE" ? "outline" : "destructive"}>{STATUS_LABEL[u.status] ?? u.status}</Badge>
+            </TableCell>
+            <TableCell>{when(u.createdAt)}</TableCell>
+            <TableCell>
+              <RowActions label={`Ações de ${u.email}`} disabled={busy} actions={actions(u)} />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+/** The accounts: sorted by a click on a column, filtered by status and kind, 50 at a time as the list scrolls. */
+function UserList({ scope, tick }: { scope: string | null; tick: number }) {
+  const [q, setQ] = useState("");
+  const sort = useSort<"createdAt" | "email" | "name">({ sort: "createdAt", dir: "desc" }, ["createdAt"]);
+  const [filters, setFilters] = useState<Filters>({});
+  const orgs = useLoad(
+    () => unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200, sort: "name", dir: "asc" } } })).then((p) => p.items),
+    [],
+  );
+  const fields: FilterField[] = scope
+    ? USER_FILTERS
+    : [
+        { key: "org", label: "Organização", all: "Todas as organizações", options: (orgs.data ?? []).map((o) => [o.id, o.name] as const) },
+        ...USER_FILTERS,
+      ];
+  // scoped: only members of the chosen org
+  const users = usePagedList(
+    (a) =>
+      unwrap(
+        client.GET("/admin/users", {
+          params: {
+            query: {
+              ...a,
+              sort: sort.sort,
+              dir: sort.dir,
+              orgId: scope ?? filters.org,
+              status: filters.status as "ACTIVE" | "SUSPENDED" | undefined,
+              kind: filters.kind as "HUMAN" | "SERVICE" | undefined,
+            },
+          },
+        }),
+      ),
+    [scope, sort.sort, sort.dir, filters, tick],
+    q,
+  );
+  const act = useAct();
+  const shown = users.data;
+  const toggle = async (id: string, suspended: boolean) => {
+    const who = users.items.find((u) => u.id === id)?.email ?? "esta pessoa";
+    if (
+      !suspended &&
+      !(await askConfirm(
+        `Suspender a conta de ${who}? A pessoa não entra em nenhum aplicativo, de nenhuma organização, e as sessões dela são encerradas até reativar.`,
+      ))
+    )
+      return;
     act.run(
       () =>
         unwrap(
@@ -44,58 +534,54 @@ export default function Users() {
         ),
       users.reload,
     );
-  const resetFactors = (id: string, email: string) => {
+  };
+  const [orgAction, setOrgAction] = useState<{ u: User; mode: OrgMode } | null>(null);
+  const resetFactors = async (id: string, email: string) => {
     if (
-      !confirm(
+      !(await askConfirm(
         `Redefinir os segundos fatores de ${email}? As chaves de acesso, o app autenticador e os códigos de recuperação dessa pessoa serão excluídos, e ela sairá de todas as sessões. Antes, confirme quem está pedindo: quem tiver a senha cadastra o próximo fator.`,
-      )
+      ))
     )
       return;
-    act.run(() => unwrap(client.POST("/admin/users/{id}/reset-factors", { params: { path: { id } } })));
+    act.run(() => unwrap(client.POST("/admin/users/{id}/reset-factors", { params: { path: { id } }, body: null })));
   };
 
+  if (isForbidden(users.error)) return <NoAccess what="os usuários" />;
   return (
     <>
-      <PageTitle>Usuários</PageTitle>
       <ErrorBanner error={users.error} />
       <ErrorBanner error={act.error} />
+      {/* the search and the filters stay while loading, so a new filter never makes them jump */}
+      <TableToolbar>
+        <div className="flex items-center gap-2">
+          <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por nome ou e-mail..." />
+          <FilterMenu fields={fields} value={filters} onChange={setFilters} />
+        </div>
+        <ListCount shown={users.items.length} total={users.total} noun="usuários" />
+      </TableToolbar>
       {users.loading ? (
         <Loading what="usuários" />
-      ) : users.data?.length === 0 ? (
-        <Empty>Nenhum usuário.</Empty>
+      ) : !shown?.length ? (
+        <NoUsers q={q} filtered={activeCount(filters) > 0} />
       ) : (
         <>
-          <TableToolbar pager={<Pager paged={paged} noun="usuários" />} />
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>E-mail</TableHead>
-                <TableHead>Nome</TableHead>
-                <TableHead>Tipo</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Criado em</TableHead>
-                <TableHead>
-                  <span className="sr-only">Ações</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {paged.items.map((u) => (
-                <TableRow key={u.id}>
-                  <TableCell>{u.email}</TableCell>
-                  <TableCell>{u.name}</TableCell>
-                  <TableCell>{KIND_LABEL[u.kind] ?? u.kind}</TableCell>
-                  <TableCell>
-                    <Badge variant={u.status === "ACTIVE" ? "outline" : "destructive"}>{STATUS_LABEL[u.status] ?? u.status}</Badge>
-                  </TableCell>
-                  <TableCell>{when(u.createdAt)}</TableCell>
-                  <TableCell>
-                    <RowActions label={`Ações de ${u.email}`} disabled={act.busy} actions={userActions(u, toggle, resetFactors)} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <UserTable
+            users={shown ?? []}
+            sort={sort}
+            busy={act.busy}
+            actions={(u) => userActions(u, toggle, resetFactors, (user, mode) => setOrgAction({ u: user, mode }))}
+          />
+          {orgAction && (
+            <OrgMembershipDialog u={orgAction.u} mode={orgAction.mode} onClose={() => setOrgAction(null)} onDone={users.reload} />
+          )}
+          <LoadMore
+            shown={users.items.length}
+            total={users.total}
+            noun="usuários"
+            hasMore={users.hasMore}
+            busy={users.loadingMore}
+            onMore={users.loadMore}
+          />
         </>
       )}
     </>

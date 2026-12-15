@@ -1,28 +1,60 @@
+import { SearchXIcon } from "lucide-react";
 import { useState } from "react";
+import { AppIcon } from "@/components/app-icon";
 import { ChipInput } from "@/components/chip-input";
+import { activeCount, FilterMenu, type Filters } from "@/components/filter-menu";
+import { ListCount, LoadMore } from "@/components/load-more";
+import { SortHead, useSort } from "@/components/sort-head";
 import { Badge } from "@/components/ui/badge";
-import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
+import { SearchInput } from "@/components/ui/search-input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
 import { HelpTip } from "@/components/ui/tooltip";
 import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
+import { usePagedList } from "@/lib/paged";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
+import { useOrgScope } from "../org-scope";
 import {
   Empty,
   ErrorBanner,
   Field,
   FormDialog,
+  isForbidden,
   Loading,
-  PageTitle,
+  NoAccess,
+  PageHeader,
   Secret,
   SwitchRow,
   TextField,
   URI_LIST_ITEMS,
   URI_MAX,
-  useLoad,
 } from "../ui";
 
 export default function Apps() {
-  const apps = useLoad(() => unwrap(client.GET("/admin/apps")), []);
+  const scope = useOrgScope();
+  // scoped: only the apps the chosen org is entitled to
+  const [q, setQ] = useState("");
+  // paged by the API; the search runs there too
+  const sort = useSort<"slug" | "name" | "createdAt">({ sort: "slug", dir: "asc" }, ["createdAt"]);
+  const [filters, setFilters] = useState<Filters>({});
+  const apps = usePagedList(
+    (a) =>
+      unwrap(
+        client.GET("/admin/apps", {
+          params: {
+            query: {
+              ...a,
+              sort: sort.sort,
+              dir: sort.dir,
+              orgId: scope ?? undefined,
+              status: filters.status as "ACTIVE" | "SUSPENDED" | undefined,
+            },
+          },
+        }),
+      ),
+    [scope, sort.sort, sort.dir, filters],
+    q,
+  );
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
   const [confidential, setConfidential] = useState(false);
@@ -30,14 +62,18 @@ export default function Apps() {
   const [logout, setLogout] = useState<string[]>([]);
   const [mfa, setMfa] = useState(false);
   const [secret, setSecret] = useState<string>();
-  const paged = usePaged(apps.data);
+  const shown = apps.data;
 
+  if (isForbidden(apps.error)) return <NoAccess what="os aplicativos" />;
   return (
     <>
-      <div className="flex items-center justify-between">
-        <PageTitle>Aplicativos</PageTitle>
+      <PageHeader
+        title="Aplicativos"
+        description="Os sistemas que usam o Aegis para entrar: credenciais OIDC, papéis e permissões de cada um."
+      >
         <FormDialog
           trigger="Novo aplicativo"
+          create
           title="Criar aplicativo"
           submitLabel="Criar"
           submit={async () => {
@@ -122,21 +158,48 @@ export default function Apps() {
             onChange={setMfa}
           />
         </FormDialog>
-      </div>
+      </PageHeader>
       {secret && <Secret label="Client secret." value={secret} onDismiss={() => setSecret(undefined)} />}
       <ErrorBanner error={apps.error} />
+      {/* the search and the filters stay while loading, so a new filter never makes them jump */}
+      <TableToolbar>
+        <div className="flex items-center gap-2">
+          <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar aplicativos..." />
+          <FilterMenu
+            fields={[
+              {
+                key: "status",
+                label: "Situação",
+                all: "Todas as situações",
+                options: [
+                  ["ACTIVE", "Ativo"],
+                  ["SUSPENDED", "Suspenso"],
+                ],
+              },
+            ]}
+            value={filters}
+            onChange={setFilters}
+          />
+        </div>
+        <ListCount shown={apps.items.length} total={apps.total} noun="aplicativos" />
+      </TableToolbar>
       {apps.loading ? (
         <Loading what="aplicativos" />
-      ) : apps.data?.length === 0 ? (
+      ) : apps.data?.length === 0 && !q.trim() && !activeCount(filters) ? (
         <Empty>Nenhum aplicativo.</Empty>
+      ) : shown?.length === 0 ? (
+        <Empty icon={<SearchXIcon />}>{q.trim() ? <>Nenhum resultado para “{q}”.</> : "Nada com esses filtros."}</Empty>
       ) : (
         <>
-          <TableToolbar pager={<Pager paged={paged} noun="aplicativos" />} />
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Slug</TableHead>
-                <TableHead>Nome</TableHead>
+                <SortHead field="name" sort={sort}>
+                  Nome
+                </SortHead>
+                <SortHead field="slug" sort={sort}>
+                  Slug
+                </SortHead>
                 <TableHead>
                   Client ID <HelpTip small text="O identificador público que o app usa no OIDC (client_id)." label="Ajuda: Client ID" />
                 </TableHead>
@@ -148,34 +211,49 @@ export default function Apps() {
                     label="Ajuda: Tipo"
                   />
                 </TableHead>
-                <TableHead>
-                  Exigir segundo fator{" "}
-                  <HelpTip
-                    small
-                    text="Toda entrada neste aplicativo pede uma chave de acesso, além da senha."
-                    label="Ajuda: Exigir segundo fator"
-                  />
+                <TableHead className="w-28">
+                  2º fator{" "}
+                  <HelpTip small text="Toda entrada neste aplicativo pede uma chave de acesso, além da senha." label="Ajuda: 2º fator" />
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paged.items.map((a) => (
-                <TableRow key={a.id}>
+              {(shown ?? []).map((a) => (
+                <TableRow key={a.id} href={href("apps", a.id)}>
                   <TableCell>
-                    <a className="text-link underline" href={href("apps", a.id)}>
-                      {a.slug}
-                    </a>
+                    <span className="flex items-center gap-2.5">
+                      <AppIcon id={a.id} url={a.iconUrl} name={a.name} size={22} />
+                      <a className="font-medium" href={href("apps", a.id)}>
+                        {a.name}
+                      </a>
+                    </span>
                   </TableCell>
-                  <TableCell>{a.name}</TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">{a.slug}</TableCell>
                   <TableCell className="font-mono text-xs">{a.clientId}</TableCell>
                   <TableCell>
                     <Badge>{a.confidential ? "confidencial" : "público"}</Badge>
                   </TableCell>
-                  <TableCell>{a.requireMfa ? "sim" : "não"}</TableCell>
+                  <TableCell>
+                    {a.requireMfa ? (
+                      <Badge tone="info" dot={false}>
+                        Exigido
+                      </Badge>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+          <LoadMore
+            shown={apps.items.length}
+            total={apps.total}
+            noun="aplicativos"
+            hasMore={apps.hasMore}
+            busy={apps.loadingMore}
+            onMore={apps.loadMore}
+          />
         </>
       )}
     </>

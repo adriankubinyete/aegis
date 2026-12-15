@@ -4,13 +4,14 @@ import {
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
+  ShieldIcon,
   SlidersHorizontalIcon,
   SunIcon,
   SwatchBookIcon,
   UserIcon,
 } from "lucide-react";
-
 import { useState } from "react";
+import { Avatar } from "@/components/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,10 +26,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { userAvatar } from "@/lib/avatar";
 import { loadAppearance, saveAppearance } from "../appearance";
 import { navigate } from "../router";
 import { type Appearance, isDarkOnly, type Mode, PRESETS, type Style } from "../theme";
-import { href, initials } from "./nav";
+import { href } from "./nav";
 
 const STYLES: { id: Style; label: string }[] = [
   { id: "modern", label: "Modern" },
@@ -46,7 +48,7 @@ export function UserMenu({
   onSignOut,
   signingOut,
 }: {
-  user?: { name: string; email: string };
+  user?: { userId: string; name: string; email: string; avatarUpdatedAt?: string | null };
   onSignOut: () => void;
   signingOut: boolean;
 }) {
@@ -63,9 +65,7 @@ export function UserMenu({
         <DropdownMenu onOpenChange={(open) => open && setA(loadAppearance())}>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" tooltip={name} className="h-10 gap-2 data-[state=open]:bg-hover">
-              <span className="grid size-6.5 shrink-0 place-items-center rounded-full bg-surface-2 text-[11px] font-semibold">
-                {initials(name)}
-              </span>
+              <Avatar url={user && userAvatar(user.userId, user.avatarUpdatedAt)} name={name} seed={user?.userId ?? name} size={26} round />
               <span className="grid min-w-0 flex-1 text-left leading-tight">
                 <span className="truncate text-[13px] font-medium">{user?.name}</span>
                 <span className="truncate text-[11px] text-muted-foreground">{user?.email}</span>
@@ -79,9 +79,13 @@ export function UserMenu({
               <span className="truncate">{user?.email}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => navigate(href("security"))}>
+            <DropdownMenuItem onSelect={() => navigate(href("profile"))}>
               <UserIcon />
-              Perfil e segurança
+              Perfil
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate(href("security"))}>
+              <ShieldIcon />
+              Segurança
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuSub>

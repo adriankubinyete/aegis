@@ -16,16 +16,26 @@ export function ConfirmDialog({
   confirmWord,
   actionLabel,
   onConfirm,
+  icon,
+  open: openProp,
+  onOpenChange,
 }: {
-  trigger: ReactNode;
+  /** the button that opens it; leave it out and pass `open`/`onOpenChange` to open it from elsewhere (a menu) */
+  trigger?: ReactNode;
   title: string;
   description: ReactNode;
   confirmWord?: string;
   actionLabel: string;
   onConfirm: () => Promise<unknown>;
+  /** the dialog's icon (default: a trash can) */
+  icon?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const id = useId();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = openProp ?? own;
+  const setOpen = (o: boolean) => (openProp === undefined ? setOwn(o) : onOpenChange?.(o));
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const ok = !confirmWord || typed === confirmWord;
@@ -41,8 +51,8 @@ export function ConfirmDialog({
   };
   return (
     <AlertDialog open={open} onOpenChange={change}>
-      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
-      <AlertDialogContent title={title} description={description} icon={<TrashIcon />} tone="danger" onCancel={() => change(false)}>
+      {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
+      <AlertDialogContent title={title} description={description} icon={icon ?? <TrashIcon />} tone="danger" onCancel={() => change(false)}>
         <form
           className="contents"
           onSubmit={(e) => {

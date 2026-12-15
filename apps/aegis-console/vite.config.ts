@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const idp = "http://localhost:3000";
-const proxied = ["/admin", "/readyz", "/healthz", "/login", "/me", "/auth", "/static"];
+const proxied = ["/admin", "/readyz", "/healthz", "/login", "/me", "/auth", "/static", "/apps", "/orgs", "/users"];
 
 export default defineConfig({
   base: "/console/",

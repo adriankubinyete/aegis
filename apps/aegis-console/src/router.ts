@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 export const BASE = "/console/";
 const NAV = "aegis:navigate";
 
-/** The route: the path after BASE, e.g. "/apps/123"; "/orgs" when empty. */
+/** The route: the path after BASE, e.g. "/apps/123"; the overview (home) when empty. */
 const get = () => {
   const p = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length - 1) : "/";
-  return p === "/" ? "/orgs" : p;
+  return p === "/" ? "/overview" : p;
 };
 
 // screens with unsaved changes (matrix drafts): leaving asks first

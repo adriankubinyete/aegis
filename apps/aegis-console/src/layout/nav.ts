@@ -1,9 +1,9 @@
 // Navigation model: menu items, route visibility, breadcrumb and the command palette filter. Pure: no DOM, no React.
 import { BASE } from "../router";
 
-export type Section = "orgs" | "apps" | "users" | "audit" | "health" | "security" | "appearance" | "componentes";
+export type Section = "overview" | "orgs" | "apps" | "users" | "audit" | "health" | "profile" | "security" | "appearance" | "componentes";
 export type Group = "Gestão" | "Registros" | "Conta" | "Plataforma";
-export type Icon = "orgs" | "apps" | "users" | "audit" | "health" | "security" | "appearance" | "components";
+export type Icon = "overview" | "orgs" | "apps" | "users" | "audit" | "health" | "profile" | "security" | "appearance" | "components";
 
 export interface NavItem {
   section: Section;
@@ -15,11 +15,14 @@ export interface NavItem {
 }
 
 export const NAV: readonly NavItem[] = [
+  { section: "overview", label: "Visão geral", group: "Gestão", icon: "overview" },
   { section: "orgs", label: "Organizações", group: "Gestão", icon: "orgs" },
-  { section: "apps", label: "Aplicativos", group: "Gestão", icon: "apps" },
-  { section: "users", label: "Usuários", group: "Gestão", icon: "users" },
-  { section: "audit", label: "Auditoria", group: "Registros", icon: "audit" },
-  { section: "health", label: "Saúde", group: "Registros", icon: "health" },
+  { section: "apps", label: "Aplicativos", group: "Gestão", icon: "apps", staffOnly: true },
+  { section: "users", label: "Usuários", group: "Gestão", icon: "users", staffOnly: true },
+  // the API serves the audit to platform staff only (owners get it with the Aegis permissions work, audit:read)
+  { section: "audit", label: "Auditoria", group: "Registros", icon: "audit", staffOnly: true },
+  { section: "health", label: "Saúde", group: "Registros", icon: "health", staffOnly: true },
+  { section: "profile", label: "Perfil", group: "Conta", icon: "profile" },
   { section: "security", label: "Segurança", group: "Conta", icon: "security" },
   { section: "appearance", label: "Aparência", group: "Conta", icon: "appearance" },
   { section: "componentes", label: "Componentes", group: "Plataforma", icon: "components", staffOnly: true },
@@ -62,11 +65,11 @@ export interface Crumb {
   href?: string;
 }
 /** Breadcrumb from the route: the section, then the item's name when the page shows one item. */
-export function crumbs(route: Route, names: { org?: string; app?: string }): Crumb[] {
+export function crumbs(route: Route, names: { org?: string; app?: string; user?: string }): Crumb[] {
   const item = navItem(route.section);
   if (!item) return [];
   if (!route.id) return [{ label: item.label }];
-  const name = route.section === "orgs" ? names.org : route.section === "apps" ? names.app : undefined;
+  const name = { orgs: names.org, apps: names.app, users: names.user }[route.section];
   return [{ label: item.label, href: href(item.section) }, { label: name ?? "…" }];
 }
 
@@ -99,14 +102,4 @@ export function filterCommands<T extends Command>(items: readonly T[], query: st
 export function capKind<T extends Command>(items: readonly T[], kind: Command["kind"], max: number): T[] {
   let n = 0;
   return items.filter((i) => i.kind !== kind || n++ < max);
-}
-
-/** two letters for an avatar: "Falevox Telecom" -> "FT", "root" -> "RO" */
-export function initials(name: string): string {
-  const parts = name
-    .trim()
-    .split(/[\s@._-]+/)
-    .filter(Boolean);
-  const two = parts.length >= 2 ? `${parts[0]![0]}${parts[1]![0]}` : (parts[0] ?? "?").slice(0, 2);
-  return two.toUpperCase();
 }

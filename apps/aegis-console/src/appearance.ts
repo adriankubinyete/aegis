@@ -27,6 +27,8 @@ export function saveAppearance(a: Appearance) {
 
 /** Once at startup: paint, and follow the system when the mode is "system". */
 export function startAppearance() {
-  paint(loadAppearance());
+  // rewrite the saved copy: theme-boot.js and the IdP pages read its computed colors, which change with a new palette
+  if (localStorage.getItem(STORAGE_KEY)) saveAppearance(loadAppearance());
+  else paint(loadAppearance());
   matchMedia(DARK).addEventListener("change", () => paint(loadAppearance()));
 }
