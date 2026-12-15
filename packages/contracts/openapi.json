@@ -4657,6 +4657,10 @@
                           "ACTIVE",
                           "SUSPENDED"
                         ]
+                      },
+                      "customAccess": {
+                        "description": "has direct permission grants in some app (exceptions to the roles)",
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -4841,6 +4845,10 @@
                         "ACTIVE",
                         "SUSPENDED"
                       ]
+                    },
+                    "customAccess": {
+                      "description": "has direct permission grants in some app (exceptions to the roles)",
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -6226,6 +6234,216 @@
         }
       }
     },
+    "/admin/apps/{id}/role-permissions": {
+      "put": {
+        "summary": "Save the role x permission matrix",
+        "tags": [
+          "Roles"
+        ],
+        "description": "Sets the exact permission set of every listed role of this application, all or nothing, in one transaction. Roles not listed are untouched. A role or permission of another application is `422` and nothing is written.\n\n**Who may call:** Platform OWNER or ADMIN.\n\n**Side effects:** Applies to tokens issued or refreshed afterwards.\n\n**Audit event:** `role.permissions.set (one event per save, with what each role gained and lost; none when nothing changed)`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "roles": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "roleId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "permissionIds": {
+                          "maxItems": 500,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "description": "the complete permission set this role should hold"
+                        }
+                      },
+                      "required": [
+                        "roleId",
+                        "permissionIds"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "roles"
+                ]
+              },
+              "example": {
+                "roles": [
+                  {
+                    "roleId": "0b6f1c8e-6c36-4f43-9f5c-3d2a6f1a7b10",
+                    "permissionIds": [
+                      "7d9e2a41-3b5c-4f1e-9a8d-2c6b4e0f1a23"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "roleId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "added": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            }
+                          },
+                          "removed": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            }
+                          }
+                        },
+                        "required": [
+                          "roleId",
+                          "added",
+                          "removed"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "only the roles that changed"
+                    }
+                  },
+                  "required": [
+                    "changes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/apps/{id}/permissions": {
       "post": {
         "summary": "Create a permission",
@@ -6242,8 +6460,9 @@
                 "properties": {
                   "resource": {
                     "type": "string",
-                    "maxLength": 64,
-                    "pattern": "^[a-z][a-z0-9_-]*$"
+                    "maxLength": 128,
+                    "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$",
+                    "description": "dots for sub-resources: panel.alerts"
                   },
                   "action": {
                     "type": "string",
@@ -6257,8 +6476,8 @@
                 ]
               },
               "example": {
-                "resource": "users",
-                "action": "write"
+                "resource": "panel.alerts",
+                "action": "configure"
               }
             }
           }
@@ -6647,7 +6866,7 @@
         "tags": [
           "Members"
         ],
-        "description": "Returns, per application, the role ids the member holds.\n\n**Who may call:** Platform staff, or an active member of that organization.\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Returns, per application, the role ids the member holds and their direct permission grants.\n\n**Who may call:** Platform staff, or an active member of that organization.\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -6698,11 +6917,21 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         }
+                      },
+                      "permissionIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "description": "direct grants to this member, on top of the roles"
                       }
                     },
                     "required": [
                       "applicationId",
-                      "roleIds"
+                      "roleIds",
+                      "permissionIds"
                     ],
                     "additionalProperties": false
                   }
@@ -6779,7 +7008,7 @@
         "tags": [
           "Members"
         ],
-        "description": "Replaces the member's role set for one application and creates the access record if needed (an empty list grants access without roles). Delegation is evaluated on the **difference**: an org ADMIN may only add or remove `delegable` roles, and may not touch an OWNER's access. The organization must be entitled to the application (`403` otherwise); a role of another application is `422`. Platform admins get no automatic access inside client apps.\n\n**Who may call:** Org OWNER, org ADMIN (delegable roles, not OWNERs' access), platform staff.\n\n**Side effects:** Changes apply to tokens at the next refresh.\n\n**Audit event:** `app_access.set`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Replaces the member's role set for one application and creates the access record if needed (an empty list grants access without roles). Delegation is evaluated on the **difference**: an org ADMIN may only add or remove `delegable` roles, and may not touch an OWNER's access. The organization must be entitled to the application (`403` otherwise); a role of another application is `422`. Platform admins get no automatic access inside client apps.\n\n**Who may call:** Org OWNER, org ADMIN (delegable roles, not OWNERs' access), platform staff.\n\n**Side effects:** Changes apply to tokens at the next refresh.\n\n**Audit event:** `app_access.set (app slug, member email, roles added and removed by name)`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -6953,7 +7182,7 @@
         "tags": [
           "Members"
         ],
-        "description": "Removes all roles and the access record. Same delegation rules as setting roles.\n\n**Who may call:** Org OWNER, org ADMIN (delegable roles only), platform staff.\n\n**Audit event:** `app_access.remove`\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Removes all roles, the direct grants and the access record. Same delegation rules as setting roles; dropping direct grants also needs an org OWNER or platform staff.\n\n**Who may call:** Org OWNER, org ADMIN (delegable roles only), platform staff.\n\n**Audit event:** `app_access.remove (app slug, member email, roles and direct grants lost)`\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -7066,6 +7295,196 @@
               "application/json": {
                 "schema": {
                   "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/orgs/{id}/members/{memberId}/apps/{appId}/permissions": {
+      "put": {
+        "summary": "Set a member's direct permission grants in an application",
+        "tags": [
+          "Members"
+        ],
+        "description": "Replaces the member's direct grants for one application: permissions on top of their roles (grants only, never removals). Creates the access record if needed. Only an org OWNER or platform staff: a single permission has no `delegable` flag. The organization must be entitled to the application (`403` otherwise); a permission of another application is `422`.\n\n**Who may call:** Org OWNER, platform staff.\n\n**Side effects:** Changes apply to tokens at the next refresh.\n\n**Audit event:** `app_access.grants.set (app slug, member email, permission keys added and removed, and the resulting set); none when nothing changed`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "permissionIds": {
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "description": "the complete set of direct grants the member should hold in this app"
+                  }
+                },
+                "required": [
+                  "permissionIds"
+                ]
+              },
+              "example": {
+                "permissionIds": [
+                  "7d9e2a41-3b5c-4f1e-9a8d-2c6b4e0f1a23"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "memberId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "appId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "added": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "removed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "now": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "added",
+                    "removed",
+                    "now"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
                   "allOf": [
                     {
                       "$ref": "#/components/schemas/ErrorResponse"

@@ -125,6 +125,7 @@ model Permission {
   action        String
   application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   roles         RolePermission[]
+  grants        AppAccessPermission[]
 
   @@unique([applicationId, resource, action])
   @@unique([id, applicationId])
@@ -151,6 +152,7 @@ model AppAccess {
   member        OrgMember      @relation(fields: [orgMemberId, orgId], references: [id, orgId], onDelete: Cascade)
   entitlement   OrgApplication @relation(fields: [orgId, applicationId], references: [orgId, applicationId], onDelete: Cascade)
   roles         AppAccessRole[]
+  permissions   AppAccessPermission[]
 
   @@unique([orgMemberId, applicationId])
   @@unique([id, applicationId])
@@ -164,6 +166,18 @@ model AppAccessRole {
   role          Role      @relation(fields: [roleId, applicationId], references: [id, applicationId], onDelete: Cascade)
 
   @@id([appAccessId, roleId])
+}
+
+// a permission given to one member directly (an exception to the roles); applicationId keeps it inside the same app
+model AppAccessPermission {
+  appAccessId   String     @db.Uuid
+  permissionId  String     @db.Uuid
+  applicationId String     @db.Uuid
+  createdAt     DateTime   @default(now())
+  access        AppAccess  @relation(fields: [appAccessId, applicationId], references: [id, applicationId], onDelete: Cascade)
+  permission    Permission @relation(fields: [permissionId, applicationId], references: [id, applicationId], onDelete: Cascade)
+
+  @@id([appAccessId, permissionId])
 }
 
 model Invitation {

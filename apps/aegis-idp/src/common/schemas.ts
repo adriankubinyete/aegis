@@ -5,6 +5,11 @@ export const segment = z
   .string()
   .regex(/^[a-z][a-z0-9_-]*$/, "must match ^[a-z][a-z0-9_-]*$")
   .max(64);
+/** Permission resource: segments joined by dots for sub-resources (`panel`, `panel.alerts`). Never a colon: the key stays 3 parts. */
+export const resourcePath = z
+  .string()
+  .regex(/^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*$/, "must be segments ^[a-z][a-z0-9_-]*$ joined by dots")
+  .max(128);
 export const uuid = z.string().uuid();
 export const idParam = z.object({ id: uuid });
 export const email = z

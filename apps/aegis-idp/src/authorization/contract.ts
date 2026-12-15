@@ -1,6 +1,33 @@
 import type { Permission, Role, RolePermission } from "../database";
 import type { Decision, OrgRole, PolicyActor, PolicyTarget, RoleChange } from "./policy";
 
+/** Who and what an access change touched, readable in the audit log (names and keys, not ids). */
+export interface AccessChange {
+  app: string;
+  member: string;
+  rolesAdded: string[];
+  rolesRemoved: string[];
+  grantsRemoved: string[];
+}
+export interface GrantChange {
+  app: string;
+  member: string;
+  added: string[];
+  removed: string[];
+  /** grants after the change */
+  now: string[];
+}
+
+/** What one matrix save changed in one role (ids for the API answer, keys + name for the audit). */
+export interface MatrixChange {
+  roleId: string;
+  role: string;
+  added: string[];
+  removed: string[];
+  addedKeys: string[];
+  removedKeys: string[];
+}
+
 export type RoleWithPermissions = Role & { permissions: RolePermission[] };
 export type PermissionWithKey = Permission & { key: string };
 export type AppClaims = { roles: string[]; permissions: string[] };
@@ -16,12 +43,22 @@ export interface AuthorizationService {
   listPermissions(userId: string, appId: string): Promise<PermissionWithKey[]>;
   deletePermission(userId: string, permId: string): Promise<void>;
   setRolePermission(userId: string, roleId: string, permissionId: string, on: boolean): Promise<void>;
+  /** Sets the exact permission set of each listed role of one app, in one transaction; other roles are untouched. */
+  setMatrix(userId: string, appId: string, roles: { roleId: string; permissionIds: string[] }[]): Promise<MatrixChange[]>;
   /** Roles + full permission keys of ONE app, or null when the member has no access. */
   claimsFor(orgMemberId: string, app: { id: string; slug: string }): Promise<AppClaims | null>;
-  listAccess(userId: string, orgId: string, memberId: string): Promise<{ applicationId: string; roleIds: string[] }[]>;
+  listAccess(
+    userId: string,
+    orgId: string,
+    memberId: string,
+  ): Promise<{ applicationId: string; roleIds: string[]; permissionIds: string[] }[]>;
   /** Replaces the member's role set for one app. The policy is evaluated on the diff. */
-  setAccess(userId: string, orgId: string, memberId: string, appId: string, roleIds: string[]): Promise<void>;
-  removeAccess(userId: string, orgId: string, memberId: string, appId: string): Promise<void>;
+  /** Returns what changed, by role name (for the audit). */
+  setAccess(userId: string, orgId: string, memberId: string, appId: string, roleIds: string[]): Promise<AccessChange>;
+  /** Removes the access record (roles and direct grants); returns what was lost. */
+  removeAccess(userId: string, orgId: string, memberId: string, appId: string): Promise<AccessChange>;
+  /** Sets the member's direct permission grants in one app (exceptions to the roles). OWNER / staff only. */
+  setGrants(userId: string, orgId: string, memberId: string, appId: string, permissionIds: string[]): Promise<GrantChange>;
   /** Policy check for the roles an invitation would grant. Returns the role rows. */
   checkInviteRoles(userId: string, orgId: string, invitedRole: OrgRole, roleIds: string[]): Promise<Role[]>;
   /** Applies already-approved roles (invitation accept). */
@@ -45,6 +82,7 @@ export interface PolicyService {
   disableMember(a: PolicyActor, t: PolicyTarget): Decision;
   /** `changed` = roles added or removed by the operation (the diff, not the final set) */
   assignAppRoles(a: PolicyActor, target: { orgRole: OrgRole }, changed: RoleChange[]): Decision;
+  grantPermissions(a: PolicyActor, entitled: boolean): Decision;
   /** Throws 403 and reports the rule to the metrics hook. */
   assert(d: Decision): void;
 }

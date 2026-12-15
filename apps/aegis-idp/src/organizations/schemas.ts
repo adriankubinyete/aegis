@@ -29,6 +29,7 @@ export const memberDto = z.object({
   name: z.string(),
   orgRole: role,
   status,
+  customAccess: z.boolean().optional().describe("has direct permission grants in some app (exceptions to the roles)"),
 });
 export const memberParams = z.object({ id: uuid, memberId: uuid });
 export const changeRoleBody = ex(z.object({ orgRole: role }), { orgRole: "ADMIN" });

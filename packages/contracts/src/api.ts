@@ -2992,6 +2992,8 @@ export interface paths {
                             orgRole: "OWNER" | "ADMIN" | "MEMBER";
                             /** @enum {string} */
                             status: "ACTIVE" | "SUSPENDED";
+                            /** @description has direct permission grants in some app (exceptions to the roles) */
+                            customAccess?: boolean;
                         }[];
                     };
                 };
@@ -3180,6 +3182,8 @@ export interface paths {
                             orgRole: "OWNER" | "ADMIN" | "MEMBER";
                             /** @enum {string} */
                             status: "ACTIVE" | "SUSPENDED";
+                            /** @description has direct permission grants in some app (exceptions to the roles) */
+                            customAccess?: boolean;
                         };
                     };
                 };
@@ -4006,6 +4010,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/apps/{id}/role-permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the role x permission matrix
+         * @description Sets the exact permission set of every listed role of this application, all or nothing, in one transaction. Roles not listed are untouched. A role or permission of another application is `422` and nothing is written.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN.
+         *
+         *     **Side effects:** Applies to tokens issued or refreshed afterwards.
+         *
+         *     **Audit event:** `role.permissions.set (one event per save, with what each role gained and lost; none when nothing changed)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "roles": [
+                     *         {
+                     *           "roleId": "0b6f1c8e-6c36-4f43-9f5c-3d2a6f1a7b10",
+                     *           "permissionIds": [
+                     *             "7d9e2a41-3b5c-4f1e-9a8d-2c6b4e0f1a23"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": {
+                        roles: {
+                            /** Format: uuid */
+                            roleId: string;
+                            /** @description the complete permission set this role should hold */
+                            permissionIds: string[];
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description only the roles that changed */
+                            changes: {
+                                /** Format: uuid */
+                                roleId: string;
+                                added: string[];
+                                removed: string[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/apps/{id}/permissions": {
         parameters: {
             query?: never;
@@ -4112,11 +4241,12 @@ export interface paths {
                 content: {
                     /**
                      * @example {
-                     *       "resource": "users",
-                     *       "action": "write"
+                     *       "resource": "panel.alerts",
+                     *       "action": "configure"
                      *     }
                      */
                     "application/json": {
+                        /** @description dots for sub-resources: panel.alerts */
                         resource: string;
                         action: string;
                     };
@@ -4289,7 +4419,7 @@ export interface paths {
         };
         /**
          * List a member's application access
-         * @description Returns, per application, the role ids the member holds.
+         * @description Returns, per application, the role ids the member holds and their direct permission grants.
          *
          *     **Who may call:** Platform staff, or an active member of that organization.
          *
@@ -4317,6 +4447,8 @@ export interface paths {
                             /** Format: uuid */
                             applicationId: string;
                             roleIds: string[];
+                            /** @description direct grants to this member, on top of the roles */
+                            permissionIds: string[];
                         }[];
                     };
                 };
@@ -4382,7 +4514,7 @@ export interface paths {
          *
          *     **Side effects:** Changes apply to tokens at the next refresh.
          *
-         *     **Audit event:** `app_access.set`
+         *     **Audit event:** `app_access.set (app slug, member email, roles added and removed by name)`
          *
          *     **Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).
          */
@@ -4475,11 +4607,11 @@ export interface paths {
         post?: never;
         /**
          * Remove a member's access to an application
-         * @description Removes all roles and the access record. Same delegation rules as setting roles.
+         * @description Removes all roles, the direct grants and the access record. Same delegation rules as setting roles; dropping direct grants also needs an org OWNER or platform staff.
          *
          *     **Who may call:** Org OWNER, org ADMIN (delegable roles only), platform staff.
          *
-         *     **Audit event:** `app_access.remove`
+         *     **Audit event:** `app_access.remove (app slug, member email, roles and direct grants lost)`
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -4546,6 +4678,120 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orgs/{id}/members/{memberId}/apps/{appId}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a member's direct permission grants in an application
+         * @description Replaces the member's direct grants for one application: permissions on top of their roles (grants only, never removals). Creates the access record if needed. Only an org OWNER or platform staff: a single permission has no `delegable` flag. The organization must be entitled to the application (`403` otherwise); a permission of another application is `422`.
+         *
+         *     **Who may call:** Org OWNER, platform staff.
+         *
+         *     **Side effects:** Changes apply to tokens at the next refresh.
+         *
+         *     **Audit event:** `app_access.grants.set (app slug, member email, permission keys added and removed, and the resulting set); none when nothing changed`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    memberId: string;
+                    appId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "permissionIds": [
+                     *         "7d9e2a41-3b5c-4f1e-9a8d-2c6b4e0f1a23"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description the complete set of direct grants the member should hold in this app */
+                        permissionIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            added: string[];
+                            removed: string[];
+                            now: string[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;

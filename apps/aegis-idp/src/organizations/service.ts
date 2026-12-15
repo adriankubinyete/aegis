@@ -117,7 +117,12 @@ export class PrismaOrganizationsService implements OrganizationsService {
   // ---- members
   async listMembers(userId: string, orgId: string) {
     await this.assertCanRead(userId, orgId);
-    return (await this.db.orgMember.findMany({ where: { orgId }, include: withUser, orderBy: { createdAt: "asc" } })).map(memberView);
+    const [members, grants] = await Promise.all([
+      this.db.orgMember.findMany({ where: { orgId }, include: withUser, orderBy: { createdAt: "asc" } }),
+      this.db.appAccessPermission.findMany({ where: { access: { orgId } }, select: { access: { select: { orgMemberId: true } } } }),
+    ]);
+    const custom = new Set(grants.map((g) => g.access.orgMemberId));
+    return members.map((m) => ({ ...memberView(m), customAccess: custom.has(m.id) }));
   }
   /** Locks the org row so concurrent owner changes serialize (last-owner protection). */
   private locked<T>(orgId: string, fn: (tx: Parameters<Parameters<Db["$transaction"]>[0]>[0]) => Promise<T>) {

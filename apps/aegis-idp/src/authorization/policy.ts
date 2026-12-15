@@ -76,6 +76,15 @@ export class RulesPolicyService implements PolicyService {
     return ok;
   }
 
+  /**
+   * Direct permission grants to one member (exceptions to the roles): org OWNER or platform staff only. There is no
+   * "delegable" flag on a single permission, so an org ADMIN cannot grant them.
+   */
+  grantPermissions(a: PolicyActor, entitled: boolean): Decision {
+    if (this.eff(a) !== "OWNER") return no("not_org_owner");
+    return entitled ? ok : no("app_not_entitled");
+  }
+
   /** Throws 403 and reports the rule to the metrics hook. */
   assert(d: Decision): void {
     if (d.allow) return;

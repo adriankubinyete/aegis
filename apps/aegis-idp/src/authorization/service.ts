@@ -3,7 +3,7 @@ import { AppError, conflict, notFound, unprocessable } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import type { Db } from "../database";
 import type { OrganizationsService } from "../organizations";
-import type { AuthorizationService, PolicyService } from "./contract";
+import type { AccessChange, AuthorizationService, GrantChange, MatrixChange, PolicyService } from "./contract";
 import type { OrgRole } from "./policy";
 
 export const permKey = (slug: string, p: { resource: string; action: string }) => `${slug}:${p.resource}:${p.action}`;
@@ -91,29 +91,77 @@ export class PrismaAuthorizationService implements AuthorizationService {
     });
   }
 
+  async setMatrix(userId: string, appId: string, roles: { roleId: string; permissionIds: string[] }[]): Promise<MatrixChange[]> {
+    await this.staff(userId);
+    const app = await this.d.apps.mustGet(appId);
+    const ids = uniq(roles.map((r) => r.roleId));
+    if (ids.length !== roles.length) throw unprocessable("A role is listed twice");
+    const [found, perms] = await Promise.all([
+      this.db.role.findMany({ where: { id: { in: ids } }, include: { permissions: true } }),
+      this.db.permission.findMany({ where: { applicationId: appId } }),
+    ]);
+    if (found.length !== ids.length || found.some((r) => r.applicationId !== appId))
+      throw unprocessable("A role belongs to another application");
+    const byId = new Map(perms.map((p) => [p.id, p]));
+    const wanted = roles.map((r) => ({ roleId: r.roleId, set: uniq(r.permissionIds) }));
+    if (wanted.some((w) => w.set.some((p) => !byId.has(p)))) throw unprocessable("Permission belongs to another application");
+    const key = (id: string) => permKey(app.slug, byId.get(id)!);
+    const changes: MatrixChange[] = [];
+    for (const w of wanted) {
+      const role = found.find((r) => r.id === w.roleId)!;
+      const cur = role.permissions.map((p) => p.permissionId);
+      const added = w.set.filter((p) => !cur.includes(p)).sort();
+      const removed = cur.filter((p) => !w.set.includes(p)).sort();
+      if (added.length || removed.length)
+        changes.push({ roleId: role.id, role: role.name, added, removed, addedKeys: added.map(key), removedKeys: removed.map(key) });
+    }
+    if (!changes.length) return [];
+    await this.db.$transaction(async (tx) => {
+      for (const ch of changes) {
+        if (ch.removed.length) await tx.rolePermission.deleteMany({ where: { roleId: ch.roleId, permissionId: { in: ch.removed } } });
+        if (ch.added.length)
+          await tx.rolePermission.createMany({
+            data: ch.added.map((permissionId) => ({ roleId: ch.roleId, permissionId, applicationId: appId })),
+            skipDuplicates: true,
+          });
+      }
+    });
+    return changes;
+  }
+
   // ---- app access
   /** Claims for a token: roles + full permission keys of ONE app, or null when the member has no access. */
   async claimsFor(orgMemberId: string, app: { id: string; slug: string }) {
     const access = await this.db.appAccess.findUnique({
       where: { orgMemberId_applicationId: { orgMemberId, applicationId: app.id } },
-      include: { roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } } },
+      include: {
+        roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
+        permissions: { include: { permission: true } },
+      },
     });
     if (!access) return null;
     const roles = access.roles.map((r) => r.role);
+    // the roles' permissions plus the member's direct grants (exceptions; never removals)
+    const fromRoles = roles.flatMap((r) => r.permissions.map((rp) => permKey(app.slug, rp.permission)));
+    const direct = access.permissions.map((g) => permKey(app.slug, g.permission));
     return {
       roles: uniq(roles.map((r) => r.name)).sort(),
-      permissions: uniq(roles.flatMap((r) => r.permissions.map((rp) => permKey(app.slug, rp.permission)))).sort(),
+      permissions: uniq([...fromRoles, ...direct]).sort(),
     };
   }
   async listAccess(userId: string, orgId: string, memberId: string) {
     await this.d.orgs.assertCanRead(userId, orgId);
     await this.d.orgs.getMemberById(orgId, memberId);
-    const rows = await this.db.appAccess.findMany({ where: { orgMemberId: memberId, orgId }, include: { roles: true } });
-    return rows.map((a) => ({ applicationId: a.applicationId, roleIds: a.roles.map((r) => r.roleId) }));
+    const rows = await this.db.appAccess.findMany({ where: { orgMemberId: memberId, orgId }, include: { roles: true, permissions: true } });
+    return rows.map((a) => ({
+      applicationId: a.applicationId,
+      roleIds: a.roles.map((r) => r.roleId),
+      permissionIds: a.permissions.map((p) => p.permissionId),
+    }));
   }
 
   /** Replaces the member's role set for one app. The policy is evaluated on the diff. */
-  async setAccess(userId: string, orgId: string, memberId: string, appId: string, roleIds: string[]) {
+  async setAccess(userId: string, orgId: string, memberId: string, appId: string, roleIds: string[]): Promise<AccessChange> {
     const { orgs, policy } = this.d;
     const facts = await orgs.actorFacts(userId, orgId);
     const member = await orgs.getMemberById(orgId, memberId); // 404 across tenants
@@ -135,15 +183,83 @@ export class PrismaAuthorizationService implements AuthorizationService {
         changed.map((r) => ({ delegable: r.delegable, entitled })),
       ),
     );
+    const app = await this.d.apps.mustGet(appId);
+    const change: AccessChange = {
+      app: app.slug,
+      member: await this.emailOf(member.userId),
+      rolesAdded: roles
+        .filter((r) => !have.has(r.id))
+        .map((r) => r.name)
+        .sort(),
+      rolesRemoved: [...have.values()]
+        .filter((r) => !wanted.includes(r.id))
+        .map((r) => r.name)
+        .sort(),
+      grantsRemoved: [],
+    };
     // policy is evaluated even for an empty diff; an un-entitled app with no roles just can't have access
-    if (!entitled) {
-      return;
-    }
+    if (!entitled) return change;
     await this.write(orgId, memberId, appId, wanted);
+    return change;
   }
-  async removeAccess(userId: string, orgId: string, memberId: string, appId: string) {
-    await this.setAccess(userId, orgId, memberId, appId, []);
+  async removeAccess(userId: string, orgId: string, memberId: string, appId: string): Promise<AccessChange> {
+    const change = await this.setAccess(userId, orgId, memberId, appId, []);
+    const access = await this.db.appAccess.findUnique({
+      where: { orgMemberId_applicationId: { orgMemberId: memberId, applicationId: appId } },
+      include: { permissions: { include: { permission: true } } },
+    });
+    // direct grants go with the access record: only an OWNER / staff may drop them
+    if (access?.permissions.length) this.d.policy.assert(this.d.policy.grantPermissions(await this.d.orgs.actorFacts(userId, orgId), true));
+    change.grantsRemoved = (access?.permissions ?? []).map((g) => permKey(change.app, g.permission)).sort();
     await this.db.appAccess.deleteMany({ where: { orgMemberId: memberId, orgId, applicationId: appId } });
+    return change;
+  }
+
+  private async emailOf(userId: string) {
+    return (await this.db.user.findUnique({ where: { id: userId }, select: { email: true } }))?.email ?? userId;
+  }
+
+  async setGrants(userId: string, orgId: string, memberId: string, appId: string, permissionIds: string[]): Promise<GrantChange> {
+    const { orgs, policy } = this.d;
+    await orgs.assertCanRead(userId, orgId); // another tenant: 404, not 403
+    const facts = await orgs.actorFacts(userId, orgId);
+    const member = await orgs.getMemberById(orgId, memberId);
+    policy.assert(policy.grantPermissions(facts, await orgs.entitled(orgId, appId)));
+    const app = await this.d.apps.mustGet(appId);
+    const wanted = uniq(permissionIds);
+    const perms = await this.db.permission.findMany({ where: { id: { in: wanted } } });
+    if (perms.length !== wanted.length || perms.some((p) => p.applicationId !== appId))
+      throw unprocessable("Unknown permission or permission of another application");
+    const current = await this.db.appAccess.findUnique({
+      where: { orgMemberId_applicationId: { orgMemberId: memberId, applicationId: appId } },
+      include: { permissions: { include: { permission: true } } },
+    });
+    const have = new Map((current?.permissions ?? []).map((g) => [g.permissionId, g.permission]));
+    const key = (p: { resource: string; action: string }) => permKey(app.slug, p);
+    const added = perms.filter((p) => !have.has(p.id));
+    const removed = [...have.entries()].filter(([id]) => !wanted.includes(id));
+    if (added.length || removed.length)
+      await this.db.$transaction(async (tx) => {
+        const a = await tx.appAccess.upsert({
+          where: { orgMemberId_applicationId: { orgMemberId: memberId, applicationId: appId } },
+          create: { orgMemberId: memberId, orgId, applicationId: appId },
+          update: {},
+        });
+        if (removed.length)
+          await tx.appAccessPermission.deleteMany({ where: { appAccessId: a.id, permissionId: { in: removed.map(([id]) => id) } } });
+        if (added.length)
+          await tx.appAccessPermission.createMany({
+            data: added.map((p) => ({ appAccessId: a.id, permissionId: p.id, applicationId: appId })),
+            skipDuplicates: true,
+          });
+      });
+    return {
+      app: app.slug,
+      member: await this.emailOf(member.userId),
+      added: added.map(key).sort(),
+      removed: removed.map(([, p]) => key(p)).sort(),
+      now: perms.map(key).sort(),
+    };
   }
   private async write(orgId: string, memberId: string, appId: string, roleIds: string[]) {
     await this.db.$transaction(async (tx) => {

@@ -183,9 +183,118 @@ describe("management API: delegation over HTTP", () => {
     ok(await owner.req("PATCH", `/admin/apps/${f.appId}`, { json: { slug: "other" } }), 400);
     ok(await owner.req("POST", `/admin/apps/${f.appId}/permissions`, { json: { resource: "Bad Resource", action: "read" } }), 400);
   });
+  test("direct permission grants: OWNER/staff only, in the token, flagged on the member, readable audit", async () => {
+    await mkUser("gina@acme.test", f.acme!, "MEMBER");
+    const perm = (
+      await owner.req("POST", `/admin/apps/${f.appId}/permissions`, { json: { resource: "files", action: "download" } })
+    ).json();
+    const url = `/admin/orgs/${f.acme}/members/${f.gina}/apps/${f.appId}/permissions`;
+    const put = (cl: Client, permissionIds: string[]) => cl.req("PUT", url, { json: { permissionIds } });
+
+    ok(await put(bob, [perm.id]), 403); // org ADMIN: a single permission has no "delegable"
+    ok(await put(dave, [perm.id]), 404); // another org's owner
+    const other = (await owner.req("POST", `/admin/apps/${f.confId}/permissions`, { json: { resource: "files", action: "zap" } })).json();
+    ok(await put(alice, [other.id]), 422);
+
+    const r = await put(alice, [perm.id]);
+    ok(r);
+    expect(r.json()).toEqual({ added: ["uoe:files:download"], removed: [], now: ["uoe:files:download"] });
+    expect((await c.services.authz.claimsFor(f.gina!, { id: f.appId!, slug: "uoe" }))?.permissions).toContain("uoe:files:download");
+    const members = (await alice.req("GET", `/admin/orgs/${f.acme}/members`)).json() as { id: string; customAccess?: boolean }[];
+    expect(members.find((m) => m.id === f.gina)?.customAccess).toBe(true);
+    expect(members.find((m) => m.id === f.carol)?.customAccess).toBe(false);
+    const access = (await alice.req("GET", `/admin/orgs/${f.acme}/members/${f.gina}/apps`)).json();
+    expect(access).toEqual([{ applicationId: f.appId, roleIds: [], permissionIds: [perm.id] }]);
+
+    ok(await put(alice, [perm.id])); // no change: no event
+    ok(await put(alice, []));
+    const events = (await owner.req("GET", "/admin/audit?action=app_access.grants.set")).json().items as {
+      actorEmail: string;
+      orgId: string;
+      targetId: string;
+      metadata: Record<string, unknown>;
+    }[];
+    expect(events.map((e) => e.metadata)).toEqual([
+      { applicationId: f.appId, app: "uoe", member: "gina@acme.test", added: [], removed: ["uoe:files:download"], now: [] },
+      {
+        applicationId: f.appId,
+        app: "uoe",
+        member: "gina@acme.test",
+        added: ["uoe:files:download"],
+        removed: [],
+        now: ["uoe:files:download"],
+      },
+    ]);
+    expect(events[0]).toMatchObject({ actorEmail: "alice@acme.test", orgId: f.acme, targetId: f.gina });
+
+    // role changes are readable too: names added and removed
+    ok(await alice.req("PUT", `/admin/orgs/${f.acme}/members/${f.gina}/apps/${f.appId}`, { json: { roleIds: [f.viewer] } }));
+    const roleEvent = (await owner.req("GET", "/admin/audit?action=app_access.set")).json().items[0];
+    expect(roleEvent.metadata).toMatchObject({ app: "uoe", member: "gina@acme.test", rolesAdded: ["viewer"], rolesRemoved: [] });
+  });
+  test("a resource may have sub-resources separated by dots; the key keeps 3 parts", async () => {
+    const mk = (resource: string) => owner.req("POST", `/admin/apps/${f.appId}/permissions`, { json: { resource, action: "configure" } });
+    const r = await mk("panel.alerts");
+    ok(r, 201);
+    expect(r.json().key).toBe("uoe:panel.alerts:configure");
+    ok(await mk("panel.rotator.schedule"), 201);
+    for (const bad of ["panel..alerts", ".panel", "panel.", "panel:alerts", "Panel.alerts"]) ok(await mk(bad), 400);
+  });
   test("a permission of another app cannot join a role", async () => {
     const p = await owner.req("POST", `/admin/apps/${f.confId}/permissions`, { json: { resource: "deals", action: "read" } });
     ok(await owner.req("PUT", `/admin/roles/${f.viewer}/permissions/${p.json().id}`), 422);
+  });
+  test("role x permission matrix: one atomic save, one audit event with the diff", async () => {
+    const app = f.confId!;
+    const role = async (name: string) => (await owner.req("POST", `/admin/apps/${app}/roles`, { json: { name } })).json().id as string;
+    const perm = async (action: string) =>
+      (await owner.req("POST", `/admin/apps/${app}/permissions`, { json: { resource: "files", action } })).json().id as string;
+    const [r1, r2] = [await role("mx_one"), await role("mx_two")];
+    const [a, b, cc] = [await perm("upload"), await perm("download"), await perm("delete")];
+    const put = (cl: Client, roles: { roleId: string; permissionIds: string[] }[]) =>
+      cl.req("PUT", `/admin/apps/${app}/role-permissions`, { json: { roles } });
+    const permsOf = async (id: string) =>
+      ((await owner.req("GET", `/admin/apps/${app}/roles`)).json() as { id: string; permissionIds: string[] }[])
+        .find((r) => r.id === id)!
+        .permissionIds.sort();
+
+    const first = await put(owner, [
+      { roleId: r1, permissionIds: [a, b] },
+      { roleId: r2, permissionIds: [cc] },
+    ]);
+    ok(first);
+    expect(first.json().changes).toHaveLength(2);
+    expect(await permsOf(r1)).toEqual([a, b].sort());
+
+    // only the listed roles change; the answer says what was added and removed
+    const second = await put(owner, [{ roleId: r1, permissionIds: [b] }]);
+    ok(second);
+    expect(second.json().changes).toEqual([{ roleId: r1, added: [], removed: [a] }]);
+    expect(await permsOf(r2)).toEqual([cc]);
+
+    // nothing to change: no event
+    expect((await put(owner, [{ roleId: r1, permissionIds: [b] }])).json().changes).toEqual([]);
+
+    // a permission of another app: 422 and nothing is written (all or nothing)
+    const other = await owner.req("POST", `/admin/apps/${f.appId}/permissions`, { json: { resource: "mx", action: "read" } });
+    ok(
+      await put(owner, [
+        { roleId: r2, permissionIds: [] },
+        { roleId: r1, permissionIds: [b, other.json().id] },
+      ]),
+      422,
+    );
+    expect(await permsOf(r2)).toEqual([cc]);
+
+    ok(await put(alice, [{ roleId: r1, permissionIds: [] }]), 403);
+
+    const events = (await owner.req("GET", "/admin/audit?action=role.permissions.set")).json().items as {
+      targetId: string;
+      metadata: { changes: { role: string; added: string[]; removed: string[] }[] };
+    }[];
+    expect(events).toHaveLength(2);
+    expect(events[0]!.targetId).toBe(app);
+    expect(events[0]!.metadata.changes).toEqual([{ role: "mx_one", added: [], removed: [expect.stringMatching(/:files:upload$/)] }]);
   });
 
   test("invitations: ADMIN may invite MEMBER with delegable roles only; accept is single-use", async () => {
