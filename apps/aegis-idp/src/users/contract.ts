@@ -1,9 +1,13 @@
+import type { PageQuery, Sort } from "../common/paging";
 import type { PrincipalKind, User } from "../database";
 
 export type UserStatus = "ACTIVE" | "SUSPENDED";
 
 /** Global user identities (one identity, many organizations). */
 export interface UsersService {
+  setAvatar(userId: string, img: { type: string; data: Uint8Array<ArrayBuffer> }): Promise<User>;
+  removeAvatar(userId: string): Promise<User>;
+  avatar(userId: string): Promise<{ type: string; data: Uint8Array } | null>;
   create(input: { email: string; name: string; kind?: PrincipalKind }): Promise<User>;
   byId(id: string): Promise<User | null>;
   byEmail(email: string): Promise<User | null>;
@@ -11,6 +15,13 @@ export interface UsersService {
   emailsOf(ids: string[]): Promise<Record<string, string>>;
   /** 404 when missing */
   mustGet(id: string): Promise<User>;
-  list(limit: number): Promise<User[]>;
+  /** newest first, keyset paged; `q` searches email and name; `orgId` keeps that org's members */
+  list(page: PageQuery & Sort & { orgId?: string; status?: "ACTIVE" | "SUSPENDED"; kind?: "HUMAN" | "SERVICE" }): Promise<{
+    items: (User & {
+      orgs: { id: string; name: string; iconUpdatedAt: Date | null; memberId: string; status: "ACTIVE" | "SUSPENDED" }[];
+    })[];
+    nextCursor: string | null;
+    total: number;
+  }>;
   setStatus(id: string, status: UserStatus): Promise<User>;
 }

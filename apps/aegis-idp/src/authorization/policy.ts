@@ -28,6 +28,7 @@ export class RulesPolicyService implements PolicyService {
 
   createOrg = (a: PolicyActor) => (this.isStaff(a) ? ok : no("not_platform_staff"));
   suspendOrg = this.createOrg;
+  deleteOrg = this.createOrg;
   manageEntitlements = this.createOrg;
   manageCatalog = this.createOrg;
   updateOrg = (a: PolicyActor) => (this.eff(a) === "OWNER" ? ok : no("not_org_owner"));

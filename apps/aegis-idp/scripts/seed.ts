@@ -14,7 +14,7 @@ await bootstrap(s, env, app.log);
 const owner = (await s.users.byEmail(env.SEED_OWNER_EMAIL))!;
 const MEMBER = { email: "jane@demo.test", password: "jane-password-123" };
 
-const existing = (await s.orgs.list(owner.id)).find((o) => o.slug === "demo");
+const existing = (await s.orgs.list(owner.id, { limit: 200, q: "demo", sort: "slug", dir: "asc" })).items.find((o) => o.slug === "demo");
 if (existing) {
   console.log("demo data already there: nothing to do (bun run db:reset starts over)");
 } else {

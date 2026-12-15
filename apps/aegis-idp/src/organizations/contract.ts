@@ -1,8 +1,18 @@
 import type { OrgRole, PolicyActor } from "../authorization";
+import type { PageQuery, Sort } from "../common/paging";
 import type { Organization, OrgMember } from "../database";
 
 export type OrgStatus = "ACTIVE" | "SUSPENDED";
-export type MemberView = { id: string; orgId: string; userId: string; email: string; name: string; orgRole: OrgRole; status: OrgStatus };
+export type MemberView = {
+  id: string;
+  orgId: string;
+  userId: string;
+  email: string;
+  name: string;
+  avatarUpdatedAt: Date | null;
+  orgRole: OrgRole;
+  status: OrgStatus;
+};
 /** An org the user can sign in to: ACTIVE member of an ACTIVE org. */
 export type Membership = {
   memberId: string;
@@ -14,8 +24,27 @@ export type Membership = {
   platform: boolean;
 };
 
+export type MembershipRow = {
+  memberId: string;
+  orgId: string;
+  orgSlug: string;
+  orgName: string;
+  orgIconUpdatedAt: Date | null;
+  platform: boolean;
+  orgRole: OrgRole;
+  status: string;
+};
+
 /** Organizations, memberships and entitlements (org <-> application). */
 export interface OrganizationsService {
+  /** Boot only: entitles every org to the app (the system app). */
+  entitleAll(applicationId: string): Promise<void>;
+  /** the org icon: same rule as updating the org (its OWNER, or platform staff) */
+  setIcon(userId: string, orgId: string, img: { type: string; data: Uint8Array<ArrayBuffer> }): Promise<Organization>;
+  /** sets the icon only when the org has none, with no actor (boot: the platform org gets the Aegis logo) */
+  ensureIcon(orgId: string, data: Buffer): Promise<void>;
+  removeIcon(userId: string, orgId: string): Promise<Organization>;
+  icon(orgId: string): Promise<{ type: string; data: Uint8Array } | null>;
   /** Actor relative to one org. */
   facts(userId: string, org: { id: string; kind: string }): Promise<PolicyActor>;
   actorFacts(userId: string, orgId: string): Promise<PolicyActor>;
@@ -31,10 +60,24 @@ export interface OrganizationsService {
   ensurePlatform(i: { slug: string; name: string }): Promise<Organization>;
   getById(id: string): Promise<Organization | null>;
   mustGet(id: string): Promise<Organization>;
-  list(userId: string): Promise<Organization[]>;
+  /** staff: every org; others: their active memberships. By slug, keyset paged; `q` searches slug and name. */
+  list(
+    userId: string,
+    page: PageQuery & Sort & { status?: "ACTIVE" | "SUSPENDED"; kind?: "PLATFORM" | "CLIENT" },
+  ): Promise<{ items: Organization[]; nextCursor: string | null; total: number }>;
   update(userId: string, orgId: string, data: { name?: string; requireMfa?: boolean }): Promise<Organization>;
   setStatus(userId: string, orgId: string, status: OrgStatus): Promise<Organization>;
-  listMembers(userId: string, orgId: string): Promise<MemberView[]>;
+  /** deletes a client org and what hangs from it (members, invitations, entitlements, access); never the platform org */
+  remove(userId: string, orgId: string): Promise<{ slug: string; name: string }>;
+  /**
+   * by join date, keyset paged; `q` searches email and name. Filters: `custom` (direct grants), `orgRole`, `status`,
+   * `appId` (has access to that app).
+   */
+  listMembers(
+    userId: string,
+    orgId: string,
+    page: PageQuery & { custom?: boolean; orgRole?: OrgRole; status?: "ACTIVE" | "SUSPENDED"; appId?: string },
+  ): Promise<{ items: (MemberView & { customAccess: boolean })[]; nextCursor: string | null; total: number }>;
   /** Serialized per org (last-owner protection). */
   changeRole(userId: string, orgId: string, memberId: string, next: OrgRole): Promise<MemberView>;
   /** suspend / unsuspend or delete (`"REMOVED"`). The caller revokes tokens afterwards. */
@@ -44,7 +87,10 @@ export interface OrganizationsService {
   getMember(orgId: string, userId: string): Promise<OrgMember | null>;
   getMemberById(orgId: string, memberId: string): Promise<OrgMember>;
   activeMemberships(userId: string): Promise<Membership[]>;
-  listEntitlements(userId: string, orgId: string): Promise<string[]>;
+  /** Every membership of the user, any status (the console's user page). */
+  membershipsOf(userId: string): Promise<MembershipRow[]>;
+  /** the org's apps with what a member needs to show them (name, slug, icon); readable by any member */
+  listEntitlements(userId: string, orgId: string): Promise<{ id: string; slug: string; name: string; iconUrl: string | null }[]>;
   entitled(orgId: string, applicationId: string): Promise<boolean>;
   setEntitlement(userId: string, orgId: string, applicationId: string, on: boolean): Promise<void>;
 }

@@ -4,11 +4,31 @@ import type { AuditService } from "../audit";
 import { actorOf } from "../common/auth";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
-import { idParam, okSchema } from "../common/schemas";
+import { pageOf, pageQuery, sortQuery } from "../common/paging";
+import { idParam, okSchema, uuid } from "../common/schemas";
 import type { OrganizationsService } from "./contract";
 import { changeRoleBody, createOrgBody, entitlementParams, memberDto, memberParams, orgDto, updateOrgBody } from "./schemas";
 
 const staff = "Platform OWNER or ADMIN.";
+
+/** the entitlement routes' docs: on (PUT) and off (DELETE) */
+const ENTITLE = {
+  on: {
+    summary: "Entitle an organization to an application",
+    description: "Idempotent. After this, org OWNERs/ADMINs can assign the application's roles to members.",
+    effects: undefined,
+    audit: "org.entitlement.add",
+    errors: [404],
+  },
+  off: {
+    summary: "Remove an application entitlement",
+    description:
+      "Idempotent. Removing the entitlement also deletes every member's access to that application in this org (cascade). The Aegis application itself cannot be removed from any org (409).",
+    effects: "Deletes all AppAccess rows of the org for that application. Refresh tokens fail on next use.",
+    audit: "org.entitlement.remove",
+    errors: [404, 409],
+  },
+};
 
 export const organizationsRoutes =
   (orgs: OrganizationsService, audit: AuditService, g: Guards): FastifyPluginAsyncZod =>
@@ -54,13 +74,21 @@ export const organizationsRoutes =
             tag: "Organizations",
             summary: "List organizations",
             description:
-              "Platform staff see every organization; everyone else sees only the organizations where they are an active member.",
+              "Platform staff see every organization; everyone else sees only the organizations where they are an active member. By slug, keyset paged (`limit`, `cursor`); `q` searches slug and name.",
             who: "Any authenticated user (scoped to their memberships).",
+            errors: [400],
           },
-          { response: { 200: z.array(orgDto) } },
+          {
+            querystring: pageQuery.extend({
+              ...sortQuery(["slug", "name", "createdAt"] as const, "slug", "asc").shape,
+              status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
+              kind: z.enum(["PLATFORM", "CLIENT"]).optional(),
+            }),
+            response: { 200: pageOf(orgDto) },
+          },
         ),
       },
-      (req) => orgs.list(actorOf(req).userId),
+      (req) => orgs.list(actorOf(req).userId, req.query),
     );
 
     app.get(
@@ -117,14 +145,24 @@ export const organizationsRoutes =
           {
             tag: "Members",
             summary: "List members of an organization",
-            description: "Lists memberships with the user's email and name.",
+            description:
+              "Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application).",
             who: "Platform staff, or an active member of that organization.",
-            errors: [404],
+            errors: [400, 404],
           },
-          { params: idParam, response: { 200: z.array(memberDto) } },
+          {
+            params: idParam,
+            querystring: pageQuery.extend({
+              custom: z.enum(["true"]).optional().describe("only members with direct grants"),
+              orgRole: z.enum(["OWNER", "ADMIN", "MEMBER"]).optional().describe("only this role in the organization"),
+              status: z.enum(["ACTIVE", "SUSPENDED"]).optional().describe("only this membership status"),
+              appId: uuid.optional().describe("only members with access to this application"),
+            }),
+            response: { 200: pageOf(memberDto) },
+          },
         ),
       },
-      (req) => orgs.listMembers(actorOf(req).userId, req.params.id),
+      (req) => orgs.listMembers(actorOf(req).userId, req.params.id, { ...req.query, custom: req.query.custom === "true" }),
     );
 
     app.patch(
@@ -166,19 +204,24 @@ export const organizationsRoutes =
             tag: "Entitlements",
             summary: "List the applications an organization is entitled to",
             description:
-              "Returns application ids. A member can only receive app roles for entitled applications (enforced by composite foreign keys).",
+              "The entitled applications, by name, with what a member needs to show them (the catalog itself is staff-only). A member can only receive app roles for entitled applications (enforced by composite foreign keys).",
             who: "Platform staff, or an active member of that organization.",
             errors: [404],
           },
-          { params: idParam, response: { 200: z.array(z.string().uuid()) } },
+          {
+            params: idParam,
+            response: {
+              200: z.array(z.object({ id: uuid, slug: z.string(), name: z.string(), iconUrl: z.string().nullable() })),
+            },
+          },
         ),
       },
       (req) => orgs.listEntitlements(actorOf(req).userId, req.params.id),
     );
 
-    for (const [method, on] of [
-      ["put", true],
-      ["delete", false],
+    for (const [method, on, doc] of [
+      ["put", true, ENTITLE.on],
+      ["delete", false, ENTITLE.off],
     ] as const) {
       app[method](
         "/admin/orgs/:id/apps/:appId",
@@ -187,14 +230,8 @@ export const organizationsRoutes =
           schema: op(
             {
               tag: "Entitlements",
-              summary: on ? "Entitle an organization to an application" : "Remove an application entitlement",
-              description: on
-                ? "Idempotent. After this, org OWNERs/ADMINs can assign the application's roles to members."
-                : "Idempotent. Removing the entitlement also deletes every member's access to that application in this org (cascade).",
+              ...doc,
               who: staff,
-              effects: on ? undefined : "Deletes all AppAccess rows of the org for that application. Refresh tokens fail on next use.",
-              audit: on ? "org.entitlement.add" : "org.entitlement.remove",
-              errors: [404],
             },
             { params: entitlementParams, response: { 200: okSchema } },
           ),
@@ -202,7 +239,7 @@ export const organizationsRoutes =
         async (req) => {
           await orgs.setEntitlement(actorOf(req).userId, req.params.id, req.params.appId, on);
           await audit.recordFrom(req, {
-            action: on ? "org.entitlement.add" : "org.entitlement.remove",
+            action: doc.audit,
             orgId: req.params.id,
             targetType: "application",
             targetId: req.params.appId,

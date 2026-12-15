@@ -36,7 +36,7 @@ export const authRoutes =
     env: Pick<Env, "RATE_LIMIT_MAX">,
     mfaState: (userId: string, amr: readonly string[]) => Promise<MfaState>,
     /** The application a `return_to` leads to (`/authorize?client_id=...`), for "to continue to <app>". */
-    appNameFor: (returnTo: string) => Promise<string | null>,
+    appNameFor: (returnTo: string) => Promise<{ name: string; iconUrl: string | null } | null>,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
@@ -45,7 +45,7 @@ export const authRoutes =
     const loginPage = async (reply: { generateCsrf(): Promise<string> | string }, returnTo: string, error: string | null) => ({
       csrf: await reply.generateCsrf(),
       returnTo,
-      appName: await appNameFor(returnTo), // null = Aegis itself: no subtitle, the logo says it
+      app: await appNameFor(returnTo), // null = Aegis itself: no subtitle, the logo says it
       error,
     });
     app.get("/login", { schema: { hide: true, querystring: loginQuery } }, async (req, reply) =>
@@ -114,6 +114,7 @@ export const authRoutes =
           userId: r.user.id,
           email: r.user.email,
           name: r.user.name,
+          avatarUpdatedAt: r.user.avatarUpdatedAt,
           csrfToken: await reply.generateCsrf(),
           mfa: await mfaState(r.user.id, AMR.password),
         };
@@ -136,7 +137,14 @@ export const authRoutes =
       async (req, reply) => {
         const a = actorOf(req),
           u = await users.mustGet(a.userId);
-        return { userId: u.id, email: u.email, name: u.name, csrfToken: await reply.generateCsrf(), mfa: await mfaState(u.id, a.amr) };
+        return {
+          userId: u.id,
+          email: u.email,
+          name: u.name,
+          avatarUpdatedAt: u.avatarUpdatedAt,
+          csrfToken: await reply.generateCsrf(),
+          mfa: await mfaState(u.id, a.amr),
+        };
       },
     );
     app.delete(

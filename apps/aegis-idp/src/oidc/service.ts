@@ -107,7 +107,8 @@ export class PrismaOidcService implements OidcService {
   // ---- /authorize helpers
   async clientForAuthorize(clientId: string | undefined, redirectUri: string | undefined) {
     const app = clientId ? await this.d.apps.getByClientId(clientId) : null;
-    if (!app || !redirectUri || !app.redirectUris.includes(redirectUri)) return null; // exact match only
+    // exact match only; a suspended app is not a client at all (the browser is never sent back to it)
+    if (app?.status !== "ACTIVE" || !redirectUri || !app.redirectUris.includes(redirectUri)) return null;
     return app;
   }
   /** Orgs the user may sign in to for this app: active membership + AppAccess. */
@@ -142,7 +143,7 @@ export class PrismaOidcService implements OidcService {
     if (basic && body.client_secret) throw new OAuthError("invalid_request", "Multiple client authentication methods");
     const clientId = basic?.id ?? body.client_id;
     const app = clientId ? await this.d.apps.getByClientId(clientId) : null;
-    if (!app || !this.d.apps.checkSecret(app, basic?.secret ?? body.client_secret))
+    if (app?.status !== "ACTIVE" || !this.d.apps.checkSecret(app, basic?.secret ?? body.client_secret))
       throw new OAuthError("invalid_client", "Client authentication failed", 401);
     return app;
   }
@@ -319,7 +320,7 @@ export class PrismaOidcService implements OidcService {
   }
 
   /** Revokes refresh-token families. Access tokens die by TTL (<= ACCESS_TOKEN_TTL). */
-  async revoke(w: { familyId?: string; userId?: string; orgId?: string; sid?: string }) {
+  async revoke(w: { familyId?: string; userId?: string; orgId?: string; sid?: string; applicationId?: string }) {
     const { familyId, ...rest } = w;
     await this.db.refreshFamily.updateMany({
       where: { revokedAt: null, ...rest, ...(familyId ? { id: familyId } : {}) },

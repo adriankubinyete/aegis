@@ -1,17 +1,20 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
+import { notFound } from "../common/errors";
 import type { Guards } from "../common/guards";
+import { sendImage } from "../common/images";
 import { op } from "../common/openapi";
-import { idParam } from "../common/schemas";
+import { pageOf, pageQuery, sortQuery } from "../common/paging";
+import { idParam, uuid } from "../common/schemas";
 import type { ApplicationsService } from "./contract";
-import { appDto, createAppBody, secretResponse, updateAppBody } from "./schemas";
+import { appDto, createAppBody, iconBody, secretResponse, updateAppBody } from "./schemas";
 import { toDto } from "./service";
 
 const who = "Platform OWNER or ADMIN only.";
 
 export const applicationsRoutes =
-  (apps: ApplicationsService, audit: AuditService, g: Guards): FastifyPluginAsyncZod =>
+  (apps: ApplicationsService, audit: AuditService, g: Guards, revokeApp: (applicationId: string) => Promise<void>): FastifyPluginAsyncZod =>
   async (app) => {
     const tag = "Applications";
     app.post(
@@ -51,13 +54,24 @@ export const applicationsRoutes =
           {
             tag,
             summary: "List applications",
-            description: "Lists all registered applications (client secrets are never returned).",
+            description:
+              "Lists all registered applications (client secrets are never returned). With `orgId`, only the ones entitled to that organization. By slug, keyset paged (`limit`, `cursor`); `q` searches slug, name and client id.",
             who,
           },
-          { response: { 200: z.array(appDto) } },
+          {
+            querystring: pageQuery.extend({
+              ...sortQuery(["slug", "name", "createdAt"] as const, "slug", "asc").shape,
+              orgId: uuid.optional(),
+              status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
+            }),
+            response: { 200: pageOf(appDto) },
+          },
         ),
       },
-      async () => (await apps.list()).map(toDto),
+      async (req) => {
+        const p = await apps.list(req.query);
+        return { ...p, items: p.items.map(toDto) };
+      },
     );
     app.get(
       "/admin/apps/:id",
@@ -99,6 +113,137 @@ export const applicationsRoutes =
         const a = await apps.update(req.params.id, req.body);
         await audit.recordFrom(req, { action: "application.update", targetType: "application", targetId: a.id });
         return toDto(a);
+      },
+    );
+    app.put(
+      "/admin/apps/:id/icon",
+      {
+        preHandler: g.staff,
+        schema: op(
+          {
+            tag,
+            summary: "Set the application icon",
+            description:
+              "Stores the icon shown on the sign-in page and in the console. PNG, JPEG or WebP, at most 256 KiB; the type is read from the bytes. SVG is refused (it can carry script).",
+            who,
+            effects: "The icon is served publicly at `iconUrl`; a new icon gets a new URL.",
+            audit: "application.icon_update",
+            errors: [400, 404],
+          },
+          { params: idParam, body: iconBody, response: { 200: appDto } },
+        ),
+      },
+      async (req) => {
+        const a = await apps.setIcon(req.params.id, Buffer.from(req.body.image, "base64"));
+        await audit.recordFrom(req, { action: "application.icon_update", targetType: "application", targetId: a.id });
+        return toDto(a);
+      },
+    );
+    app.delete(
+      "/admin/apps/:id/icon",
+      {
+        preHandler: g.staff,
+        schema: op(
+          {
+            tag,
+            summary: "Remove the application icon",
+            description: "Removes the icon.",
+            who,
+            audit: "application.icon_remove",
+            errors: [404],
+          },
+          { params: idParam, response: { 200: appDto } },
+        ),
+      },
+      async (req) => {
+        const a = await apps.removeIcon(req.params.id);
+        await audit.recordFrom(req, { action: "application.icon_remove", targetType: "application", targetId: a.id });
+        return toDto(a);
+      },
+    );
+    app.get(
+      "/apps/:clientId/icon",
+      {
+        schema: op(
+          {
+            tag,
+            summary: "Get an application icon",
+            description: "Public: the sign-in page shows it. The `v` query (from `iconUrl`) only busts caches.",
+            who: "Anyone.",
+            errors: [404],
+          },
+          { params: z.object({ clientId: z.string().max(64) }), querystring: z.object({ v: z.string().max(20).optional() }) },
+        ),
+      },
+      async (req, reply) => {
+        const icon = await apps.iconByClientId(req.params.clientId);
+        if (!icon) throw notFound("Icon");
+        return sendImage(reply, icon, !!req.query.v, "public");
+      },
+    );
+    for (const [path, status] of [
+      ["suspend", "SUSPENDED"],
+      ["unsuspend", "ACTIVE"],
+    ] as const) {
+      app.post(
+        `/admin/apps/:id/${path}`,
+        {
+          preHandler: g.staff,
+          schema: op(
+            {
+              tag,
+              summary: status === "SUSPENDED" ? "Suspend an application" : "Reactivate an application",
+              description:
+                status === "SUSPENDED"
+                  ? "For a client thought compromised: sign-ins (`/authorize`) and token calls (`/token`) are refused at once and its refresh tokens are revoked. Access tokens already issued die by TTL. Not the aegis system app (`409`)."
+                  : "Sign-ins and token calls work again. Revoked refresh tokens stay revoked: people sign in again.",
+              who,
+              audit: `application.${path}`,
+              errors: [404, 409],
+            },
+            { params: idParam, response: { 200: appDto } },
+          ),
+        },
+        async (req) => {
+          const a = await apps.setStatus(req.params.id, status);
+          if (status === "SUSPENDED") await revokeApp(a.id);
+          await audit.recordFrom(req, {
+            action: `application.${path}`,
+            targetType: "application",
+            targetId: a.id,
+            metadata: { slug: a.slug },
+          });
+          return toDto(a);
+        },
+      );
+    }
+    app.delete(
+      "/admin/apps/:id",
+      {
+        preHandler: g.staff,
+        schema: op(
+          {
+            tag,
+            summary: "Delete an application",
+            description:
+              "Deletes the app with its roles, permissions and icon. Refused (`409`) while any organization is entitled to it (the message names them) and for the aegis system app.",
+            who,
+            effects: "Sign-ins to it stop at once; issued access tokens die by TTL.",
+            audit: "application.delete",
+            errors: [404, 409],
+          },
+          { params: idParam, response: { 200: z.object({ ok: z.literal(true) }) } },
+        ),
+      },
+      async (req) => {
+        const a = await apps.remove(req.params.id);
+        await audit.recordFrom(req, {
+          action: "application.delete",
+          targetType: "application",
+          targetId: a.id,
+          metadata: { slug: a.slug },
+        });
+        return { ok: true as const };
       },
     );
     app.post(

@@ -24,8 +24,12 @@ export const appDto = z.object({
   redirectUris: z.array(z.string()),
   postLogoutRedirectUris: z.array(z.string()),
   requireMfa: z.boolean(),
+  status: z.enum(["ACTIVE", "SUSPENDED"]).describe("SUSPENDED: no sign-in and no token until reactivated"),
+  system: z.boolean().describe("Aegis itself: cannot be deleted, renamed or lose its permissions"),
   createdAt: z.date(),
+  iconUrl: z.string().nullable().describe("public URL of the icon (same origin as the API), or null"),
 });
+export { imageBody as iconBody } from "../common/images";
 export const createAppBody = ex(
   z.object({
     slug: segment,

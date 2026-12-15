@@ -4,7 +4,7 @@ import type { AuditService } from "../audit";
 import { actorOf } from "../common/auth";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
-import { idParam, okSchema, uuid } from "../common/schemas";
+import { idParam, okSchema, resourcePath, uuid } from "../common/schemas";
 import type { AuthorizationService } from "./contract";
 import {
   accessDto,
@@ -22,12 +22,20 @@ import {
   updateRoleBody,
 } from "./schemas";
 
-type RoleRow = { id: string; applicationId: string; name: string; delegable: boolean; permissions: { permissionId: string }[] };
+type RoleRow = {
+  id: string;
+  applicationId: string;
+  name: string;
+  delegable: boolean;
+  systemKey: string | null;
+  permissions: { permissionId: string }[];
+};
 const roleView = (r: RoleRow) => ({
   id: r.id,
   applicationId: r.applicationId,
   name: r.name,
   delegable: r.delegable,
+  systemKey: r.systemKey,
   permissionIds: r.permissions.map((p) => p.permissionId),
 });
 const staff = "Platform OWNER or ADMIN.";
@@ -58,7 +66,13 @@ export const authorizationRoutes =
       },
       async (req, reply) => {
         const r = await az.createRole(uid(req), req.params.id, req.body);
-        await audit.recordFrom(req, { action: "role.create", targetType: "role", targetId: r.id, metadata: { name: r.name } });
+        await audit.recordFrom(req, {
+          action: "role.create",
+          targetType: "role",
+          targetId: r.id,
+          applicationId: req.params.id,
+          metadata: { name: r.name },
+        });
         return reply.status(201).send(roleView(r));
       },
     );
@@ -98,7 +112,13 @@ export const authorizationRoutes =
       },
       async (req) => {
         const r = await az.updateRole(uid(req), req.params.id, req.body);
-        await audit.recordFrom(req, { action: "role.update", targetType: "role", targetId: r.id, metadata: req.body });
+        await audit.recordFrom(req, {
+          action: "role.update",
+          targetType: "role",
+          targetId: r.id,
+          applicationId: r.applicationId,
+          metadata: req.body,
+        });
         return roleView(r);
       },
     );
@@ -120,8 +140,8 @@ export const authorizationRoutes =
         ),
       },
       async (req) => {
-        await az.deleteRole(uid(req), req.params.id);
-        await audit.recordFrom(req, { action: "role.delete", targetType: "role", targetId: req.params.id });
+        const { applicationId } = await az.deleteRole(uid(req), req.params.id);
+        await audit.recordFrom(req, { action: "role.delete", targetType: "role", targetId: req.params.id, applicationId });
         return { ok: true as const };
       },
     );
@@ -211,7 +231,13 @@ export const authorizationRoutes =
       },
       async (req, reply) => {
         const p = await az.createPermission(uid(req), req.params.id, req.body);
-        await audit.recordFrom(req, { action: "permission.create", targetType: "permission", targetId: p.id, metadata: { key: p.key } });
+        await audit.recordFrom(req, {
+          action: "permission.create",
+          targetType: "permission",
+          targetId: p.id,
+          applicationId: req.params.id,
+          metadata: { key: p.key },
+        });
         return reply.status(201).send(p);
       },
     );
@@ -249,9 +275,75 @@ export const authorizationRoutes =
         ),
       },
       async (req) => {
-        await az.deletePermission(uid(req), req.params.id);
-        await audit.recordFrom(req, { action: "permission.delete", targetType: "permission", targetId: req.params.id });
+        const { applicationId } = await az.deletePermission(uid(req), req.params.id);
+        await audit.recordFrom(req, { action: "permission.delete", targetType: "permission", targetId: req.params.id, applicationId });
         return { ok: true as const };
+      },
+    );
+
+    app.post(
+      "/admin/apps/:id/permissions/delete",
+      {
+        preHandler: pre,
+        schema: op(
+          {
+            tag: "Permissions",
+            summary: "Delete permissions in bulk",
+            description:
+              "Deletes the listed permissions, or a whole resource branch: `resource: panel` takes `panel` and `panel.alerts` (not `panelx`). In one transaction; roles lose them too. The aegis app's permissions are fixed (`409`).",
+            who: staff,
+            audit: "permission.delete_many (the keys)",
+            errors: [400, 404, 409, 422],
+          },
+          {
+            params: idParam,
+            body: z
+              .object({ permissionIds: z.array(uuid).min(1).max(500).optional(), resource: resourcePath.optional() })
+              .refine((b) => b.permissionIds || b.resource, "give permissionIds or resource"),
+            response: { 200: z.object({ deleted: z.array(z.string()) }) },
+          },
+        ),
+      },
+      async (req) => {
+        const deleted = await az.deletePermissions(uid(req), req.params.id, req.body);
+        await audit.recordFrom(req, {
+          action: "permission.delete_many",
+          targetType: "application",
+          targetId: req.params.id,
+          metadata: { keys: deleted, ...(req.body.resource ? { resource: req.body.resource } : {}) },
+        });
+        return { deleted };
+      },
+    );
+    app.post(
+      "/admin/apps/:id/roles/delete",
+      {
+        preHandler: pre,
+        schema: op(
+          {
+            tag: "Roles",
+            summary: "Delete roles in bulk",
+            description: "Deletes the listed roles of the app; members lose them. System roles cannot be deleted (`409`).",
+            who: staff,
+            audit: "role.delete_many (the names)",
+            errors: [404, 409, 422],
+          },
+          {
+            params: idParam,
+            body: z.object({ roleIds: z.array(uuid).min(1).max(200) }),
+            response: { 200: z.object({ deleted: z.array(z.string()) }) },
+          },
+        ),
+      },
+      async (req) => {
+        const deleted = await az.deleteRoles(uid(req), req.params.id, req.body.roleIds);
+        await audit.recordFrom(req, {
+          action: "role.delete_many",
+          targetType: "application",
+          targetId: req.params.id,
+          metadata: { roles: deleted },
+        });
+        return { deleted };
       },
     );
 
@@ -296,6 +388,7 @@ export const authorizationRoutes =
         await audit.recordFrom(req, {
           action: "app_access.set",
           orgId: req.params.id,
+          applicationId: req.params.appId,
           targetType: "org_member",
           targetId: req.params.memberId,
           metadata: {
@@ -335,6 +428,7 @@ export const authorizationRoutes =
           await audit.recordFrom(req, {
             action: "app_access.grants.set",
             orgId: req.params.id,
+            applicationId: req.params.appId,
             targetType: "org_member",
             targetId: req.params.memberId,
             metadata: {
@@ -371,6 +465,7 @@ export const authorizationRoutes =
         await audit.recordFrom(req, {
           action: "app_access.remove",
           orgId: req.params.id,
+          applicationId: req.params.appId,
           targetType: "org_member",
           targetId: req.params.memberId,
           metadata: {

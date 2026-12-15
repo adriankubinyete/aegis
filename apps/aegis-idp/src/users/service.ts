@@ -1,5 +1,6 @@
 import { conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
+import { cursorOf, type PageQuery, type Sort, sorted, toPage } from "../common/paging";
 import type { Db } from "../database";
 import type { UsersService } from "./contract";
 
@@ -8,6 +9,24 @@ type Status = "ACTIVE" | "SUSPENDED";
 
 export class PrismaUsersService implements UsersService {
   constructor(private db: Db) {}
+
+  async setAvatar(userId: string, img: { type: string; data: Uint8Array<ArrayBuffer> }) {
+    const [, user] = await this.db.$transaction([
+      this.db.userAvatar.upsert({ where: { userId }, create: { userId, ...img }, update: img }),
+      this.db.user.update({ where: { id: userId }, data: { avatarUpdatedAt: new Date() } }),
+    ]);
+    return user;
+  }
+  async removeAvatar(userId: string) {
+    const [, user] = await this.db.$transaction([
+      this.db.userAvatar.deleteMany({ where: { userId } }),
+      this.db.user.update({ where: { id: userId }, data: { avatarUpdatedAt: null } }),
+    ]);
+    return user;
+  }
+  avatar(userId: string) {
+    return this.db.userAvatar.findUnique({ where: { userId }, select: { type: true, data: true } });
+  }
 
   async create(input: { email: string; name: string; kind?: Kind }) {
     try {
@@ -34,8 +53,44 @@ export class PrismaUsersService implements UsersService {
       })()
     );
   }
-  list(limit: number) {
-    return this.db.user.findMany({ take: limit, orderBy: { createdAt: "desc" } });
+  /** newest first, keyset paged; `q` searches email and name over every user; `orgId` keeps that org's members */
+  async list(page: PageQuery & Sort & { orgId?: string; status?: "ACTIVE" | "SUSPENDED"; kind?: "HUMAN" | "SERVICE" }) {
+    const where = {
+      ...(page.q
+        ? {
+            OR: [
+              { email: { contains: page.q, mode: "insensitive" as const } },
+              { name: { contains: page.q, mode: "insensitive" as const } },
+            ],
+          }
+        : {}),
+      ...(page.orgId ? { memberships: { some: { orgId: page.orgId } } } : {}),
+      ...(page.status ? { status: page.status } : {}),
+      ...(page.kind ? { kind: page.kind } : {}),
+    };
+    const o = sorted(page, cursorOf(page));
+    const [rows, total] = await Promise.all([
+      this.db.user.findMany({
+        where: { AND: [where, o.after] },
+        orderBy: o.orderBy,
+        skip: page.offset,
+        take: page.limit + 1,
+      }),
+      this.db.user.count({ where }),
+    ]);
+    const p = toPage(rows, page.limit, o.key, total);
+    // the orgs each person on this page belongs to (by name), for the list's chips
+    const ms = await this.db.orgMember.findMany({
+      where: { userId: { in: p.items.map((u) => u.id) } },
+      select: { id: true, userId: true, status: true, org: { select: { id: true, name: true, iconUpdatedAt: true } } },
+      orderBy: { org: { name: "asc" } },
+    });
+    const orgsOf = new Map<
+      string,
+      { id: string; name: string; iconUpdatedAt: Date | null; memberId: string; status: "ACTIVE" | "SUSPENDED" }[]
+    >();
+    for (const m of ms) orgsOf.set(m.userId, [...(orgsOf.get(m.userId) ?? []), { ...m.org, memberId: m.id, status: m.status }]);
+    return { ...p, items: p.items.map((u) => ({ ...u, orgs: orgsOf.get(u.id) ?? [] })) };
   }
   setStatus(id: string, status: Status) {
     return this.db.user.update({ where: { id }, data: { status } });

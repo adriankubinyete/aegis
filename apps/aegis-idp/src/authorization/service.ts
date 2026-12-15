@@ -3,9 +3,13 @@ import { AppError, conflict, notFound, unprocessable } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import type { Db } from "../database";
 import type { OrganizationsService } from "../organizations";
+import { ALL_PERMISSIONS, parsePermission, SYSTEM_ROLES } from "./aegis-catalog";
 import type { AccessChange, AuthorizationService, GrantChange, MatrixChange, PolicyService } from "./contract";
 import type { OrgRole } from "./policy";
 
+/** an app's roles and permissions are read whole (the matrix), so they are bounded here instead of paged */
+export const MAX_ROLES = 200;
+export const MAX_PERMISSIONS = 1000;
 export const permKey = (slug: string, p: { resource: string; action: string }) => `${slug}:${p.resource}:${p.action}`;
 const uniq = <T>(a: T[]) => [...new Set(a)];
 
@@ -25,9 +29,34 @@ export class PrismaAuthorizationService implements AuthorizationService {
     throw new AppError(403, "forbidden", "Forbidden");
   }
 
+  async ensureSystemCatalog(appId: string) {
+    await this.db.permission.createMany({
+      data: ALL_PERMISSIONS.map((p) => ({ applicationId: appId, ...parsePermission(p) })),
+      skipDuplicates: true,
+    });
+    const perms = await this.db.permission.findMany({ where: { applicationId: appId } });
+    const idOf = new Map(perms.map((p) => [`${p.resource}:${p.action}`, p.id]));
+    for (const [systemKey, seed] of Object.entries(SYSTEM_ROLES)) {
+      if (await this.db.role.findFirst({ where: { applicationId: appId, systemKey } })) continue;
+      // a role with that name made by hand is adopted, with its permissions as they are
+      const byName = await this.db.role.findFirst({ where: { applicationId: appId, name: seed.name } });
+      if (byName) {
+        await this.db.role.update({ where: { id: byName.id }, data: { systemKey } });
+        continue;
+      }
+      await this.db.$transaction(async (tx) => {
+        const role = await tx.role.create({ data: { applicationId: appId, name: seed.name, systemKey } });
+        await tx.rolePermission.createMany({
+          data: seed.perms.map((p) => ({ roleId: role.id, permissionId: idOf.get(p)!, applicationId: appId })),
+        });
+      });
+    }
+  }
   async createRole(userId: string, appId: string, i: { name: string; delegable: boolean }) {
     await this.staff(userId);
     await this.d.apps.mustGet(appId);
+    if ((await this.db.role.count({ where: { applicationId: appId } })) >= MAX_ROLES)
+      throw conflict(`An application has at most ${MAX_ROLES} roles`);
     try {
       return await this.db.role.create({ data: { applicationId: appId, ...i }, include: { permissions: true } });
     } catch (e) {
@@ -49,12 +78,26 @@ export class PrismaAuthorizationService implements AuthorizationService {
   }
   async deleteRole(userId: string, roleId: string) {
     await this.staff(userId);
+    const role = await this.db.role.findUnique({ where: { id: roleId } });
+    if (role?.systemKey) throw conflict("System roles cannot be deleted");
     await this.db.role.delete({ where: { id: roleId } });
+    return { applicationId: role?.applicationId ?? null };
+  }
+  async deleteRoles(userId: string, appId: string, roleIds: string[]) {
+    await this.staff(userId);
+    await this.d.apps.mustGet(appId);
+    const roles = await this.db.role.findMany({ where: { id: { in: uniq(roleIds) }, applicationId: appId } });
+    if (roles.length !== uniq(roleIds).length) throw unprocessable("Unknown role or role of another application");
+    if (roles.some((x) => x.systemKey)) throw conflict("System roles cannot be deleted");
+    await this.db.role.deleteMany({ where: { id: { in: roles.map((x) => x.id) } } });
+    return roles.map((x) => x.name).sort();
   }
 
   async createPermission(userId: string, appId: string, i: { resource: string; action: string }) {
     await this.staff(userId);
     const app = await this.d.apps.mustGet(appId);
+    if ((await this.db.permission.count({ where: { applicationId: appId } })) >= MAX_PERMISSIONS)
+      throw conflict(`An application has at most ${MAX_PERMISSIONS} permissions`);
     try {
       return { ...(await this.db.permission.create({ data: { applicationId: appId, ...i } })), key: permKey(app.slug, i) };
     } catch (e) {
@@ -70,7 +113,24 @@ export class PrismaAuthorizationService implements AuthorizationService {
   }
   async deletePermission(userId: string, permId: string) {
     await this.staff(userId);
+    const p = await this.db.permission.findUnique({ where: { id: permId }, include: { application: true } });
+    if (p?.application.system) throw conflict("The permissions of the system app are fixed");
     await this.db.permission.delete({ where: { id: permId } });
+    return { applicationId: p?.applicationId ?? null };
+  }
+  async deletePermissions(userId: string, appId: string, by: { permissionIds?: string[]; resource?: string }) {
+    await this.staff(userId);
+    const app = await this.d.apps.mustGet(appId);
+    if (app.system) throw conflict("The permissions of the system app are fixed");
+    const or = [
+      ...(by.permissionIds ? [{ id: { in: uniq(by.permissionIds) } }] : []),
+      ...(by.resource ? [{ resource: by.resource }, { resource: { startsWith: `${by.resource}.` } }] : []),
+    ];
+    const found = await this.db.permission.findMany({ where: { applicationId: appId, OR: or } });
+    if (by.permissionIds?.some((id) => !found.some((p) => p.id === id)))
+      throw unprocessable("Unknown permission or permission of another application");
+    await this.db.permission.deleteMany({ where: { id: { in: found.map((p) => p.id) } } });
+    return found.map((p) => permKey(app.slug, p)).sort();
   }
 
   async setRolePermission(userId: string, roleId: string, permissionId: string, on: boolean) {

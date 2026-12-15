@@ -24,4 +24,5 @@ export const auditQuery = z.object({
 export const auditPage = z.object({
   items: z.array(auditDto.extend({ actorEmail: z.string().nullable() })),
   nextCursor: z.string().nullable(),
+  total: z.number().int().describe("events matching the filters, all pages"),
 });

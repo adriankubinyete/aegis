@@ -7,6 +7,7 @@ export const roleDto = z.object({
   applicationId: uuid,
   name: z.string(),
   delegable: z.boolean(),
+  systemKey: z.string().nullable().describe("a role the code knows (aegis: OWNER, ADMIN, MEMBER, STAFF); cannot be deleted"),
   permissionIds: z.array(uuid),
 });
 export const createRoleBody = ex(

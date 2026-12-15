@@ -22,6 +22,7 @@ export class PrismaAuditService implements AuditService {
         orgId: e.orgId ?? null,
         targetType: e.targetType,
         targetId: e.targetId,
+        applicationId: e.applicationId ?? (e.targetType === "application" ? e.targetId : null) ?? null,
         metadata: (e.metadata ?? {}) as Prisma.InputJsonValue,
         requestId: e.requestId,
       },
@@ -33,20 +34,25 @@ export class PrismaAuditService implements AuditService {
   }
   async list(q: AuditFilter) {
     const c = q.cursor ? decodeCursor(q.cursor) : null;
-    const rows = await this.db.auditEvent.findMany({
-      where: {
-        orgId: q.orgId,
-        actorId: q.actorId,
-        action: q.action ? { startsWith: q.action } : undefined,
-        at: q.from || q.to ? { gte: q.from, lte: q.to } : undefined,
+    const where = {
+      orgId: q.orgId,
+      applicationId: q.applicationId,
+      actorId: q.actorId,
+      action: q.action ? { startsWith: q.action } : undefined,
+      at: q.from || q.to ? { gte: q.from, lte: q.to } : undefined,
+      ...(q.subjectIds ? { OR: [{ actorId: { in: q.subjectIds } }, { targetId: { in: q.subjectIds } }] } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.db.auditEvent.findMany({
         // keyset pagination on (at, id): stable while new events keep arriving
-        ...(c ? { OR: [{ at: { lt: c.at } }, { at: c.at, id: { lt: c.id } }] } : {}),
-      },
-      orderBy: [{ at: "desc" }, { id: "desc" }],
-      take: q.limit + 1,
-    });
+        where: { AND: [where, ...(c ? [{ OR: [{ at: { lt: c.at } }, { at: c.at, id: { lt: c.id } }] }] : [])] },
+        orderBy: [{ at: "desc" }, { id: "desc" }],
+        take: q.limit + 1,
+      }),
+      this.db.auditEvent.count({ where }),
+    ]);
     const items = rows.slice(0, q.limit);
     const last = items.at(-1);
-    return { items, nextCursor: rows.length > q.limit && last ? encodeCursor(last) : null };
+    return { items, nextCursor: rows.length > q.limit && last ? encodeCursor(last) : null, total };
   }
 }

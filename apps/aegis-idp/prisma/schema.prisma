@@ -33,6 +33,8 @@ model User {
   status      Status        @default(ACTIVE)
   createdAt   DateTime      @default(now())
   emailVerifiedAt DateTime?
+  avatarUpdatedAt DateTime? // null = no picture
+  avatar      UserAvatar?
   password    PasswordCredential?
   memberships OrgMember[]
   sessions    Session[]
@@ -58,6 +60,8 @@ model Organization {
   status    Status   @default(ACTIVE)
   requireMfa Boolean  @default(false)
   createdAt DateTime @default(now())
+  iconUpdatedAt DateTime? // null = no icon
+  icon      OrgIcon?
   members   OrgMember[]
   apps      OrgApplication[]
   invitations Invitation[]
@@ -88,10 +92,37 @@ model Application {
   redirectUris     String[]
   postLogoutRedirectUris String[]
   requireMfa       Boolean  @default(false)
+  system           Boolean  @default(false) // the aegis app itself: no delete, no slug or permission changes
+  status           Status   @default(ACTIVE) // SUSPENDED: no sign-in, no token (a compromised client)
   createdAt        DateTime @default(now())
+  iconUpdatedAt    DateTime? // null = no icon; also the cache-busting version of its URL
+  icon             AppIcon?
   orgs             OrgApplication[]
   roles            Role[]
   permissions      Permission[]
+}
+
+/// The application icon (PNG, JPEG or WebP, at most 256 KiB), apart from the cached application row.
+model AppIcon {
+  applicationId String      @id @db.Uuid
+  type          String // image/png, image/jpeg or image/webp: from the bytes, never from the client
+  data          Bytes
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+/// Organization icon and user picture: PNG, JPEG or WebP, at most 256 KiB, type read from the bytes.
+model OrgIcon {
+  orgId String       @id @db.Uuid
+  type  String
+  data  Bytes
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+model UserAvatar {
+  userId String @id @db.Uuid
+  type   String
+  data   Bytes
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model OrgApplication {
@@ -110,11 +141,13 @@ model Role {
   applicationId String  @db.Uuid
   name          String
   delegable     Boolean @default(false)
+  systemKey     String? // OWNER, ADMIN, MEMBER, STAFF in the aegis app: the code maps org roles to them
   application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   permissions   RolePermission[]
   grants        AppAccessRole[]
 
   @@unique([applicationId, name])
+  @@unique([applicationId, systemKey])
   @@unique([id, applicationId])
 }
 
@@ -206,9 +239,12 @@ model AuditEvent {
   targetId   String?
   metadata   Json     @default("{}")
   requestId  String?
+  /// the application the event is about (no FK: the history outlives a deleted app)
+  applicationId String? @db.Uuid
 
   @@index([at])
   @@index([orgId, at])
+  @@index([applicationId, at])
 }
 
 // browser SSO session (cookie __Host-aegis_sid); stores hash of the cookie value

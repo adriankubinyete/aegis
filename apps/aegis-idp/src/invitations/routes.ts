@@ -5,7 +5,8 @@ import { actorOf } from "../common/auth";
 import type { Guards } from "../common/guards";
 import type { Mailer } from "../common/mailer";
 import { op } from "../common/openapi";
-import { idParam } from "../common/schemas";
+import { pageOf, pageQuery } from "../common/paging";
+import { idParam, uuid } from "../common/schemas";
 import type { Env } from "../env";
 import type { InvitationsService } from "./contract";
 import {
@@ -83,6 +84,33 @@ export const invitationsRoutes =
       },
     );
     app.get(
+      "/admin/invitations",
+      {
+        preHandler: g.staff,
+        schema: op(
+          {
+            tag: "Members",
+            summary: "List every organization's invitations",
+            description:
+              "Every organization's invitations with the org's name, newest first, keyset paged (`limit`, `cursor`). `q` searches the email; `orgId` keeps one org; `state` is pending (not accepted, not expired), accepted or expired.",
+            who: "Platform staff.",
+            errors: [400],
+          },
+          {
+            querystring: pageQuery.extend({
+              orgId: uuid.optional(),
+              state: z.enum(["pending", "accepted", "expired"]).optional(),
+            }),
+            response: { 200: pageOf(invitationDto.extend({ orgName: z.string() })) },
+          },
+        ),
+      },
+      async (req) => {
+        const p = await inv.listAll(req.query);
+        return { ...p, items: p.items.map(view) };
+      },
+    );
+    app.get(
       "/admin/orgs/:id/invitations",
       {
         preHandler: g.session,
@@ -90,14 +118,22 @@ export const invitationsRoutes =
           {
             tag: "Members",
             summary: "List invitations",
-            description: "Lists invitations of the organization.",
+            description:
+              "Lists invitations of the organization, newest first, keyset paged (`limit`, `cursor`); `q` searches the email; `state` is pending, accepted or expired.",
             who: "Org OWNER/ADMIN or platform staff.",
-            errors: [404],
+            errors: [400, 404],
           },
-          { params: idParam, response: { 200: z.array(invitationDto) } },
+          {
+            params: idParam,
+            querystring: pageQuery.extend({ state: z.enum(["pending", "accepted", "expired"]).optional() }),
+            response: { 200: pageOf(invitationDto) },
+          },
         ),
       },
-      async (req) => (await inv.list(actorOf(req).userId, req.params.id)).map(view),
+      async (req) => {
+        const p = await inv.list(actorOf(req).userId, req.params.id, req.query);
+        return { ...p, items: p.items.map(view) };
+      },
     );
 
     // Public: the invitation token is the credential. Existing accounts must also hold a session for that email.

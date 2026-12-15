@@ -73,6 +73,7 @@ const ADMIN_TAGS = [
   { name: "Roles", description: "Per-application roles with a permission set and a `delegable` flag." },
   { name: "Entitlements", description: "Which organizations may use which applications." },
   { name: "Audit", description: "Business event log (separate from application logs)." },
+  { name: "Observability", description: "Readiness with error details, for the console (the public `/readyz` hides them)." },
   { name: "Signing keys", description: "RS256 signing key rotation." },
 ];
 const INTEGRATION_TAGS = [

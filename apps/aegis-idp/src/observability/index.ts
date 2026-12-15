@@ -18,6 +18,36 @@ const statusClass = (s: number) => `${Math.floor(s / 100)}xx`;
 export const MIGRATIONS_DIR = new URL("../../prisma/migrations/", import.meta.url);
 export const countMigrationsOnDisk = () => readdirSync(MIGRATIONS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).length;
 
+export type CheckResult = { ok: boolean; ms: number; error?: string };
+/** Runs every readiness check in parallel. The error text is for staff and logs only: it can name hosts and users. */
+export async function runChecks(checks: Check[]) {
+  const out: Record<string, CheckResult> = {};
+  await Promise.all(
+    checks.map(async (c) => {
+      const t = performance.now();
+      try {
+        await c.run();
+        out[c.name] = { ok: true, ms: Math.round(performance.now() - t) };
+      } catch (e) {
+        out[c.name] = { ok: false, ms: Math.round(performance.now() - t), error: e instanceof Error ? e.message : "failed" };
+      }
+    }),
+  );
+  return { ok: Object.values(out).every((c) => c.ok), checks: out };
+}
+
+/** The checks for /readyz: ok and latency only; a failure is logged with its error and set in the metrics. */
+async function publicReadiness(deps: ObservabilityDeps, log: { warn: (o: object, m: string) => void }) {
+  const { ok, checks } = await runChecks(deps.checks);
+  const pub: Record<string, { ok: boolean; ms: number }> = {};
+  for (const [name, c] of Object.entries(checks)) {
+    deps.metrics.readiness.set({ check: name }, c.ok ? 1 : 0);
+    if (!c.ok) log.warn({ ns: "readyz", check: name, err: c.error }, "readiness check failed");
+    pub[name] = { ok: c.ok, ms: c.ms };
+  }
+  return { ok, checks: pub };
+}
+
 /** One access-log line + HTTP metrics per request, /metrics, /healthz, /readyz. */
 export const observabilityPlugin = (deps: ObservabilityDeps): FastifyPluginAsync =>
   fp(async (app) => {
@@ -53,21 +83,9 @@ export const observabilityPlugin = (deps: ObservabilityDeps): FastifyPluginAsync
 
     app.get("/healthz", { schema: { hide: true } }, async () => ({ status: "ok", version: VERSION }));
 
-    app.get("/readyz", { schema: { hide: true } }, async (_req, reply) => {
-      const checks: Record<string, { ok: boolean; ms: number; error?: string }> = {};
-      await Promise.all(
-        deps.checks.map(async (c) => {
-          const t = performance.now();
-          try {
-            await c.run();
-            checks[c.name] = { ok: true, ms: Math.round(performance.now() - t) };
-          } catch (e) {
-            checks[c.name] = { ok: false, ms: Math.round(performance.now() - t), error: e instanceof Error ? e.message : "failed" };
-          }
-        }),
-      );
-      for (const [name, c] of Object.entries(checks)) metrics.readiness.set({ check: name }, c.ok ? 1 : 0);
-      const ok = Object.values(checks).every((c) => c.ok);
+    // public (load balancers): ok and latency per check only; the error text goes to the log and to /admin/health
+    app.get("/readyz", { schema: { hide: true } }, async (req, reply) => {
+      const { ok, checks } = await publicReadiness(deps, req.log);
       return reply.status(ok ? 200 : 503).send({ status: ok ? "ready" : "not_ready", checks });
     });
 

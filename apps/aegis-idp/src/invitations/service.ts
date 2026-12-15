@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { AuthorizationService, OrgRole, PolicyService } from "../authorization";
 import { AppError, badRequest, forbidden, notFound } from "../common/errors";
+import { afterCursor, cursorOf, orderOf, type PageQuery, toPage } from "../common/paging";
 import type { CredentialsService } from "../credentials";
 import type { Db } from "../database";
 import type { OrganizationsService } from "../organizations";
@@ -10,6 +11,15 @@ import type { InvitationsService } from "./contract";
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const TTL_MS = 7 * 24 * 3600 * 1000;
 const gone = () => new AppError(410, "invitation_invalid", "Invitation is invalid, expired or already used");
+
+/** pending: not accepted and not expired; accepted; expired: not accepted and past its date */
+function stateWhere(state?: "pending" | "accepted" | "expired") {
+  const now = new Date();
+  if (state === "accepted") return { acceptedAt: { not: null } };
+  if (state === "expired") return { acceptedAt: null, expiresAt: { lte: now } };
+  if (state === "pending") return { acceptedAt: null, expiresAt: { gt: now } };
+  return {};
+}
 
 export class PrismaInvitationsService implements InvitationsService {
   constructor(
@@ -44,10 +54,40 @@ export class PrismaInvitationsService implements InvitationsService {
     return { inv, token, orgName: org.name };
   }
 
-  async list(actorId: string, orgId: string) {
+  async listAll(page: PageQuery & { orgId?: string; state?: "pending" | "accepted" | "expired" }) {
+    const where = {
+      ...stateWhere(page.state),
+      ...(page.orgId ? { orgId: page.orgId } : {}),
+      ...(page.q ? { email: { contains: page.q, mode: "insensitive" as const } } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.db.invitation.findMany({
+        where: { AND: [where, afterCursor("createdAt", "desc", cursorOf(page), (k) => new Date(k))] },
+        orderBy: orderOf("createdAt", "desc"),
+        include: { org: { select: { name: true } } },
+        skip: page.offset,
+        take: page.limit + 1,
+      }),
+      this.db.invitation.count({ where }),
+    ]);
+    const p = toPage(rows, page.limit, (i) => i.createdAt.toISOString(), total);
+    return { ...p, items: p.items.map(({ org, ...i }) => ({ ...i, orgName: org.name })) };
+  }
+
+  async list(actorId: string, orgId: string, page: PageQuery & { state?: "pending" | "accepted" | "expired" }) {
     const f = await this.d.orgs.assertCanRead(actorId, orgId);
     if (!this.d.policy.isStaff(f) && f.orgRole === "MEMBER") throw forbidden();
-    return this.db.invitation.findMany({ where: { orgId }, orderBy: { createdAt: "desc" }, take: 200 });
+    const where = { orgId, ...stateWhere(page.state), ...(page.q ? { email: { contains: page.q, mode: "insensitive" as const } } : {}) };
+    const [rows, total] = await Promise.all([
+      this.db.invitation.findMany({
+        where: { AND: [where, afterCursor("createdAt", "desc", cursorOf(page), (k) => new Date(k))] },
+        orderBy: orderOf("createdAt", "desc"),
+        skip: page.offset,
+        take: page.limit + 1,
+      }),
+      this.db.invitation.count({ where }),
+    ]);
+    return toPage(rows, page.limit, (i) => i.createdAt.toISOString(), total);
   }
 
   /** The invitation behind a token, only while it can still be accepted. */

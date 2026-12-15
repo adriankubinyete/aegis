@@ -180,6 +180,19 @@ describe("recovery codes", () => {
 });
 
 describe("staff factor reset", () => {
+  test("one factor at a time: only the chosen ones go, and the audit says which", async () => {
+    const userId = await mkUser("partial@rec.test");
+    const { cl } = await enrollTotp("partial@rec.test");
+    await cl.req("POST", "/me/recovery-codes");
+    ok(await owner.req("POST", `/admin/users/${userId}/reset-factors`, { json: { factors: ["recovery"] } }));
+    expect(await c.services.recovery.remaining(userId)).toBe(0);
+    expect(await c.services.totp.enabled(userId)).toBe(true);
+    ok(await owner.req("POST", `/admin/users/${userId}/reset-factors`, { json: { factors: ["totp"] } }));
+    expect(await c.services.totp.enabled(userId)).toBe(false);
+    expect((await owner.req("POST", `/admin/users/${userId}/reset-factors`, { json: { factors: ["nope"] } })).statusCode).toBe(400);
+    const ev = (await owner.req("GET", "/admin/audit?action=user.factors_reset")).json().items[0];
+    expect(ev.metadata).toEqual({ factors: ["totp"] });
+  });
   test("clears passkeys, app and codes, revokes sessions and refresh tokens; respects the policy", async () => {
     const userId = await mkUser("reset@rec.test");
     const { cl } = await enrollTotp("reset@rec.test");

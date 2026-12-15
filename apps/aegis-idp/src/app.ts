@@ -10,7 +10,7 @@ import Fastify, { type FastifyBaseLogger, LogController } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import Redis from "ioredis";
 import { type ApplicationsService, applicationsPlugin } from "./applications";
-import { PrismaApplicationsService } from "./applications/service";
+import { PrismaApplicationsService, toDto as toAppDto } from "./applications/service";
 import { type AuditService, auditPlugin } from "./audit";
 import { PrismaAuditService } from "./audit/service";
 import { type AuthService, authPlugin, SID_COOKIE } from "./auth";
@@ -36,7 +36,7 @@ import type { Env } from "./env";
 import { type InvitationsService, invitationsPlugin } from "./invitations";
 import { PrismaInvitationsService } from "./invitations/service";
 import { managementPlugin } from "./management";
-import { countMigrationsOnDisk, createMetrics, type Metrics, observabilityPlugin } from "./observability";
+import { type Check, countMigrationsOnDisk, createMetrics, type Metrics, observabilityPlugin, runChecks } from "./observability";
 import { type OidcService, oidcPlugin } from "./oidc";
 import { PrismaOidcService } from "./oidc/service";
 import { type OrganizationsService, organizationsPlugin } from "./organizations";
@@ -92,8 +92,12 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   });
   const totp: TotpService = new PrismaTotpService(db, { sealer: sealer(env.KEY_ENCRYPTION_KEY), issuer: "Falevox", metrics, cache });
   const recovery: RecoveryCodesService = new PrismaRecoveryCodesService(db, { metrics, cache });
-  const clearFactors = async (userId: string) => {
-    await Promise.all([passkeys.removeAll(userId), totp.remove(userId), recovery.removeAll(userId)]);
+  const clearFactors = async (userId: string, which: readonly ("passkeys" | "totp" | "recovery")[] = ["passkeys", "totp", "recovery"]) => {
+    await Promise.all([
+      which.includes("passkeys") && passkeys.removeAll(userId),
+      which.includes("totp") && totp.remove(userId),
+      which.includes("recovery") && recovery.removeAll(userId),
+    ]);
   };
   const factors = async (userId: string): Promise<Factors> => ({
     passkeys: await passkeys.count(userId),
@@ -166,27 +170,22 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const assetVersion = Date.now().toString(36);
   await app.register(view, { engine: { eta: new Eta({ views: viewsDir }) }, root: viewsDir, defaultContext: { v: assetVersion } });
 
-  await app.register(
-    observabilityPlugin({
-      metrics,
-      metricsToken: env.METRICS_TOKEN,
-      checks: [
-        { name: "database", run: () => db.$queryRaw`SELECT 1` },
-        {
-          name: "migrations",
-          run: async () => {
-            const r = await db.$queryRaw<
-              { applied: bigint; pending: bigint }[]
-            >`SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS applied, count(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL) AS pending FROM _prisma_migrations`;
-            const { applied, pending } = r[0]!;
-            if (pending > 0n || Number(applied) !== countMigrationsOnDisk())
-              throw new Error(`migrations not up to date (applied ${applied}, expected ${countMigrationsOnDisk()})`);
-          },
-        },
-        { name: "signing_key", run: () => oidc.hasActiveKey() },
-      ],
-    }),
-  );
+  const checks: Check[] = [
+    { name: "database", run: () => db.$queryRaw`SELECT 1` },
+    {
+      name: "migrations",
+      run: async () => {
+        const r = await db.$queryRaw<
+          { applied: bigint; pending: bigint }[]
+        >`SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS applied, count(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL) AS pending FROM _prisma_migrations`;
+        const { applied, pending } = r[0]!;
+        if (pending > 0n || Number(applied) !== countMigrationsOnDisk())
+          throw new Error(`migrations not up to date (applied ${applied}, expected ${countMigrationsOnDisk()})`);
+      },
+    },
+    { name: "signing_key", run: () => oidc.hasActiveKey() },
+  ];
+  await app.register(observabilityPlugin({ metrics, metricsToken: env.METRICS_TOKEN, checks }));
 
   // ---- guards
   const requireAuth = makeRequireAuth(async (req) => {
@@ -230,10 +229,12 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const mailer = opts.mailer !== undefined ? opts.mailer : env.SMTP_URL ? smtpMailer(env.SMTP_URL, env.MAIL_FROM!) : null;
 
   // ---- modules
+  /** the app named in an /authorize return_to (null = Aegis itself): its name and icon on the sign-in page */
   const appNameFor = async (returnTo: string) => {
     const url = new URL(returnTo, issuer);
     const clientId = url.pathname === "/authorize" ? url.searchParams.get("client_id") : null;
-    return clientId && clientId.length <= 64 ? ((await apps.getByClientId(clientId))?.name ?? null) : null;
+    const a = clientId && clientId.length <= 64 ? await apps.getByClientId(clientId) : null;
+    return a ? { name: a.name, iconUrl: toAppDto(a).iconUrl } : null;
   };
   await app.register(authPlugin(auth, users, audit, guards, env, mfaState, appNameFor));
   await app.register(passkeysPlugin(passkeys, auth, users, audit, metrics, guards, env, factors, (id) => orgs.isPlatformMember(id)));
@@ -241,12 +242,22 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   await app.register(recoveryPlugin(recovery, auth, audit, guards, env, factors));
   await app.register(oidcPlugin(oidc, apps, auth, audit, env));
   await app.register(usersPlugin(users, guards));
-  await app.register(applicationsPlugin(apps, audit, guards));
+  await app.register(applicationsPlugin(apps, audit, guards, (applicationId) => oidc.revoke({ applicationId })));
   await app.register(organizationsPlugin(orgs, audit, guards));
   await app.register(authorizationPlugin(authz, audit, guards));
   await app.register(invitationsPlugin(invitations, audit, guards, sessionUser, env, mailer));
-  await app.register(auditPlugin(audit, users, guards));
-  await app.register(managementPlugin({ policy, users, orgs, auth, oidc, audit, clearFactors }, guards));
+  await app.register(auditPlugin(audit, users, apps, guards));
+  const factorSummary = async (userId: string) => ({
+    passkeys: await passkeys.count(userId),
+    totp: await totp.enabled(userId),
+    recoveryCodes: await recovery.remaining(userId),
+  });
+  await app.register(
+    managementPlugin(
+      { policy, users, orgs, authz, auth, oidc, audit, clearFactors, factorSummary, health: () => runChecks(checks) },
+      guards,
+    ),
+  );
 
   app.addHook("onClose", close);
   return { app, services };

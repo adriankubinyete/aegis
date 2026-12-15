@@ -1,7 +1,7 @@
 <% layout("./layout", it) %>
 <div class="head">
   <h1>Entrar</h1>
-  <% if (it.appName) { %><p class="sub">para continuar em <strong><%= it.appName %></strong></p><% } %>
+  <% if (it.app) { %><p class="sub"><% if (it.app.iconUrl) { %><img class="app-icon" src="<%= it.app.iconUrl %>" alt="" width="20" height="20"><% } %>para continuar em <strong><%= it.app.name %></strong></p><% } %>
 </div>
 <form method="post" action="/login" data-login-form>
   <input type="hidden" name="_csrf" value="<%= it.csrf %>">

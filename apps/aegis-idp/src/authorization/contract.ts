@@ -35,13 +35,19 @@ export type AppClaims = { roles: string[]; permissions: string[] };
 /** The application catalog (roles, permissions) and members' per-application access. */
 export interface AuthorizationService {
   assertCanReadCatalog(userId: string): Promise<void>;
+  /** Boot only: the aegis permissions and system roles; a role's permissions are seeded once, never overwritten. */
+  ensureSystemCatalog(appId: string): Promise<void>;
   createRole(userId: string, appId: string, i: { name: string; delegable: boolean }): Promise<RoleWithPermissions>;
   listRoles(userId: string, appId: string): Promise<RoleWithPermissions[]>;
   updateRole(userId: string, roleId: string, data: { name?: string; delegable?: boolean }): Promise<RoleWithPermissions>;
-  deleteRole(userId: string, roleId: string): Promise<void>;
+  deleteRole(userId: string, roleId: string): Promise<{ applicationId: string | null }>;
   createPermission(userId: string, appId: string, i: { resource: string; action: string }): Promise<PermissionWithKey>;
   listPermissions(userId: string, appId: string): Promise<PermissionWithKey[]>;
-  deletePermission(userId: string, permId: string): Promise<void>;
+  deletePermission(userId: string, permId: string): Promise<{ applicationId: string | null }>;
+  /** Deletes the listed permissions of the app, or a whole resource branch (`panel` takes `panel.*` too); returns the keys. */
+  deletePermissions(userId: string, appId: string, by: { permissionIds?: string[]; resource?: string }): Promise<string[]>;
+  /** Deletes roles of the app (never a system role); returns their names. */
+  deleteRoles(userId: string, appId: string, roleIds: string[]): Promise<string[]>;
   setRolePermission(userId: string, roleId: string, permissionId: string, on: boolean): Promise<void>;
   /** Sets the exact permission set of each listed role of one app, in one transaction; other roles are untouched. */
   setMatrix(userId: string, appId: string, roles: { roleId: string; permissionIds: string[] }[]): Promise<MatrixChange[]>;
@@ -70,6 +76,7 @@ export interface PolicyService {
   isStaff(a: PolicyActor): boolean;
   createOrg(a: PolicyActor): Decision;
   suspendOrg(a: PolicyActor): Decision;
+  deleteOrg(a: PolicyActor): Decision;
   manageEntitlements(a: PolicyActor): Decision;
   manageCatalog(a: PolicyActor): Decision;
   updateOrg(a: PolicyActor): Decision;

@@ -52,7 +52,7 @@ export interface OidcService {
   verify(token: string, opts?: { typ?: string; ignoreExpiry?: boolean }): Promise<JWTPayload>;
   userinfo(token: string): Promise<Userinfo>;
   /** Revokes refresh-token families. Access tokens die by TTL. */
-  revoke(w: { familyId?: string; userId?: string; orgId?: string; sid?: string }): Promise<void>;
+  revoke(w: { familyId?: string; userId?: string; orgId?: string; sid?: string; applicationId?: string }): Promise<void>;
   /** A member suspended or removed from one org. */
   revokeUserInOrg(userId: string, orgId: string): Promise<void>;
 }

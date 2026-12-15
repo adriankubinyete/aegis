@@ -2,6 +2,8 @@ import type { OrgRole, PolicyActor, PolicyService } from "../authorization";
 import { type Cache, cached } from "../common/cache";
 import { conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
+import { checkImage, appIconUrl as iconUrl } from "../common/images";
+import { afterCursor, cursorOf, orderOf, type PageQuery, type Sort, sorted, toPage } from "../common/paging";
 import type { Db } from "../database";
 import type { OrganizationsService } from "./contract";
 
@@ -12,9 +14,18 @@ export const memberView = (m: {
   userId: string;
   orgRole: OrgRole;
   status: Status;
-  user: { email: string; name: string };
-}) => ({ id: m.id, orgId: m.orgId, userId: m.userId, email: m.user.email, name: m.user.name, orgRole: m.orgRole, status: m.status });
-const withUser = { user: { select: { email: true, name: true } } } as const;
+  user: { email: string; name: string; avatarUpdatedAt: Date | null };
+}) => ({
+  id: m.id,
+  orgId: m.orgId,
+  userId: m.userId,
+  email: m.user.email,
+  name: m.user.name,
+  avatarUpdatedAt: m.user.avatarUpdatedAt,
+  orgRole: m.orgRole,
+  status: m.status,
+});
+const withUser = { user: { select: { email: true, name: true, avatarUpdatedAt: true } } } as const;
 
 const platformKey = (userId: string) => `orgs:platform-role:${userId}`;
 
@@ -73,10 +84,18 @@ export class PrismaOrganizationsService implements OrganizationsService {
   }
 
   // ---- orgs
+  async entitleAll(applicationId: string) {
+    const orgs = await this.db.organization.findMany({ select: { id: true } });
+    await this.db.orgApplication.createMany({ data: orgs.map((o) => ({ orgId: o.id, applicationId })), skipDuplicates: true });
+  }
   async create(userId: string, i: { slug: string; name: string }) {
     this.policy.assert(this.policy.createOrg(await this.platformFacts(userId)));
     try {
-      return await this.db.organization.create({ data: { ...i, kind: "CLIENT" } });
+      // a new org can use Aegis itself at once (its roles decide who manages it)
+      const system = await this.db.application.findFirst({ where: { system: true }, select: { id: true } });
+      return await this.db.organization.create({
+        data: { ...i, kind: "CLIENT", ...(system ? { apps: { create: { applicationId: system.id } } } : {}) },
+      });
     } catch (e) {
       throw isUniqueViolation(e) ? conflict("Organization slug already exists") : e;
     }
@@ -99,13 +118,57 @@ export class PrismaOrganizationsService implements OrganizationsService {
       })()
     );
   }
-  async list(userId: string) {
-    if (await this.isStaff(userId)) return this.db.organization.findMany({ orderBy: { slug: "asc" } });
-    return this.db.organization.findMany({ where: { members: { some: { userId, status: "ACTIVE" } } }, orderBy: { slug: "asc" } });
+  async list(userId: string, page: PageQuery & Sort & { status?: "ACTIVE" | "SUSPENDED"; kind?: "PLATFORM" | "CLIENT" }) {
+    const where = {
+      ...((await this.isStaff(userId)) ? {} : { members: { some: { userId, status: "ACTIVE" as const } } }),
+      ...(page.q
+        ? {
+            OR: [
+              { slug: { contains: page.q, mode: "insensitive" as const } },
+              { name: { contains: page.q, mode: "insensitive" as const } },
+            ],
+          }
+        : {}),
+      ...(page.status ? { status: page.status } : {}),
+      ...(page.kind ? { kind: page.kind } : {}),
+    };
+    const o = sorted(page, cursorOf(page));
+    const [rows, total] = await Promise.all([
+      this.db.organization.findMany({ where: { AND: [where, o.after] }, orderBy: o.orderBy, skip: page.offset, take: page.limit + 1 }),
+      this.db.organization.count({ where }),
+    ]);
+    return toPage(rows, page.limit, o.key, total);
   }
   async update(userId: string, orgId: string, data: { name?: string; requireMfa?: boolean }) {
     this.policy.assert(this.policy.updateOrg(await this.actorFacts(userId, orgId)));
     return this.db.organization.update({ where: { id: orgId }, data });
+  }
+  async setIcon(userId: string, orgId: string, img: { type: string; data: Uint8Array<ArrayBuffer> }) {
+    this.policy.assert(this.policy.updateOrg(await this.actorFacts(userId, orgId)));
+    const [, org] = await this.db.$transaction([
+      this.db.orgIcon.upsert({ where: { orgId }, create: { orgId, ...img }, update: img }),
+      this.db.organization.update({ where: { id: orgId }, data: { iconUpdatedAt: new Date() } }),
+    ]);
+    return org;
+  }
+  async ensureIcon(orgId: string, data: Buffer) {
+    if ((await this.mustGet(orgId)).iconUpdatedAt) return;
+    const img = checkImage(data);
+    await this.db.$transaction([
+      this.db.orgIcon.upsert({ where: { orgId }, create: { orgId, ...img }, update: img }),
+      this.db.organization.update({ where: { id: orgId }, data: { iconUpdatedAt: new Date() } }),
+    ]);
+  }
+  async removeIcon(userId: string, orgId: string) {
+    this.policy.assert(this.policy.updateOrg(await this.actorFacts(userId, orgId)));
+    const [, org] = await this.db.$transaction([
+      this.db.orgIcon.deleteMany({ where: { orgId } }),
+      this.db.organization.update({ where: { id: orgId }, data: { iconUpdatedAt: null } }),
+    ]);
+    return org;
+  }
+  icon(orgId: string) {
+    return this.db.orgIcon.findUnique({ where: { orgId }, select: { type: true, data: true } });
   }
   async setStatus(userId: string, orgId: string, status: Status) {
     this.policy.assert(this.policy.suspendOrg(await this.actorFacts(userId, orgId)));
@@ -114,15 +177,57 @@ export class PrismaOrganizationsService implements OrganizationsService {
     return this.db.organization.update({ where: { id: orgId }, data: { status } });
   }
 
+  async remove(userId: string, orgId: string) {
+    this.policy.assert(this.policy.deleteOrg(await this.actorFacts(userId, orgId)));
+    const org = await this.mustGet(orgId);
+    if (org.kind === "PLATFORM") throw conflict("The platform organization cannot be deleted");
+    // members, invitations, entitlements, access and the icon go with it (cascades); the people keep their accounts
+    await this.db.organization.delete({ where: { id: orgId } });
+    return { slug: org.slug, name: org.name };
+  }
+
   // ---- members
-  async listMembers(userId: string, orgId: string) {
+  async listMembers(
+    userId: string,
+    orgId: string,
+    page: PageQuery & { custom?: boolean; orgRole?: OrgRole; status?: "ACTIVE" | "SUSPENDED"; appId?: string },
+  ) {
     await this.assertCanRead(userId, orgId);
-    const [members, grants] = await Promise.all([
-      this.db.orgMember.findMany({ where: { orgId }, include: withUser, orderBy: { createdAt: "asc" } }),
-      this.db.appAccessPermission.findMany({ where: { access: { orgId } }, select: { access: { select: { orgMemberId: true } } } }),
+    const where = {
+      orgId,
+      ...(page.q
+        ? {
+            user: {
+              OR: [
+                { email: { contains: page.q, mode: "insensitive" as const } },
+                { name: { contains: page.q, mode: "insensitive" as const } },
+              ],
+            },
+          }
+        : {}),
+      ...(page.custom ? { access: { some: { permissions: { some: {} } } } } : {}),
+      ...(page.orgRole ? { orgRole: page.orgRole } : {}),
+      ...(page.status ? { status: page.status } : {}),
+      ...(page.appId ? { AND: [{ access: { some: { applicationId: page.appId } } }] } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.db.orgMember.findMany({
+        where: { AND: [where, afterCursor("createdAt", "asc", cursorOf(page), (k) => new Date(k))] },
+        include: withUser,
+        orderBy: orderOf("createdAt", "asc"),
+        skip: page.offset,
+        take: page.limit + 1,
+      }),
+      this.db.orgMember.count({ where }),
     ]);
+    const p = toPage(rows, page.limit, (m) => m.createdAt.toISOString(), total);
+    // "has exceptions" for the page's members only
+    const grants = await this.db.appAccessPermission.findMany({
+      where: { access: { orgId, orgMemberId: { in: p.items.map((m) => m.id) } } },
+      select: { access: { select: { orgMemberId: true } } },
+    });
     const custom = new Set(grants.map((g) => g.access.orgMemberId));
-    return members.map((m) => ({ ...memberView(m), customAccess: custom.has(m.id) }));
+    return { ...p, items: p.items.map((m) => ({ ...memberView(m), customAccess: custom.has(m.id) })) };
   }
   /** Locks the org row so concurrent owner changes serialize (last-owner protection). */
   private locked<T>(orgId: string, fn: (tx: Parameters<Parameters<Db["$transaction"]>[0]>[0]) => Promise<T>) {
@@ -192,16 +297,36 @@ export class PrismaOrganizationsService implements OrganizationsService {
       orgId: m.orgId,
       orgSlug: m.org.slug,
       orgName: m.org.name,
+      orgIconUpdatedAt: m.org.iconUpdatedAt,
       orgRole: m.orgRole as OrgRole,
       requireMfa: m.org.requireMfa,
       platform: m.org.kind === "PLATFORM",
     }));
   }
 
+  async membershipsOf(userId: string) {
+    const rows = await this.db.orgMember.findMany({ where: { userId }, include: { org: true }, orderBy: { createdAt: "asc" } });
+    return rows.map((m) => ({
+      memberId: m.id,
+      orgId: m.orgId,
+      orgSlug: m.org.slug,
+      orgName: m.org.name,
+      orgIconUpdatedAt: m.org.iconUpdatedAt,
+      platform: m.org.kind === "PLATFORM",
+      orgRole: m.orgRole as OrgRole,
+      status: m.status,
+    }));
+  }
+
   // ---- entitlements (org <-> application)
   async listEntitlements(userId: string, orgId: string) {
     await this.assertCanRead(userId, orgId);
-    return (await this.db.orgApplication.findMany({ where: { orgId } })).map((e) => e.applicationId);
+    const rows = await this.db.orgApplication.findMany({
+      where: { orgId },
+      select: { application: { select: { id: true, slug: true, name: true, clientId: true, iconUpdatedAt: true } } },
+      orderBy: { application: { name: "asc" } },
+    });
+    return rows.map(({ application: a }) => ({ id: a.id, slug: a.slug, name: a.name, iconUrl: iconUrl(a) }));
   }
   async entitled(orgId: string, applicationId: string) {
     return !!(await this.db.orgApplication.findUnique({ where: { orgId_applicationId: { orgId, applicationId } } }));
@@ -214,6 +339,11 @@ export class PrismaOrganizationsService implements OrganizationsService {
         create: { orgId, applicationId },
         update: {},
       });
-    else await this.db.orgApplication.deleteMany({ where: { orgId, applicationId } }); // cascades AppAccess
+    else {
+      // Aegis itself decides who may do what in the console: no org is ever cut off from it
+      const app = await this.db.application.findUnique({ where: { id: applicationId }, select: { system: true } });
+      if (app?.system) throw conflict("Every organization keeps the Aegis application");
+      await this.db.orgApplication.deleteMany({ where: { orgId, applicationId } }); // cascades AppAccess
+    }
   }
 }

@@ -15,6 +15,7 @@ export const sessionDto = z.object({
   userId: uuid,
   email: z.string(),
   name: z.string(),
+  avatarUpdatedAt: z.date().nullable().describe("the user's picture: /users/{userId}/avatar?v=<epoch ms>, null = none"),
   csrfToken: z.string(),
   mfa: z.object({
     required: z.boolean().describe("a password-only session is restricted: the user is a platform member or has enrolled a second factor"),
