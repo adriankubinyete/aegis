@@ -37,14 +37,15 @@ describe("sign-in page", () => {
 
   test("names the app from return_to, escaped as text", async () => {
     const body = await page(`/authorize?response_type=code&client_id=${f.clientId}&scope=openid`);
-    expect(body).toContain("para continuar em Demo &lt;b&gt;App&lt;/b&gt;");
+    expect(body).toContain("para continuar em <strong>Demo &lt;b&gt;App&lt;/b&gt;</strong>");
     expect(body).not.toContain("<b>App</b>");
   });
 
-  test("falls back to Aegis without a known client", async () => {
-    expect(await page()).toContain("para continuar em Aegis");
-    expect(await page("/authorize?client_id=app_unknown")).toContain("para continuar em Aegis");
-    expect(await page("/console/")).toContain("para continuar em Aegis");
+  test("without a known client (Aegis itself) there is no subtitle: the logo above already says it", async () => {
+    for (const p of [await page(), await page("/authorize?client_id=app_unknown"), await page("/console/")]) {
+      expect(p).toContain("<h1>Entrar</h1>");
+      expect(p).not.toContain("para continuar em");
+    }
   });
 
   test("root (not an email) signs in from the form", async () => {
@@ -53,6 +54,22 @@ describe("sign-in page", () => {
     await cl.pageCsrf();
     const r = await cl.req("POST", "/login", { form: { email: "root", password: "aegis", _csrf: cl.csrf!, return_to: "/x" } });
     expect(r.statusCode, r.body).toBe(303);
+  });
+
+  test("the page script asks for JSON: a redirect to follow, or an error code (never follows the redirect itself)", async () => {
+    await c.services.users.create({ email: "json@login.test", name: "J" }).then((u) => c.services.credentials.setPassword(u.id, "pw-1234"));
+    const cl = new Client(c.app);
+    await cl.pageCsrf();
+    const json = { accept: "application/json" };
+    const bad = await cl.req("POST", "/login", { form: { email: "json@login.test", password: "nope", _csrf: cl.csrf! }, headers: json });
+    expect(bad.statusCode).toBe(401);
+    expect(bad.json().error.code).toBe("invalid_credentials");
+    const ok = await cl.req("POST", "/login", {
+      form: { email: "json@login.test", password: "pw-1234", _csrf: cl.csrf!, return_to: "/console/" },
+      headers: json,
+    });
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.json()).toEqual({ redirect: "/console/" });
   });
 });
 

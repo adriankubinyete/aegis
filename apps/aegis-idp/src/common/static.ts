@@ -8,7 +8,7 @@ const dir = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 /** Serves the built admin console under /console/ (same origin as the IdP, so the session cookie just works) and shared browser assets under /static/. */
 export async function registerStatic(app: FastifyInstance) {
   const assets = dir("../static");
-  if (existsSync(assets)) await app.register(fastifyStatic, { root: assets, prefix: "/static/", decorateReply: false, maxAge: "1h" });
+  if (existsSync(assets)) await app.register(fastifyStatic, { root: assets, prefix: "/static/", decorateReply: false, maxAge: 0 }); // revalidate (etag, 304): a changed script must not wait an hour in the browser
   // browsers ask for /favicon.ico at the root of any page (the API docs too)
   app.get("/favicon.ico", { schema: { hide: true } }, (_req, reply) => reply.redirect("/static/brand/favicon.ico", 301));
   const consoleDist = dir("../../../aegis-console/dist");

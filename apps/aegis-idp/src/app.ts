@@ -162,7 +162,9 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     onExceeded: (req) => metrics.rateLimitHits.inc({ route: req.routeOptions?.url ?? "unmatched" }),
   });
   const viewsDir = fileURLToPath(new URL("./views", import.meta.url));
-  await app.register(view, { engine: { eta: new Eta({ views: viewsDir }) }, root: viewsDir });
+  // `v` busts the browser cache of the page scripts on every start (deploy): `/static/x.js?v=<%= it.v %>`
+  const assetVersion = Date.now().toString(36);
+  await app.register(view, { engine: { eta: new Eta({ views: viewsDir }) }, root: viewsDir, defaultContext: { v: assetVersion } });
 
   await app.register(
     observabilityPlugin({

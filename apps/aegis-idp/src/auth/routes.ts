@@ -45,7 +45,7 @@ export const authRoutes =
     const loginPage = async (reply: { generateCsrf(): Promise<string> | string }, returnTo: string, error: string | null) => ({
       csrf: await reply.generateCsrf(),
       returnTo,
-      appName: (await appNameFor(returnTo)) ?? "Aegis",
+      appName: await appNameFor(returnTo), // null = Aegis itself: no subtitle, the logo says it
       error,
     });
     app.get("/login", { schema: { hide: true, querystring: loginQuery } }, async (req, reply) =>
@@ -55,14 +55,22 @@ export const authRoutes =
     app.post("/login", { schema: { hide: true, body: loginForm }, config: limit, preHandler: g.csrf }, async (req, reply) => {
       const r = await auth.loginWithPassword(req.body.email, req.body.password);
       const returnTo = req.body.return_to ?? "/";
+      // the page script (login.js) asks for JSON to show loading/success/error toasts and then follows the redirect
+      // itself; it must never follow it through fetch (an /authorize redirect would spend the client's one-time code)
+      const wantsJson = String(req.headers.accept ?? "").includes("application/json");
       if ("error" in r) {
         await audit.record({ action: "auth.login_failed", requestId: req.id, metadata: { reason: r.error } });
+        if (wantsJson)
+          return reply
+            .status(401)
+            .send({ error: { code: "invalid_credentials", message: "Invalid email or password", requestId: req.id } });
         return reply.status(401).view("login.eta", await loginPage(reply, returnTo, "Usuário ou senha incorretos")); // page text (pt-BR); the JSON API stays in English
       }
       await audit.record({ action: "auth.login", actorId: r.user.id, requestId: req.id, metadata: { method: "password" } });
       reply.setCookie(SID_COOKIE, r.token, cookieOpts(r.expiresAt));
       const mfa = await mfaState(r.user.id, AMR.password);
-      return reply.redirect(mfa.required ? `/login/stepup?return_to=${encodeURIComponent(returnTo)}` : returnTo, 303);
+      const next = mfa.required ? `/login/stepup?return_to=${encodeURIComponent(returnTo)}` : returnTo;
+      return wantsJson ? { redirect: next } : reply.redirect(next, 303);
     });
 
     // ---- step-up page: confirm a second factor, or enroll a first one. Which options show depends on the user's factors,

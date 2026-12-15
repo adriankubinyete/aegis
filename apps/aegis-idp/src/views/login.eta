@@ -1,18 +1,17 @@
 <% layout("./layout", it) %>
 <div class="head">
   <h1>Entrar</h1>
-  <p class="sub">para continuar em <%= it.appName %></p>
+  <% if (it.appName) { %><p class="sub">para continuar em <strong><%= it.appName %></strong></p><% } %>
 </div>
 <form method="post" action="/login" data-login-form>
   <input type="hidden" name="_csrf" value="<%= it.csrf %>">
   <input type="hidden" name="return_to" value="<%= it.returnTo %>">
   <label for="email">E-mail ou usuário</label><input id="email" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required autofocus>
   <label for="password">Senha</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
-  <% if (it.error) { %><p class="err" role="alert"><%= it.error %></p><% } %>
+  <% if (it.error) { %><p class="err" role="alert" data-toast-error><%= it.error %></p><% } %>
   <button type="submit">Entrar</button>
 </form>
 <p class="or">ou</p>
 <button type="button" class="secondary" data-passkey="login" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Entrar com chave de acesso</button>
-<p class="err" role="alert" data-passkey-error hidden></p>
-<script type="module" src="/static/passkey.js"></script>
-<script type="module" src="/static/login.js"></script>
+<script type="module" src="/static/passkey.js?v=<%= it.v %>"></script>
+<script type="module" src="/static/login.js?v=<%= it.v %>"></script>

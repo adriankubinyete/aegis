@@ -21,4 +21,4 @@
   Salvei estes códigos
 </label>
 <a class="btn" href="<%= it.returnTo %>" data-recovery-continue aria-disabled="true">Continuar</a>
-<script type="module" src="/static/recovery.js"></script>
+<script type="module" src="/static/recovery.js?v=<%= it.v %>"></script>

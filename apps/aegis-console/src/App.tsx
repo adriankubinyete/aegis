@@ -1,7 +1,8 @@
-import { lazy, Suspense, useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { Toaster } from "@/components/ui/sonner";
+import { notify, Toaster } from "@/components/ui/sonner";
 import { ApiError, client, unwrap } from "./api";
+import { takeSignedIn } from "./flash";
 import { AppSidebar } from "./layout/AppSidebar";
 import { CommandPalette, useCommandShortcut } from "./layout/CommandPalette";
 import { canOpen, crumbs, parseRoute, type Route as R } from "./layout/nav";
@@ -61,6 +62,12 @@ export default function App() {
   const probe = useLoad(() => (userId ? probeStaff() : Promise.resolve(undefined)), [userId]);
   const orgs = useLoad(() => (userId ? unwrap(client.GET("/admin/orgs")) : Promise.resolve(undefined)), [userId]);
   const staff = probe.data?.staff;
+  // just signed in on the IdP pages: greet once (the note is read and removed)
+  useEffect(() => {
+    if (!userId) return;
+    const m = takeSignedIn();
+    if (m) notify("success", m.title, m.description ? { description: m.description } : {});
+  }, [userId]);
 
   const out = useAct();
   const signOut = useCallback(

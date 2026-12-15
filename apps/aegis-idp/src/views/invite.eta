@@ -20,4 +20,4 @@
 
   <p class="err" role="alert" data-invite-error hidden></p>
 </div>
-<script type="module" src="/static/invite.js"></script>
+<script type="module" src="/static/invite.js?v=<%= it.v %>"></script>
