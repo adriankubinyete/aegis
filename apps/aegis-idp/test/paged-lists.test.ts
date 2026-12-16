@@ -48,6 +48,17 @@ afterAll(async () => {
 });
 
 describe("paged lists: every page once, nothing skipped, search on the server", () => {
+  test("orgId keeps one organization in the list and in the total, and never shows one the caller cannot see", async () => {
+    const one = (await owner.req("GET", `/admin/orgs?orgId=${f.org}`)).json();
+    expect(one.items.map((o: { slug: string }) => o.slug)).toEqual(["pg1"]);
+    expect(one.total).toBe(1);
+    const u = (await c.services.users.byEmail("pm1@paged.test"))!; // a member of pg1 only
+    const other = (await owner.req("GET", "/admin/orgs?q=pg2")).json().items[0].id;
+    const page = { limit: 50, sort: "slug", dir: "asc" } as const;
+    expect((await c.services.orgs.list(u.id, { ...page, orgId: other })).total).toBe(0);
+    expect((await c.services.orgs.list(u.id, { ...page, orgId: f.org })).total).toBe(1);
+    expect((await owner.req("GET", "/admin/orgs?orgId=nope")).statusCode).toBe(400);
+  });
   test("organizations", async () => {
     expect(await walk("/admin/orgs?q=pg", 2)).toHaveLength(5);
     expect((await owner.req("GET", "/admin/orgs?q=Paged%203")).json().items.map((o: { slug: string }) => o.slug)).toEqual(["pg3"]);

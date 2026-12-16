@@ -63,7 +63,7 @@ export interface OrganizationsService {
   /** staff: every org; others: their active memberships. By slug, keyset paged; `q` searches slug and name. */
   list(
     userId: string,
-    page: PageQuery & Sort & { status?: "ACTIVE" | "SUSPENDED"; kind?: "PLATFORM" | "CLIENT"; managedBy?: string },
+    page: PageQuery & Sort & { status?: "ACTIVE" | "SUSPENDED"; kind?: "PLATFORM" | "CLIENT"; managedBy?: string; orgId?: string },
   ): Promise<{ items: Organization[]; nextCursor: string | null; total: number }>;
   update(userId: string, orgId: string, data: { name?: string; requireMfa?: boolean }): Promise<Organization>;
   setStatus(userId: string, orgId: string, status: OrgStatus): Promise<Organization>;

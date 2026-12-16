@@ -83,6 +83,7 @@ export const organizationsRoutes =
               ...sortQuery(["slug", "name", "createdAt"] as const, "slug", "asc").shape,
               status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
               kind: z.enum(["PLATFORM", "CLIENT"]).optional(),
+              orgId: uuid.optional().describe("only this organization, when the caller can see it"),
               managedBy: uuid.optional().describe("only organizations this application manages through /v1"),
             }),
             response: { 200: pageOf(orgDto) },

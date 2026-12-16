@@ -131,7 +131,7 @@ export class PrismaOrganizationsService implements OrganizationsService {
   }
   async list(
     userId: string,
-    page: PageQuery & Sort & { status?: "ACTIVE" | "SUSPENDED"; kind?: "PLATFORM" | "CLIENT"; managedBy?: string },
+    page: PageQuery & Sort & { status?: "ACTIVE" | "SUSPENDED"; kind?: "PLATFORM" | "CLIENT"; managedBy?: string; orgId?: string },
   ) {
     const where = {
       ...((await this.isStaff(userId)) ? {} : { members: { some: { userId, status: "ACTIVE" as const } } }),
@@ -145,6 +145,7 @@ export class PrismaOrganizationsService implements OrganizationsService {
         : {}),
       ...(page.status ? { status: page.status } : {}),
       ...(page.kind ? { kind: page.kind } : {}),
+      ...(page.orgId ? { id: page.orgId } : {}),
       ...(page.managedBy ? { apps: { some: { applicationId: page.managedBy, managed: true } } } : {}),
     };
     const o = sorted(page, cursorOf(page));

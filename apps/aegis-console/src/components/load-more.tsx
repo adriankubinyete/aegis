@@ -1,6 +1,17 @@
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 
+const ONE: Record<string, string> = {
+  organizações: "organização",
+  aplicativos: "aplicativo",
+  usuários: "usuário",
+  membros: "membro",
+  convites: "convite",
+  eventos: "evento",
+};
+/** "1 organização", "2 organizações" */
+const nounFor = (total: number, noun: string) => (total === 1 ? (ONE[noun] ?? noun) : noun);
+
 /**
  * The end of a paged list: "12 de 340" and, while there is more, loads the next page by itself when it scrolls into
  * view (a button too, for the keyboard and when the observer is not there).
@@ -32,7 +43,7 @@ export function LoadMore({
   return (
     <div ref={ref} className="mt-2 flex items-center justify-between gap-3 text-xs text-muted-foreground tabular-nums">
       <span>
-        {shown} de {total} {noun}
+        {shown} de {total} {nounFor(total, noun)}
       </span>
       {hasMore && (
         <Button size="sm" variant="ghost" disabled={busy} onClick={onMore}>
@@ -48,7 +59,7 @@ export function ListCount({ shown, total, noun }: { shown: number; total: number
   if (total === undefined) return null;
   return (
     <span className="ml-auto text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-      {total === shown ? total : `${shown} de ${total}`} {noun}
+      {total === shown ? total : `${shown} de ${total}`} {nounFor(total, noun)}
     </span>
   );
 }

@@ -137,6 +137,7 @@ export default function Orgs({ staff }: { staff: boolean }) {
   // paged by the API; the search runs there too
   const sort = useSort<"slug" | "name" | "createdAt">({ sort: "slug", dir: "asc" }, ["createdAt"]);
   const [filters, setFilters] = useState<Filters>({});
+  const scope = useOrgScope();
   const orgs = usePagedList(
     (a) =>
       unwrap(
@@ -146,20 +147,19 @@ export default function Orgs({ staff }: { staff: boolean }) {
               ...a,
               sort: sort.sort,
               dir: sort.dir,
+              orgId: scope ?? undefined, // scoped: just the chosen org, and the total counts only it
               status: filters.status as "ACTIVE" | "SUSPENDED" | undefined,
               kind: filters.kind as "PLATFORM" | "CLIENT" | undefined,
             },
           },
         }),
       ),
-    [sort.sort, sort.dir, filters],
+    [scope, sort.sort, sort.dir, filters],
     q,
   );
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
-  const scope = useOrgScope();
-  // scoped: just the chosen org (what its member sees)
-  const shown = orgs.data?.filter((o) => !scope || o.id === scope);
+  const shown = orgs.data;
 
   if (isForbidden(orgs.error)) return <NoAccess what="as organizações" />;
   return (
