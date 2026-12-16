@@ -75,18 +75,42 @@ export class PrismaInvitationsService implements InvitationsService {
     const facts = await orgs.actorFacts(actorId, orgId);
     policy.assert(policy.inviteMember(facts, inv.orgRole as OrgRole));
     await orgs.assertGivesRoles(facts, [inv.orgRole as OrgRole]);
+    return this.open(inv);
+  }
+  private open<T extends { acceptedAt: Date | null; revokedAt: Date | null }>(inv: T) {
     if (inv.acceptedAt) throw conflict("The invitation was already accepted");
     if (inv.revokedAt) throw conflict("The invitation was canceled");
     return inv;
   }
+  private async ofApp(appId: string, orgId: string, id: string) {
+    const inv = await this.db.invitation.findFirst({ where: { id, orgId, applicationId: appId } });
+    if (!inv) throw notFound("Invitation");
+    return this.open(inv);
+  }
+  async newLinkForApp(appId: string, orgId: string, id: string) {
+    await this.ofApp(appId, orgId, id);
+    return this.renew(id, await this.d.orgs.mustGet(orgId));
+  }
+  async cancelForApp(appId: string, orgId: string, id: string) {
+    await this.ofApp(appId, orgId, id);
+    return this.revoke(id);
+  }
+  private async renew(id: string, org: { name: string; status: string }) {
+    if (org.status !== "ACTIVE") throw conflict("Organization is suspended");
+    const inv = await this.db.invitation.update({ where: { id }, data: { expiresAt: new Date(Date.now() + TTL_MS) } });
+    return { inv, link: await this.addLink(id), orgName: org.name };
+  }
+  private async revoke(id: string) {
+    const r = await this.db.invitation.updateMany({ where: { id, acceptedAt: null, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (r.count !== 1) throw conflict("The invitation is no longer pending"); // accepted in the meantime
+    return this.mustGet(id);
+  }
   async newLink(actorId: string, orgId: string, id: string) {
     const org = await this.d.orgs.mustGet(orgId);
     const old = await this.standing(actorId, orgId, id);
-    if (org.status !== "ACTIVE") throw conflict("Organization is suspended");
     // holding the link is holding its roles: the same check as making the invitation
     if (old.roleIds.length) await this.d.authz.checkInviteRoles(actorId, orgId, old.orgRole as OrgRole, old.roleIds, true);
-    const inv = await this.db.invitation.update({ where: { id }, data: { expiresAt: new Date(Date.now() + TTL_MS) } });
-    return { inv, link: await this.addLink(id), orgName: org.name };
+    return this.renew(id, org);
   }
   async markEmailed(linkId: string) {
     const l = await this.db.invitationLink.update({ where: { id: linkId }, data: { emailed: true } });
@@ -94,9 +118,7 @@ export class PrismaInvitationsService implements InvitationsService {
   }
   async cancel(actorId: string, orgId: string, id: string) {
     await this.standing(actorId, orgId, id);
-    const r = await this.db.invitation.updateMany({ where: { id, acceptedAt: null, revokedAt: null }, data: { revokedAt: new Date() } });
-    if (r.count !== 1) throw conflict("The invitation is no longer pending"); // accepted in the meantime
-    return this.mustGet(id);
+    return this.revoke(id);
   }
 
   async listAll(page: PageQuery & { orgId?: string; state?: InviteState }) {
@@ -143,6 +165,14 @@ export class PrismaInvitationsService implements InvitationsService {
     if (!link || !inv || inv.acceptedAt || inv.revokedAt || inv.expiresAt <= now || link.expiresAt <= now) throw gone();
     const org = await this.d.orgs.mustGet(inv.orgId);
     if (org.status !== "ACTIVE") throw gone();
+    // an application's invitation lives only while the application may still manage this org
+    if (
+      inv.applicationId &&
+      !(await this.db.orgApplication.count({
+        where: { orgId: inv.orgId, applicationId: inv.applicationId, managed: true, application: { status: "ACTIVE", provisioning: true } },
+      }))
+    )
+      throw gone();
     return { inv, org, emailed: link.emailed };
   }
 
@@ -185,7 +215,8 @@ export class PrismaInvitationsService implements InvitationsService {
       await credentials.setPassword(user.id, body.password!);
     }
     if (emailed) await users.markEmailVerified(user.id);
-    const member = (await orgs.getMember(inv.orgId, user.id)) ?? (await orgs.addMember(inv.orgId, user.id, inv.orgRole as OrgRole));
+    const member =
+      (await orgs.getMember(inv.orgId, user.id)) ?? (await orgs.addMember(inv.orgId, user.id, inv.orgRole as OrgRole, inv.applicationId));
     await authz.grantApproved(inv.orgId, member.id, inv.roleIds);
     return { orgId: inv.orgId, userId: user.id, inviteId: inv.id };
   }

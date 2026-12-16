@@ -6,7 +6,7 @@ import { Card, Stat } from "@/components/cards";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { orgIcon } from "@/lib/avatar";
-import { EVENT } from "@/lib/events";
+import { actorText, EVENT } from "@/lib/events";
 import { usePermissions } from "@/lib/perms";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
@@ -95,7 +95,7 @@ function Activity({ scope }: { scope: string | null }) {
             <li key={e.id} className="flex animate-enter items-baseline justify-between gap-3 px-4 py-2.5 text-sm">
               <span className="min-w-0 truncate">
                 {EVENT[e.action] ?? e.action}
-                <span className="text-muted-foreground"> · {e.actorEmail ?? "sistema"}</span>
+                <span className="text-muted-foreground"> · {actorText(e)}</span>
               </span>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{when(e.at)}</span>
             </li>

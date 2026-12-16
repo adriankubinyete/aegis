@@ -177,7 +177,15 @@ describe("the apps of an org, for anyone who can see the org", () => {
     const pm5 = await new Client(c.app).login("pm5@paged.test", "paged-member-pass-5");
     expect((await pm5.req("GET", "/admin/apps")).statusCode).toBe(403);
     const apps = (await pm5.req("GET", `/admin/orgs/${f.org}/apps`)).json();
-    expect(apps).toContainEqual({ id: pga3.id, slug: "pga3", name: "Paged App 3", iconUrl: null });
+    expect(apps).toContainEqual({
+      id: pga3.id,
+      slug: "pga3",
+      name: "Paged App 3",
+      iconUrl: null,
+      provisioning: false,
+      managed: false,
+      suspendedByApp: false,
+    });
   });
 });
 

@@ -126,6 +126,8 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
                   action: z.string(),
                   orgId: uuid.nullable(),
                   actorEmail: z.string().nullable(),
+                  actorAppId: uuid.nullable().describe("the application that acted through /v1"),
+                  actorAppName: z.string().nullable(),
                   metadata: z.unknown(),
                 }),
               ),
@@ -146,6 +148,8 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
           action: e.action,
           orgId: e.orgId,
           actorEmail: e.actorId ? (emails[e.actorId] ?? null) : null,
+          actorAppId: e.actorAppId,
+          actorAppName: e.actorAppName,
           metadata: e.metadata,
         })),
       };
@@ -177,6 +181,8 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
       const org = await assertCanAdd(d, actorOf(req).userId, req.params.id, req.body.orgRole);
       const user = await users.mustGet(req.body.userId);
       const m = await orgs.addMember(org.id, user.id, req.body.orgRole);
+      // an application made this account and may still hold its activation link: it must not open into this org
+      if (user.createdByAppId && !(await d.credentials.hasPassword(user.id))) await d.credentials.revokeLinks(user.id);
       await audit.recordFrom(req, {
         action: "org.member.add",
         orgId: org.id,

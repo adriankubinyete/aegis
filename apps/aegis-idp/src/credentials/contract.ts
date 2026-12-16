@@ -13,6 +13,8 @@ export interface CredentialsService {
   createLink(userId: string): Promise<PasswordLink>;
   /** A link the person asked for (1 hour). null: unknown, suspended or service account, or one was made minutes ago. */
   createSelfLink(email: string): Promise<(PasswordLink & { userId: string; email: string }) | null>;
+  /** Spends every unused link of the person. */
+  revokeLinks(userId: string): Promise<void>;
   /** The link went out by email and nobody else saw it: using it proves the address. */
   markEmailed(linkId: string): Promise<void>;
   /** 410 when the link is unknown, used or expired, or the account is suspended. */

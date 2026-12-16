@@ -3,12 +3,13 @@ import { z } from "zod";
 import type { AuditService } from "../audit";
 import { actorOf } from "../common/auth";
 import type { Guards } from "../common/guards";
-import { deliver, type Mailer } from "../common/mailer";
+import type { Mailer } from "../common/mailer";
 import { op } from "../common/openapi";
 import { pageOf, pageQuery } from "../common/paging";
 import { idParam, uuid } from "../common/schemas";
 import type { Env } from "../env";
-import type { InvitationsService } from "./contract";
+import type { InvitationsService, InviteLink } from "./contract";
+import { deliverInvite } from "./mail";
 import {
   acceptBody,
   acceptResponse,
@@ -33,20 +34,8 @@ export const invitationsRoutes =
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limited = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
-    /** Emails the link, or gives it back to hand over (also when the send fails). */
-    const send = async (how: "email" | "link", to: string, orgName: string, l: { id: string; token: string }) => {
-      const link = `${env.ISSUER}/invite#${l.token}`;
-      const emailed =
-        how === "email" &&
-        (await deliver(mailer, app.log, {
-          to,
-          subject: `Convite para ${orgName}`,
-          text: `Você recebeu um convite para entrar em ${orgName}.\n\nAbra este link para aceitar (vale 7 dias e funciona uma vez):\n${link}\n\nSe você não esperava este convite, ignore este e-mail.`,
-        }));
-      if (!emailed) return { emailed, token: l.token, link };
-      await inv.markEmailed(l.id);
-      return { emailed, token: null, link: null };
-    };
+    const send = (how: "email" | "link", to: string, orgName: string, l: InviteLink) =>
+      deliverInvite({ inv, mailer, log: app.log, issuer: env.ISSUER }, how, to, orgName, l);
     const view = <T extends { invitedById: unknown; createdAt: unknown }>({ invitedById: _i, createdAt: _c, ...rest }: T) => rest;
 
     app.post(

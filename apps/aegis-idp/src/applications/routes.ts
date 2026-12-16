@@ -111,7 +111,12 @@ export const applicationsRoutes =
       },
       async (req) => {
         const a = await apps.update(req.params.id, req.body);
-        await audit.recordFrom(req, { action: "application.update", targetType: "application", targetId: a.id });
+        await audit.recordFrom(req, {
+          action: "application.update",
+          targetType: "application",
+          targetId: a.id,
+          metadata: req.body.provisioning === undefined ? {} : { provisioning: a.provisioning },
+        });
         return toDto(a);
       },
     );

@@ -17,6 +17,8 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const rand = (prefix: string) => `${prefix}${randomBytes(32).toString("base64url")}`;
 const VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
 
+const PROVISIONING = "provisioning";
+
 type App = Application;
 
 export class PrismaOidcService implements OidcService {
@@ -66,7 +68,7 @@ export class PrismaOidcService implements OidcService {
       end_session_endpoint: `${i}/logout`,
       response_types_supported: ["code"],
       response_modes_supported: ["query"],
-      grant_types_supported: ["authorization_code", "refresh_token"],
+      grant_types_supported: ["authorization_code", "refresh_token", "client_credentials"],
       subject_types_supported: ["public"],
       id_token_signing_alg_values_supported: ["RS256"],
       scopes_supported: [...SCOPES],
@@ -187,6 +189,35 @@ export class PrismaOidcService implements OidcService {
     return { body: await this.respond(app, grant, ctx, family.id, c.nonce ?? undefined), orgId: grant.orgId, userId: grant.userId };
   }
 
+  // ---- client credentials: an application's server, for /v1 only (the audience keeps it out of everything else)
+  private mayProvision = (a: App | null): a is App => a?.status === "ACTIVE" && a.provisioning && !a.system && a.clientSecretHash !== null;
+  async clientCredentials(app: App) {
+    if (!this.mayProvision(app)) throw new OAuthError("unauthorized_client", "Provisioning is not enabled for this application");
+    const now = Math.floor(Date.now() / 1000);
+    const ttl = this.d.env.ACCESS_TOKEN_TTL;
+    const access_token = await this.sign(
+      {
+        iss: this.issuer,
+        sub: app.clientId,
+        aud: `${this.issuer}/v1`,
+        iat: now,
+        exp: now + ttl,
+        jti: crypto.randomUUID(),
+        client_id: app.clientId,
+        scope: PROVISIONING,
+      },
+      "at+jwt",
+    );
+    this.d.metrics.tokensIssued.inc({ grant_type: "client_credentials" });
+    return { access_token, token_type: "Bearer" as const, expires_in: ttl, scope: PROVISIONING };
+  }
+  async provisioningClient(token: string) {
+    const p = await this.verify(token, { typ: "at+jwt" }).catch(() => null);
+    if (p?.aud !== `${this.issuer}/v1` || p.scope !== PROVISIONING || typeof p.client_id !== "string") return null;
+    const app = await this.d.apps.getByClientId(p.client_id);
+    return this.mayProvision(app) ? app : null;
+  }
+
   async refresh(app: App, p: { refresh_token?: string }) {
     if (!p.refresh_token) throw new OAuthError("invalid_request", "refresh_token is required");
     const hash = sha(p.refresh_token),
@@ -305,6 +336,8 @@ export class PrismaOidcService implements OidcService {
     } catch {
       throw new OAuthError("invalid_token", "Invalid access token", 401);
     }
+    // an application's own token names no person
+    if (typeof p.org_id !== "string") throw new OAuthError("invalid_token", "Invalid access token", 401);
     const user = await this.d.users.byId(p.sub!);
     const m = (await this.d.orgs.activeMemberships(p.sub!)).find((x) => x.orgId === p.org_id);
     if (user?.status !== "ACTIVE" || !m) throw new OAuthError("invalid_token", "Access revoked", 401);

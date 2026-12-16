@@ -33,6 +33,7 @@ model User {
   status      Status        @default(ACTIVE)
   createdAt   DateTime      @default(now())
   emailVerifiedAt DateTime?
+  createdByAppId String? @db.Uuid // the application that made the account; null = a person did
   avatarUpdatedAt DateTime? // null = no picture
   avatar      UserAvatar?
   password    PasswordCredential?
@@ -62,6 +63,7 @@ model Organization {
   createdAt DateTime @default(now())
   iconUpdatedAt DateTime? // null = no icon
   icon      OrgIcon?
+  createdByAppId String? @db.Uuid // the application that made it (no FK: the fact outlives the app)
   members   OrgMember[]
   apps      OrgApplication[]
   invitations Invitation[]
@@ -75,6 +77,7 @@ model OrgMember {
   orgRole   OrgRole  @default(MEMBER)
   status    Status   @default(ACTIVE)
   createdAt DateTime @default(now())
+  createdByAppId String? @db.Uuid // the application that added them; null = a person did
   org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   access    AppAccess[]
@@ -92,6 +95,7 @@ model Application {
   redirectUris     String[]
   postLogoutRedirectUris String[]
   requireMfa       Boolean  @default(false)
+  provisioning     Boolean  @default(false) // its server may manage orgs and members through /v1 (client credentials)
   system           Boolean  @default(false) // the aegis app itself: no delete, no slug or permission changes
   status           Status   @default(ACTIVE) // SUSPENDED: no sign-in, no token (a compromised client)
   createdAt        DateTime @default(now())
@@ -129,11 +133,15 @@ model OrgApplication {
   orgId         String   @db.Uuid
   applicationId String   @db.Uuid
   createdAt     DateTime @default(now())
+  managed       Boolean  @default(false) // the application may manage this org through /v1
+  externalRef   String? // the application's own id for the org
+  suspendedAt   DateTime? // the application closed the org for itself: no token for this app here
   org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   application   Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
   access        AppAccess[]
 
   @@id([orgId, applicationId])
+  @@unique([applicationId, externalRef])
 }
 
 model Role {
@@ -182,6 +190,7 @@ model AppAccess {
   orgMemberId   String @db.Uuid
   orgId         String @db.Uuid
   applicationId String @db.Uuid
+  suspendedAt   DateTime? // the application stopped this person for itself: no token for this app
   member        OrgMember      @relation(fields: [orgMemberId, orgId], references: [id, orgId], onDelete: Cascade)
   entitlement   OrgApplication @relation(fields: [orgId, applicationId], references: [orgId, applicationId], onDelete: Cascade)
   roles         AppAccessRole[]
@@ -219,7 +228,8 @@ model Invitation {
   email       String
   orgRole     OrgRole   @default(MEMBER)
   roleIds     String[]  @db.Uuid
-  invitedById String    @db.Uuid
+  invitedById String?   @db.Uuid // null: an application invited
+  applicationId String? @db.Uuid // the application that invited, through /v1
   expiresAt   DateTime
   acceptedAt  DateTime?
   revokedAt   DateTime?
@@ -254,6 +264,8 @@ model AuditEvent {
   requestId  String?
   /// the application the event is about (no FK: the history outlives a deleted app)
   applicationId String? @db.Uuid
+  /// the application that acted, through /v1; actorId is then the person it says it acted for
+  actorAppId String? @db.Uuid
 
   @@index([at])
   @@index([orgId, at])

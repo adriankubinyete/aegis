@@ -1,6 +1,7 @@
 import { ArrowRightIcon, SearchXIcon } from "lucide-react";
 import type * as React from "react";
 import { useState } from "react";
+import { AppIcon } from "@/components/app-icon";
 import { Avatar } from "@/components/avatar";
 import { CopyField } from "@/components/copy-button";
 import { ListCount, LoadMore } from "@/components/load-more";
@@ -10,7 +11,7 @@ import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
-import { actionsOf, RESOURCES, resourceOf, verbOf } from "@/lib/events";
+import { actionsOf, actorText, RESOURCES, resourceOf, verbOf } from "@/lib/events";
 import { type PagedList, usePagedList } from "@/lib/paged";
 import { useDebounced } from "@/lib/search";
 import { client, type Res, unwrap } from "../api";
@@ -213,7 +214,7 @@ function EventDetails({ e, org, onClose }: { e: Event; org?: string; onClose: ()
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         title={`${resource} · ${verbOf(e.action).label}`}
-        description={`${e.actorEmail ?? "sistema"} · ${when(e.at)}`}
+        description={`${actorText(e)} · ${when(e.at)}`}
         className="w-[min(94vw,760px)]"
       >
         <DialogBody>
@@ -237,7 +238,16 @@ function Row({ e, onOpen }: { e: Event; onOpen: () => void }) {
     <TableRow className="cursor-pointer" onClick={onOpen}>
       <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{when(e.at)}</TableCell>
       <TableCell>
-        {e.actorEmail ? (
+        {e.actorAppId ? (
+          // an application acted, through /v1; the person it did it for goes below
+          <span className="flex items-center gap-2.5">
+            <AppIcon id={e.actorAppId} url={null} name={e.actorAppName ?? "?"} size={22} />
+            <span className="grid">
+              <span className="font-medium">{e.actorAppName ?? "aplicativo excluído"}</span>
+              {e.actorEmail && <span className="text-xs text-muted-foreground">a pedido de {e.actorEmail}</span>}
+            </span>
+          </span>
+        ) : e.actorEmail ? (
           <span className="flex items-center gap-2.5">
             <Avatar url={null} name={e.actorEmail} seed={e.actorId ?? e.actorEmail} size={22} round />
             <span className="font-medium">{e.actorEmail}</span>

@@ -27,6 +27,10 @@ export const BY_MESSAGE: Record<string, string> = {
   "The invitation was already accepted": "Este convite já foi aceito.",
   "The invitation was canceled": "Este convite foi cancelado.",
   "The invitation is no longer pending": "Este convite não está mais pendente. Recarregue a lista.",
+  "Only an application with a client secret can manage organizations":
+    "Só um aplicativo confidencial (com client secret) pode gerenciar empresas.",
+  "No application manages the platform organization": "Nenhum aplicativo gerencia a organização da plataforma.",
+  "This application cannot manage organizations": "Este aplicativo não está liberado para gerenciar empresas.",
   // 422 / 400
   "Permission belongs to another application": "Essa permissão pertence a outro aplicativo.",
   "Unknown role or role of another application": "Papel desconhecido ou de outro aplicativo.",

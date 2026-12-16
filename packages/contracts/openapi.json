@@ -236,6 +236,11 @@
         "in": "header",
         "name": "x-csrf-token",
         "description": "CSRF token, required on POST/PUT/PATCH/DELETE. Returned by `POST /admin/session` and `GET /admin/session`."
+      },
+      "appToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The application's own token: `POST /token` with `grant_type=client_credentials`. Only for `/v1`."
       }
     }
   },
@@ -2847,7 +2852,7 @@
         "tags": [
           "OIDC"
         ],
-        "description": "Exchanges an authorization code (with the PKCE verifier) or a refresh token. Confidential clients authenticate with `client_secret_basic` or `client_secret_post`; public clients send `client_id` only. Refresh tokens are issued only with the `offline_access` scope and rotate on every use; reusing a rotated token revokes the whole family. Responses carry `Cache-Control: no-store`. Errors follow RFC 6749 §5.2.\n\n**Who may call:** Applications (server side).\n\n**Errors:** `400`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Exchanges an authorization code (with the PKCE verifier) or a refresh token. With `client_credentials`, a confidential application with provisioning on gets its own token for `/v1` (no person, no refresh token). Confidential clients authenticate with `client_secret_basic` or `client_secret_post`; public clients send `client_id` only. Refresh tokens are issued only with the `offline_access` scope and rotate on every use; reusing a rotated token revokes the whole family. Responses carry `Cache-Control: no-store`. Errors follow RFC 6749 §5.2.\n\n**Who may call:** Applications (server side).\n\n**Errors:** `400`, `429`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -2937,7 +2942,7 @@
             }
           },
           "400": {
-            "description": "invalid_request | invalid_grant | unsupported_grant_type",
+            "description": "invalid_request | invalid_grant | unauthorized_client | unsupported_grant_type",
             "content": {
               "application/json": {
                 "schema": {
@@ -2954,7 +2959,7 @@
                     "error"
                   ],
                   "additionalProperties": false,
-                  "description": "invalid_request | invalid_grant | unsupported_grant_type"
+                  "description": "invalid_request | invalid_grant | unauthorized_client | unsupported_grant_type"
                 }
               }
             }
@@ -4017,6 +4022,10 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "provisioning": {
+                      "type": "boolean",
+                      "description": "its server may manage organizations and members through /v1"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -4053,6 +4062,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "provisioning",
                     "status",
                     "system",
                     "createdAt",
@@ -4278,6 +4288,10 @@
                           "requireMfa": {
                             "type": "boolean"
                           },
+                          "provisioning": {
+                            "type": "boolean",
+                            "description": "its server may manage organizations and members through /v1"
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -4309,6 +4323,7 @@
                           "redirectUris",
                           "postLogoutRedirectUris",
                           "requireMfa",
+                          "provisioning",
                           "status",
                           "system",
                           "createdAt",
@@ -4452,6 +4467,10 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "provisioning": {
+                      "type": "boolean",
+                      "description": "its server may manage organizations and members through /v1"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -4483,6 +4502,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "provisioning",
                     "status",
                     "system",
                     "createdAt",
@@ -4571,6 +4591,10 @@
                   "requireMfa": {
                     "type": "boolean"
                   },
+                  "provisioning": {
+                    "description": "let its server manage organizations and members through /v1 (needs a client secret)",
+                    "type": "boolean"
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -4657,6 +4681,10 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "provisioning": {
+                      "type": "boolean",
+                      "description": "its server may manage organizations and members through /v1"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -4688,6 +4716,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "provisioning",
                     "status",
                     "system",
                     "createdAt",
@@ -4971,6 +5000,10 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "provisioning": {
+                      "type": "boolean",
+                      "description": "its server may manage organizations and members through /v1"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -5002,6 +5035,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "provisioning",
                     "status",
                     "system",
                     "createdAt",
@@ -5138,6 +5172,10 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "provisioning": {
+                      "type": "boolean",
+                      "description": "its server may manage organizations and members through /v1"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -5169,6 +5207,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "provisioning",
                     "status",
                     "system",
                     "createdAt",
@@ -5404,6 +5443,10 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "provisioning": {
+                      "type": "boolean",
+                      "description": "its server may manage organizations and members through /v1"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -5435,6 +5478,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "provisioning",
                     "status",
                     "system",
                     "createdAt",
@@ -5588,6 +5632,10 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "provisioning": {
+                      "type": "boolean",
+                      "description": "its server may manage organizations and members through /v1"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -5619,6 +5667,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "provisioning",
                     "status",
                     "system",
                     "createdAt",
@@ -5772,6 +5821,10 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "provisioning": {
+                      "type": "boolean",
+                      "description": "its server may manage organizations and members through /v1"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -5808,6 +5861,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "provisioning",
                     "status",
                     "system",
                     "createdAt",
@@ -6165,6 +6219,17 @@
             "in": "query",
             "name": "kind",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "managedBy",
+            "required": false,
+            "description": "only organizations this application manages through /v1"
           }
         ],
         "security": [
@@ -7569,13 +7634,28 @@
                       "iconUrl": {
                         "nullable": true,
                         "type": "string"
+                      },
+                      "provisioning": {
+                        "type": "boolean",
+                        "description": "the application can manage organizations (staff switched it on)"
+                      },
+                      "managed": {
+                        "type": "boolean",
+                        "description": "it manages this one"
+                      },
+                      "suspendedByApp": {
+                        "type": "boolean",
+                        "description": "the application closed this organization for itself"
                       }
                     },
                     "required": [
                       "id",
                       "slug",
                       "name",
-                      "iconUrl"
+                      "iconUrl",
+                      "provisioning",
+                      "managed",
+                      "suspendedByApp"
                     ],
                     "additionalProperties": false
                   }
@@ -7634,6 +7714,160 @@
               "application/json": {
                 "schema": {
                   "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/orgs/{id}/apps/{appId}/management": {
+      "put": {
+        "summary": "Let an application manage an organization",
+        "tags": [
+          "Entitlements"
+        ],
+        "description": "With `managed: true` the application's server adds, changes and removes this organization's people through `/v1` (its own roles only). The application must have provisioning on. Never the platform org.\n\n**Who may call:** Platform OWNER or ADMIN.\n\n**Side effects:** Turning it off stops the application at once, and its pending invitations here no longer work.\n\n**Audit event:** `org.app.managed, org.app.unmanaged`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "managed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "managed"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "appId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
                   "allOf": [
                     {
                       "$ref": "#/components/schemas/ErrorResponse"
@@ -9788,12 +10022,17 @@
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "description": "direct grants to this member, on top of the roles"
+                      },
+                      "suspendedByApp": {
+                        "type": "boolean",
+                        "description": "the application itself stopped this person (through /v1): no sign-in to it, whatever the roles"
                       }
                     },
                     "required": [
                       "applicationId",
                       "roleIds",
-                      "permissionIds"
+                      "permissionIds",
+                      "suspendedByApp"
                     ],
                     "additionalProperties": false
                   }
@@ -11731,6 +11970,2333 @@
         }
       }
     },
+    "/v1/roles": {
+      "get": {
+        "summary": "List your application's roles",
+        "tags": [
+          "Provisioning"
+        ],
+        "description": "The names to use in `roles`, with their permissions.\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Errors:** `401`, `403`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "security": [
+          {
+            "appToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "permissions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "permissions"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The application may not do this to this organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The application may not do this to this organization.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per application).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per application).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orgs": {
+      "get": {
+        "summary": "List the organizations you manage",
+        "tags": [
+          "Provisioning"
+        ],
+        "description": "Oldest first, keyset paged (`limit`, `cursor`). `external_ref` finds one by your own id; `q` searches name and slug.\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Errors:** `400`, `401`, `403`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "description": "nextCursor of the previous page"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "description": "rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "description": "search"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "external_ref",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "appToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "external_ref": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "active": {
+                            "type": "boolean",
+                            "description": "false: your application closed this org for itself; other applications are not affected"
+                          },
+                          "blocked": {
+                            "type": "boolean",
+                            "description": "Aegis staff suspended the org: nobody signs in"
+                          },
+                          "created_by_app": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "slug",
+                          "name",
+                          "external_ref",
+                          "active",
+                          "blocked",
+                          "created_by_app"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next_cursor": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor",
+                    "total"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The application may not do this to this organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The application may not do this to this organization.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per application).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per application).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create an organization",
+        "tags": [
+          "Provisioning"
+        ],
+        "description": "Creates it already released to your application and managed by it. Safe to repeat: the same `external_ref` answers `200` with the organization that exists, unchanged.\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Audit event:** `org.create`\n\n**Errors:** `400`, `401`, `403`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "slug": {
+                    "description": "made from the name when omitted",
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[a-z][a-z0-9_-]*$"
+                  },
+                  "external_ref": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "name",
+                  "external_ref"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "appToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "external_ref": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "false: your application closed this org for itself; other applications are not affected"
+                    },
+                    "blocked": {
+                      "type": "boolean",
+                      "description": "Aegis staff suspended the org: nobody signs in"
+                    },
+                    "created_by_app": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slug",
+                    "name",
+                    "external_ref",
+                    "active",
+                    "blocked",
+                    "created_by_app"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "external_ref": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "false: your application closed this org for itself; other applications are not affected"
+                    },
+                    "blocked": {
+                      "type": "boolean",
+                      "description": "Aegis staff suspended the org: nobody signs in"
+                    },
+                    "created_by_app": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slug",
+                    "name",
+                    "external_ref",
+                    "active",
+                    "blocked",
+                    "created_by_app"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The application may not do this to this organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The application may not do this to this organization.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per application).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per application).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orgs/{id}": {
+      "get": {
+        "summary": "Get an organization",
+        "tags": [
+          "Provisioning"
+        ],
+        "description": "One organization you manage.\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Errors:** `400`, `401`, `403`, `404`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "appToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "external_ref": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "false: your application closed this org for itself; other applications are not affected"
+                    },
+                    "blocked": {
+                      "type": "boolean",
+                      "description": "Aegis staff suspended the org: nobody signs in"
+                    },
+                    "created_by_app": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slug",
+                    "name",
+                    "external_ref",
+                    "active",
+                    "blocked",
+                    "created_by_app"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The application may not do this to this organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The application may not do this to this organization.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or your application does not manage it (the answer is the same).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "It does not exist, or your application does not manage it (the answer is the same).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per application).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per application).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Rename, close or open an organization",
+        "tags": [
+          "Provisioning"
+        ],
+        "description": "`active: false` closes it for your application only. `name` changes only an organization your application created (`403`).\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Side effects:** Closing revokes the refresh tokens of your application in this org.\n\n**Audit event:** `org.update, org.app.suspend, org.app.unsuspend`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "appToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "external_ref": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "false: your application closed this org for itself; other applications are not affected"
+                    },
+                    "blocked": {
+                      "type": "boolean",
+                      "description": "Aegis staff suspended the org: nobody signs in"
+                    },
+                    "created_by_app": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slug",
+                    "name",
+                    "external_ref",
+                    "active",
+                    "blocked",
+                    "created_by_app"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The application may not do this to this organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The application may not do this to this organization.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or your application does not manage it (the answer is the same).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "It does not exist, or your application does not manage it (the answer is the same).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per application).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per application).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orgs/{id}/members": {
+      "get": {
+        "summary": "List the people with access to your application",
+        "tags": [
+          "Provisioning"
+        ],
+        "description": "Oldest first, keyset paged. `q` searches email and name. Members without access to your application are not listed.\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Errors:** `400`, `401`, `403`, `404`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "description": "nextCursor of the previous page"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "description": "rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "description": "search"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "appToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "user_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "the `sub` of this person's tokens"
+                          },
+                          "email": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "roles": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "active": {
+                            "type": "boolean",
+                            "description": "false: your application suspended this person for itself"
+                          },
+                          "blocked": {
+                            "type": "boolean",
+                            "description": "the account or the membership is suspended in Aegis"
+                          },
+                          "activated": {
+                            "type": "boolean",
+                            "description": "false: the person has not chosen a password yet"
+                          }
+                        },
+                        "required": [
+                          "user_id",
+                          "email",
+                          "name",
+                          "roles",
+                          "active",
+                          "blocked",
+                          "activated"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next_cursor": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor",
+                    "total"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The application may not do this to this organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The application may not do this to this organization.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or your application does not manage it (the answer is the same).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "It does not exist, or your application does not manage it (the answer is the same).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per application).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per application).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a person",
+        "tags": [
+          "Provisioning"
+        ],
+        "description": "By email. `201 created`: there was no account; it waits for activation, with the link in the answer or emailed. `202 invited`: the person has an account, so they must accept the invitation. `200 member`: already in the organization; without access to your application they get it now, with access nothing changes (use PATCH for roles). Safe to repeat: no second account, invitation or mail. Everyone enters as a plain MEMBER of the organization in Aegis.\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Audit event:** `user.create, org.member.add, app_access.set, invitation.create, user.password_link`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "roles": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "description": "role names of your application"
+                  },
+                  "delivery": {
+                    "default": "email",
+                    "type": "string",
+                    "enum": [
+                      "email",
+                      "link"
+                    ]
+                  }
+                },
+                "required": [
+                  "email",
+                  "name",
+                  "roles"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "appToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "created",
+                        "invited",
+                        "member"
+                      ]
+                    },
+                    "user_id": {
+                      "nullable": true,
+                      "description": "null while `invited`: it arrives as `sub` when the person signs in",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "invitation_id": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "roles": {
+                      "nullable": true,
+                      "description": "the person's roles now; null while `invited`",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "emailed": {
+                      "type": "boolean",
+                      "description": "true: Aegis emailed the link"
+                    },
+                    "link": {
+                      "nullable": true,
+                      "description": "shown once, to send yourself; null when it was emailed or none was made",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "user_id",
+                    "invitation_id",
+                    "roles",
+                    "emailed",
+                    "link"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "created",
+                        "invited",
+                        "member"
+                      ]
+                    },
+                    "user_id": {
+                      "nullable": true,
+                      "description": "null while `invited`: it arrives as `sub` when the person signs in",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "invitation_id": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "roles": {
+                      "nullable": true,
+                      "description": "the person's roles now; null while `invited`",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "emailed": {
+                      "type": "boolean",
+                      "description": "true: Aegis emailed the link"
+                    },
+                    "link": {
+                      "nullable": true,
+                      "description": "shown once, to send yourself; null when it was emailed or none was made",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "user_id",
+                    "invitation_id",
+                    "roles",
+                    "emailed",
+                    "link"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "created",
+                        "invited",
+                        "member"
+                      ]
+                    },
+                    "user_id": {
+                      "nullable": true,
+                      "description": "null while `invited`: it arrives as `sub` when the person signs in",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "invitation_id": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "roles": {
+                      "nullable": true,
+                      "description": "the person's roles now; null while `invited`",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "emailed": {
+                      "type": "boolean",
+                      "description": "true: Aegis emailed the link"
+                    },
+                    "link": {
+                      "nullable": true,
+                      "description": "shown once, to send yourself; null when it was emailed or none was made",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "user_id",
+                    "invitation_id",
+                    "roles",
+                    "emailed",
+                    "link"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The application may not do this to this organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The application may not do this to this organization.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or your application does not manage it (the answer is the same).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "It does not exist, or your application does not manage it (the answer is the same).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per application).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per application).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orgs/{id}/members/{userId}": {
+      "patch": {
+        "summary": "Change a person's roles, or turn their access off and on",
+        "tags": [
+          "Provisioning"
+        ],
+        "description": "`roles` replaces the person's roles in your application. `active: false` stops them in your application only.\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Side effects:** Turning off revokes the person's refresh tokens of your application in this org. New roles apply at the next refresh.\n\n**Audit event:** `app_access.set, app_access.suspend, app_access.unsuspend`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "roles": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "description": "role names of your application"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "userId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "appToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "the `sub` of this person's tokens"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "false: your application suspended this person for itself"
+                    },
+                    "blocked": {
+                      "type": "boolean",
+                      "description": "the account or the membership is suspended in Aegis"
+                    },
+                    "activated": {
+                      "type": "boolean",
+                      "description": "false: the person has not chosen a password yet"
+                    }
+                  },
+                  "required": [
+                    "user_id",
+                    "email",
+                    "name",
+                    "roles",
+                    "active",
+                    "blocked",
+                    "activated"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The application may not do this to this organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The application may not do this to this organization.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or your application does not manage it (the answer is the same).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "It does not exist, or your application does not manage it (the answer is the same).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per application).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per application).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove a person from your application",
+        "tags": [
+          "Provisioning"
+        ],
+        "description": "Ends their access to your application in this organization. They also leave the organization if your application added them and no other application is in use. The account always stays.\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Side effects:** Revokes the person's refresh tokens of your application in this org.\n\n**Audit event:** `app_access.remove, org.member.remove`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "userId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "appToken": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "no content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    null
+                  ],
+                  "description": "no content"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The application may not do this to this organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The application may not do this to this organization.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or your application does not manage it (the answer is the same).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "It does not exist, or your application does not manage it (the answer is the same).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per application).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per application).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orgs/{id}/members/{userId}/link": {
+      "post": {
+        "summary": "Make another activation link",
+        "tags": [
+          "Provisioning"
+        ],
+        "description": "Only for an account your application created, that nobody activated and that no one else put in another organization (`409` otherwise). It never resets a password: the person uses \"Esqueci minha senha\".\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Audit event:** `user.password_link`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "delivery": {
+                    "default": "email",
+                    "type": "string",
+                    "enum": [
+                      "email",
+                      "link"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "userId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "appToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "emailed": {
+                      "type": "boolean",
+                      "description": "true: Aegis emailed the link"
+                    },
+                    "link": {
+                      "nullable": true,
+                      "description": "shown once, to send yourself; null when it was emailed or none was made",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "emailed",
+                    "link"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The application may not do this to this organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The application may not do this to this organization.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or your application does not manage it (the answer is the same).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "It does not exist, or your application does not manage it (the answer is the same).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per application).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per application).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orgs/{id}/invitations/{invitationId}/link": {
+      "post": {
+        "summary": "Send or copy an invitation again",
+        "tags": [
+          "Provisioning"
+        ],
+        "description": "An invitation your application made, not accepted or canceled. Valid for 7 days from now.\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Audit event:** `invitation.link`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "delivery": {
+                    "default": "email",
+                    "type": "string",
+                    "enum": [
+                      "email",
+                      "link"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "invitationId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "appToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "emailed": {
+                      "type": "boolean",
+                      "description": "true: Aegis emailed the link"
+                    },
+                    "link": {
+                      "nullable": true,
+                      "description": "shown once, to send yourself; null when it was emailed or none was made",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "emailed",
+                    "link"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The application may not do this to this organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The application may not do this to this organization.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or your application does not manage it (the answer is the same).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "It does not exist, or your application does not manage it (the answer is the same).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per application).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per application).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orgs/{id}/invitations/{invitationId}": {
+      "delete": {
+        "summary": "Cancel an invitation",
+        "tags": [
+          "Provisioning"
+        ],
+        "description": "An invitation your application made. Its links stop working.\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Audit event:** `invitation.cancel`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "invitationId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "appToken": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "no content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    null
+                  ],
+                  "description": "no content"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The application may not do this to this organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The application may not do this to this organization.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or your application does not manage it (the answer is the same).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "It does not exist, or your application does not manage it (the answer is the same).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per application).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per application).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/audit": {
       "get": {
         "summary": "List audit events",
@@ -11839,6 +14405,13 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "actorAppId": {
+                            "nullable": true,
+                            "description": "the application that acted through /v1; `actorId` is then the person it says it acted for",
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
                           "orgId": {
                             "nullable": true,
                             "type": "string",
@@ -11864,19 +14437,25 @@
                           "actorEmail": {
                             "nullable": true,
                             "type": "string"
+                          },
+                          "actorAppName": {
+                            "nullable": true,
+                            "type": "string"
                           }
                         },
                         "required": [
                           "id",
                           "at",
                           "actorId",
+                          "actorAppId",
                           "orgId",
                           "action",
                           "targetType",
                           "targetId",
                           "metadata",
                           "requestId",
-                          "actorEmail"
+                          "actorEmail",
+                          "actorAppName"
                         ],
                         "additionalProperties": false
                       }
@@ -12068,6 +14647,13 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "actorAppId": {
+                            "nullable": true,
+                            "description": "the application that acted through /v1; `actorId` is then the person it says it acted for",
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
                           "orgId": {
                             "nullable": true,
                             "type": "string",
@@ -12093,19 +14679,25 @@
                           "actorEmail": {
                             "nullable": true,
                             "type": "string"
+                          },
+                          "actorAppName": {
+                            "nullable": true,
+                            "type": "string"
                           }
                         },
                         "required": [
                           "id",
                           "at",
                           "actorId",
+                          "actorAppId",
                           "orgId",
                           "action",
                           "targetType",
                           "targetId",
                           "metadata",
                           "requestId",
-                          "actorEmail"
+                          "actorEmail",
+                          "actorAppName"
                         ],
                         "additionalProperties": false
                       }
@@ -13605,6 +16197,17 @@
                             "nullable": true,
                             "type": "string"
                           },
+                          "actorAppId": {
+                            "nullable": true,
+                            "description": "the application that acted through /v1",
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "actorAppName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
                           "metadata": {}
                         },
                         "required": [
@@ -13613,6 +16216,8 @@
                           "action",
                           "orgId",
                           "actorEmail",
+                          "actorAppId",
+                          "actorAppName",
                           "metadata"
                         ],
                         "additionalProperties": false
@@ -15091,6 +17696,10 @@
     {
       "name": "Invitations",
       "description": "Redeeming invitations."
+    },
+    {
+      "name": "Provisioning",
+      "description": "Your application's server creates organizations and adds, changes and removes their people (`/v1`, application token)."
     }
   ]
 }

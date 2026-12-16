@@ -83,6 +83,7 @@ export const organizationsRoutes =
               ...sortQuery(["slug", "name", "createdAt"] as const, "slug", "asc").shape,
               status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
               kind: z.enum(["PLATFORM", "CLIENT"]).optional(),
+              managedBy: uuid.optional().describe("only organizations this application manages through /v1"),
             }),
             response: { 200: pageOf(orgDto) },
           },
@@ -211,12 +212,52 @@ export const organizationsRoutes =
           {
             params: idParam,
             response: {
-              200: z.array(z.object({ id: uuid, slug: z.string(), name: z.string(), iconUrl: z.string().nullable() })),
+              200: z.array(
+                z.object({
+                  id: uuid,
+                  slug: z.string(),
+                  name: z.string(),
+                  iconUrl: z.string().nullable(),
+                  provisioning: z.boolean().describe("the application can manage organizations (staff switched it on)"),
+                  managed: z.boolean().describe("it manages this one"),
+                  suspendedByApp: z.boolean().describe("the application closed this organization for itself"),
+                }),
+              ),
             },
           },
         ),
       },
       (req) => orgs.listEntitlements(actorOf(req).userId, req.params.id),
+    );
+
+    app.put(
+      "/admin/orgs/:id/apps/:appId/management",
+      {
+        preHandler: pre,
+        schema: op(
+          {
+            tag: "Entitlements",
+            summary: "Let an application manage an organization",
+            description:
+              "With `managed: true` the application's server adds, changes and removes this organization's people through `/v1` (its own roles only). The application must have provisioning on. Never the platform org.",
+            who: staff,
+            effects: "Turning it off stops the application at once, and its pending invitations here no longer work.",
+            audit: "org.app.managed, org.app.unmanaged",
+            errors: [404, 409],
+          },
+          { params: entitlementParams, body: z.object({ managed: z.boolean() }), response: { 200: okSchema } },
+        ),
+      },
+      async (req) => {
+        await orgs.setManaged(actorOf(req).userId, req.params.id, req.params.appId, req.body.managed);
+        await audit.recordFrom(req, {
+          action: req.body.managed ? "org.app.managed" : "org.app.unmanaged",
+          orgId: req.params.id,
+          targetType: "application",
+          targetId: req.params.appId,
+        });
+        return { ok: true as const };
+      },
     );
 
     for (const [method, on, doc] of [

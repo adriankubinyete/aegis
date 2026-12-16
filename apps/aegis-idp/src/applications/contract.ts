@@ -9,7 +9,13 @@ export type NewApplication = {
   postLogoutRedirectUris: string[];
   requireMfa: boolean;
 };
-export type ApplicationChanges = { name?: string; redirectUris?: string[]; postLogoutRedirectUris?: string[]; requireMfa?: boolean };
+export type ApplicationChanges = {
+  name?: string;
+  redirectUris?: string[];
+  postLogoutRedirectUris?: string[];
+  requireMfa?: boolean;
+  provisioning?: boolean;
+};
 
 /** OIDC clients. The slug is immutable; secrets are stored hashed and returned once. */
 export interface ApplicationsService {
@@ -21,6 +27,7 @@ export interface ApplicationsService {
   list(
     page: PageQuery & Sort & { orgId?: string; status?: "ACTIVE" | "SUSPENDED" },
   ): Promise<{ items: Application[]; nextCursor: string | null; total: number }>;
+  /** 409: provisioning needs a client secret, and is never for the system app */
   update(id: string, data: ApplicationChanges): Promise<Application>;
   rotateSecret(id: string): Promise<{ app: Application; clientSecret: string }>;
   /** Suspends (no sign-in, no token) or reactivates the app. 409 for the system app. */

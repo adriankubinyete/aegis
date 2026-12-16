@@ -109,6 +109,34 @@ Each response carries a **new** refresh token; store it and discard the old one.
 
 `GET {issuer}/userinfo` with the access token returns `sub`, org claims and (by scope) `name`/`email`.
 
+## 7. Manage organizations and people from your server
+
+For an application that creates its own companies and users. Platform staff switch on "Gerenciar empresas e usuários" on the
+application's page; it needs a client secret.
+
+```
+POST {issuer}/token
+  grant_type=client_credentials   (client_secret_basic or client_secret_post)
+-> { "access_token": "...", "expires_in": ..., "scope": "provisioning" }
+```
+
+Use that token as `Authorization: Bearer` on `{issuer}/v1` (never in a browser). The full reference is in `/docs`, tag Provisioning.
+
+```
+POST /v1/orgs                  { "name": "ACME", "external_ref": "your-id" }
+POST /v1/orgs/{id}/members     { "email": "joao@acme.com", "name": "João", "roles": ["agent"], "delivery": "email" }
+PATCH /v1/orgs/{id}/members/{user_id}   { "roles": ["supervisor"] }   or   { "active": false }
+DELETE /v1/orgs/{id}/members/{user_id}
+```
+
+- You reach only organizations you created or that staff handed to you (others are `404`), and only your own roles (`422`).
+- Adding a person answers `created` (a new account, waiting for activation), `invited` (they have an account and must accept; there is
+  no `user_id` until then) or `member` (already in the organization). `user_id` is the `sub` of their tokens.
+- `delivery: "link"` gives you the link to send yourself. The email then stays unverified.
+- Repeating a create call is safe: the same `external_ref` or email never makes a second one.
+- `active: false` stops a person or an organization in your application only. Their refresh tokens end at once; access tokens by TTL.
+- Send `Aegis-On-Behalf-Of: <user_id>` on a write to name who asked. The audit shows your application and that person.
+
 ## Not supported (v1)
 
-Implicit/hybrid flows, `response_mode` other than `query`, `plain` PKCE, `prompt=login|consent|select_account`, `max_age`, request objects (`request`, `request_uri`), dynamic client registration, token introspection/revocation endpoints (RFC 7662/7009), `client_secret_jwt`/`private_key_jwt`, client credentials grant, device flow, front/back-channel logout, `at_hash`/`c_hash`, claims parameter, pairwise subjects, encrypted tokens, alg other than RS256, SCIM/provisioning. Unknown scopes are ignored. `email_verified` is always `false`.
+Implicit/hybrid flows, `response_mode` other than `query`, `plain` PKCE, `prompt=login|consent|select_account`, `max_age`, request objects (`request`, `request_uri`), dynamic client registration, token introspection/revocation endpoints (RFC 7662/7009), `client_secret_jwt`/`private_key_jwt`, device flow, front/back-channel logout, `at_hash`/`c_hash`, claims parameter, pairwise subjects, encrypted tokens, alg other than RS256, SCIM/provisioning. Unknown scopes are ignored. `email_verified` is `true` once the person used a link that Aegis sent by email.

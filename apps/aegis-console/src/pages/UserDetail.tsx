@@ -33,7 +33,7 @@ import { notify } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { orgIcon, userAvatar } from "@/lib/avatar";
-import { EVENT } from "@/lib/events";
+import { actorText, EVENT } from "@/lib/events";
 import { usePermissions } from "@/lib/perms";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
@@ -679,7 +679,7 @@ function ActivityTab({ id }: { id: string }) {
               <div>{EVENT[e.action] ?? e.action}</div>
               {EVENT[e.action] && <div className="font-mono text-[11px] text-muted-foreground">{e.action}</div>}
             </TableCell>
-            <TableCell className="text-muted-foreground">{e.actorEmail ?? "sistema"}</TableCell>
+            <TableCell className="text-muted-foreground">{actorText(e)}</TableCell>
           </TableRow>
         ))}
       </TableBody>

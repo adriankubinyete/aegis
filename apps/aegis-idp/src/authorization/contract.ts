@@ -57,7 +57,7 @@ export interface AuthorizationService {
     userId: string,
     orgId: string,
     memberId: string,
-  ): Promise<{ applicationId: string; roleIds: string[]; permissionIds: string[] }[]>;
+  ): Promise<{ applicationId: string; suspendedByApp: boolean; roleIds: string[]; permissionIds: string[] }[]>;
   /** Replaces the member's role set for one app. The policy is evaluated on the diff. */
   /** Returns what changed, by role name (for the audit). */
   setAccess(userId: string, orgId: string, memberId: string, appId: string, roleIds: string[]): Promise<AccessChange>;

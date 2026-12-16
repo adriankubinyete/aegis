@@ -51,6 +51,7 @@ export const accessDto = z.object({
   applicationId: uuid,
   roleIds: z.array(uuid),
   permissionIds: z.array(uuid).describe("direct grants to this member, on top of the roles"),
+  suspendedByApp: z.boolean().describe("the application itself stopped this person (through /v1): no sign-in to it, whatever the roles"),
 });
 export const setGrantsBody = ex(
   z.object({ permissionIds: z.array(uuid).max(500).describe("the complete set of direct grants the member should hold in this app") }),

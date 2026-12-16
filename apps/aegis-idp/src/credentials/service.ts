@@ -65,6 +65,9 @@ export class PrismaCredentialsService implements CredentialsService {
       return { id: row.id, token, kind, expiresAt };
     });
   }
+  async revokeLinks(userId: string) {
+    await this.db.oneTimeToken.updateMany({ where: { userId, kind: { in: KINDS }, usedAt: null }, data: { usedAt: new Date() } });
+  }
   async markEmailed(linkId: string) {
     const row = await this.db.oneTimeToken.findUnique({ where: { id: linkId } });
     if (row) await this.db.oneTimeToken.update({ where: { id: linkId }, data: { meta: { ...(row.meta as object), emailed: true } } });

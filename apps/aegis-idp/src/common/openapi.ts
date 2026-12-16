@@ -25,6 +25,13 @@ const STD: Record<number, string> = {
   429: "Rate limit exceeded (per instance, per client IP).",
 };
 
+const APP_STD: Record<number, string> = {
+  401: "No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off.",
+  403: "The application may not do this to this organization.",
+  404: "It does not exist, or your application does not manage it (the answer is the same).",
+  429: "Rate limit exceeded (per application).",
+};
+
 export type Meta = {
   tag: string;
   summary: string;
@@ -33,7 +40,10 @@ export type Meta = {
   effects?: string;
   audit?: string;
   /** extra status codes this route can return besides the automatic ones */ errors?: number[];
-  /** default "session" (cookie + CSRF); "none" for public endpoints */ auth?: "session" | "none";
+  /** default "session" (cookie + CSRF); "app": an application's bearer token; "none" for public endpoints */ auth?:
+    | "session"
+    | "app"
+    | "none";
   hide?: boolean;
 };
 export type Parts = { params?: z.ZodType; body?: z.ZodType; querystring?: z.ZodType; response?: Record<number, z.ZodType> };
@@ -44,7 +54,7 @@ export type Parts = { params?: z.ZodType; body?: z.ZodType; querystring?: z.ZodT
 function errorCodes(m: Meta, parts: Parts) {
   const codes = new Set<number>(m.errors ?? []);
   if (parts.params || parts.body || parts.querystring) codes.add(400);
-  if ((m.auth ?? "session") === "session") {
+  if ((m.auth ?? "session") !== "none") {
     codes.add(401);
     codes.add(403);
   }
@@ -55,7 +65,8 @@ export function op<P extends Parts = Record<never, never>>(m: Meta, parts: P = {
   const auth = m.auth ?? "session";
   const codes = errorCodes(m, parts);
   const response: Record<number, z.ZodType> = { ...(parts.response ?? {}) };
-  for (const c of [...codes].sort()) if (!response[c]) response[c] = errorBody.describe(STD[c] ?? "Error");
+  const std: Record<number, string> = auth === "app" ? { ...STD, ...APP_STD } : STD;
+  for (const c of [...codes].sort()) if (!response[c]) response[c] = errorBody.describe(std[c] ?? "Error");
   const description = [
     m.description,
     `**Who may call:** ${m.who}`,
@@ -76,6 +87,7 @@ export function op<P extends Parts = Record<never, never>>(m: Meta, parts: P = {
     description,
     hide: m.hide,
     ...(auth === "session" ? { security: [{ cookieAuth: [], csrfHeader: [] }] } : {}),
+    ...(auth === "app" ? { security: [{ appToken: [] }] } : {}),
     ...(parts.params ? { params: parts.params } : {}),
     ...(parts.body ? { body: parts.body } : {}),
     ...(parts.querystring ? { querystring: parts.querystring } : {}),

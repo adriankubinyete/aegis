@@ -108,7 +108,10 @@ export class PrismaApplicationsService implements ApplicationsService {
   }
 
   async update(id: string, data: ApplicationChanges) {
-    const updated = await this.db.application.update({ where: { id: (await this.mustGet(id)).id }, data });
+    const app = await this.mustGet(id);
+    if (data.provisioning && (app.system || app.clientSecretHash === null))
+      throw conflict("Only an application with a client secret can manage organizations");
+    const updated = await this.db.application.update({ where: { id: app.id }, data });
     await this.forget(updated);
     return updated;
   }

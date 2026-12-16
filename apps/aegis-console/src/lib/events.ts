@@ -1,5 +1,12 @@
 // Audit actions for people: what happened, to which kind of thing, in Portuguese (the key stays visible for the curious).
 
+/** Who did it: a person, an application (for someone, when it said so), or the system. */
+export function actorText(e: { actorEmail: string | null; actorAppId: string | null; actorAppName: string | null }) {
+  if (!e.actorAppId) return e.actorEmail ?? "sistema";
+  const app = e.actorAppName ?? "aplicativo excluído";
+  return e.actorEmail ? `${app}, a pedido de ${e.actorEmail}` : app;
+}
+
 export const EVENT: Record<string, string> = {
   "auth.login": "Entrou",
   "auth.login_failed": "Falhou ao entrar",
@@ -28,6 +35,12 @@ export const EVENT: Record<string, string> = {
   "org.member.role_change": "Papel na organização mudou",
   "app_access.set": "Papéis em um app mudaram",
   "app_access.grants.set": "Exceções mudaram",
+  "org.app.managed": "Aplicativo passou a gerenciar a organização",
+  "org.app.unmanaged": "Aplicativo deixou de gerenciar a organização",
+  "org.app.suspend": "Organização fechada pelo aplicativo",
+  "org.app.unsuspend": "Organização reaberta pelo aplicativo",
+  "app_access.suspend": "Acesso suspenso pelo aplicativo",
+  "app_access.unsuspend": "Acesso reativado pelo aplicativo",
   "app_access.remove": "Acesso a um app removido",
   "application.create": "Aplicativo criado",
   "application.update": "Aplicativo alterado",
@@ -85,6 +98,8 @@ export const resourceOf = (action: string) => RESOURCES.find(([p]) => action.sta
 export type Tone = "success" | "info" | "error" | "warning" | "neutral";
 const VERBS: [RegExp, string, Tone][] = [
   [/cancel$/, "Cancelado", "warning"],
+  [/unmanaged$/, "Desligado", "warning"],
+  [/managed$/, "Ligado", "success"],
   [/activate$/, "Ativado", "success"],
   [/(invitation\.link|password_link|password_forgot)$/, "Link gerado", "info"],
   [/password_reset$/, "Atualizado", "info"],

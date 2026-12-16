@@ -44,6 +44,8 @@ import { type OrganizationsService, organizationsPlugin } from "./organizations"
 import { PrismaOrganizationsService } from "./organizations/service";
 import { type PasskeysService, passkeysPlugin } from "./passkeys";
 import { PrismaPasskeysService } from "./passkeys/service";
+import { type ProvisioningService, provisioningPlugin } from "./provisioning";
+import { PrismaProvisioningService } from "./provisioning/service";
 import { type RecoveryCodesService, recoveryPlugin } from "./recovery";
 import { PrismaRecoveryCodesService } from "./recovery/service";
 import { type TotpService, totpPlugin } from "./totp";
@@ -108,6 +110,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const hasSecondFactor = async (userId: string) => hasFactor(await factors(userId));
   const oidc: OidcService = new PrismaOidcService(db, { env, users, orgs, apps, authz, auth, metrics, hasSecondFactor });
   const invitations: InvitationsService = new PrismaInvitationsService(db, { orgs, authz, users, credentials, policy });
+  const provisioning: ProvisioningService = new PrismaProvisioningService(db, { invitations });
   const services: Services = {
     db,
     aegisPerms,
@@ -264,6 +267,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   await app.register(organizationsPlugin(orgs, audit, guards));
   await app.register(authorizationPlugin(authz, audit, guards));
   await app.register(invitationsPlugin(invitations, audit, guards, sessionUser, env, mailer));
+  await app.register(provisioningPlugin({ prov: provisioning, oidc, audit, credentials, invitations, mailer, issuer: env.ISSUER }));
   await app.register(auditPlugin(audit, users, apps, guards));
   const factorSummary = async (userId: string) => ({
     passkeys: await passkeys.count(userId),

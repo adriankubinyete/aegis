@@ -2,6 +2,7 @@ import { ChevronRightIcon, ListChecksIcon, PencilIcon, SearchXIcon, Trash2Icon }
 import type * as React from "react";
 import { type FormEvent, Fragment, useEffect, useMemo, useState } from "react";
 import { AppIconEditor } from "@/components/app-icon";
+import { AppProvisioning } from "@/components/app-provisioning";
 import { Card } from "@/components/cards";
 import { ChipInput } from "@/components/chip-input";
 import { askConfirm } from "@/components/confirm-host";
@@ -709,7 +710,17 @@ function DangerZone({ app: a }: { app: App }) {
 }
 
 /** The overview tab: every setting of the app, in one list. */
-function AppDetails({ items, system, app }: { items: [string, React.ReactNode][]; system: boolean; app: App }) {
+function AppDetails({
+  items,
+  system,
+  app,
+  onChanged,
+}: {
+  items: [string, React.ReactNode][];
+  system: boolean;
+  app: App;
+  onChanged: () => void;
+}) {
   return (
     <div className="grid gap-4">
       {system && (
@@ -728,6 +739,7 @@ function AppDetails({ items, system, app }: { items: [string, React.ReactNode][]
           ))}
         </dl>
       </Card>
+      {!system && <AppProvisioning app={app} onDone={onChanged} />}
       {!system && <DangerZone app={app} />}
     </div>
   );
@@ -874,7 +886,7 @@ export default function AppDetail({ id }: { id: string }) {
           </PageBand>
           <ErrorBanner error={act.error} />
           <TabsContent value="overview">
-            <AppDetails items={appItems(a)} system={a.system} app={a} />
+            <AppDetails items={appItems(a)} system={a.system} app={a} onChanged={app.reload} />
           </TabsContent>
           <TabsContent value="roles">
             <TableToolbar

@@ -204,7 +204,7 @@ describe("management API: delegation over HTTP", () => {
     expect(members.find((m) => m.id === f.gina)?.customAccess).toBe(true);
     expect(members.find((m) => m.id === f.carol)?.customAccess).toBe(false);
     const access = (await alice.req("GET", `/admin/orgs/${f.acme}/members/${f.gina}/apps`)).json();
-    expect(access).toEqual([{ applicationId: f.appId, roleIds: [], permissionIds: [perm.id] }]);
+    expect(access).toEqual([{ applicationId: f.appId, suspendedByApp: false, roleIds: [], permissionIds: [perm.id] }]);
 
     ok(await put(alice, [perm.id])); // no change: no event
     ok(await put(alice, []));
@@ -369,6 +369,8 @@ describe("OIDC", () => {
     expect(again.json().email_verified).toBe(true);
     await c.services.db.user.update({ where: { id: f.carolUser }, data: { emailVerifiedAt: null } });
     ok(await newClient().req("GET", "/userinfo"), 401);
+    // a person's token is not an application's
+    ok(await newClient().req("GET", "/v1/orgs", { headers: { authorization: `Bearer ${t.access_token}` } }), 401);
   });
 
   test("authorize never redirects for a bad client or redirect_uri", async () => {

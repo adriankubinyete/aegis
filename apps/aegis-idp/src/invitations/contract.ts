@@ -14,6 +14,9 @@ export interface InvitationsService {
   ): Promise<{ inv: Invitation; link: InviteLink; orgName: string }>;
   /** One more link for an invitation that still stands (also revives an expired one). The actor needs what inviting needs. */
   newLink(actorId: string, orgId: string, id: string): Promise<{ inv: Invitation; link: InviteLink; orgName: string }>;
+  /** The same two for an application, on invitations it made itself (404 for any other). */
+  newLinkForApp(appId: string, orgId: string, id: string): Promise<{ inv: Invitation; link: InviteLink; orgName: string }>;
+  cancelForApp(appId: string, orgId: string, id: string): Promise<Invitation>;
   /** The link went out by email and nobody else saw it: using it proves the address. */
   markEmailed(linkId: string): Promise<void>;
   /** Withdraws it: none of its links work any more. 409 once accepted. */

@@ -54,7 +54,15 @@ Authorize (returned on the redirect): \`invalid_request\`, \`invalid_scope\`, \`
 Token (RFC 6749 §5.2, \`Cache-Control: no-store\`): \`invalid_request\`, \`invalid_client\` (401), \`invalid_grant\` (bad/expired/replayed code, bad PKCE, refresh-token reuse, access revoked), \`unsupported_grant_type\`. UserInfo: \`invalid_token\` (401).
 
 ## NOT supported
-Implicit and hybrid flows, \`response_mode\` other than \`query\`, \`plain\` PKCE, \`prompt=consent|select_account\`, request objects (\`request\`, \`request_uri\`), dynamic client registration, introspection and revocation endpoints, \`client_secret_jwt\`/\`private_key_jwt\`, client-credentials/device/password grants, front/back-channel logout, \`at_hash\`/\`c_hash\`, claims parameter, pairwise subjects, encrypted tokens, algorithms other than RS256, SCIM. Unknown scopes are ignored; \`email_verified\` mirrors Aegis verification.
+Implicit and hybrid flows, \`response_mode\` other than \`query\`, \`plain\` PKCE, \`prompt=consent|select_account\`, request objects (\`request\`, \`request_uri\`), dynamic client registration, introspection and revocation endpoints, \`client_secret_jwt\`/\`private_key_jwt\`, device/password grants, front/back-channel logout, \`at_hash\`/\`c_hash\`, claims parameter, pairwise subjects, encrypted tokens, algorithms other than RS256, SCIM. Unknown scopes are ignored; \`email_verified\` mirrors Aegis verification.
+
+## Provisioning (\`/v1\`)
+A confidential application that platform staff switched on gets its own token with \`grant_type=client_credentials\` and manages organizations and people from its server.
+- **Boundary:** only organizations it created or that staff handed to it, and only its own roles. Anything else is \`404\` or \`422\`.
+- **People:** a new email gets an account that waits for activation; someone who already has an account is invited and must accept. The application never sets or resets a password.
+- **Suspending** an organization or a person affects your application only.
+- **\`Aegis-On-Behalf-Of: <user id>\`** on a write names the person who asked, for the audit. The person must have access to your application. Aegis records what your application says; it cannot prove it.
+- Repeating a create call is safe.
 
 ## First-party account APIs
 \`/auth/*\`, \`/me/*\`, \`/recovery/*\`, \`/invitations/*\` serve the Aegis login pages and console (passkeys, recovery, invitations). They are not for third-party applications.
@@ -85,6 +93,10 @@ const INTEGRATION_TAGS = [
   { name: "Account security", description: "First-party self-service: passkeys, recovery codes, sessions." },
   { name: "Recovery", description: "Account recovery and enrollment flows." },
   { name: "Invitations", description: "Redeeming invitations." },
+  {
+    name: "Provisioning",
+    description: "Your application's server creates organizations and adds, changes and removes their people (`/v1`, application token).",
+  },
 ];
 
 /** One OpenAPI spec, served as two filtered documents split by path prefix. Exposed so tests can assert the split. */
@@ -130,6 +142,11 @@ export async function registerDocs(app: FastifyInstance) {
             in: "header",
             name: "x-csrf-token",
             description: "CSRF token, required on POST/PUT/PATCH/DELETE. Returned by `POST /admin/session` and `GET /admin/session`.",
+          },
+          appToken: {
+            type: "http",
+            scheme: "bearer",
+            description: "The application's own token: `POST /token` with `grant_type=client_credentials`. Only for `/v1`.",
           },
         },
       },

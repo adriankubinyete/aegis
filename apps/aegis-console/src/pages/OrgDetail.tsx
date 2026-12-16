@@ -397,6 +397,13 @@ export function MemberAccess({
   if (appIds.length === 0) return <Empty>A organização não tem acesso liberado a nenhum aplicativo.</Empty>;
   return (
     <div className="grid gap-2">
+      {cur.data
+        ?.filter((x) => x.suspendedByApp)
+        .map((x) => (
+          <p key={x.applicationId} className="rounded-lg border bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
+            {appName(x.applicationId)} suspendeu esta pessoa: ela não entra nele até o próprio aplicativo reativar.
+          </p>
+        ))}
       {appIds.map((a) => (
         <AppRoles
           key={a}
@@ -1208,6 +1215,35 @@ function Members({
 }
 
 type CardApp = { id: string; name: string; slug: string; iconUrl: string | null; system?: boolean };
+type Entitled = Res<"/admin/orgs/{id}/apps", "get">[number];
+/** An app that can manage organizations: whether it manages this one (staff switch), and whether it closed it for itself. */
+function ManagedByApp({ a, orgId, act, reload }: { a: Entitled; orgId: string; act: ReturnType<typeof useAct>; reload: () => void }) {
+  const can = useCan();
+  const toggle = async (managed: boolean) => {
+    const question = managed
+      ? `Deixar ${a.name} gerenciar esta organização? Ele poderá adicionar e remover pessoas e mudar os papéis delas nele, sem alguém da equipe aprovar.`
+      : `Impedir ${a.name} de gerenciar esta organização? Os convites pendentes que ele enviou deixam de funcionar. Quem já tem acesso continua entrando.`;
+    if (!(await askConfirm(question, { actionLabel: managed ? "Permitir" : "Impedir", danger: !managed }))) return;
+    act.run(
+      () =>
+        unwrap(client.PUT("/admin/orgs/{id}/apps/{appId}/management", { params: { path: { id: orgId, appId: a.id } }, body: { managed } })),
+      reload,
+    );
+  };
+  return (
+    <div className="grid gap-1.5 border-t pt-2.5 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-muted-foreground">Gerencia os membros daqui</span>
+        {can("orgs.entitlements:manage") ? (
+          <Switch checked={a.managed} disabled={act.busy} aria-label={`${a.name} gerencia esta organização`} onCheckedChange={toggle} />
+        ) : (
+          <span>{a.managed ? "Sim" : "Não"}</span>
+        )}
+      </div>
+      {a.suspendedByApp && <Badge tone="warning">Fechada pelo próprio aplicativo</Badge>}
+    </div>
+  );
+}
 /** One app of the catalog for this org: its switch says whether the org may use it (Aegis itself is always on). */
 function EntitledAppCard({
   a,
@@ -1215,8 +1251,13 @@ function EntitledAppCard({
   orgId: id,
   act,
   reload,
+  link,
+  platform,
 }: {
   a: CardApp;
+  /** what this org has with the app, when it may use it */
+  link?: Entitled;
+  platform: boolean;
   on: boolean;
   orgId: string;
   act: ReturnType<typeof useAct>;
@@ -1227,55 +1268,58 @@ function EntitledAppCard({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-[10px] border p-3 transition-colors duration-100",
+        "grid content-start gap-3 rounded-[10px] border p-3 transition-colors duration-100",
         on ? "bg-surface" : "bg-transparent",
       )}
     >
-      <AppIcon id={a.id} url={a.iconUrl} name={a.name} size={36} />
-      <div className="min-w-0 flex-1">
-        {/* long names are cut with "…": the full one on hover */}
-        <Tip text={a.name}>
-          <div className="truncate text-sm font-medium">{a.name}</div>
-        </Tip>
-        {a.slug && <div className="truncate font-mono text-xs text-muted-foreground">{a.slug}</div>}
+      <div className="flex items-center gap-3">
+        <AppIcon id={a.id} url={a.iconUrl} name={a.name} size={36} />
+        <div className="min-w-0 flex-1">
+          {/* long names are cut with "…": the full one on hover */}
+          <Tip text={a.name}>
+            <div className="truncate text-sm font-medium">{a.name}</div>
+          </Tip>
+          {a.slug && <div className="truncate font-mono text-xs text-muted-foreground">{a.slug}</div>}
+        </div>
+        {a.system ? (
+          // Aegis itself: on in every org, never switchable (the API refuses it too)
+          <span className="inline-flex items-center gap-1.5">
+            <Switch checked disabled aria-label={a.name} />
+            <LockedTip reason="O Aegis fica liberado em todas as organizações: é ele que decide o que cada pessoa pode fazer no console." />
+          </span>
+        ) : can("orgs.entitlements:manage") ? (
+          <Switch
+            checked={on}
+            disabled={act.busy}
+            aria-label={`${on ? "Tirar" : "Liberar"} ${a.name}`}
+            onCheckedChange={async (v) => {
+              // turning an app off takes it from every member of the org: it asks first
+              if (
+                !v &&
+                !(await askConfirm(`Tirar ${a.name} desta organização? Os membros perdem o acesso a ele e os papéis que tinham nele.`, {
+                  actionLabel: "Tirar acesso",
+                }))
+              )
+                return;
+              act.run(
+                () =>
+                  unwrap(
+                    v
+                      ? client.PUT("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a.id } } })
+                      : client.DELETE("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a.id } } }),
+                  ),
+                entitled.reload,
+              );
+            }}
+          />
+        ) : (
+          <span className="inline-flex items-center gap-1.5">
+            <Switch checked={on} disabled aria-label={a.name} />
+            <LockedTip reason="Você não tem a permissão de liberar aplicativos (orgs.entitlements:manage)." />
+          </span>
+        )}
       </div>
-      {a.system ? (
-        // Aegis itself: on in every org, never switchable (the API refuses it too)
-        <span className="inline-flex items-center gap-1.5">
-          <Switch checked disabled aria-label={a.name} />
-          <LockedTip reason="O Aegis fica liberado em todas as organizações: é ele que decide o que cada pessoa pode fazer no console." />
-        </span>
-      ) : can("orgs.entitlements:manage") ? (
-        <Switch
-          checked={on}
-          disabled={act.busy}
-          aria-label={`${on ? "Tirar" : "Liberar"} ${a.name}`}
-          onCheckedChange={async (v) => {
-            // turning an app off takes it from every member of the org: it asks first
-            if (
-              !v &&
-              !(await askConfirm(`Tirar ${a.name} desta organização? Os membros perdem o acesso a ele e os papéis que tinham nele.`, {
-                actionLabel: "Tirar acesso",
-              }))
-            )
-              return;
-            act.run(
-              () =>
-                unwrap(
-                  v
-                    ? client.PUT("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a.id } } })
-                    : client.DELETE("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a.id } } }),
-                ),
-              entitled.reload,
-            );
-          }}
-        />
-      ) : (
-        <span className="inline-flex items-center gap-1.5">
-          <Switch checked={on} disabled aria-label={a.name} />
-          <LockedTip reason="Você não tem a permissão de liberar aplicativos (orgs.entitlements:manage)." />
-        </span>
-      )}
+      {link && !platform && (link.provisioning || link.managed) && <ManagedByApp a={link} orgId={id} act={act} reload={reload} />}
     </div>
   );
 }
@@ -1284,13 +1328,15 @@ function EntitledAppCard({
 function EntitledApps({
   id,
   entitled,
+  platform,
   apps,
   appIds,
   appName,
   act,
 }: {
   id: string;
-  entitled: { error: unknown; loading: boolean; reload: () => void };
+  entitled: { data?: Entitled[]; error: unknown; loading: boolean; reload: () => void };
+  platform: boolean;
   apps: { data?: CardApp[]; error: unknown; loading: boolean };
   appIds: string[];
   appName: (id: string) => string;
@@ -1309,7 +1355,16 @@ function EntitledApps({
         <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
           {/* every app of the catalog, as a card; the switch says whether this org may use it */}
           {(apps.data ?? appIds.map((a) => ({ id: a, name: appName(a), slug: "", iconUrl: null, system: false }))).map((a) => (
-            <EntitledAppCard key={a.id} a={a} on={appIds.includes(a.id)} orgId={id} act={act} reload={entitled.reload} />
+            <EntitledAppCard
+              key={a.id}
+              a={a}
+              link={entitled.data?.find((x) => x.id === a.id)}
+              platform={platform}
+              on={appIds.includes(a.id)}
+              orgId={id}
+              act={act}
+              reload={entitled.reload}
+            />
           ))}
         </div>
       )}
@@ -1425,7 +1480,15 @@ export default function OrgDetail({ id }: { id: string }) {
           )}
           {can("catalog:read") && (
             <TabsContent value="apps">
-              <EntitledApps id={id} entitled={entitled} apps={apps} appIds={appIds} appName={appName} act={act} />
+              <EntitledApps
+                id={id}
+                platform={o?.kind === "PLATFORM"}
+                entitled={entitled}
+                apps={apps}
+                appIds={appIds}
+                appName={appName}
+                act={act}
+              />
             </TabsContent>
           )}
         </Tabs>

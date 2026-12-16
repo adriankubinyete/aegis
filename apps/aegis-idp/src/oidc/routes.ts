@@ -257,7 +257,7 @@ export const oidcRoutes =
             tag: "OIDC",
             summary: "Token endpoint",
             description:
-              "Exchanges an authorization code (with the PKCE verifier) or a refresh token. Confidential clients authenticate with `client_secret_basic` or `client_secret_post`; public clients send `client_id` only. Refresh tokens are issued only with the `offline_access` scope and rotate on every use; reusing a rotated token revokes the whole family. Responses carry `Cache-Control: no-store`. Errors follow RFC 6749 §5.2.",
+              "Exchanges an authorization code (with the PKCE verifier) or a refresh token. With `client_credentials`, a confidential application with provisioning on gets its own token for `/v1` (no person, no refresh token). Confidential clients authenticate with `client_secret_basic` or `client_secret_post`; public clients send `client_id` only. Refresh tokens are issued only with the `offline_access` scope and rotate on every use; reusing a rotated token revokes the whole family. Responses carry `Cache-Control: no-store`. Errors follow RFC 6749 §5.2.",
             who: "Applications (server side).",
             auth: "none",
             errors: [429],
@@ -266,7 +266,7 @@ export const oidcRoutes =
             body: tokenBody,
             response: {
               200: tokenResponse,
-              400: oauthError.describe("invalid_request | invalid_grant | unsupported_grant_type"),
+              400: oauthError.describe("invalid_request | invalid_grant | unauthorized_client | unsupported_grant_type"),
               401: oauthError.describe("invalid_client"),
             },
           },
@@ -277,8 +277,9 @@ export const oidcRoutes =
         const client = await oidc.authenticateClient(basicCreds(req.headers.authorization), req.body);
         reply.headers(noStore);
         const g = req.body.grant_type;
+        if (g === "client_credentials") return oidc.clientCredentials(client);
         if (g !== "authorization_code" && g !== "refresh_token")
-          throw new OAuthError("unsupported_grant_type", "Supported: authorization_code, refresh_token");
+          throw new OAuthError("unsupported_grant_type", "Supported: authorization_code, refresh_token, client_credentials");
         const r = g === "authorization_code" ? await oidc.exchangeCode(client, req.body) : await oidc.refresh(client, req.body);
         req.logActorId = r.userId;
         req.logOrgId = r.orgId;

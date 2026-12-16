@@ -24,6 +24,7 @@ export const appDto = z.object({
   redirectUris: z.array(z.string()),
   postLogoutRedirectUris: z.array(z.string()),
   requireMfa: z.boolean(),
+  provisioning: z.boolean().describe("its server may manage organizations and members through /v1"),
   status: z.enum(["ACTIVE", "SUSPENDED"]).describe("SUSPENDED: no sign-in and no token until reactivated"),
   system: z.boolean().describe("Aegis itself: cannot be deleted, renamed or lose its permissions"),
   createdAt: z.date(),
@@ -51,6 +52,7 @@ export const createAppBody = ex(
 export const updateAppBody = z
   .object({
     requireMfa: z.boolean().optional(),
+    provisioning: z.boolean().optional().describe("let its server manage organizations and members through /v1 (needs a client secret)"),
     name: z.string().min(1).max(120).optional(),
     redirectUris: z.array(redirectUri).min(1).max(20).optional(),
     postLogoutRedirectUris: z.array(redirectUri).max(20).optional(),

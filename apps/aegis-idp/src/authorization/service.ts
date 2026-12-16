@@ -241,9 +241,11 @@ export class PrismaAuthorizationService implements AuthorizationService {
       include: {
         roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
         permissions: { include: { permission: true } },
+        entitlement: { select: { suspendedAt: true } },
       },
     });
-    if (!access) return null;
+    // the application itself may have stopped this person, or the whole org, for itself
+    if (!access || access.suspendedAt || access.entitlement.suspendedAt) return null;
     const roles = access.roles.map((r) => r.role);
     // the roles' permissions plus the member's direct grants (exceptions; never removals)
     const fromRoles = roles.flatMap((r) => r.permissions.map((rp) => permKey(app.slug, rp.permission)));
@@ -259,6 +261,7 @@ export class PrismaAuthorizationService implements AuthorizationService {
     const rows = await this.db.appAccess.findMany({ where: { orgMemberId: memberId, orgId }, include: { roles: true, permissions: true } });
     return rows.map((a) => ({
       applicationId: a.applicationId,
+      suspendedByApp: a.suspendedAt !== null,
       roleIds: a.roles.map((r) => r.roleId),
       permissionIds: a.permissions.map((p) => p.permissionId),
     }));

@@ -129,7 +129,10 @@ export class PrismaOrganizationsService implements OrganizationsService {
       })()
     );
   }
-  async list(userId: string, page: PageQuery & Sort & { status?: "ACTIVE" | "SUSPENDED"; kind?: "PLATFORM" | "CLIENT" }) {
+  async list(
+    userId: string,
+    page: PageQuery & Sort & { status?: "ACTIVE" | "SUSPENDED"; kind?: "PLATFORM" | "CLIENT"; managedBy?: string },
+  ) {
     const where = {
       ...((await this.isStaff(userId)) ? {} : { members: { some: { userId, status: "ACTIVE" as const } } }),
       ...(page.q
@@ -142,6 +145,7 @@ export class PrismaOrganizationsService implements OrganizationsService {
         : {}),
       ...(page.status ? { status: page.status } : {}),
       ...(page.kind ? { kind: page.kind } : {}),
+      ...(page.managedBy ? { apps: { some: { applicationId: page.managedBy, managed: true } } } : {}),
     };
     const o = sorted(page, cursorOf(page));
     const [rows, total] = await Promise.all([
@@ -287,9 +291,9 @@ export class PrismaOrganizationsService implements OrganizationsService {
     return r;
   }
   /** Used by invitations after policy was checked at invite time. */
-  async addMember(orgId: string, userId: string, orgRole: OrgRole) {
+  async addMember(orgId: string, userId: string, orgRole: OrgRole, byAppId: string | null = null) {
     try {
-      const m = await this.db.orgMember.create({ data: { orgId, userId, orgRole } });
+      const m = await this.db.orgMember.create({ data: { orgId, userId, orgRole, createdByAppId: byAppId } });
       await this.cache.del(platformKey(userId));
       return m;
     } catch (e) {
@@ -341,10 +345,34 @@ export class PrismaOrganizationsService implements OrganizationsService {
     await this.assertCanRead(userId, orgId);
     const rows = await this.db.orgApplication.findMany({
       where: { orgId },
-      select: { application: { select: { id: true, slug: true, name: true, clientId: true, iconUpdatedAt: true } } },
+      select: {
+        managed: true,
+        suspendedAt: true,
+        application: { select: { id: true, slug: true, name: true, clientId: true, iconUpdatedAt: true, provisioning: true } },
+      },
       orderBy: { application: { name: "asc" } },
     });
-    return rows.map(({ application: a }) => ({ id: a.id, slug: a.slug, name: a.name, iconUrl: iconUrl(a) }));
+    return rows.map(({ application: a, managed, suspendedAt }) => ({
+      id: a.id,
+      slug: a.slug,
+      name: a.name,
+      iconUrl: iconUrl(a),
+      provisioning: a.provisioning,
+      managed,
+      suspendedByApp: suspendedAt !== null,
+    }));
+  }
+  async setManaged(userId: string, orgId: string, applicationId: string, managed: boolean) {
+    const facts = await this.actorFacts(userId, orgId);
+    this.policy.assert(this.policy.manageEntitlements(facts));
+    if (facts.targetIsPlatform) throw conflict("No application manages the platform organization");
+    const l = await this.db.orgApplication.findUnique({
+      where: { orgId_applicationId: { orgId, applicationId } },
+      include: { application: { select: { provisioning: true } } },
+    });
+    if (!l) throw notFound("Application");
+    if (managed && !l.application.provisioning) throw conflict("This application cannot manage organizations");
+    await this.db.orgApplication.update({ where: { orgId_applicationId: { orgId, applicationId } }, data: { managed } });
   }
   async entitled(orgId: string, applicationId: string) {
     return !!(await this.db.orgApplication.findUnique({ where: { orgId_applicationId: { orgId, applicationId } } }));

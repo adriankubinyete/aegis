@@ -63,7 +63,7 @@ export interface OrganizationsService {
   /** staff: every org; others: their active memberships. By slug, keyset paged; `q` searches slug and name. */
   list(
     userId: string,
-    page: PageQuery & Sort & { status?: "ACTIVE" | "SUSPENDED"; kind?: "PLATFORM" | "CLIENT" },
+    page: PageQuery & Sort & { status?: "ACTIVE" | "SUSPENDED"; kind?: "PLATFORM" | "CLIENT"; managedBy?: string },
   ): Promise<{ items: Organization[]; nextCursor: string | null; total: number }>;
   update(userId: string, orgId: string, data: { name?: string; requireMfa?: boolean }): Promise<Organization>;
   setStatus(userId: string, orgId: string, status: OrgStatus): Promise<Organization>;
@@ -85,14 +85,21 @@ export interface OrganizationsService {
   /** suspend / unsuspend or delete (`"REMOVED"`). The caller revokes tokens afterwards. */
   disableMember(userId: string, orgId: string, memberId: string, action: "SUSPENDED" | "ACTIVE" | "REMOVED"): Promise<MemberView>;
   /** Used by invitations and seeding after the policy was checked. */
-  addMember(orgId: string, userId: string, orgRole: OrgRole): Promise<OrgMember>;
+  addMember(orgId: string, userId: string, orgRole: OrgRole, byAppId?: string | null): Promise<OrgMember>;
   getMember(orgId: string, userId: string): Promise<OrgMember | null>;
   getMemberById(orgId: string, memberId: string): Promise<OrgMember>;
   activeMemberships(userId: string): Promise<Membership[]>;
   /** Every membership of the user, any status (the console's user page). */
   membershipsOf(userId: string): Promise<MembershipRow[]>;
   /** the org's apps with what a member needs to show them (name, slug, icon); readable by any member */
-  listEntitlements(userId: string, orgId: string): Promise<{ id: string; slug: string; name: string; iconUrl: string | null }[]>;
+  listEntitlements(
+    userId: string,
+    orgId: string,
+  ): Promise<
+    { id: string; slug: string; name: string; iconUrl: string | null; provisioning: boolean; managed: boolean; suspendedByApp: boolean }[]
+  >;
+  /** Lets the app manage this org through /v1, or stops it. 404 without the entitlement; 409 for the platform org or an app with provisioning off. */
+  setManaged(userId: string, orgId: string, applicationId: string, managed: boolean): Promise<void>;
   entitled(orgId: string, applicationId: string): Promise<boolean>;
   setEntitlement(userId: string, orgId: string, applicationId: string, on: boolean): Promise<void>;
 }

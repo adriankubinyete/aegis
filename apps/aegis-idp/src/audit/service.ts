@@ -19,6 +19,7 @@ export class PrismaAuditService implements AuditService {
       data: {
         action: e.action,
         actorId: e.actorId ?? null,
+        actorAppId: e.actorAppId ?? null,
         orgId: e.orgId ?? null,
         targetType: e.targetType,
         targetId: e.targetId,
@@ -51,8 +52,14 @@ export class PrismaAuditService implements AuditService {
       }),
       this.db.auditEvent.count({ where }),
     ]);
-    const items = rows.slice(0, q.limit);
-    const last = items.at(-1);
+    const page = rows.slice(0, q.limit);
+    const last = page.at(-1);
+    const appIds = [...new Set(page.flatMap((e) => (e.actorAppId ? [e.actorAppId] : [])))];
+    const apps = appIds.length
+      ? await this.db.application.findMany({ where: { id: { in: appIds } }, select: { id: true, name: true } })
+      : [];
+    const names = new Map(apps.map((a) => [a.id, a.name]));
+    const items = page.map((e) => ({ ...e, actorAppName: (e.actorAppId && names.get(e.actorAppId)) || null }));
     return { items, nextCursor: rows.length > q.limit && last ? encodeCursor(last) : null, total };
   }
 }
