@@ -1,12 +1,14 @@
 # Production / Dokploy. No published ports: route your domain to aegis-idp:3000 (Traefik). Everything comes from env.
 # For local development use docker-compose.dev.yml.
 services:
+  # only without DATABASE_URL: setting it puts this service in a profile nobody turns on
   aegis-db:
+    profiles: ["${DATABASE_URL:+external}"]
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: aegis
-      POSTGRES_PASSWORD: ${AEGIS_DB_PASSWORD:?set AEGIS_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${AEGIS_DB_PASSWORD:-}
       POSTGRES_DB: aegis
     volumes: [aegis-db-data:/var/lib/postgresql/data]
     healthcheck:
@@ -19,9 +21,9 @@ services:
     build: .
     restart: unless-stopped
     depends_on:
-      aegis-db: { condition: service_healthy }
+      aegis-db: { condition: service_healthy, required: false }
     environment:
-      DATABASE_URL: postgresql://aegis:${AEGIS_DB_PASSWORD}@aegis-db:5432/aegis
+      DATABASE_URL: ${DATABASE_URL:-postgresql://aegis:${AEGIS_DB_PASSWORD:?set AEGIS_DB_PASSWORD (or DATABASE_URL, for a database of your own)}@aegis-db:5432/aegis}
       ISSUER: ${ISSUER:?set ISSUER, e.g. https://auth.aegis.falevox.com.br}
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-auth.aegis.falevox.com.br}
       WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-}
@@ -36,7 +38,7 @@ services:
       KEY_ENCRYPTION_KEY: ${KEY_ENCRYPTION_KEY:?set KEY_ENCRYPTION_KEY (openssl rand -base64 32)}
       METRICS_TOKEN: ${METRICS_TOKEN:?set METRICS_TOKEN (>= 16 chars)}
       TRUST_PROXY: ${TRUST_PROXY:-1} # hops of trusted proxies in front (Traefik = 1)
-      SEED_OWNER_EMAIL: ${SEED_OWNER_EMAIL:-}
+      SEED_OWNER_LOGIN: ${SEED_OWNER_LOGIN:-}
       SEED_OWNER_PASSWORD: ${SEED_OWNER_PASSWORD:-}
       # logs: readable lines on stdout (what Dokploy shows), JSON lines in /app/apps/aegis-idp/logs
       CONSOLE_LOG_LEVEL: ${CONSOLE_LOG_LEVEL:-info}

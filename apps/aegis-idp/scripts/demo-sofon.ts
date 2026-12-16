@@ -1,5 +1,7 @@
 // Registers examples/demo-sofon in the development database (called by `bun run demo`; safe to run again): the app with
 // its brand, roles, /v1 and webhook, one company and one person who can do everything in it. Writes its .env.
+import "../src/common/root-env"; // first: the rest reads the environment
+
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { buildApp } from "../src/app";

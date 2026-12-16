@@ -59,12 +59,12 @@ bun quickstart
 
 O `bun quickstart` pode rodar de novo a qualquer momento: cada etapa pula o que já está feito.
 
-1. Cria `apps/aegis-idp/.env` a partir do `.env.example`, com chaves novas. Um `.env` existente nunca é alterado.
+1. Cria o `.env` na raiz a partir do `.env.example`, com chaves novas. Um `.env` existente nunca é alterado.
 2. Aplica as migrations do banco.
 3. Adiciona dados de demonstração: uma organização, o app `demo-a` e um membro `jane@demo.test`.
 4. Sobe o IdP (`http://localhost:3000`) e o console (`http://localhost:5173/console/`).
 
-Entre no console com `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` do `.env` (em desenvolvimento, `root` / `aegis`). Donos da plataforma precisam de um segundo fator: o primeiro login pede para você configurar um.
+Entre no console com o usuário `root`. A senha é aleatória: o quickstart a mostra no primeiro uso, e ela fica no `.env` (`SEED_OWNER_PASSWORD`). Donos da plataforma precisam de um segundo fator: o primeiro login pede para você configurar um.
 
 > [!TIP]
 > Use o Chrome para logins locais: o cookie de sessão tem o prefixo `__Host-`, que o Safari recusa em `http://localhost`.
@@ -90,17 +90,18 @@ Passo a passo, com código: [docs/integration-guide.md](docs/integration-guide.m
 
 ## Configuração
 
-Defina em `apps/aegis-idp/.env` (desenvolvimento) ou no ambiente do deploy.
+Há um arquivo só, o `.env` na raiz do repositório, para desenvolvimento. Em produção, defina as variáveis no Dokploy.
 
 | Variável                                   | Obrigatória | Para quê                                                                                                       |
 | ------------------------------------------ | :---------: | -------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                             |      ✅      | Conexão com o PostgreSQL                                                                                       |
+| `DATABASE_URL`                             | uma das duas| Conexão com o seu PostgreSQL. É a usada em desenvolvimento                                                     |
+| `AEGIS_DB_PASSWORD`                        | uma das duas| Só em produção: o compose sobe um PostgreSQL com esta senha (letras e números, fixa após criar)                |
 | `KEY_ENCRYPTION_KEY`                       |      ✅      | Cifra as chaves de assinatura e os segredos dos apps autenticadores (32 bytes, base64)                         |
 | `ISSUER`                                   |             | URL pública do IdP. Padrão: `https://auth.aegis.falevox.com.br`                                                |
 | `METRICS_TOKEN`                            | em produção | Bearer token do `/metrics`                                                                                     |
 | `WEBAUTHN_RP_ID`                           |             | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                                       |
 | `WEBAUTHN_ORIGINS`                         |             | Origens que podem usar chaves de acesso, separadas por vírgula. Padrão: a do `ISSUER`                          |
-| `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD`  |             | Primeiro dono da plataforma, criado no primeiro boot. Em produção: um e-mail e 12+ caracteres                  |
+| `SEED_OWNER_LOGIN`, `SEED_OWNER_PASSWORD`  |             | Primeiro dono da plataforma (ex.: `root`), criado no primeiro boot. Em produção: 12+ caracteres                 |
 | `SMTP_HOST`, `MAIL_FROM`                   |             | E-mails de convite, ativação e nova senha. Sem eles, o console mostra o link                                   |
 | `SMTP_PORT`                                |             | Padrão: 587 (STARTTLS). Use 465 para TLS direto. Em produção, o TLS é obrigatório                              |
 | `SMTP_USER`, `SMTP_PASSWORD`               |             | Login no servidor SMTP. No Gmail, use uma senha de app                                                         |
@@ -136,7 +137,7 @@ Um hook de pre-commit roda lint, regras de arquitetura, typecheck e a checagem d
 
 ## Deploy
 
-O Dokploy faz o deploy da `main` com o `docker-compose.yml` (IdP + PostgreSQL). Aponte o domínio para `aegis-idp:3000`. Obrigatórias ali: `AEGIS_DB_PASSWORD`, `ISSUER`, `KEY_ENCRYPTION_KEY` e `METRICS_TOKEN`. Os logs ficam legíveis na tela de logs do Dokploy e, em JSON, no volume `aegis-idp-logs`. Detalhes: [docs/operations.md](docs/operations.md) (em inglês).
+O Dokploy faz o deploy da `main` com o `docker-compose.yml` (IdP + PostgreSQL, se você não usar um externo). Aponte o domínio para `aegis-idp:3000`. Obrigatórias ali: `AEGIS_DB_PASSWORD` (ou `DATABASE_URL`, para um banco seu), `ISSUER`, `KEY_ENCRYPTION_KEY` e `METRICS_TOKEN`. Os logs ficam legíveis na tela de logs do Dokploy e, em JSON, no volume `aegis-idp-logs`. Detalhes: [docs/operations.md](docs/operations.md) (em inglês).
 
 > [!WARNING]
 > - Faça backup da `KEY_ENCRYPTION_KEY` junto com o banco. Sem ela, as chaves guardadas não podem ser lidas.

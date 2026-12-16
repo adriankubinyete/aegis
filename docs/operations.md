@@ -4,7 +4,7 @@ Running Aegis in production: deploy, observability and known limits. Back to the
 
 ## Deploy (Dokploy)
 
-`docker-compose.yml` has `aegis-db` and `aegis-idp` (unique service names, all config from env, required vars fail fast; no DB port published; dev Postgres lives in `docker-compose.dev.yml`). Set `ISSUER`, `KEY_ENCRYPTION_KEY`, `METRICS_TOKEN`, `AEGIS_DB_PASSWORD`, `SEED_OWNER_*` (first boot), `TRUST_PROXY=1` (hops) is preset; the compose file publishes no ports, so route the domain to `aegis-idp:3000`. The container runs `prisma migrate deploy` then the TS source. Back up `KEY_ENCRYPTION_KEY` with the database: without it the stored signing keys are unreadable.
+`docker-compose.yml` has `aegis-db` and `aegis-idp` (unique service names, all config from env, required vars fail fast; no DB port published; dev Postgres lives in `docker-compose.dev.yml`). The database is either the bundled one (`AEGIS_DB_PASSWORD`, letters and digits only: it goes in a URL) or your own (`DATABASE_URL`, e.g. `postgresql://user:pass@host:5432/aegis?sslmode=require`; then `aegis-db` does not start). Set one of them, and `ISSUER`, `KEY_ENCRYPTION_KEY`, `METRICS_TOKEN`, `SEED_OWNER_*` (first boot), `TRUST_PROXY=1` (hops) is preset; the compose file publishes no ports, so route the domain to `aegis-idp:3000`. The container runs `prisma migrate deploy` then the TS source. Back up `KEY_ENCRYPTION_KEY` with the database: without it the stored signing keys are unreadable.
 
 The container runs as the user `bun`, not root. A log volume made by an older image belongs to root: remove it, or run `chown` on it once. Until then Aegis logs to the console only, and says so at the start.
 

@@ -43,9 +43,10 @@ export const EnvSchema = z.object({
   REFRESH_TOKEN_TTL: z.coerce.number().default(60 * 60 * 24 * 30),
   SESSION_TTL: z.coerce.number().default(60 * 60 * 8),
   RATE_LIMIT_MAX: z.coerce.number().default(10), // per minute on login/token routes
-  // first platform owner. Development accepts a short login (root / aegis); production requires an email and 12+ characters.
-  SEED_OWNER_EMAIL: z.string().min(1).max(254).optional(),
-  SEED_OWNER_PASSWORD: z.string().min(1).max(256).optional(),
+  // first platform owner, created at the first boot. The login is any name (root) or an email; with a name, nobody can ask
+  // for a new password by email. Production requires 12+ characters. Empty = unset: compose passes them empty.
+  SEED_OWNER_LOGIN: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).max(254).toLowerCase().optional()),
+  SEED_OWNER_PASSWORD: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).max(256).optional()),
 });
 export type Env = z.infer<typeof EnvSchema>;
 
@@ -62,8 +63,6 @@ export function loadEnv(src: Record<string, string | undefined> = process.env): 
   if (!r.data.GOOGLE_CLIENT_ID !== !r.data.GOOGLE_CLIENT_SECRET) throw new Error("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together");
   checkSmtp(r.data);
   if (r.data.NODE_ENV === "production") {
-    if (r.data.SEED_OWNER_EMAIL && !z.string().email().safeParse(r.data.SEED_OWNER_EMAIL).success)
-      throw new Error("SEED_OWNER_EMAIL must be an email in production");
     if (r.data.SEED_OWNER_PASSWORD && r.data.SEED_OWNER_PASSWORD.length < 12)
       throw new Error("SEED_OWNER_PASSWORD must have at least 12 characters in production");
   }

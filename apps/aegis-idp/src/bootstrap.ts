@@ -14,10 +14,10 @@ export async function bootstrap(s: Services, env: Env, log: { info: (o: object, 
   const logo = Buffer.from(await Bun.file(new URL("./assets/aegis-icon.png", import.meta.url)).arrayBuffer());
   await s.apps.ensureIcon(aegis.id, logo);
   await s.orgs.ensureIcon(platform.id, logo);
-  if (env.SEED_OWNER_EMAIL && env.SEED_OWNER_PASSWORD) {
-    let u = await s.users.byEmail(env.SEED_OWNER_EMAIL);
+  if (env.SEED_OWNER_LOGIN && env.SEED_OWNER_PASSWORD) {
+    let u = await s.users.byEmail(env.SEED_OWNER_LOGIN);
     if (!u) {
-      u = await s.users.create({ email: env.SEED_OWNER_EMAIL, name: "Platform Owner" });
+      u = await s.users.create({ email: env.SEED_OWNER_LOGIN, name: "Platform Owner" });
       await s.credentials.setPassword(u.id, env.SEED_OWNER_PASSWORD);
       log.info({ ns: "boot", email: u.email }, "seeded platform owner");
     }

@@ -1,3 +1,5 @@
+import "./common/root-env"; // first: the rest reads the environment
+
 import { buildApp } from "./app";
 import { bootstrap } from "./bootstrap";
 import { checkMailer } from "./common/mailer";

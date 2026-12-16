@@ -1,17 +1,19 @@
 // Demo data for development: `bun run db:seed` (idempotent: does nothing if the "demo" org exists).
 // Creates the platform owner (SEED_OWNER_* from .env), an org, the demo-app-a application with a role and a
 // permission, and a member with access. Never run against production.
+import "../src/common/root-env"; // first: the rest reads the environment
+
 import { buildApp } from "../src/app";
 import { bootstrap } from "../src/bootstrap";
 import { loadEnv } from "../src/env";
 
 const env = loadEnv();
 if (env.NODE_ENV === "production") throw new Error("db:seed is for development only");
-if (!env.SEED_OWNER_EMAIL || !env.SEED_OWNER_PASSWORD) throw new Error("set SEED_OWNER_EMAIL and SEED_OWNER_PASSWORD in .env");
+if (!env.SEED_OWNER_LOGIN || !env.SEED_OWNER_PASSWORD) throw new Error("set SEED_OWNER_LOGIN and SEED_OWNER_PASSWORD in .env");
 
 const { app, services: s } = await buildApp({ ...env, CONSOLE_LOG_LEVEL: "warn", LOG_FILE: false });
 await bootstrap(s, env, app.log);
-const owner = (await s.users.byEmail(env.SEED_OWNER_EMAIL))!;
+const owner = (await s.users.byEmail(env.SEED_OWNER_LOGIN))!;
 const MEMBER = { email: "jane@demo.test", password: "jane-password-123" };
 
 const existing = (await s.orgs.list(owner.id, { limit: 200, q: "demo", sort: "slug", dir: "asc" })).items.find((o) => o.slug === "demo");
@@ -39,7 +41,7 @@ if (existing) {
 
   console.log(`
 demo data created
-  console     http://localhost:3000/console/   ${env.SEED_OWNER_EMAIL} / (SEED_OWNER_PASSWORD)
+  console     http://localhost:3000/console/   ${env.SEED_OWNER_LOGIN} / (SEED_OWNER_PASSWORD)
   member      ${MEMBER.email} / ${MEMBER.password}   (org "demo", role "reader" in demo-a)
   demo app    AEGIS_CLIENT_ID=${demoApp.clientId} bun examples/demo-app-a/server.ts   -> http://localhost:4000
 `);

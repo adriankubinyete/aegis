@@ -8,15 +8,17 @@ const base = {
 };
 
 test("development accepts the short seed owner root / aegis", () => {
-  const env = loadEnv({ ...base, NODE_ENV: "development", SEED_OWNER_EMAIL: "root", SEED_OWNER_PASSWORD: "aegis" });
-  expect(env.SEED_OWNER_EMAIL).toBe("root");
+  const env = loadEnv({ ...base, NODE_ENV: "development", SEED_OWNER_LOGIN: "root", SEED_OWNER_PASSWORD: "aegis" });
+  expect(env.SEED_OWNER_LOGIN).toBe("root");
 });
 
 test("production requires an email and 12+ characters for the seed owner", () => {
   const prod = { ...base, NODE_ENV: "production" };
-  expect(() => loadEnv({ ...prod, SEED_OWNER_EMAIL: "root", SEED_OWNER_PASSWORD: "long-enough-password" })).toThrow(/must be an email/);
-  expect(() => loadEnv({ ...prod, SEED_OWNER_EMAIL: "owner@example.com", SEED_OWNER_PASSWORD: "aegis" })).toThrow(/12 characters/);
-  expect(loadEnv({ ...prod, SEED_OWNER_EMAIL: "owner@example.com", SEED_OWNER_PASSWORD: "long-enough-password" }).NODE_ENV).toBe(
+  expect(loadEnv({ ...prod, SEED_OWNER_LOGIN: "Root", SEED_OWNER_PASSWORD: "long-enough-password" }).SEED_OWNER_LOGIN).toBe("root");
+  // what docker-compose.yml passes when they are not set
+  expect(loadEnv({ ...prod, SEED_OWNER_LOGIN: "", SEED_OWNER_PASSWORD: "" }).SEED_OWNER_LOGIN).toBeUndefined();
+  expect(() => loadEnv({ ...prod, SEED_OWNER_LOGIN: "owner@example.com", SEED_OWNER_PASSWORD: "aegis" })).toThrow(/12 characters/);
+  expect(loadEnv({ ...prod, SEED_OWNER_LOGIN: "owner@example.com", SEED_OWNER_PASSWORD: "long-enough-password" }).NODE_ENV).toBe(
     "production",
   );
 });
