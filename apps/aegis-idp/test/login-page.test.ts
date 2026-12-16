@@ -48,6 +48,12 @@ describe("sign-in page", () => {
     }
   });
 
+  test("signing in with nowhere to go back to (after a sign-out) ends in the console", async () => {
+    const r = await new Client(c.app).req("GET", "/");
+    expect(r.statusCode).toBe(302);
+    expect(r.headers.location).toBe("/console/");
+  });
+
   test("root (not an email) signs in from the form", async () => {
     await c.services.users.create({ email: "root", name: "Root" }).then((u) => c.services.credentials.setPassword(u.id, "aegis"));
     const cl = new Client(c.app);

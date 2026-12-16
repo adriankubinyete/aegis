@@ -41,6 +41,9 @@ export function createAegis(cfg: AegisConfig) {
     if (payload.nonce !== saved.nonce) throw new Error("nonce mismatch");
     if (saved.authAfter !== undefined && !(Number(payload.auth_time) >= saved.authAfter - CLOCK_SKEW))
       throw new Error("the person did not sign in again");
+    // Google may let someone in without asking for anything: alone, it does not prove who is there now
+    const amr = payload.amr as string[] | undefined;
+    if (saved.authAfter !== undefined && amr?.length && amr.every((a) => a === "fed")) throw new Error("the person did not sign in again");
   }
 
   return {

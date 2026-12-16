@@ -28,11 +28,11 @@ input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--r
 button,a.btn{display:block;width:100%;margin-top:20px;padding:10px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:var(--accent-text);font:500 15px system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
 button:hover,a.btn:hover{filter:brightness(1.08)}
 button:focus-visible,a.btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ring)}
-button.secondary{background:transparent;color:var(--text);border-color:var(--field)}
-button.secondary:hover{filter:none;background:var(--bg)}
+button.secondary,a.btn.secondary{background:transparent;color:var(--text);border-color:var(--field)}
+button.secondary:hover,a.btn.secondary:hover{filter:none;background:var(--bg)}
 button:disabled{opacity:.6;cursor:default;filter:none}
 .head-icon{display:grid;place-items:center;width:36px;height:36px;margin:0 auto 10px;border-radius:50%;background:var(--soft);color:light-dark(#1e3a8a,#22d3ee)}
-button.with-icon{display:flex;align-items:center;justify-content:center;gap:8px}
+button.with-icon,a.btn.with-icon{display:flex;align-items:center;justify-content:center;gap:8px}
 .alt{margin:14px 0 0;text-align:center}
 button.link{display:inline;width:auto;margin:0;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:13px}
 button.link:hover{filter:none;color:var(--text);text-decoration:underline;text-underline-offset:3px}
@@ -45,7 +45,7 @@ button.link:hover{filter:none;color:var(--text);text-decoration:underline;text-u
 .or{display:flex;align-items:center;gap:12px;margin:20px 0 0;color:var(--muted);font-size:13px}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .or + button{margin-top:20px}
-.choices{display:grid;gap:10px;margin-top:20px}.choices:empty{display:none}.choices > button{margin:0}
+.choices{display:grid;gap:10px;margin-top:20px}.choices:empty{display:none}.choices > button,.choices > a.btn{margin:0}
 .err{margin:16px 0 0;padding:10px 12px;border-radius:8px;background:var(--err-bg);color:var(--err);font-size:14px}
 .muted{color:var(--muted);font-size:14px}
 details{margin-top:20px}summary{cursor:pointer}

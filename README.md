@@ -160,7 +160,7 @@ Os documentos técnicos estão em inglês.
 - [x] Permissões do Aegis vindas dos papéis no banco, editáveis na matriz, sem escalada (o dono vê usuários e auditoria da própria empresa)
 - [x] Redefinição de senha, ativação de conta e verificação de e-mail (pelo link enviado por e-mail)
 - [x] Limpeza de sessões, códigos, tokens e links vencidos (30 dias depois)
-- [ ] Login com Google
+- [x] Login com Google (para quem já tem conta; opcional, com `GOOGLE_CLIENT_ID`)
 - [x] `prompt=login` e `max_age` (o app pede a senha de novo antes de algo sensível)
 - [x] Provisionamento por app: `client_credentials` e a API `/v1` (o app cria empresas e pessoas só nas organizações e nos papéis dele, com auditoria)
 - [x] Avisos (webhooks) assinados para os apps quando alguém é suspenso, removido ou muda de papel

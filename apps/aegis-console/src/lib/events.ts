@@ -70,6 +70,8 @@ export const EVENT: Record<string, string> = {
   "user.factors_reset": "Fatores redefinidos",
   "user.avatar_update": "Foto trocada",
   "user.avatar_remove": "Foto removida",
+  "user.google_link": "Conectou o Google",
+  "user.google_unlink": "Desconectou o Google",
   "passkey.register": "Cadastrou uma chave de acesso",
   "passkey.delete": "Removeu uma chave de acesso",
   "totp.enroll": "Ativou o app autenticador",

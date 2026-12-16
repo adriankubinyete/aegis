@@ -226,6 +226,207 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your Google account
+         * @description Whether a Google account is connected, and which.
+         *
+         *     **Who may call:** Any authenticated user.
+         *
+         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description the server has sign-in with Google */
+                            enabled: boolean;
+                            connected: {
+                                email: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Connect a Google account
+         * @description Answers the address to open in the browser. Google sends the person back to the Security page.
+         *
+         *     **Who may call:** Any authenticated user. Once the user has a second factor, the session must have proven the strongest one (`401 mfa_required` otherwise).
+         *
+         *     **Audit event:** `user.google_link`
+         *
+         *     **Errors:** `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            redirect: string;
+                        };
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /**
+         * Disconnect your Google account
+         * @description Sign-in with Google stops working for this account. `409` when it is the only way in (no password and no passkey).
+         *
+         *     **Who may call:** Any authenticated user, with the strongest factor they have.
+         *
+         *     **Audit event:** `user.google_unlink`
+         *
+         *     **Errors:** `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description no content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": null;
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/password/forgot": {
         parameters: {
             query?: never;
@@ -2610,6 +2811,8 @@ export interface paths {
                                 requireMfa: boolean;
                                 /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                                 brandColor: string | null;
+                                /** @description its sign-in page offers Google, when the server has it */
+                                googleLogin: boolean;
                                 /** @description its server may manage organizations and members through /v1 */
                                 provisioning: boolean;
                                 /**
@@ -2731,6 +2934,8 @@ export interface paths {
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -2837,6 +3042,8 @@ export interface paths {
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -3004,6 +3211,8 @@ export interface paths {
                         requireMfa?: boolean;
                         /** @description #rrggbb: the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                         brandColor?: string | null;
+                        /** @description offer Google on its sign-in page (Google shows the name of the Aegis project there) */
+                        googleLogin?: boolean;
                         /** @description let its server manage organizations and members through /v1 (needs a client secret) */
                         provisioning?: boolean;
                         name?: string;
@@ -3031,6 +3240,8 @@ export interface paths {
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -3143,6 +3354,8 @@ export interface paths {
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -3237,6 +3450,8 @@ export interface paths {
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -3418,6 +3633,8 @@ export interface paths {
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -3535,6 +3752,8 @@ export interface paths {
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -3654,6 +3873,8 @@ export interface paths {
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -10021,7 +10242,7 @@ export interface paths {
         put?: never;
         /**
          * Reset a user's second factors
-         * @description Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`), or all of them when the body is empty: the user's passkeys, authenticator app and recovery codes. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.
+         * @description Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`, `google`), or all of them when the body is empty: the user's passkeys, authenticator app, recovery codes and the connection to a Google account. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.
          *
          *     **Who may call:** Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be reset by a platform OWNER. Not yourself: use the Security page.
          *
@@ -10044,7 +10265,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @description which factors to clear; all of them when omitted */
-                        factors?: ("passkeys" | "totp" | "recovery")[];
+                        factors?: ("passkeys" | "totp" | "recovery" | "google")[];
                     } | null;
                 };
             };
@@ -10278,6 +10499,8 @@ export interface paths {
                                 passkeys: number;
                                 totp: boolean;
                                 recoveryCodes: number;
+                                /** @description the Google account connected */
+                                google: string | null;
                             };
                             /** Format: date-time */
                             lastLoginAt: string | null;
@@ -11382,7 +11605,7 @@ export interface components {
             permissions: string[];
             amr: string[];
             /** @enum {string} */
-            acr: "urn:aegis:acr:password" | "urn:aegis:acr:federated" | "urn:aegis:acr:mfa";
+            acr: "urn:aegis:acr:password" | "urn:aegis:acr:mfa" | "urn:aegis:acr:phr";
         };
         TokenResponse: {
             access_token: string;

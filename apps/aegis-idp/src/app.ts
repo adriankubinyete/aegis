@@ -35,6 +35,9 @@ import { type CredentialsService, credentialsPlugin } from "./credentials";
 import { PrismaCredentialsService } from "./credentials/service";
 import { createDb, type Db } from "./database";
 import type { Env } from "./env";
+import { type FederationService, federationPlugin, GOOGLE_COOKIE, type GoogleClient } from "./federation";
+import { googleClient } from "./federation/google";
+import { PrismaFederationService } from "./federation/service";
 import { type InvitationsService, invitationsPlugin } from "./invitations";
 import { PrismaInvitationsService } from "./invitations/service";
 import type { MaintenanceService } from "./maintenance";
@@ -62,7 +65,10 @@ import { PrismaWebhooksService } from "./webhooks/service";
 /** pages a person sees on the way into an application */
 const BRANDED = new Set(["/login", "/login/stepup", "/login/recovery-codes", "/forgot", "/password", "/invite", "/authorize"]);
 
-export async function buildApp(env: Env, opts: { logStream?: { write(line: string): void }; cache?: Cache; mailer?: Mailer | null } = {}) {
+export async function buildApp(
+  env: Env,
+  opts: { logStream?: { write(line: string): void }; cache?: Cache; mailer?: Mailer | null; google?: GoogleClient } = {},
+) {
   const metrics = createMetrics();
   // optional Redis (REDIS_URL): shared rate-limit counters and the read cache. Without it: in-memory limits, no cache.
   const redis = env.REDIS_URL
@@ -104,11 +110,12 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   });
   const totp: TotpService = new PrismaTotpService(db, { sealer: sealer(env.KEY_ENCRYPTION_KEY), issuer: "Falevox", metrics, cache });
   const recovery: RecoveryCodesService = new PrismaRecoveryCodesService(db, { metrics, cache });
-  const clearFactors = async (userId: string, which: readonly ("passkeys" | "totp" | "recovery")[] = ["passkeys", "totp", "recovery"]) => {
+  const clearFactors = async (userId: string, which: readonly ("passkeys" | "totp" | "recovery" | "google")[]) => {
     await Promise.all([
       which.includes("passkeys") && passkeys.removeAll(userId),
       which.includes("totp") && totp.remove(userId),
       which.includes("recovery") && recovery.removeAll(userId),
+      which.includes("google") && federation.unlink(userId),
     ]);
   };
   const factors = async (userId: string): Promise<Factors> => ({
@@ -129,12 +136,27 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     production: env.NODE_ENV === "production",
     warn: (msg, err) => app.log.warn({ ns: "webhooks", err: (err as Error).message }, msg),
   });
+  const google =
+    opts.google ??
+    (env.GOOGLE_CLIENT_ID
+      ? googleClient({
+          clientId: env.GOOGLE_CLIENT_ID,
+          clientSecret: env.GOOGLE_CLIENT_SECRET!,
+          redirectUri: `${issuer.origin}/login/google/callback`,
+        })
+      : null);
+  const federation: FederationService = new PrismaFederationService(db, {
+    google,
+    metrics,
+    warn: (msg, err) => app.log.warn({ ns: "google", err: (err as Error).message }, msg),
+  });
   const maintenance: MaintenanceService = new PrismaMaintenanceService(db, {
     info: (o, msg) => app.log.info(o, msg),
     warn: (o, msg) => app.log.warn(o, msg),
   });
   const services: Services = {
     maintenance,
+    federation,
     webhooks,
     provisioning,
     db,
@@ -274,9 +296,9 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const brandOf = async (clientId: string | null | undefined): Promise<Brand | null> => {
     const a = clientId ? await apps.getByClientId(clientId) : null;
     if (a?.status !== "ACTIVE") return null;
-    const { name, brandColor: color, redirectUris } = a;
+    const { name, brandColor: color, redirectUris, googleLogin } = a;
     const home = redirectUris[0] ? new URL(redirectUris[0]).origin : null;
-    return { name, clientId: a.clientId, iconUrl: toAppDto(a).iconUrl, color, ink: inkOn(color ?? "#000000"), home };
+    return { name, clientId: a.clientId, iconUrl: toAppDto(a).iconUrl, color, ink: inkOn(color ?? "#000000"), home, googleLogin };
   };
   const appNameFor = (returnTo: string) => brandOf(clientIdOf(returnTo));
   // every page rendered on the way to an application knows it (`it.brand`): the layout shows its look when it has one
@@ -286,7 +308,17 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     const brand = await brandOf(clientIdOf(req.method === "POST" && typeof posted === "string" ? posted : req.url));
     reply.locals = { ...reply.locals, brand };
   });
-  await app.register(authPlugin(auth, users, audit, guards, env, mfaState, appNameFor, mailer !== null));
+  await app.register(
+    authPlugin(auth, users, audit, guards, env, mfaState, appNameFor, mailer !== null, {
+      enabled: federation.enabled,
+      cookie: GOOGLE_COOKIE,
+      pending: (v) => federation.pending(v),
+      confirm: (v, userId) => federation.confirm(v, userId),
+    }),
+  );
+  await app.register(
+    federationPlugin({ federation, auth, credentials, audit, brandOf, mfaState, passkeys: (id) => passkeys.count(id) }, guards, env),
+  );
   await app.register(
     credentialsPlugin(
       credentials,
@@ -318,6 +350,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     passkeys: await passkeys.count(userId),
     totp: await totp.enabled(userId),
     recoveryCodes: await recovery.remaining(userId),
+    google: (await federation.of(userId))?.email ?? null,
   });
   await app.register(
     managementPlugin(
@@ -354,6 +387,7 @@ export type Services = {
   db: Db;
   webhooks: WebhooksService;
   maintenance: MaintenanceService;
+  federation: FederationService;
   provisioning: ProvisioningService;
   aegisPerms: AegisPermissionsService;
   metrics: Metrics;

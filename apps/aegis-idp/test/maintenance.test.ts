@@ -82,7 +82,15 @@ test("codes, password links and invitation links go; the invitation and the audi
   });
   const event = await db.auditEvent.create({ data: { action: "org.create", at: at(-900) } });
   const counts = await maintenance.purge();
-  expect(counts).toEqual({ sessions: 0, codes: 1, refreshTokens: 0, refreshFamilies: 0, passwordLinks: 1, invitationLinks: 1 });
+  expect(counts).toEqual({
+    sessions: 0,
+    codes: 1,
+    refreshTokens: 0,
+    refreshFamilies: 0,
+    passwordLinks: 1,
+    invitationLinks: 1,
+    googleSignIns: 0,
+  });
   expect((await db.authCode.findMany()).map((x) => x.codeHash)).toEqual(["new"]);
   expect(await db.oneTimeToken.count()).toBe(2);
   expect(await db.invitationLink.count({ where: { invitationId: inv.id } })).toBe(1);

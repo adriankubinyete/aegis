@@ -76,8 +76,8 @@
             "type": "string",
             "enum": [
               "urn:aegis:acr:password",
-              "urn:aegis:acr:federated",
-              "urn:aegis:acr:mfa"
+              "urn:aegis:acr:mfa",
+              "urn:aegis:acr:phr"
             ]
           }
         },
@@ -585,6 +585,276 @@
               "application/json": {
                 "schema": {
                   "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/google": {
+      "get": {
+        "summary": "Your Google account",
+        "tags": [
+          "Account security"
+        ],
+        "description": "Whether a Google account is connected, and which.\n\n**Who may call:** Any authenticated user.\n\n**Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "the server has sign-in with Google"
+                    },
+                    "connected": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "email": {
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "email",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "connected"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Connect a Google account",
+        "tags": [
+          "Account security"
+        ],
+        "description": "Answers the address to open in the browser. Google sends the person back to the Security page.\n\n**Who may call:** Any authenticated user. Once the user has a second factor, the session must have proven the strongest one (`401 mfa_required` otherwise).\n\n**Audit event:** `user.google_link`\n\n**Errors:** `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "redirect": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "redirect"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Disconnect your Google account",
+        "tags": [
+          "Account security"
+        ],
+        "description": "Sign-in with Google stops working for this account. `409` when it is the only way in (no password and no passkey).\n\n**Who may call:** Any authenticated user, with the strongest factor they have.\n\n**Audit event:** `user.google_unlink`\n\n**Errors:** `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "no content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    null
+                  ],
+                  "description": "no content"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
                   "allOf": [
                     {
                       "$ref": "#/components/schemas/ErrorResponse"
@@ -4064,6 +4334,10 @@
                       "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
                       "type": "string"
                     },
+                    "googleLogin": {
+                      "type": "boolean",
+                      "description": "its sign-in page offers Google, when the server has it"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -4105,6 +4379,7 @@
                     "postLogoutRedirectUris",
                     "requireMfa",
                     "brandColor",
+                    "googleLogin",
                     "provisioning",
                     "status",
                     "system",
@@ -4336,6 +4611,10 @@
                             "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
                             "type": "string"
                           },
+                          "googleLogin": {
+                            "type": "boolean",
+                            "description": "its sign-in page offers Google, when the server has it"
+                          },
                           "provisioning": {
                             "type": "boolean",
                             "description": "its server may manage organizations and members through /v1"
@@ -4372,6 +4651,7 @@
                           "postLogoutRedirectUris",
                           "requireMfa",
                           "brandColor",
+                          "googleLogin",
                           "provisioning",
                           "status",
                           "system",
@@ -4521,6 +4801,10 @@
                       "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
                       "type": "string"
                     },
+                    "googleLogin": {
+                      "type": "boolean",
+                      "description": "its sign-in page offers Google, when the server has it"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -4557,6 +4841,7 @@
                     "postLogoutRedirectUris",
                     "requireMfa",
                     "brandColor",
+                    "googleLogin",
                     "provisioning",
                     "status",
                     "system",
@@ -4651,6 +4936,10 @@
                     "nullable": true,
                     "type": "string",
                     "pattern": "^#[0-9a-fA-F]{6}$"
+                  },
+                  "googleLogin": {
+                    "description": "offer Google on its sign-in page (Google shows the name of the Aegis project there)",
+                    "type": "boolean"
                   },
                   "provisioning": {
                     "description": "let its server manage organizations and members through /v1 (needs a client secret)",
@@ -4747,6 +5036,10 @@
                       "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
                       "type": "string"
                     },
+                    "googleLogin": {
+                      "type": "boolean",
+                      "description": "its sign-in page offers Google, when the server has it"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -4783,6 +5076,7 @@
                     "postLogoutRedirectUris",
                     "requireMfa",
                     "brandColor",
+                    "googleLogin",
                     "provisioning",
                     "status",
                     "system",
@@ -5072,6 +5366,10 @@
                       "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
                       "type": "string"
                     },
+                    "googleLogin": {
+                      "type": "boolean",
+                      "description": "its sign-in page offers Google, when the server has it"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -5108,6 +5406,7 @@
                     "postLogoutRedirectUris",
                     "requireMfa",
                     "brandColor",
+                    "googleLogin",
                     "provisioning",
                     "status",
                     "system",
@@ -5250,6 +5549,10 @@
                       "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
                       "type": "string"
                     },
+                    "googleLogin": {
+                      "type": "boolean",
+                      "description": "its sign-in page offers Google, when the server has it"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -5286,6 +5589,7 @@
                     "postLogoutRedirectUris",
                     "requireMfa",
                     "brandColor",
+                    "googleLogin",
                     "provisioning",
                     "status",
                     "system",
@@ -5527,6 +5831,10 @@
                       "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
                       "type": "string"
                     },
+                    "googleLogin": {
+                      "type": "boolean",
+                      "description": "its sign-in page offers Google, when the server has it"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -5563,6 +5871,7 @@
                     "postLogoutRedirectUris",
                     "requireMfa",
                     "brandColor",
+                    "googleLogin",
                     "provisioning",
                     "status",
                     "system",
@@ -5722,6 +6031,10 @@
                       "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
                       "type": "string"
                     },
+                    "googleLogin": {
+                      "type": "boolean",
+                      "description": "its sign-in page offers Google, when the server has it"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -5758,6 +6071,7 @@
                     "postLogoutRedirectUris",
                     "requireMfa",
                     "brandColor",
+                    "googleLogin",
                     "provisioning",
                     "status",
                     "system",
@@ -5917,6 +6231,10 @@
                       "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
                       "type": "string"
                     },
+                    "googleLogin": {
+                      "type": "boolean",
+                      "description": "its sign-in page offers Google, when the server has it"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -5958,6 +6276,7 @@
                     "postLogoutRedirectUris",
                     "requireMfa",
                     "brandColor",
+                    "googleLogin",
                     "provisioning",
                     "status",
                     "system",
@@ -16431,7 +16750,7 @@
         "tags": [
           "Users"
         ],
-        "description": "Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`), or all of them when the body is empty: the user's passkeys, authenticator app and recovery codes. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.\n\n**Who may call:** Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be reset by a platform OWNER. Not yourself: use the Security page.\n\n**Side effects:** Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.\n\n**Audit event:** `user.factors_reset (which factors)`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`, `google`), or all of them when the body is empty: the user's passkeys, authenticator app, recovery codes and the connection to a Google account. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.\n\n**Who may call:** Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be reset by a platform OWNER. Not yourself: use the Security page.\n\n**Side effects:** Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.\n\n**Audit event:** `user.factors_reset (which factors)`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -16443,14 +16762,15 @@
                   "factors": {
                     "description": "which factors to clear; all of them when omitted",
                     "minItems": 1,
-                    "maxItems": 3,
+                    "maxItems": 4,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
                         "passkeys",
                         "totp",
-                        "recovery"
+                        "recovery",
+                        "google"
                       ]
                     }
                   }
@@ -16840,12 +17160,18 @@
                         },
                         "recoveryCodes": {
                           "type": "number"
+                        },
+                        "google": {
+                          "nullable": true,
+                          "description": "the Google account connected",
+                          "type": "string"
                         }
                       },
                       "required": [
                         "passkeys",
                         "totp",
-                        "recoveryCodes"
+                        "recoveryCodes",
+                        "google"
                       ],
                       "additionalProperties": false
                     },

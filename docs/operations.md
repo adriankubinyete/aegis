@@ -6,6 +6,14 @@ Running Aegis in production: deploy, observability and known limits. Back to the
 
 `docker-compose.yml` has `aegis-db` and `aegis-idp` (unique service names, all config from env, required vars fail fast; no DB port published; dev Postgres lives in `docker-compose.dev.yml`). Set `ISSUER`, `KEY_ENCRYPTION_KEY`, `METRICS_TOKEN`, `AEGIS_DB_PASSWORD`, `SEED_OWNER_*` (first boot), `TRUST_PROXY=1` (hops) is preset; the compose file publishes no ports, so route the domain to `aegis-idp:3000`. The container runs `prisma migrate deploy` then the TS source. Back up `KEY_ENCRYPTION_KEY` with the database: without it the stored signing keys are unreadable.
 
+## Sign-in with Google (optional)
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project. On the consent screen ("Google Auth Platform", then "Branding") set the name people will see when they sign in, choose the audience "External", and publish it: while it is in testing only the listed test users get in. The scopes are only `openid` and `email`.
+2. Under "Clients", create an OAuth client of type "Web application" with the authorized redirect URI `<ISSUER>/login/google/callback` (development: `http://localhost:3000/login/google/callback`).
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then restart. Without them there is no button.
+
+Google never creates an account. A person is found by the Google id; the first time, by email. The connection is automatic only when Google answers for the address (Gmail or Workspace) and the Aegis account proved it too, or has no password yet. Otherwise the password is asked once. A second factor is still asked, and Google does not count for `prompt=login`/`max_age`. Each application can hide the button. In development the browser comes back on `:3000`, not on the console's `:5173`.
+
 ## Observability
 
 - Logs (pino, `src/common/logger.ts`) go to two places, each with its own level:

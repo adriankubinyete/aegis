@@ -7,8 +7,9 @@ export interface CredentialsService {
   setPassword(userId: string, password: string): Promise<void>;
   /** userId null = unknown account: still burns a hash verification so timing doesn't reveal existence. */
   verifyPassword(userId: string | null, password: string): Promise<boolean>;
-  /** false: the account still waits for its activation */
   hasPassword(userId: string): Promise<boolean>;
+  /** false: the account still waits for the person: no password and no Google account connected */
+  activated(userId: string): Promise<boolean>;
   /** A link for staff to send or hand over (activation: 7 days, reset: 24 hours). 409 for a suspended or service account. */
   createLink(userId: string): Promise<PasswordLink>;
   /** A link the person asked for (1 hour). null: unknown, suspended or service account, or one was made minutes ago. */

@@ -7,9 +7,9 @@ import type { UsersService } from "./contract";
 type Kind = "HUMAN" | "SERVICE";
 type Status = "ACTIVE" | "SUSPENDED";
 
-/** PENDING: a person who never chose a password (ACTIVE leaves them out) */
+/** PENDING: a person who never chose a password nor came in with Google (ACTIVE leaves them out) */
 function statusWhere(status?: Status | "PENDING") {
-  const waiting = { AND: [{ kind: "HUMAN" as const }, { password: null }] };
+  const waiting = { AND: [{ kind: "HUMAN" as const }, { password: null, federated: { none: {} } }] };
   if (status === "PENDING") return { status: "ACTIVE" as const, ...waiting };
   if (status === "ACTIVE") return { status, NOT: waiting };
   return status ? { status } : {};
@@ -84,7 +84,7 @@ export class PrismaUsersService implements UsersService {
       this.db.user.findMany({
         where: { AND: [where, o.after] },
         orderBy: o.orderBy,
-        include: { password: { select: { userId: true } } },
+        include: { password: { select: { userId: true } }, federated: { select: { id: true } } },
         skip: page.offset,
         take: page.limit + 1,
       }),
@@ -104,7 +104,11 @@ export class PrismaUsersService implements UsersService {
     for (const m of ms) orgsOf.set(m.userId, [...(orgsOf.get(m.userId) ?? []), { ...m.org, memberId: m.id, status: m.status }]);
     return {
       ...p,
-      items: p.items.map(({ password, ...u }) => ({ ...u, activated: !!password || u.kind === "SERVICE", orgs: orgsOf.get(u.id) ?? [] })),
+      items: p.items.map(({ password, federated, ...u }) => ({
+        ...u,
+        activated: !!password || federated.length > 0 || u.kind === "SERVICE",
+        orgs: orgsOf.get(u.id) ?? [],
+      })),
     };
   }
   setStatus(id: string, status: Status) {

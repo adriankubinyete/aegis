@@ -151,7 +151,7 @@ export class PrismaProvisioningService implements ProvisioningService {
     return this.db.orgMember.findMany({
       where: { AND: [{ orgId, access: { some: { applicationId: app.id } } }, where] },
       include: {
-        user: { include: { password: { select: { userId: true } } } },
+        user: { include: { password: { select: { userId: true } }, federated: { select: { id: true } } } },
         access: { where: { applicationId: app.id }, include: { roles: { include: { role: { select: { name: true } } } } } },
       },
       orderBy: orderOf("createdAt", "asc"),
@@ -165,7 +165,7 @@ export class PrismaProvisioningService implements ProvisioningService {
     roles: (m.access[0]?.roles ?? []).map((r) => r.role.name).sort(),
     active: m.access[0]?.suspendedAt === null,
     blocked: m.status !== "ACTIVE" || m.user.status !== "ACTIVE",
-    activated: m.user.password !== null || m.user.kind === "SERVICE",
+    activated: m.user.password !== null || m.user.federated.length > 0 || m.user.kind === "SERVICE",
   });
   private async member(app: Application, orgId: string, userId: string) {
     const [m] = await this.members(app, orgId, { userId });
@@ -293,7 +293,7 @@ export class PrismaProvisioningService implements ProvisioningService {
       where: { userId, OR: [{ createdByAppId: null }, { createdByAppId: { not: app.id } }] },
     });
     // whoever opens the link owns the account: never one that others count on
-    if (m.user.createdByAppId !== app.id || m.user.password || elsewhere)
+    if (m.user.createdByAppId !== app.id || m.user.password || m.user.federated.length || elsewhere)
       throw conflict("Only an account this application created and nobody activated");
     return { email: m.user.email };
   }

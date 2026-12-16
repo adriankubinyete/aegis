@@ -1,5 +1,8 @@
 /** rows deleted, by kind */
-export type Purged = Record<"sessions" | "codes" | "refreshTokens" | "refreshFamilies" | "passwordLinks" | "invitationLinks", number>;
+export type Purged = Record<
+  "sessions" | "codes" | "refreshTokens" | "refreshFamilies" | "passwordLinks" | "invitationLinks" | "googleSignIns",
+  number
+>;
 
 /** Deletes what expired or ended more than 30 days ago. Never the audit, invitations, accounts or anything still usable. */
 export interface MaintenanceService {

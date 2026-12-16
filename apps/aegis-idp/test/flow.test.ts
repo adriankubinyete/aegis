@@ -646,7 +646,7 @@ describe("suspension revokes sessions and refresh families", () => {
     ok(r);
     const o = r.json();
     expect(o.user).toMatchObject({ id: f.aliceUser, email: "alice@acme.test" });
-    expect(o.factors).toEqual({ passkeys: expect.any(Number), totp: expect.any(Boolean), recoveryCodes: expect.any(Number) });
+    expect(o.factors).toEqual({ passkeys: expect.any(Number), totp: expect.any(Boolean), recoveryCodes: expect.any(Number), google: null });
     const acme = o.memberships.find((m: { orgId: string }) => m.orgId === f.acme);
     expect(acme).toMatchObject({ memberId: f.alice, orgSlug: "acme", orgRole: "OWNER", status: "ACTIVE" });
     expect(Array.isArray(acme.apps)).toBe(true);

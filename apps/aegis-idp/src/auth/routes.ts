@@ -2,7 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
-import { AMR, atLeast, canManageFactors, hasFactor, usedRecovery } from "../common/acr";
+import { AMR, atLeast, canManageFactors, hasFactor, onlyGoogle, usedRecovery } from "../common/acr";
 import { actorOf } from "../common/auth";
 import { unauthorized } from "../common/errors";
 import type { Guards } from "../common/guards";
@@ -26,6 +26,13 @@ export const stepupChoices = (m: MfaState, amr: readonly string[], phr: boolean)
   return { passkey, recovery, totp: !hasFactor(m) && !phr ? "enroll" : null };
 };
 
+/** page text (pt-BR) for a trip to Google that did not end in a sign-in */
+const GOOGLE_ERROR: Record<string, string> = {
+  failed: "Não foi possível entrar com o Google. Tente de novo.",
+  unknown: "Não há uma conta ativa com esse e-mail do Google. Peça acesso a um administrador.",
+  taken: "Essa conta está conectada a outra conta do Google. Entre com a senha.",
+};
+
 export const cookieOpts = (expires?: Date) => ({ httpOnly: true, secure: true, sameSite: "lax" as const, path: "/", expires });
 
 export const authRoutes =
@@ -37,30 +44,66 @@ export const authRoutes =
     env: Pick<Env, "RATE_LIMIT_MAX">,
     mfaState: (userId: string, amr: readonly string[]) => Promise<MfaState>,
     /** The application a `return_to` leads to (`/authorize?client_id=...`), for "to continue to <app>". */
-    appNameFor: (returnTo: string) => Promise<{ name: string; iconUrl: string | null } | null>,
+    appNameFor: (returnTo: string) => Promise<{ name: string; iconUrl: string | null; googleLogin: boolean } | null>,
     mailEnabled: boolean,
+    google: {
+      enabled: boolean;
+      cookie: string;
+      pending: (cookie: string | undefined) => Promise<{ email: string } | null>;
+      confirm: (cookie: string | undefined, userId: string) => Promise<boolean>;
+    },
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
 
     // ---- SSR login (browser flow used by /authorize)
     /** An application asked the signed-in person to confirm who they are: their email, to fill in. */
-    const confirming = async (req: FastifyRequest, returnTo: string) => {
-      if (!new URL(returnTo, "http://x").searchParams.has("auth_after")) return null;
+    const confirming = async (req: FastifyRequest) => {
       const s = await auth.resolve(req.cookies[SID_COOKIE]);
-      return s && (await users.mustGet(s.userId)).email;
+      return s && { email: (await users.mustGet(s.userId)).email, byGoogle: onlyGoogle(s.amr) };
     };
-    const loginPage = async (req: FastifyRequest, reply: FastifyReply, returnTo: string, error: string | null) => ({
-      confirm: await confirming(req, returnTo),
-      csrf: await reply.generateCsrf(),
-      returnTo,
-      app: await appNameFor(returnTo), // null = Aegis itself: no subtitle, the logo says it
-      error,
-    });
+    type Page = { returnTo: string; error: string | null; connect: boolean };
+    const loginPage = async (req: FastifyRequest, reply: FastifyReply, p: Page) => {
+      const asked = new URL(p.returnTo, "http://x").searchParams.has("auth_after");
+      const pending = p.connect ? await google.pending(req.cookies[google.cookie]) : null;
+      const target = await appNameFor(p.returnTo); // null = Aegis itself: no subtitle, the logo says it
+      return {
+        csrf: await reply.generateCsrf(),
+        returnTo: p.returnTo,
+        app: target,
+        error: p.error,
+        confirm: asked && !pending ? await confirming(req) : null,
+        connect: pending?.email ?? null,
+        google: google.enabled && !asked && target?.googleLogin !== false,
+      };
+    };
     app.get("/login", { schema: { hide: true, querystring: loginQuery } }, async (req, reply) =>
-      reply.view("login.eta", await loginPage(req, reply, req.query.return_to ?? "/", null)),
+      reply.view(
+        "login.eta",
+        await loginPage(req, reply, {
+          returnTo: req.query.return_to ?? "/",
+          error: GOOGLE_ERROR[req.query.google ?? ""] ?? null,
+          connect: req.query.google === "confirm",
+        }),
+      ),
     );
 
+    /** Google answered before, and the password just proved that the account is theirs. */
+    const connectGoogle = async (req: FastifyRequest, reply: FastifyReply, userId: string) => {
+      if (await google.confirm(req.cookies[google.cookie], userId))
+        await audit.record({ action: "user.google_link", actorId: userId, targetType: "user", targetId: userId, requestId: req.id });
+      reply.clearCookie(google.cookie, { path: "/" });
+    };
+    const wrongPassword = async (
+      req: FastifyRequest,
+      reply: FastifyReply,
+      { wantsJson, ...p }: { returnTo: string; wantsJson: boolean; connect: boolean },
+    ) => {
+      const error = { code: "invalid_credentials", message: "Invalid email or password", requestId: req.id };
+      if (wantsJson) return reply.status(401).send({ error });
+      // page text (pt-BR); the JSON API stays in English
+      return reply.status(401).view("login.eta", await loginPage(req, reply, { ...p, error: "Usuário ou senha incorretos" }));
+    };
     app.post("/login", { schema: { hide: true, body: loginForm }, config: limit, preHandler: g.csrf }, async (req, reply) => {
       const r = await auth.loginWithPassword(req.body.email, req.body.password, req.cookies[SID_COOKIE]);
       const returnTo = req.body.return_to ?? "/";
@@ -69,13 +112,10 @@ export const authRoutes =
       const wantsJson = String(req.headers.accept ?? "").includes("application/json");
       if ("error" in r) {
         await audit.record({ action: "auth.login_failed", requestId: req.id, metadata: { reason: r.error } });
-        if (wantsJson)
-          return reply
-            .status(401)
-            .send({ error: { code: "invalid_credentials", message: "Invalid email or password", requestId: req.id } });
-        return reply.status(401).view("login.eta", await loginPage(req, reply, returnTo, "Usuário ou senha incorretos")); // page text (pt-BR); the JSON API stays in English
+        return wrongPassword(req, reply, { returnTo, wantsJson, connect: !!req.body.google });
       }
       await audit.record({ action: "auth.login", actorId: r.user.id, requestId: req.id, metadata: { method: "password" } });
+      if (req.body.google) await connectGoogle(req, reply, r.user.id);
       reply.setCookie(SID_COOKIE, r.token, cookieOpts(r.expiresAt));
       const mfa = await mfaState(r.user.id, AMR.password);
       const next = mfa.required ? `/login/stepup?return_to=${encodeURIComponent(returnTo)}` : returnTo;

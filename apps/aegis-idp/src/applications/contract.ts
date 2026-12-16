@@ -16,6 +16,7 @@ export type ApplicationChanges = {
   requireMfa?: boolean;
   provisioning?: boolean;
   brandColor?: string | null;
+  googleLogin?: boolean;
 };
 
 /** OIDC clients. The slug is immutable; secrets are stored hashed and returned once. */

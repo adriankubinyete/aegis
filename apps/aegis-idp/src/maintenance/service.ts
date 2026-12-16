@@ -23,6 +23,7 @@ const RULES: [keyof Purged, table: string, where: string][] = [
   ],
   ["passwordLinks", "OneTimeToken", `"expiresAt" < $1::timestamp`],
   ["invitationLinks", "InvitationLink", `"expiresAt" < $1::timestamp`],
+  ["googleSignIns", "FederationFlow", `"expiresAt" < $1::timestamp`],
 ];
 
 export class PrismaMaintenanceService implements MaintenanceService {

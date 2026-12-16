@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { ApplicationsService } from "../applications";
 import type { AuditService } from "../audit";
 import { type AuthService, type ResolvedSession, SID_COOKIE } from "../auth";
-import { atLeast, type Level, maxLevel, requestedLevel } from "../common/acr";
+import { atLeast, type Level, maxLevel, onlyGoogle, requestedLevel } from "../common/acr";
 import { uniformErrorHandler } from "../common/errors";
 import { op, type Parts } from "../common/openapi";
 import type { Env } from "../env";
@@ -64,21 +64,22 @@ type Client = NonNullable<Awaited<ReturnType<OidcService["clientForAuthorize"]>>
 const selfUrl = (q: AuthorizeQuery, extra: Record<string, string> = {}) =>
   `/authorize?${new URLSearchParams(Object.entries({ ...q, ...extra }).filter(([, v]) => v !== undefined) as [string, string][])}`;
 
+const forced = (q: AuthorizeQuery) => q.prompt === "login" || q.max_age !== undefined || q.auth_after !== undefined;
 /**
  * Must the person sign in again? `auth_after` is ours: on the way to the login page it takes the place of prompt and
  * max_age, so coming back does not ask forever, and coming back without signing in asks again. All of this travels
  * through the browser, so someone can edit it out: the application has to check `auth_time` (the SDK does).
  */
-function stale(q: AuthorizeQuery, authTime: Date): boolean {
+function stale(q: AuthorizeQuery, { authTime, amr }: ResolvedSession): boolean {
+  if (forced(q) && onlyGoogle(amr)) return true;
   if (q.auth_after && /^\d{1,15}$/.test(q.auth_after)) return authTime.getTime() < Number(q.auth_after);
   if (q.prompt === "login") return true;
   return q.max_age !== undefined && authTime.getTime() + Number(q.max_age) * 1000 <= Date.now();
 }
 /** Where the person signs in, and comes back from. */
 function loginUrl(q: AuthorizeQuery): string {
-  const { prompt, max_age, auth_after, ...rest } = q;
-  const forced = prompt === "login" || max_age !== undefined || auth_after !== undefined;
-  return `/login?return_to=${encodeURIComponent(forced ? selfUrl(rest, { auth_after: String(Date.now()) }) : selfUrl(q))}`;
+  const { prompt: _p, max_age: _m, auth_after: _a, ...rest } = q;
+  return `/login?return_to=${encodeURIComponent(forced(q) ? selfUrl(rest, { auth_after: String(Date.now()) }) : selfUrl(q))}`;
 }
 
 const wwwAuthenticate = (url: string, err: OAuthError) =>
@@ -134,7 +135,7 @@ const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyReques
   const params = checkAuthorizeParams(q);
   if ("error" in params) return fail(params);
   const session = await d.auth.resolve(req.cookies[SID_COOKIE]);
-  if (!session || stale(q, session.authTime))
+  if (!session || stale(q, session))
     return silent
       ? fail({ error: "login_required", description: "No active session, or the last sign-in is too old" })
       : reply.redirect(loginUrl(q), 303);

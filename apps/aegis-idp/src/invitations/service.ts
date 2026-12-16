@@ -187,7 +187,7 @@ export class PrismaInvitationsService implements InvitationsService {
       hasAccount: user !== null,
       // no password yet: the person cannot sign in to accept. Only an activation link (never this one, which whoever
       // invited may hold) lets them in.
-      needsActivation: user !== null && !(await this.d.credentials.hasPassword(user.id)),
+      needsActivation: user !== null && !(await this.d.credentials.activated(user.id)),
       signedInAs: me?.email ?? null,
     };
   }

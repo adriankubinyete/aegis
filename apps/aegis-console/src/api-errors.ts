@@ -17,6 +17,9 @@ export const BY_MESSAGE: Record<string, string> = {
   "This passkey is already registered": "Essa chave de acesso já está cadastrada.",
   "Set up a passkey or an authenticator app first": "Configure uma chave de acesso ou um app autenticador antes.",
   "An authenticator app is already set up; remove it first": "Já existe um app autenticador. Remova-o antes.",
+  "A Google account is already connected; disconnect it first": "Já existe uma conta do Google conectada. Desconecte-a antes.",
+  "Google is the only way into this account; create a password first":
+    'O Google é a única forma de entrar nesta conta. Crie uma senha antes, em "Esqueci minha senha" na tela de login.',
   "Email already registered": "Esse e-mail já está cadastrado.",
   "Organization is suspended": "A organização está suspensa.",
   "You cannot reset your own factors": "Você não pode redefinir os seus próprios fatores.",

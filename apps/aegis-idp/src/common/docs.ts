@@ -39,8 +39,8 @@ OpenID Connect provider for Falevox applications: **Authorization Code + PKCE (S
 | \`roles\`, \`permissions\` | roles and full permission keys (\`<app-slug>:<resource>:<action>\`) of the **audience app only** |
 | \`sid\` | Aegis SSO session id |
 | \`auth_time\` | when the user last authenticated |
-| \`amr\` | \`pwd\` password, \`hwk\` passkey (hardware-bound key), \`user\` user verification, \`fed\` federated login (Google) |
-| \`acr\` | \`urn:aegis:acr:password\`, \`urn:aegis:acr:federated\` (single factor) or \`urn:aegis:acr:mfa\` (passkey) |
+| \`amr\` | \`pwd\` password, \`fed\` Google, \`otp\` authenticator app, \`rec\` recovery code, \`hwk\` and \`user\` passkey |
+| \`acr\` | \`urn:aegis:acr:password\` (one factor: password or Google), \`urn:aegis:acr:mfa\` (plus a code) or \`urn:aegis:acr:phr\` (passkey) |
 
 The ID token carries the same identity/org/amr/acr/auth_time/nonce claims, without roles or permissions.
 

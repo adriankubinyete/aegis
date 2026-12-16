@@ -24,6 +24,8 @@ services:
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-auth.aegis.falevox.com.br}
       WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-}
       REDIS_URL: ${REDIS_URL:-} # optional: external Redis for rate limits shared by replicas
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-} # optional: sign-in with Google
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       SMTP_URL: ${SMTP_URL:-} # optional: email invitations
       MAIL_FROM: ${MAIL_FROM:-}
       KEY_ENCRYPTION_KEY: ${KEY_ENCRYPTION_KEY:?set KEY_ENCRYPTION_KEY (openssl rand -base64 32)}

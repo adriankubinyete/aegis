@@ -32,10 +32,10 @@ type Deps = UserPageDeps &
     health: () => Promise<{ ok: boolean; checks: Record<string, { ok: boolean; ms: number; error?: string }> }>;
   };
 const memberParams = z.object({ id: uuid, memberId: uuid });
-const FACTORS = ["passkeys", "totp", "recovery"] as const;
+const FACTORS = ["passkeys", "totp", "recovery", "google"] as const;
 type Factor = (typeof FACTORS)[number];
 const resetBody = z
-  .object({ factors: z.array(z.enum(FACTORS)).min(1).max(3).optional().describe("which factors to clear; all of them when omitted") })
+  .object({ factors: z.array(z.enum(FACTORS)).min(1).max(4).optional().describe("which factors to clear; all of them when omitted") })
   .nullish(); // no body (or null): every factor
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
@@ -94,7 +94,7 @@ function factorReset(app: App, d: Deps, g: Guards) {
           tag: "Users",
           summary: "Reset a user's second factors",
           description:
-            "Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`), or all of them when the body is empty: the user's passkeys, authenticator app and recovery codes. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.",
+            "Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`, `google`), or all of them when the body is empty: the user's passkeys, authenticator app, recovery codes and the connection to a Google account. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.",
           who: "Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be reset by a platform OWNER. Not yourself: use the Security page.",
           effects: "Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.",
           audit: "user.factors_reset (which factors)",

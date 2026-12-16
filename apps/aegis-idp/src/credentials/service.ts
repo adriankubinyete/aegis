@@ -15,7 +15,7 @@ const MAX_LIVE = 10;
 const KINDS: LinkKind[] = ["activate", "reset"];
 const gone = () => new AppError(410, "link_invalid", "Link is invalid, expired or already used");
 
-/** Password credentials (argon2id via Bun.password). Passkeys/Google land here in later phases. */
+/** Password credentials (argon2id via Bun.password). */
 export class PrismaCredentialsService implements CredentialsService {
   constructor(private db: Db) {}
 
@@ -28,6 +28,9 @@ export class PrismaCredentialsService implements CredentialsService {
     const c = userId ? await this.db.passwordCredential.findUnique({ where: { userId } }) : null;
     const ok = await Bun.password.verify(password, c?.hash ?? DUMMY);
     return !!c && ok;
+  }
+  async activated(userId: string) {
+    return (await this.db.user.count({ where: { id: userId, OR: [{ password: { isNot: null } }, { federated: { some: {} } }] } })) > 0;
   }
   async hasPassword(userId: string) {
     return (await this.db.passwordCredential.count({ where: { userId } })) > 0;

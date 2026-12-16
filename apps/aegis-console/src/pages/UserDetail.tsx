@@ -2,6 +2,7 @@ import {
   ChevronRightIcon,
   ExternalLinkIcon,
   KeyRoundIcon,
+  LinkIcon,
   ListOrderedIcon,
   PauseCircleIcon,
   PlayCircleIcon,
@@ -559,7 +560,7 @@ function FactorRow({
 function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
   const act = useAct();
   const f = d.factors;
-  type Factor = "passkeys" | "totp" | "recovery";
+  type Factor = "passkeys" | "totp" | "recovery" | "google";
   /** clears only the chosen factors (all of them with no list); the person's sessions end either way */
   const clear = async (factors: Factor[] | undefined, question: string, done: string) => {
     if (!(await askConfirm(`${question} As sessões de ${d.user.email} serão encerradas. Confirme quem é a pessoa antes, fora do sistema.`)))
@@ -626,6 +627,13 @@ function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
               </Badge>
             }
           />
+          <FactorRow
+            icon={<LinkIcon />}
+            action={f.google && small("Desconectar", () => clear(["google"], "Desconectar o Google?", "Google desconectado."))}
+            title="Google"
+            hint={f.google ?? "Entrar com uma conta do Google."}
+            status={f.google ? <Badge tone="success">Conectado</Badge> : <Badge>Não conectado</Badge>}
+          />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Conta criada em {when(d.user.createdAt)}.</p>
       </section>
@@ -635,8 +643,8 @@ function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
           <div className="min-w-0">
             <div className="font-medium">Redefinir todos os fatores</div>
             <p className="text-sm text-muted-foreground">
-              Apaga chaves de acesso, app autenticador e códigos de recuperação, e encerra as sessões. Quem tiver a senha cadastra o próximo
-              fator.
+              Apaga chaves de acesso, app autenticador e códigos de recuperação, desconecta o Google e encerra as sessões. Quem tiver a
+              senha cadastra o próximo fator.
             </p>
           </div>
           <Button

@@ -78,6 +78,7 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
   const [logout, setLogout] = useState(app.postLogoutRedirectUris);
   const [mfa, setMfa] = useState(app.requireMfa);
   const [color, setColor] = useState(app.brandColor);
+  const [google, setGoogle] = useState(app.googleLogin);
   return (
     <FormDialog
       trigger="Editar"
@@ -86,7 +87,14 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
         unwrap(
           client.PATCH("/admin/apps/{id}", {
             params: { path: { id: app.id } },
-            body: { name, redirectUris: redirects, postLogoutRedirectUris: logout, requireMfa: mfa, brandColor: color },
+            body: {
+              name,
+              redirectUris: redirects,
+              postLogoutRedirectUris: logout,
+              requireMfa: mfa,
+              brandColor: color,
+              googleLogin: google,
+            },
           }),
         )
       }
@@ -149,6 +157,12 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
       />
       {!app.system && (
         <>
+          <SwitchRow
+            label="Entrar com o Google"
+            help="Mostra o botão do Google no login deste aplicativo. A tela do Google mostra o nome do projeto cadastrado lá, não o deste aplicativo."
+            checked={google}
+            onChange={setGoogle}
+          />
           <SwitchRow
             label="Usar a marca do aplicativo no login"
             help="As telas de entrada e os e-mails passam a mostrar o ícone, o nome e a cor deste aplicativo, sem a marca do Aegis."

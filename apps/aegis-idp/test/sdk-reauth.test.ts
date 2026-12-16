@@ -46,6 +46,16 @@ test("an old, or missing, sign-in time is refused only when it was asked for", a
   ] as const)
     await expect(back(max, age)).rejects.toThrow("did not sign in again");
 });
+test("Google alone proves nothing about now; with a second factor it does", async () => {
+  const withAmr = (amr: string[]) => {
+    const a = aegis.authorizeUrl({ maxAge: 0 });
+    claims = { nonce: a.nonce, auth_time: Math.floor(Date.now() / 1000), amr };
+    return aegis.handleCallback(new URLSearchParams({ code: "c", state: a.state, iss: issuer }), a);
+  };
+  await expect(withAmr(["fed"])).rejects.toThrow("did not sign in again");
+  await withAmr(["fed", "otp"]);
+  await withAmr(["pwd"]);
+});
 test("no id_token: refused", async () => {
   const a = aegis.authorizeUrl({ maxAge: 0 });
   claims = null;

@@ -98,6 +98,7 @@ model Application {
   provisioning     Boolean  @default(false) // its server may manage orgs and members through /v1 (client credentials)
   system           Boolean  @default(false) // the aegis app itself: no delete, no slug or permission changes
   brandColor       String? // #rrggbb: the sign-in pages and emails take the app's icon, name and this color; null = Aegis look
+  googleLogin      Boolean  @default(true) // false: its sign-in page has no Google button
   status           Status   @default(ACTIVE) // SUSPENDED: no sign-in, no token (a compromised client)
   createdAt        DateTime @default(now())
   iconUpdatedAt    DateTime? // null = no icon; also the cache-busting version of its URL
@@ -465,7 +466,7 @@ model FederatedIdentity {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, subject])
-  @@index([userId])
+  @@unique([userId, provider])
 }
 
 model FederationFlow {
@@ -473,8 +474,10 @@ model FederationFlow {
   stateHash       String    @unique
   nonce           String
   verifier        String
-  purpose         String    // login | link
-  inviteTokenHash String?
+  purpose         String    // login | link | confirm (Google answered; the password still has to)
+  subject         String? // confirm: who Google said it was
+  email           String?
+  authoritative   Boolean   @default(false)
   linkUserId      String?   @db.Uuid
   returnTo        String
   expiresAt       DateTime

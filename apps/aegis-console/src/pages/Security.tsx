@@ -1,9 +1,10 @@
 import { Trash2Icon } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { askConfirm } from "@/components/confirm-host";
 import { RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { notify } from "@/components/ui/sonner";
 import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
 import { client, unwrap } from "../api";
 import { Empty, ErrorBanner, FormDialog, Loading, PageHeader, Section, TextField, useAct, useLoad, when } from "../ui";
@@ -150,6 +151,65 @@ function RecoveryCodes() {
   );
 }
 
+const GOOGLE_RESULT: Record<string, ["success" | "error", string]> = {
+  linked: ["success", "Google conectado."],
+  taken: ["error", "Essa conta do Google já está conectada a outra pessoa."],
+  failed: ["error", "Não foi possível conectar o Google. Tente de novo."],
+};
+/** Back from Google: says how it ended, once (the address is cleaned, so a reload does not repeat it). */
+function useGoogleResult() {
+  useEffect(() => {
+    const result = new URLSearchParams(location.search).get("google");
+    if (result === null) return;
+    history.replaceState(history.state, "", location.pathname);
+    const known = Object.hasOwn(GOOGLE_RESULT, result) ? GOOGLE_RESULT[result] : undefined;
+    if (known) notify(...known);
+  }, []);
+}
+
+/** Sign-in with Google: connect or disconnect. Hidden when the server does not have it and nothing is connected. */
+function Google() {
+  useGoogleResult();
+  const google = useLoad(() => unwrap(client.GET("/me/google")), []);
+  const act = useAct();
+  const connect = () => act.run(async () => location.assign((await unwrap(client.POST("/me/google"))).redirect));
+  const disconnect = async () => {
+    if (!(await askConfirm("Desconectar o Google? Você não vai mais conseguir entrar com ele."))) return;
+    act.run(
+      () => unwrap(client.DELETE("/me/google")),
+      () => (notify("success", "Google desconectado."), google.reload()),
+    );
+  };
+  const connected = google.data?.connected;
+  if (google.data && !google.data.enabled && !connected) return null;
+  return (
+    <Section
+      title="Google"
+      description="Entre com a sua conta do Google no lugar da senha. Se você tem um segundo fator, ele continua sendo pedido."
+    >
+      <ErrorBanner error={google.error} />
+      <ErrorBanner error={act.error} />
+      {google.loading ? (
+        <Loading what="conta do Google" shape="lines" />
+      ) : connected ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge variant="outline">Conectado</Badge>
+          <span className="min-w-0 truncate text-sm">{connected.email}</span>
+          <Button size="sm" variant="ghost" disabled={act.busy} onClick={disconnect}>
+            Desconectar
+          </Button>
+        </div>
+      ) : (
+        google.data && (
+          <Button disabled={act.busy} onClick={connect}>
+            Conectar o Google
+          </Button>
+        )
+      )}
+    </Section>
+  );
+}
+
 export default function Security() {
   const passkeys = useLoad(() => unwrap(client.GET("/me/passkeys")), []);
   const act = useAct();
@@ -256,6 +316,7 @@ export default function Security() {
         )}
       </Section>
       <AuthenticatorApp />
+      <Google />
       <RecoveryCodes />
     </>
   );

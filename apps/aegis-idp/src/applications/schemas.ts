@@ -25,6 +25,7 @@ export const appDto = z.object({
   postLogoutRedirectUris: z.array(z.string()),
   requireMfa: z.boolean(),
   brandColor: z.string().nullable().describe("the sign-in pages and emails take this app's icon, name and color; null: the Aegis look"),
+  googleLogin: z.boolean().describe("its sign-in page offers Google, when the server has it"),
   provisioning: z.boolean().describe("its server may manage organizations and members through /v1"),
   status: z.enum(["ACTIVE", "SUSPENDED"]).describe("SUSPENDED: no sign-in and no token until reactivated"),
   system: z.boolean().describe("Aegis itself: cannot be deleted, renamed or lose its permissions"),
@@ -59,6 +60,7 @@ export const updateAppBody = z
       .nullable()
       .optional()
       .describe("#rrggbb: the sign-in pages and emails take this app's icon, name and color; null: the Aegis look"),
+    googleLogin: z.boolean().optional().describe("offer Google on its sign-in page (Google shows the name of the Aegis project there)"),
     provisioning: z.boolean().optional().describe("let its server manage organizations and members through /v1 (needs a client secret)"),
     name: z.string().min(1).max(120).optional(),
     redirectUris: z.array(redirectUri).min(1).max(20).optional(),

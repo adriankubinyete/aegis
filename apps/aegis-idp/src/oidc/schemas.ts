@@ -69,5 +69,5 @@ export const accessTokenClaims = z.object({
   roles: z.array(z.string()),
   permissions: z.array(z.string()).describe("<app-slug>:<resource>:<action>, audience app only"),
   amr: z.array(z.string()),
-  acr: z.enum(["urn:aegis:acr:password", "urn:aegis:acr:federated", "urn:aegis:acr:mfa"]),
+  acr: z.enum(["urn:aegis:acr:password", "urn:aegis:acr:mfa", "urn:aegis:acr:phr"]),
 });

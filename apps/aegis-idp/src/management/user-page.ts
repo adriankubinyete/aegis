@@ -21,7 +21,7 @@ export type UserPageDeps = {
   policy: PolicyService;
   credentials: CredentialsService;
   /** counts only: never a secret */
-  factorSummary: (userId: string) => Promise<{ passkeys: number; totp: boolean; recoveryCodes: number }>;
+  factorSummary: (userId: string) => Promise<{ passkeys: number; totp: boolean; recoveryCodes: number; google: string | null }>;
 };
 
 const role = z.enum(["OWNER", "ADMIN", "MEMBER"]);
@@ -37,7 +37,12 @@ const overview = z.object({
     activated: z.boolean().describe("false: the account waits for the person to choose a password"),
     emailVerifiedAt: z.date().nullable().describe("when the person first used a link that only their inbox had"),
   }),
-  factors: z.object({ passkeys: z.number(), totp: z.boolean(), recoveryCodes: z.number() }),
+  factors: z.object({
+    passkeys: z.number(),
+    totp: z.boolean(),
+    recoveryCodes: z.number(),
+    google: z.string().nullable().describe("the Google account connected"),
+  }),
   lastLoginAt: z.date().nullable(),
   memberships: z.array(
     z.object({
@@ -92,7 +97,7 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
           status: user.status,
           createdAt: user.createdAt,
           avatarUpdatedAt: user.avatarUpdatedAt,
-          activated: user.kind === "SERVICE" || (await d.credentials.hasPassword(user.id)),
+          activated: user.kind === "SERVICE" || (await d.credentials.activated(user.id)),
           emailVerifiedAt: user.emailVerifiedAt,
         },
         factors,
@@ -182,7 +187,7 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
       const user = await users.mustGet(req.body.userId);
       const m = await orgs.addMember(org.id, user.id, req.body.orgRole);
       // an application made this account and may still hold its activation link: it must not open into this org
-      if (user.createdByAppId && !(await d.credentials.hasPassword(user.id))) await d.credentials.revokeLinks(user.id);
+      if (user.createdByAppId && !(await d.credentials.activated(user.id))) await d.credentials.revokeLinks(user.id);
       await audit.recordFrom(req, {
         action: "org.member.add",
         orgId: org.id,

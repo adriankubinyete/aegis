@@ -10,6 +10,8 @@ export type Brand = {
   ink: string;
   /** where the application lives (the origin of its first redirect URI): for "Entrar" after a password was set */
   home: string | null;
+  /** its sign-in page offers Google */
+  googleLogin: boolean;
 };
 
 /** WCAG relative luminance decides between black and white text */
