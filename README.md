@@ -97,7 +97,9 @@ Defina em `apps/aegis-idp/.env` (desenvolvimento) ou no ambiente do deploy.
 | `METRICS_TOKEN`                           | em produção | Bearer token do `/metrics`                                                                    |
 | `WEBAUTHN_RP_ID`                          |             | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                      |
 | `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD` |             | Primeiro dono da plataforma, criado no primeiro boot. Em produção: um e-mail e 12+ caracteres |
-| `SMTP_URL`, `MAIL_FROM`                   |             | E-mails de convite, ativação e nova senha. Sem eles, o console mostra o link                  |
+| `SMTP_HOST`, `MAIL_FROM`                  |             | E-mails de convite, ativação e nova senha. Sem eles, o console mostra o link                  |
+| `SMTP_PORT`                               |             | Padrão: 587 (STARTTLS). Use 465 para TLS direto                                               |
+| `SMTP_USER`, `SMTP_PASSWORD`              |             | Login no servidor SMTP. No Gmail, use uma senha de app                                        |
 | `REDIS_URL`                               |             | Rate limit e cache de leitura compartilhados entre réplicas                                   |
 | `TRUST_PROXY`                             |             | Quantidade de proxies na frente do IdP (1 atrás do Dokploy)                                   |
 | `CONSOLE_LOG_LEVEL`, `LOG_LEVEL`          |             | Nível do log no console (padrão `info`) e no arquivo (padrão `debug`)                         |

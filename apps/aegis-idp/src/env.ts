@@ -29,7 +29,10 @@ export const EnvSchema = z.object({
   KEY_ENCRYPTION_KEY: b64Key, // wraps private signing JWKs at rest
   METRICS_TOKEN: z.string().min(16).optional(),
   /** optional: send invitation emails. Without it the console shows the link to deliver by hand. */
-  SMTP_URL: z.preprocess((v) => (v === "" ? undefined : v), z.string().url().optional()),
+  SMTP_HOST: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
+  SMTP_PORT: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(1).max(65535).default(587)), // 465 = TLS from the start, others use STARTTLS when offered
+  SMTP_USER: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
+  SMTP_PASSWORD: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
   MAIL_FROM: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(3).optional()),
   /** optional: sign-in with Google (OAuth client of type "Web application"; its redirect URI is ISSUER/login/google/callback) */
   GOOGLE_CLIENT_ID: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
@@ -46,12 +49,18 @@ export const EnvSchema = z.object({
 });
 export type Env = z.infer<typeof EnvSchema>;
 
+function checkSmtp(env: Env) {
+  if (env.SMTP_HOST && !env.MAIL_FROM) throw new Error("MAIL_FROM is required with SMTP_HOST");
+  if (!env.SMTP_USER !== !env.SMTP_PASSWORD) throw new Error("SMTP_USER and SMTP_PASSWORD go together");
+  if (env.SMTP_USER && !env.SMTP_HOST) throw new Error("SMTP_HOST is required with SMTP_USER");
+}
+
 export function loadEnv(src: Record<string, string | undefined> = process.env): Env {
   const r = EnvSchema.safeParse(src);
   if (!r.success) throw new Error(`Invalid environment:\n${r.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n")}`);
   if (r.data.NODE_ENV === "production" && !r.data.METRICS_TOKEN) throw new Error("METRICS_TOKEN is required in production");
   if (!r.data.GOOGLE_CLIENT_ID !== !r.data.GOOGLE_CLIENT_SECRET) throw new Error("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together");
-  if (r.data.SMTP_URL && !r.data.MAIL_FROM) throw new Error("MAIL_FROM is required with SMTP_URL");
+  checkSmtp(r.data);
   if (r.data.NODE_ENV === "production") {
     if (r.data.SEED_OWNER_EMAIL && !z.string().email().safeParse(r.data.SEED_OWNER_EMAIL).success)
       throw new Error("SEED_OWNER_EMAIL must be an email in production");

@@ -20,3 +20,15 @@ test("production requires an email and 12+ characters for the seed owner", () =>
     "production",
   );
 });
+
+test("SMTP: port 587 by default, empty values are unset, incomplete settings are refused", () => {
+  const smtp = { ...base, SMTP_HOST: "smtp.example.com", MAIL_FROM: "Aegis <a@example.com>" };
+  expect(loadEnv({ ...smtp, SMTP_PORT: "", SMTP_USER: "", SMTP_PASSWORD: "" })).toMatchObject({ SMTP_PORT: 587, SMTP_USER: undefined });
+  expect(loadEnv({ ...smtp, SMTP_PORT: "465", SMTP_USER: "a@example.com", SMTP_PASSWORD: "p@ss:/word" })).toMatchObject({
+    SMTP_PORT: 465,
+    SMTP_PASSWORD: "p@ss:/word",
+  });
+  expect(() => loadEnv({ ...smtp, MAIL_FROM: "" })).toThrow(/MAIL_FROM is required/);
+  expect(() => loadEnv({ ...smtp, SMTP_USER: "a@example.com" })).toThrow(/go together/);
+  expect(() => loadEnv({ ...base, SMTP_USER: "a@example.com", SMTP_PASSWORD: "x" })).toThrow(/SMTP_HOST is required/);
+});

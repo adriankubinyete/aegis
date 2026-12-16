@@ -46,7 +46,7 @@ export interface paths {
                              */
                             avatarUpdatedAt: string | null;
                             csrfToken: string;
-                            /** @description the server can send email (SMTP_URL is set) */
+                            /** @description the server can send email (SMTP_HOST is set) */
                             mailEnabled: boolean;
                             mfa: {
                                 /** @description a password-only session is restricted: the user is a platform member or has enrolled a second factor */
@@ -127,7 +127,7 @@ export interface paths {
                              */
                             avatarUpdatedAt: string | null;
                             csrfToken: string;
-                            /** @description the server can send email (SMTP_URL is set) */
+                            /** @description the server can send email (SMTP_HOST is set) */
                             mailEnabled: boolean;
                             mfa: {
                                 /** @description a password-only session is restricted: the user is a platform member or has enrolled a second factor */
@@ -6947,7 +6947,7 @@ export interface paths {
                             token: string | null;
                             /** @description invite page for the invitee (token in the URL fragment, never sent to servers); shown once, null when it was emailed */
                             link: string | null;
-                            /** @description true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_URL, or the send failed) */
+                            /** @description true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_HOST, or the send failed) */
                             emailed: boolean;
                         };
                     };
@@ -7076,7 +7076,7 @@ export interface paths {
                             token: string | null;
                             /** @description invite page for the invitee (token in the URL fragment, never sent to servers); shown once, null when it was emailed */
                             link: string | null;
-                            /** @description true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_URL, or the send failed) */
+                            /** @description true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_HOST, or the send failed) */
                             emailed: boolean;
                         };
                     };

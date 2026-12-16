@@ -289,7 +289,10 @@ export async function buildApp(
     const m = await mfaState(s.userId, s.amr);
     return !m.required || m.satisfied ? s.userId : null;
   };
-  const mailer = opts.mailer !== undefined ? opts.mailer : env.SMTP_URL ? smtpMailer(env.SMTP_URL, env.MAIL_FROM!) : null;
+  const smtp = env.SMTP_HOST
+    ? smtpMailer({ host: env.SMTP_HOST, port: env.SMTP_PORT, user: env.SMTP_USER, password: env.SMTP_PASSWORD, from: env.MAIL_FROM! })
+    : null;
+  const mailer = opts.mailer !== undefined ? opts.mailer : smtp;
 
   // ---- modules
   /** the app named in an /authorize return_to (null = Aegis itself): its name and icon on the sign-in page */

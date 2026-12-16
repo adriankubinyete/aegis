@@ -307,7 +307,7 @@
                     },
                     "mailEnabled": {
                       "type": "boolean",
-                      "description": "the server can send email (SMTP_URL is set)"
+                      "description": "the server can send email (SMTP_HOST is set)"
                     },
                     "mfa": {
                       "type": "object",
@@ -450,7 +450,7 @@
                     },
                     "mailEnabled": {
                       "type": "boolean",
-                      "description": "the server can send email (SMTP_URL is set)"
+                      "description": "the server can send email (SMTP_HOST is set)"
                     },
                     "mfa": {
                       "type": "object",
@@ -11158,7 +11158,7 @@
                     },
                     "emailed": {
                       "type": "boolean",
-                      "description": "true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_URL, or the send failed)"
+                      "description": "true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_HOST, or the send failed)"
                     }
                   },
                   "required": [
@@ -11627,7 +11627,7 @@
                     },
                     "emailed": {
                       "type": "boolean",
-                      "description": "true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_URL, or the send failed)"
+                      "description": "true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_HOST, or the send failed)"
                     }
                   },
                   "required": [

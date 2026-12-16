@@ -11,9 +11,11 @@ export interface Mailer {
   send(m: Mail): Promise<void>;
 }
 
-/** SMTP_URL, e.g. smtp://user%40gmail.com:app-password@smtp.gmail.com:587 (STARTTLS) or smtps://...:465. */
-export function smtpMailer(url: string, from: string): Mailer {
-  const t = nodemailer.createTransport(url, { from });
+export type SmtpOptions = { host: string; port: number; user?: string; password?: string; from: string };
+
+/** Port 465 uses TLS from the start; any other port upgrades with STARTTLS when the server offers it. */
+export function smtpMailer({ host, port, user, password, from }: SmtpOptions): Mailer {
+  const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: user ? { user, pass: password } : undefined }, { from });
   const address = /<([^>]+)>/.exec(from)?.[1] ?? from;
   return {
     async send({ fromName, ...m }) {

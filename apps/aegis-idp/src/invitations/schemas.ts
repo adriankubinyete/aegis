@@ -30,7 +30,7 @@ export const createdInvitation = invitationDto.extend({
     .describe("invite page for the invitee (token in the URL fragment, never sent to servers); shown once, null when it was emailed"),
   emailed: z
     .boolean()
-    .describe("true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_URL, or the send failed)"),
+    .describe("true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_HOST, or the send failed)"),
 });
 export const acceptBody = z.object({
   token: z.string().min(20).max(200),
