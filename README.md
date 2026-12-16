@@ -21,9 +21,12 @@
 - **Multi-tenant**: os usuários são globais; o acesso é por organização e por aplicativo, com papéis e permissões (`<app>:<recurso>:<ação>`) no token.
 - **Segundo fator**: chaves de acesso (passkeys), apps autenticadores e códigos de recuperação. Apps e organizações podem exigir segundo fator; um app pode pedir uma chave de acesso (`acr_values`).
 - **Delegação**: os administradores de uma organização cliente gerenciam os próprios membros, dentro de limites que o servidor garante.
-- **Convites**: link por e-mail (SMTP) ou enviado à mão, com uma página para criar a conta ou aceitar com uma conta existente. Dá para reenviar, copiar outro link ou cancelar.
+- **Convites**: link de 1 hora, por e-mail (SMTP) ou enviado à mão, com uma página para criar a conta ou aceitar com uma conta existente. Dá para reenviar, copiar outro link ou cancelar.
 - **Contas sem organização**: a equipe cria a conta e envia o link de ativação na hora ou depois. A pessoa escolhe a própria senha, e também pode redefini-la pelo login.
-- **Console de administração** em `/console/`: organizações, aplicativos, papéis, usuários, auditoria, saúde, dois visuais (`modern` e `cgit`) com cores personalizadas.
+- **Proteção do login**: espera crescente após senhas erradas, e o histórico guarda o IP e o navegador de cada entrada e de cada falha.
+- **Login com Google** (opcional), para quem já tem conta.
+- **Integração por servidor**: um app pode criar empresas e pessoas pela API `/v1` e receber avisos assinados (webhooks) quando um acesso muda.
+- **Console de administração** em `/console/`: visão geral, organizações, aplicativos, papéis, usuários, auditoria, saúde, dois visuais (`modern` e `cgit`) com cores personalizadas.
 - **Operação**: auditoria, métricas Prometheus, health checks, logs legíveis no console e em JSON num arquivo com rotação (segredos ocultos), Redis opcional para várias réplicas.
 
 ## Como um app faz login
@@ -89,22 +92,24 @@ Passo a passo, com código: [docs/integration-guide.md](docs/integration-guide.m
 
 Defina em `apps/aegis-idp/.env` (desenvolvimento) ou no ambiente do deploy.
 
-| Variável                                  | Obrigatória | Para quê                                                                                      |
-| ----------------------------------------- | :---------: | --------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                            |     ✅      | Conexão com o PostgreSQL                                                                      |
-| `KEY_ENCRYPTION_KEY`                      |     ✅      | Cifra as chaves de assinatura e os segredos dos apps autenticadores (32 bytes, base64)        |
-| `ISSUER`                                  |             | URL pública do IdP. Padrão: `https://auth.aegis.falevox.com.br`                               |
-| `METRICS_TOKEN`                           | em produção | Bearer token do `/metrics`                                                                    |
-| `WEBAUTHN_RP_ID`                          |             | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                      |
-| `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD` |             | Primeiro dono da plataforma, criado no primeiro boot. Em produção: um e-mail e 12+ caracteres |
-| `SMTP_HOST`, `MAIL_FROM`                  |             | E-mails de convite, ativação e nova senha. Sem eles, o console mostra o link                  |
-| `SMTP_PORT`                               |             | Padrão: 587 (STARTTLS). Use 465 para TLS direto                                               |
-| `SMTP_USER`, `SMTP_PASSWORD`              |             | Login no servidor SMTP. No Gmail, use uma senha de app                                        |
-| `REDIS_URL`                               |             | Rate limit e cache de leitura compartilhados entre réplicas                                   |
-| `TRUST_PROXY`                             |             | Quantidade de proxies na frente do IdP (1 atrás do Dokploy)                                   |
-| `CONSOLE_LOG_LEVEL`, `LOG_LEVEL`          |             | Nível do log no console (padrão `info`) e no arquivo (padrão `debug`)                         |
-| `LOG_RETENTION_DAYS`, `LOG_MAX_SIZE`      |             | Arquivos de log mantidos (padrão 14) e rotação extra por tamanho (ex.: `20m`)                 |
-| `LOG_FILE`                                |             | `false` desliga o arquivo de log                                                              |
+| Variável                                   | Obrigatória | Para quê                                                                                                       |
+| ------------------------------------------ | :---------: | -------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                             |      ✅      | Conexão com o PostgreSQL                                                                                       |
+| `KEY_ENCRYPTION_KEY`                       |      ✅      | Cifra as chaves de assinatura e os segredos dos apps autenticadores (32 bytes, base64)                         |
+| `ISSUER`                                   |             | URL pública do IdP. Padrão: `https://auth.aegis.falevox.com.br`                                                |
+| `METRICS_TOKEN`                            | em produção | Bearer token do `/metrics`                                                                                     |
+| `WEBAUTHN_RP_ID`                           |             | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                                       |
+| `WEBAUTHN_ORIGINS`                         |             | Origens que podem usar chaves de acesso, separadas por vírgula. Padrão: a do `ISSUER`                          |
+| `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD`  |             | Primeiro dono da plataforma, criado no primeiro boot. Em produção: um e-mail e 12+ caracteres                  |
+| `SMTP_HOST`, `MAIL_FROM`                   |             | E-mails de convite, ativação e nova senha. Sem eles, o console mostra o link                                   |
+| `SMTP_PORT`                                |             | Padrão: 587 (STARTTLS). Use 465 para TLS direto. Em produção, o TLS é obrigatório                              |
+| `SMTP_USER`, `SMTP_PASSWORD`               |             | Login no servidor SMTP. No Gmail, use uma senha de app                                                         |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |             | Login com Google. [Como criar](docs/operations.md#sign-in-with-google-optional)                                |
+| `REDIS_URL`                                |             | Rate limit e cache de leitura compartilhados entre réplicas                                                    |
+| `TRUST_PROXY`                              |             | Quantidade de proxies na frente do IdP (1 atrás do Dokploy). Com o número errado, o IP do histórico sai errado |
+| `CONSOLE_LOG_LEVEL`, `LOG_LEVEL`           |             | Nível do log no console (padrão `info`) e no arquivo (padrão `debug`)                                          |
+| `LOG_RETENTION_DAYS`, `LOG_MAX_SIZE`       |             | Arquivos de log mantidos (padrão 14) e rotação extra por tamanho (ex.: `20m`)                                  |
+| `LOG_FILE`                                 |             | `false` desliga o arquivo de log                                                                               |
 
 ## Scripts
 
@@ -131,7 +136,7 @@ Um hook de pre-commit roda lint, regras de arquitetura, typecheck e a checagem d
 
 ## Deploy
 
-O Dokploy faz o deploy da `main` com o `docker-compose.yml` (IdP + PostgreSQL). Aponte o domínio para `aegis-idp:3000`. Os logs ficam legíveis na tela de logs do Dokploy e, em JSON, no volume `aegis-idp-logs`. Detalhes: [docs/operations.md](docs/operations.md) (em inglês).
+O Dokploy faz o deploy da `main` com o `docker-compose.yml` (IdP + PostgreSQL). Aponte o domínio para `aegis-idp:3000`. Obrigatórias ali: `AEGIS_DB_PASSWORD`, `ISSUER`, `KEY_ENCRYPTION_KEY` e `METRICS_TOKEN`. Os logs ficam legíveis na tela de logs do Dokploy e, em JSON, no volume `aegis-idp-logs`. Detalhes: [docs/operations.md](docs/operations.md) (em inglês).
 
 > [!WARNING]
 > - Faça backup da `KEY_ENCRYPTION_KEY` junto com o banco. Sem ela, as chaves guardadas não podem ser lidas.
@@ -145,7 +150,7 @@ Os documentos técnicos estão em inglês.
 | ----------------------------------------------- | ----------------------------------------------------------------- |
 | [Guia de integração](docs/integration-guide.md) | Conectar um app, claims do token, o que não é suportado           |
 | [Arquitetura](docs/architecture.md)             | Módulos, modelo de dados, regras de delegação, cache, ferramentas |
-| [Segurança](docs/security.md)                   | Segundo fator, step-up, recuperação, escolhas de OIDC             |
+| [Segurança](docs/security.md)                   | Segundo fator, senhas, convites, recuperação, escolhas de OIDC    |
 | [Operação](docs/operations.md)                  | Deploy, métricas, logs, auditoria, limites conhecidos             |
 
 ## Roadmap
@@ -167,6 +172,8 @@ Os documentos técnicos estão em inglês.
 - [x] Provisionamento por app: `client_credentials` e a API `/v1` (o app cria empresas e pessoas só nas organizações e nos papéis dele, com auditoria)
 - [x] Avisos (webhooks) assinados para os apps quando alguém é suspenso, removido ou muda de papel
 - [x] Marca por app na tela de login e nos e-mails (ícone, nome e cor)
+- [x] Visão geral com acessos por dia e pendências
+- [x] Auditoria de segurança: espera após senhas erradas, convites de 1 hora, IP e navegador no histórico
 - [ ] Marca por revenda e domínio próprio na tela de login
 - [x] Ícone por app: PNG, JPEG ou WebP (até 256 KB, guardado no Aegis), mostrado na tela de login e no console (o app vem do `return_to`, sem parâmetro novo)
 
