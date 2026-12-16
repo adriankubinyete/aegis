@@ -14297,6 +14297,802 @@
         }
       }
     },
+    "/admin/apps/{id}/webhook": {
+      "get": {
+        "summary": "The application's webhook",
+        "tags": [
+          "Applications"
+        ],
+        "description": "Its address, how many events wait or failed, and the newest ones.\n\n**Who may call:** catalog:read at platform scope.\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "nullable": true,
+                      "description": "null: no webhook",
+                      "type": "string"
+                    },
+                    "pending": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "failed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "given up after about two days of tries"
+                    },
+                    "recent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "sent",
+                              "waiting",
+                              "failed"
+                            ]
+                          },
+                          "attempts": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "last_status": {
+                            "nullable": true,
+                            "description": "HTTP status of the last answer; its body is never kept",
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "last_error": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "state",
+                          "attempts",
+                          "last_status",
+                          "last_error",
+                          "at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "the newest 10"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "pending",
+                    "failed",
+                    "recent"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Set the webhook address",
+        "tags": [
+          "Applications"
+        ],
+        "description": "Aegis calls it when access to the application changes. The first time the answer carries the signing `secret`, once. In production: https, and not an address of this machine or link-local.\n\n**Who may call:** catalog:manage at platform scope.\n\n**Audit event:** `application.webhook_set`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`, `422`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "url"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "secret": {
+                      "nullable": true,
+                      "type": "string",
+                      "description": "signs the calls (Standard Webhooks, HMAC-SHA256); shown once"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "secret"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove the webhook",
+        "tags": [
+          "Applications"
+        ],
+        "description": "Events that still wait are dropped.\n\n**Who may call:** catalog:manage at platform scope.\n\n**Audit event:** `application.webhook_remove`\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "no content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    null
+                  ],
+                  "description": "no content"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/apps/{id}/webhook/secret": {
+      "post": {
+        "summary": "Make a new signing secret",
+        "tags": [
+          "Applications"
+        ],
+        "description": "Both secrets sign for 24 hours, so the application can change without losing events.\n\n**Who may call:** catalog:manage at platform scope.\n\n**Audit event:** `application.webhook_secret`\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "secret": {
+                      "type": "string",
+                      "description": "signs the calls (Standard Webhooks, HMAC-SHA256); shown once"
+                    }
+                  },
+                  "required": [
+                    "secret"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/apps/{id}/webhook/test": {
+      "post": {
+        "summary": "Send a test call",
+        "tags": [
+          "Applications"
+        ],
+        "description": "Sends a `ping` now and tells what came back.\n\n**Who may call:** catalog:manage at platform scope.\n\n**Errors:** `400`, `401`, `403`, `404`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "error": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "status",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per instance, per client IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per instance, per client IP).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/apps/{id}/webhook/retry": {
+      "post": {
+        "summary": "Send the failed events again",
+        "tags": [
+          "Applications"
+        ],
+        "description": "Each goes out with the state of now.\n\n**Who may call:** catalog:manage at platform scope.\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "queued": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "queued"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/audit": {
       "get": {
         "summary": "List audit events",

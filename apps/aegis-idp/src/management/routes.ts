@@ -11,6 +11,7 @@ import { idParam, okSchema, uuid } from "../common/schemas";
 import type { OidcService } from "../oidc";
 import type { OrganizationsService } from "../organizations";
 import type { UsersService } from "../users";
+import type { WebhooksService } from "../webhooks";
 import { type AccountDeps, accountRoutes } from "./accounts";
 import { imageRoutes } from "./images";
 import { type UserPageDeps, userPageRoutes } from "./user-page";
@@ -24,6 +25,7 @@ type Deps = UserPageDeps &
     auth: AuthService;
     oidc: OidcService;
     audit: AuditService;
+    webhooks: WebhooksService;
     /** removes the chosen factors of the user (every passkey, the authenticator app, the recovery codes) */
     clearFactors: (userId: string, which: readonly Factor[]) => Promise<void>;
     /** readiness checks with their error text (staff only: it can name hosts and users) */
@@ -108,7 +110,11 @@ function factorReset(app: App, d: Deps, g: Guards) {
       policy.assert(policy.resetFactors(await orgs.platformFacts(actor.userId), (await orgs.platformFacts(req.params.id)).platformRole));
       const which = [...new Set(req.body?.factors ?? FACTORS)];
       await clearFactors(req.params.id, which);
-      await Promise.all([auth.revokeUserSessions(req.params.id), oidc.revoke({ userId: req.params.id })]);
+      await Promise.all([
+        auth.revokeUserSessions(req.params.id),
+        oidc.revoke({ userId: req.params.id }),
+        d.webhooks.signedOut(req.params.id),
+      ]);
       await audit.recordFrom(req, {
         action: "user.factors_reset",
         targetType: "user",

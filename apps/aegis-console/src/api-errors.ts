@@ -37,6 +37,9 @@ export const BY_MESSAGE: Record<string, string> = {
   "Unknown role": "Papel desconhecido.",
   "Invalid cursor": "Página inválida. Recarregue a lista.",
   "name and password are required for a new account": "Nome e senha são obrigatórios para uma conta nova.",
+  "Webhook address must use https": "O endereço do webhook precisa ser https.",
+  "Webhook address not found by name": "O endereço do webhook não foi encontrado.",
+  "Webhook address not allowed": "O webhook não pode apontar para um endereço interno do servidor.",
   // not found (404): `${resource} not found`
   "Application not found": "Aplicativo não encontrado.",
   "Role not found": "Papel não encontrado.",

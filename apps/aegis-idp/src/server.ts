@@ -6,6 +6,7 @@ const env = loadEnv();
 const { app, services } = await buildApp(env);
 await bootstrap(services, env, app.log);
 // Fastify logs one "Server listening" line per network interface; write a single one instead
+services.webhooks.start();
 const level = app.log.level;
 app.log.level = "warn";
 await app.listen({ port: env.PORT, host: env.HOST });

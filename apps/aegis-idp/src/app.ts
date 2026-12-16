@@ -52,6 +52,8 @@ import { type TotpService, totpPlugin } from "./totp";
 import { PrismaTotpService } from "./totp/service";
 import { type UsersService, usersPlugin } from "./users";
 import { PrismaUsersService } from "./users/service";
+import { type WebhooksService, webhooksPlugin } from "./webhooks";
+import { PrismaWebhooksService } from "./webhooks/service";
 
 /** Composition root: plain constructor injection, no container. */
 export async function buildApp(env: Env, opts: { logStream?: { write(line: string): void }; cache?: Cache; mailer?: Mailer | null } = {}) {
@@ -111,7 +113,18 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const oidc: OidcService = new PrismaOidcService(db, { env, users, orgs, apps, authz, auth, metrics, hasSecondFactor });
   const invitations: InvitationsService = new PrismaInvitationsService(db, { orgs, authz, users, credentials, policy });
   const provisioning: ProvisioningService = new PrismaProvisioningService(db, { invitations });
+  const webhooks: WebhooksService = new PrismaWebhooksService(db, {
+    apps,
+    orgs,
+    users,
+    authz,
+    sealer: sealer(env.KEY_ENCRYPTION_KEY),
+    metrics,
+    production: env.NODE_ENV === "production",
+    warn: (msg, err) => app.log.warn({ ns: "webhooks", err: (err as Error).message }, msg),
+  });
   const services: Services = {
+    webhooks,
     db,
     aegisPerms,
     users,
@@ -255,7 +268,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   await app.register(authPlugin(auth, users, audit, guards, env, mfaState, appNameFor, mailer !== null));
   await app.register(
     credentialsPlugin(credentials, audit, guards, env, mailer, async (userId) => {
-      await Promise.all([auth.revokeUserSessions(userId), oidc.revoke({ userId })]);
+      await Promise.all([auth.revokeUserSessions(userId), oidc.revoke({ userId }), webhooks.signedOut(userId)]);
     }),
   );
   await app.register(passkeysPlugin(passkeys, auth, users, audit, metrics, guards, env, factors, (id) => orgs.isPlatformMember(id)));
@@ -268,6 +281,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   await app.register(authorizationPlugin(authz, audit, guards));
   await app.register(invitationsPlugin(invitations, audit, guards, sessionUser, env, mailer));
   await app.register(provisioningPlugin({ prov: provisioning, oidc, audit, credentials, invitations, mailer, issuer: env.ISSUER }));
+  await app.register(webhooksPlugin(webhooks, audit, guards));
   await app.register(auditPlugin(audit, users, apps, guards));
   const factorSummary = async (userId: string) => ({
     passkeys: await passkeys.count(userId),
@@ -288,6 +302,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
         credentials,
         mailer,
         issuer: env.ISSUER,
+        webhooks,
         clearFactors,
         factorSummary,
         health: () => runChecks(checks),
@@ -296,12 +311,16 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     ),
   );
 
-  app.addHook("onClose", close);
+  app.addHook("onClose", async () => {
+    await webhooks.stop(); // what is on its way finishes before the database closes
+    await close();
+  });
   return { app, services };
 }
 /** Everything the composition root builds, typed by contract: callers (bootstrap, tests) never see an implementation. */
 export type Services = {
   db: Db;
+  webhooks: WebhooksService;
   aegisPerms: AegisPermissionsService;
   metrics: Metrics;
   policy: PolicyService;

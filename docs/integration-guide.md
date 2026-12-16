@@ -137,6 +137,31 @@ DELETE /v1/orgs/{id}/members/{user_id}
 - `active: false` stops a person or an organization in your application only. Their refresh tokens end at once; access tokens by TTL.
 - Send `Aegis-On-Behalf-Of: <user_id>` on a write to name who asked. The audit shows your application and that person.
 
+## 8. Webhooks: know at once that access changed
+
+Your own session outlives a suspension in Aegis. Platform staff set an address on the application's page, and Aegis calls it
+within seconds of a change:
+
+| `type` | `data` | What to do |
+|---|---|---|
+| `member.updated` | `org_id`, `user_id`, `access`, `roles` | `access: false`: end this person's sessions in that organization. Otherwise store `roles` |
+| `org.updated` | `org_id`, `name`, `access` | `access: false`: close the organization in your application |
+| `user.signed_out` | `user_id` | the password or the factors were reset: end every session of the person |
+
+```ts
+import { verifyWebhook } from "@aegis/sdk";
+
+const event = verifyWebhook(process.env.AEGIS_WEBHOOK_SECRET!, req.headers, await req.text()); // throws if it is not from Aegis
+```
+
+- Each event carries the state of now, not the change, so handling one twice is harmless. If two cross, keep the newer `timestamp`.
+- Answer `2xx` within 10 seconds and do slow work after. Anything else, a redirect included, is tried again for about two days
+  with the same `webhook-id`.
+- Signed with the [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks) scheme: a library of that standard
+  works too. After a new secret, both sign for 24 hours.
+- Your own `/v1` changes are announced too.
+- As a safety net, compare with `GET /v1/orgs/{id}/members` once a day if you use `/v1`.
+
 ## Not supported (v1)
 
 Implicit/hybrid flows, `response_mode` other than `query`, `plain` PKCE, `prompt=login|consent|select_account`, `max_age`, request objects (`request`, `request_uri`), dynamic client registration, token introspection/revocation endpoints (RFC 7662/7009), `client_secret_jwt`/`private_key_jwt`, device flow, front/back-channel logout, `at_hash`/`c_hash`, claims parameter, pairwise subjects, encrypted tokens, alg other than RS256, SCIM/provisioning. Unknown scopes are ignored. `email_verified` is `true` once the person used a link that Aegis sent by email.

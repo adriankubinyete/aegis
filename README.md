@@ -163,7 +163,7 @@ Os documentos técnicos estão em inglês.
 - [ ] Login com Google
 - [ ] `prompt=login` e `max_age`
 - [x] Provisionamento por app: `client_credentials` e a API `/v1` (o app cria empresas e pessoas só nas organizações e nos papéis dele, com auditoria)
-- [ ] Avisos (webhooks) para os apps quando alguém é suspenso ou removido no Aegis
+- [x] Avisos (webhooks) assinados para os apps quando alguém é suspenso, removido ou muda de papel
 - [ ] Marca por app ou domínio na tela de login
 - [x] Ícone por app: PNG, JPEG ou WebP (até 256 KB, guardado no Aegis), mostrado na tela de login e no console (o app vem do `return_to`, sem parâmetro novo)
 

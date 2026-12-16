@@ -2,6 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import type { AccessTokenClaims, TokenResponse } from "@aegis/contracts";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
+export { verifyWebhook, type WebhookEvent } from "./webhook";
+
 export type AegisConfig = {
   issuer: string;
   clientId: string;

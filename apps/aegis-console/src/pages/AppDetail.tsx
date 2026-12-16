@@ -3,6 +3,7 @@ import type * as React from "react";
 import { type FormEvent, Fragment, useEffect, useMemo, useState } from "react";
 import { AppIconEditor } from "@/components/app-icon";
 import { AppProvisioning } from "@/components/app-provisioning";
+import { AppWebhook } from "@/components/app-webhook";
 import { Card } from "@/components/cards";
 import { ChipInput } from "@/components/chip-input";
 import { askConfirm } from "@/components/confirm-host";
@@ -740,6 +741,7 @@ function AppDetails({
         </dl>
       </Card>
       {!system && <AppProvisioning app={app} onDone={onChanged} />}
+      {!system && <AppWebhook app={app} />}
       {!system && <DangerZone app={app} />}
     </div>
   );

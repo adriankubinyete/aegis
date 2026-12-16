@@ -5,7 +5,8 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { notify } from "@/components/ui/sonner";
 
-type Shown = { title: string; text: string; link: string };
+/** `what`: the word for it ("link" unless it is something else, like a secret) */
+type Shown = { title: string; text: string; link: string; what?: string };
 let current: Shown | null = null;
 const listeners = new Set<() => void>();
 const set = (s: Shown | null) => {
@@ -36,25 +37,26 @@ export function LinkHost() {
   return s && <LinkDialog key={s.link} {...s} />;
 }
 
-function LinkDialog({ title, text, link }: Shown) {
+function LinkDialog({ title, text, link, what = "link" }: Shown) {
+  const What = what[0]?.toUpperCase() + what.slice(1);
   const [copied, setCopied] = useState(false);
   const copy = () =>
     navigator.clipboard.writeText(link).then(
-      () => (setCopied(true), notify("success", "Link copiado.")),
-      () => notify("warning", "Não foi possível copiar.", { description: "Selecione o link e copie com Ctrl C." }),
+      () => (setCopied(true), notify("success", `${What} copiado.`)),
+      () => notify("warning", "Não foi possível copiar.", { description: `Selecione o ${what} e copie com Ctrl C.` }),
     );
   return (
     <Dialog open onOpenChange={(o) => !o && set(null)}>
       <DialogContent title={title} description={text} icon={<LinkIcon />}>
         <DialogBody>
-          <Input readOnly aria-label="Link" value={link} onFocus={(e) => e.currentTarget.select()} className="font-mono text-xs" />
-          <p className="text-xs text-muted-foreground">O link aparece só agora. Se perder, gere outro.</p>
+          <Input readOnly aria-label={What} value={link} onFocus={(e) => e.currentTarget.select()} className="font-mono text-xs" />
+          <p className="text-xs text-muted-foreground">O {what} aparece só agora. Se perder, gere outro.</p>
         </DialogBody>
         <DialogFooter>
           <Button onClick={() => set(null)}>Fechar</Button>
           <Button variant="default" autoFocus onClick={copy}>
             {copied ? <CheckIcon /> : <CopyIcon />}
-            {copied ? "Copiado" : "Copiar link"}
+            {copied ? "Copiado" : `Copiar ${what}`}
           </Button>
         </DialogFooter>
       </DialogContent>

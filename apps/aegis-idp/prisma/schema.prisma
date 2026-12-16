@@ -102,6 +102,8 @@ model Application {
   iconUpdatedAt    DateTime? // null = no icon; also the cache-busting version of its URL
   icon             AppIcon?
   orgs             OrgApplication[]
+  webhook          WebhookEndpoint?
+  webhookDeliveries WebhookDelivery[]
   roles            Role[]
   permissions      Permission[]
 }
@@ -250,6 +252,38 @@ model InvitationLink {
   invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
 
   @@index([invitationId])
+}
+
+/// Where an application listens. Secrets are sealed with the env key.
+model WebhookEndpoint {
+  applicationId  String      @id @db.Uuid
+  url            String
+  secret         String
+  previousSecret String? // also signs until previousUntil (after a rotation)
+  previousUntil  DateTime?
+  createdAt      DateTime    @default(now())
+  application    Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+/// The outbox. Triggers insert (migration 20261215190000_webhooks), with one waiting row per app, type, org and person.
+model WebhookDelivery {
+  id            String      @id @default(uuid()) @db.Uuid
+  applicationId String      @db.Uuid
+  type          String
+  orgId         String?     @db.Uuid
+  userId        String?     @db.Uuid
+  messageId     String      @default(uuid()) @db.Uuid
+  createdAt     DateTime    @default(now())
+  nextAt        DateTime    @default(now())
+  claimedAt     DateTime?
+  attempts      Int         @default(0)
+  deliveredAt   DateTime?
+  failedAt      DateTime?
+  lastStatus    Int?
+  lastError     String?
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
 }
 
 model AuditEvent {
