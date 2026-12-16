@@ -23,6 +23,10 @@ export const sessionDto = z.object({
   avatarUpdatedAt: z.date().nullable().describe("the user's picture: /users/{userId}/avatar?v=<epoch ms>, null = none"),
   csrfToken: z.string(),
   mailEnabled: z.boolean().describe("the server can send email (SMTP_HOST is set)"),
+  refusedIp: z
+    .string()
+    .nullable()
+    .describe("not null: a platform member outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed`"),
   mfa: z.object({
     required: z.boolean().describe("a password-only session is restricted: the user is a platform member or has enrolled a second factor"),
     satisfied: z.boolean().describe("this session proved a second factor (level mfa or phr: amr contains otp or hwk)"),

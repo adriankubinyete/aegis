@@ -54,6 +54,8 @@ export const authRoutes =
       pending: (cookie: string | undefined) => Promise<{ email: string } | null>;
       confirm: (cookie: string | undefined, userId: string) => Promise<boolean>;
     },
+    /** the address this person may not use the console from, or null */
+    refusedIp: (userId: string, ip: string) => Promise<string | null>,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
@@ -200,6 +202,7 @@ export const authRoutes =
           csrfToken: await reply.generateCsrf(),
           mailEnabled,
           mfa: await mfaState(r.user.id, AMR.password),
+          refusedIp: await refusedIp(r.user.id, req.ip),
         };
       },
     );
@@ -228,6 +231,7 @@ export const authRoutes =
           csrfToken: await reply.generateCsrf(),
           mailEnabled,
           mfa: await mfaState(u.id, a.amr),
+          refusedIp: await refusedIp(u.id, req.ip),
         };
       },
     );

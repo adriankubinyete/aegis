@@ -38,6 +38,7 @@ services:
       KEY_ENCRYPTION_KEY: ${KEY_ENCRYPTION_KEY:?set KEY_ENCRYPTION_KEY (openssl rand -base64 32)}
       METRICS_TOKEN: ${METRICS_TOKEN:?set METRICS_TOKEN (>= 16 chars)}
       TRUST_PROXY: ${TRUST_PROXY:-1} # hops of trusted proxies in front (Traefik = 1)
+      STAFF_ALLOWED_IPS: ${STAFF_ALLOWED_IPS:-} # optional: where platform members may use the console from
       SEED_OWNER_LOGIN: ${SEED_OWNER_LOGIN:-}
       SEED_OWNER_PASSWORD: ${SEED_OWNER_PASSWORD:-}
       # logs: readable lines on stdout (what Dokploy shows), JSON lines in /app/apps/aegis-idp/logs

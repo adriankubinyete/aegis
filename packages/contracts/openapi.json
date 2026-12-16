@@ -309,6 +309,11 @@
                       "type": "boolean",
                       "description": "the server can send email (SMTP_HOST is set)"
                     },
+                    "refusedIp": {
+                      "nullable": true,
+                      "description": "not null: a platform member outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed`",
+                      "type": "string"
+                    },
                     "mfa": {
                       "type": "object",
                       "properties": {
@@ -354,6 +359,7 @@
                     "avatarUpdatedAt",
                     "csrfToken",
                     "mailEnabled",
+                    "refusedIp",
                     "mfa"
                   ],
                   "additionalProperties": false
@@ -452,6 +458,11 @@
                       "type": "boolean",
                       "description": "the server can send email (SMTP_HOST is set)"
                     },
+                    "refusedIp": {
+                      "nullable": true,
+                      "description": "not null: a platform member outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed`",
+                      "type": "string"
+                    },
                     "mfa": {
                       "type": "object",
                       "properties": {
@@ -497,6 +508,7 @@
                     "avatarUpdatedAt",
                     "csrfToken",
                     "mailEnabled",
+                    "refusedIp",
                     "mfa"
                   ],
                   "additionalProperties": false

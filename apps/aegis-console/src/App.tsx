@@ -27,7 +27,7 @@ import Security from "./pages/Security";
 import UserDetail from "./pages/UserDetail";
 import Users from "./pages/Users";
 import { usePath } from "./router";
-import { ErrorBanner, ErrorDetailsHost, Loading, NotFound, useAct, useLoad } from "./ui";
+import { ErrorBanner, ErrorDetailsHost, Loading, NetworkRefused, NotFound, useAct, useLoad } from "./ui";
 
 // staff-only gallery: kept out of the main bundle
 const Components = lazy(() => import("./pages/Components"));
@@ -73,7 +73,8 @@ export default function App() {
   const path = usePath();
   const route = parseRoute(path);
   const session = useLoad(() => unwrap(client.GET("/admin/session")), []);
-  const userId = session.data?.userId;
+  const refusedIp = session.data?.refusedIp;
+  const userId = refusedIp ? undefined : session.data?.userId; // refused here: nothing else is asked
   const probe = useLoad(() => (userId ? probeStaff() : Promise.resolve(undefined)), [userId]);
   // the "Ver como" choices: the first 200 orgs (by slug)
   const orgs = useLoad(
@@ -128,6 +129,7 @@ export default function App() {
     session.loading ||
     (!canOpen(route.section, staff, perms.can) && (probe.loading || !perms.loaded || (staff === undefined && !probe.error)));
 
+  if (refusedIp) return <NetworkRefused ip={refusedIp} onSignOut={signOut} busy={out.busy} />;
   return (
     <SidebarProvider>
       <AppSidebar

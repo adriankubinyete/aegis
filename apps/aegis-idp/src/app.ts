@@ -24,8 +24,9 @@ import { makeRequireAuth, makeRequirePermission } from "./common/auth";
 import { type Brand, clientIdOf, inkOn } from "./common/brand";
 import { type Cache, noCache, redisCache } from "./common/cache";
 import { registerDocs } from "./common/docs";
-import { installErrorHandler, mfaRequired } from "./common/errors";
+import { installErrorHandler, ipNotAllowed, mfaRequired } from "./common/errors";
 import type { Guards, Hook } from "./common/guards";
+import { ipList } from "./common/ip-list";
 import { knownBrowser } from "./common/known-browser";
 import { createLogger } from "./common/logger";
 import { type Mailer, smtpMailer } from "./common/mailer";
@@ -259,8 +260,13 @@ export async function buildApp(
     return new Promise<void>((ok, fail) => app.csrfProtection(req, reply, ((e?: Error) => (e ? fail(e) : ok())) as never));
   };
   // platform members, members of an org that demands it and users with a second factor need a session at level mfa or above, except for their own session and step-up
+  const staffIps = env.STAFF_ALLOWED_IPS ? ipList(env.STAFF_ALLOWED_IPS) : null;
+  /** STAFF_ALLOWED_IPS: the address it refuses, or null. Only platform members: the owners of client orgs come from anywhere. */
+  const refusedIp = async (userId: string, ip: string) => (staffIps && !staffIps(ip) && (await orgs.isPlatformMember(userId)) ? ip : null);
   const mfaGate: Hook = async (req) => {
     const a = req.actor!;
+    const refused = await refusedIp(a.userId, req.ip);
+    if (refused) throw ipNotAllowed(refused);
     if (!atLeast(a.amr, "mfa") && ((await orgs.needsSecondFactor(a.userId)) || (await hasSecondFactor(a.userId)))) throw mfaRequired();
   };
   // adding or removing a factor needs the strongest factor the user already has: a leaked password (or code) cannot plant the attacker's own
@@ -327,12 +333,23 @@ export async function buildApp(
     reply.locals = { ...reply.locals, brand };
   });
   await app.register(
-    authPlugin(auth, users, audit, guards, env, mfaState, appNameFor, mailer !== null, {
-      enabled: federation.enabled,
-      cookie: GOOGLE_COOKIE,
-      pending: (v) => federation.pending(v),
-      confirm: (v, userId) => federation.confirm(v, userId),
-    }),
+    authPlugin(
+      auth,
+      users,
+      audit,
+      guards,
+      env,
+      mfaState,
+      appNameFor,
+      mailer !== null,
+      {
+        enabled: federation.enabled,
+        cookie: GOOGLE_COOKIE,
+        pending: (v) => federation.pending(v),
+        confirm: (v, userId) => federation.confirm(v, userId),
+      },
+      refusedIp,
+    ),
   );
   await app.register(
     federationPlugin({ federation, auth, credentials, audit, brandOf, mfaState, passkeys: (id) => passkeys.count(id) }, guards, env),

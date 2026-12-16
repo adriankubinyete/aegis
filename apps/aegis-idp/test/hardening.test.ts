@@ -5,6 +5,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { INVITE_TTL_MS } from "../src/common/invite-ttl";
+import { ipList } from "../src/common/ip-list";
 import { unwritable } from "../src/common/logger";
 import { fakeMailer, smtpMailer } from "../src/common/mailer";
 import { trustHops } from "../src/common/origin";
@@ -307,4 +308,37 @@ test("a log directory that cannot be written is told apart, not a crash", () => 
   expect(unwritable(join(dir, "new"))).toBeNull();
   writeFileSync(join(dir, "file"), "");
   expect(unwritable(join(dir, "file"))).toBeString();
+});
+
+test("a list of addresses and ranges", () => {
+  const ok = ipList("203.0.113.7, 10.8.0.0/24,2001:db8::/32");
+  for (const ip of ["203.0.113.7", "::ffff:203.0.113.7", "10.8.0.200", "2001:db8::1"]) expect(ok(ip), ip).toBe(true);
+  for (const ip of ["203.0.113.8", "10.8.1.1", "2001:db9::1", "", "nonsense"]) expect(ok(ip), ip).toBe(false);
+  for (const bad of ["office", "10.0.0.0/33", "10.0.0.0/", "10.0.0.0/8/8", "1.2.3", "10.0.0.0/-1"])
+    expect(() => ipList(bad), bad).toThrow();
+});
+
+test("STAFF_ALLOWED_IPS: platform members manage only from there, everyone else from anywhere", async () => {
+  const s = await setup({ TRUST_PROXY: "1", STAFF_ALLOWED_IPS: "203.0.113.0/24" });
+  const at = (ip: string) => ({ headers: { "x-forwarded-for": ip } });
+  const staff = await new Client(s.app).login("owner@falevox.com.br", "owner-password-123"); // from 127.0.0.1: signing in still works
+  for (const url of ["/admin/orgs", "/admin/users", "/admin/audit"]) {
+    expect((await staff.req("GET", url, at("203.0.113.9"))).statusCode, url).toBe(200);
+    const no = await staff.req("GET", url, at("198.51.100.1"));
+    expect(no.statusCode, url).toBe(403);
+    expect(no.json().error.code).toBe("ip_not_allowed");
+  }
+  // an address the client makes up is not the one that counts
+  expect((await staff.req("GET", "/admin/orgs", at("203.0.113.9, 198.51.100.1"))).statusCode).toBe(403);
+  expect((await staff.req("GET", "/admin/session", at("198.51.100.1"))).json().refusedIp).toBe("198.51.100.1");
+  expect((await staff.req("GET", "/admin/session", at("203.0.113.9"))).json().refusedIp).toBeNull();
+
+  const acme = (await staff.req("POST", "/admin/orgs", { json: { slug: "acme", name: "Acme" }, ...at("203.0.113.9") })).json().id;
+  const u = await s.services.users.create({ email: "client@h.test", name: "Client" });
+  await s.services.credentials.setPassword(u.id, PW);
+  await s.services.orgs.addMember(acme, u.id, "OWNER");
+  const client = await new Client(s.app).login("client@h.test", PW);
+  expect((await client.req("GET", `/admin/orgs/${acme}/members`, at("198.51.100.1"))).statusCode).toBe(200);
+  expect((await client.req("GET", "/admin/session", at("198.51.100.1"))).json().refusedIp).toBeNull();
+  await s.app.close();
 });

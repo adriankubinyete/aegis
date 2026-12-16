@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, InboxIcon, LockIcon, PlusIcon, RotateCwIcon, SearchXIcon, ShieldXIcon } from "lucide-react";
+import { ArrowLeftIcon, InboxIcon, LockIcon, NetworkIcon, PlusIcon, RotateCwIcon, SearchXIcon, ShieldXIcon } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useState } from "react";
 import { Alert, AlertDetails, alertButtonClass } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -79,6 +79,27 @@ export const NotFound = () => (
   <PageState icon={<SearchXIcon />} title="Página não encontrada">
     O endereço não existe, ou a página foi removida.
   </PageState>
+);
+
+/** STAFF_ALLOWED_IPS refuses this address: nothing in the console would load, so this is all there is. */
+export const NetworkRefused = ({ ip, onSignOut, busy }: { ip: string; onSignOut: () => void; busy: boolean }) => (
+  <EmptyBox className="min-h-svh border-0">
+    <EmptyHeader>
+      <EmptyMedia variant="icon">
+        <NetworkIcon />
+      </EmptyMedia>
+      <EmptyTitle className="text-lg">Rede não permitida</EmptyTitle>
+      <EmptyDescription>
+        A equipe da plataforma só usa o console a partir de redes autorizadas, e o seu endereço, {ip}, não é uma delas. Conecte-se à rede ou
+        à VPN da empresa e recarregue a página.
+      </EmptyDescription>
+    </EmptyHeader>
+    <EmptyContent>
+      <Button variant="outline" disabled={busy} onClick={onSignOut}>
+        Sair
+      </Button>
+    </EmptyContent>
+  </EmptyBox>
 );
 
 /** The toast twin of an ErrorBanner: one per kind of error (same code and status), not one per render. */

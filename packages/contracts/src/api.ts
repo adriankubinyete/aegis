@@ -48,6 +48,8 @@ export interface paths {
                             csrfToken: string;
                             /** @description the server can send email (SMTP_HOST is set) */
                             mailEnabled: boolean;
+                            /** @description not null: a platform member outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed` */
+                            refusedIp: string | null;
                             mfa: {
                                 /** @description a password-only session is restricted: the user is a platform member or has enrolled a second factor */
                                 required: boolean;
@@ -129,6 +131,8 @@ export interface paths {
                             csrfToken: string;
                             /** @description the server can send email (SMTP_HOST is set) */
                             mailEnabled: boolean;
+                            /** @description not null: a platform member outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed` */
+                            refusedIp: string | null;
                             mfa: {
                                 /** @description a password-only session is restricted: the user is a platform member or has enrolled a second factor */
                                 required: boolean;

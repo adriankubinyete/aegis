@@ -59,6 +59,7 @@ const BY_CODE: Record<string, string> = {
   unauthorized: "Sua sessão expirou. Entre de novo.",
   mfa_required: "Confirme com um segundo fator (chave de acesso ou app autenticador) antes.",
   forbidden: "Você não tem permissão para isso.",
+  ip_not_allowed: "A equipe da plataforma não pode usar o console a partir desta rede.",
   not_found: "Não encontrado.",
   conflict: "Não foi possível concluir: há um conflito com o estado atual.",
   validation_error: "Confira os campos destacados.",

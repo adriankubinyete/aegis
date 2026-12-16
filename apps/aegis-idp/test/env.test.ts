@@ -15,6 +15,8 @@ test("development accepts the short seed owner root / aegis", () => {
 test("production requires an email and 12+ characters for the seed owner", () => {
   const prod = { ...base, NODE_ENV: "production" };
   expect(loadEnv({ ...prod, SEED_OWNER_LOGIN: "Root", SEED_OWNER_PASSWORD: "long-enough-password" }).SEED_OWNER_LOGIN).toBe("root");
+  expect(() => loadEnv({ ...prod, STAFF_ALLOWED_IPS: "10.0.0.0/8, office" })).toThrow(/STAFF_ALLOWED_IPS/);
+  expect(loadEnv({ ...prod, STAFF_ALLOWED_IPS: "" }).STAFF_ALLOWED_IPS).toBeUndefined();
   // what docker-compose.yml passes when they are not set
   expect(loadEnv({ ...prod, SEED_OWNER_LOGIN: "", SEED_OWNER_PASSWORD: "" }).SEED_OWNER_LOGIN).toBeUndefined();
   expect(() => loadEnv({ ...prod, SEED_OWNER_LOGIN: "owner@example.com", SEED_OWNER_PASSWORD: "aegis" })).toThrow(/12 characters/);

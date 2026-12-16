@@ -14,6 +14,7 @@ export class AppError extends Error {
 export const unauthorized = (m = "Authentication required") => new AppError(401, "unauthorized", m);
 export const mfaRequired = () => new AppError(401, "mfa_required", "Confirm with a second factor (passkey or authenticator app) first");
 export const forbidden = (m = "Forbidden") => new AppError(403, "forbidden", m);
+export const ipNotAllowed = (ip: string) => new AppError(403, "ip_not_allowed", `Platform members cannot use the console from ${ip}`);
 export const notFound = (what = "Resource") => new AppError(404, "not_found", `${what} not found`);
 export const unprocessable = (m: string, details?: unknown) => new AppError(422, "unprocessable_entity", m, details);
 export const conflict = (m: string) => new AppError(409, "conflict", m);

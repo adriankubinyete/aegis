@@ -20,6 +20,7 @@ Second factors, OIDC choices and invitations, in detail. Back to the [README](..
 - **First proof of an address**: whoever may invite can hand over a link and so make an account for an address that is not theirs. The first link that went only to the inbox and is used to set a password (`emailVerifiedAt` was empty) also removes the passkeys, authenticator app, recovery codes and Google account connected before. Never for platform members: a mailbox must not be enough there.
 - **Invitations** work for 1 hour and only while whoever made them may still invite. Someone else who sends one again answers for it, and the earlier links stop working.
 - **`requireMfa` of an organization** also covers the console: its members need a second factor there, whatever they open, and cannot remove the last one.
+- **Console by address** (`STAFF_ALLOWED_IPS`, optional): platform members use the console and its API only from the listed addresses and ranges (`403 ip_not_allowed` elsewhere, as a warning in the log). Nobody else is affected, nor is anybody's sign-in to applications, `/v1` or their own second factors. It is a variable and not a screen, so a wrong address is fixed with a restart. It depends on the right `TRUST_PROXY`.
 - **Email** in production always uses TLS: port 465, or STARTTLS on the others (a server without it is refused).
 
 ## OIDC choices

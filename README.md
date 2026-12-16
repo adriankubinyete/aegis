@@ -102,6 +102,7 @@ Há um arquivo só, o `.env` na raiz do repositório, para desenvolvimento. Em p
 | `WEBAUTHN_RP_ID`                           |             | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                                       |
 | `WEBAUTHN_ORIGINS`                         |             | Origens que podem usar chaves de acesso, separadas por vírgula. Padrão: a do `ISSUER`                          |
 | `SEED_OWNER_LOGIN`, `SEED_OWNER_PASSWORD`  |             | Primeiro dono da plataforma (ex.: `root`), criado no primeiro boot. Em produção: 12+ caracteres                 |
+| `STAFF_ALLOWED_IPS`                        |             | IPs e faixas de onde a equipe da plataforma pode usar o console. Vazio: de qualquer lugar                       |
 | `SMTP_HOST`, `MAIL_FROM`                   |             | E-mails de convite, ativação e nova senha. Sem eles, o console mostra o link                                   |
 | `SMTP_PORT`                                |             | Padrão: 587 (STARTTLS). Use 465 para TLS direto. Em produção, o TLS é obrigatório                              |
 | `SMTP_USER`, `SMTP_PASSWORD`               |             | Login no servidor SMTP. No Gmail, use uma senha de app                                                         |
