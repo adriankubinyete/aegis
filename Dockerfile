@@ -14,6 +14,9 @@ COPY apps/aegis-console apps/aegis-console
 RUN cd apps/aegis-console && bunx vite build   # served by the IdP under /console/
 WORKDIR /app/apps/aegis-idp
 RUN DATABASE_URL=postgresql://x bunx prisma generate
+# a break-in stays inside a user with no rights; a new log volume takes its owner from this directory
+RUN mkdir -p logs && chown bun:bun logs
+USER bun
 ENV NODE_ENV=production PORT=3000
 EXPOSE 3000
 # no curl in the image: probe readiness with bun itself
