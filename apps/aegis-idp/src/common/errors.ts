@@ -28,6 +28,13 @@ function logReason(err: unknown, message: string, details: unknown) {
   return message.replace(/[^\s@]+@[^\s@]+/g, "[email]").slice(0, 300);
 }
 
+/** The path of an unknown route, for the access log: no query string, no email, no long value (it could be a token). */
+export const logPath = (url: string) =>
+  (url.split("?")[0] ?? "")
+    .replace(/[^/]*(@|%40)[^/]*/gi, "[email]")
+    .replace(/[\w-]{20,}/g, "[...]")
+    .slice(0, 100);
+
 /** Uniform error shape: { error: { code, message, details?, requestId } }. Never leaks stacks. */
 export function uniformErrorHandler(err: FastifyError | AppError, req: FastifyRequest, reply: FastifyReply) {
   {
@@ -55,7 +62,7 @@ export function uniformErrorHandler(err: FastifyError | AppError, req: FastifyRe
 export function installErrorHandler(app: FastifyInstance) {
   app.setErrorHandler(uniformErrorHandler);
   app.setNotFoundHandler((req, reply) => {
-    req.logError = { error: "route_not_found" };
+    req.logError = { error: "route_not_found", reason: logPath(req.url) };
     return reply.status(404).send({ error: { code: "not_found", message: "Route not found", requestId: req.id } });
   });
 }

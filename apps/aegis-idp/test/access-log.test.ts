@@ -41,6 +41,20 @@ test("a page asset is a debug line", async () => {
   expect(access(ls)).toMatchObject({ level: DEBUG, status: 200 });
 });
 
+test("an unknown route says which one, with nothing private; the DevTools probe is quiet", async () => {
+  const cl = new Client(c.app);
+  const token = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const ls = await during(() => cl.req("GET", `/nope/ana%40example.com/${token}?code=secret`));
+  expect(access(ls)).toMatchObject({ level: INFO, status: 404, error: "route_not_found", reason: "/nope/[email]/[...]" });
+  expect(JSON.stringify(ls)).not.toMatch(/ana%40|abcdefghij|secret/);
+  const probe = await during(() => cl.req("GET", "/.well-known/appspecific/com.chrome.devtools.json"));
+  expect(access(probe)).toMatchObject({ level: DEBUG, status: 204 });
+});
+
+test("a missing console script is a 404, never the page", async () => {
+  expect((await new Client(c.app).req("GET", "/console/assets/gone-123.js")).statusCode).toBe(404);
+});
+
 test("a wrong password says so, in the audit line and in the access line, without the email", async () => {
   const cl = new Client(c.app);
   await cl.pageCsrf();

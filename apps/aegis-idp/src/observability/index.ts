@@ -49,7 +49,7 @@ async function publicReadiness(deps: ObservabilityDeps, log: { warn: (o: object,
 }
 
 /** Page assets and probes: one line each would bury the rest. Their failures still show. */
-const QUIET = /^\/(static\/|console(\/|$)|favicon\.ico$|healthz$|readyz$|metrics$)/;
+const QUIET = /^\/(static\/|console(\/|$)|favicon\.ico$|\.well-known\/appspecific\/|healthz$|readyz$|metrics$)/;
 /** Part of normal use: no session yet, a second factor to confirm, a scanner trying random paths. */
 const EXPECTED = new Set(["unauthorized", "mfa_required", "login_required", "interaction_required", "route_not_found"]);
 /** The level of the access line: 5xx error, a refused request warn, the rest info (debug for assets and probes). */
