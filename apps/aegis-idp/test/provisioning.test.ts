@@ -206,7 +206,7 @@ describe("members", () => {
     ok(r, 202);
     const b = r.json();
     expect(b).toMatchObject({ status: "invited", user_id: null });
-    expect(b.link).toContain("/invite#");
+    expect(b.link).toContain(`/invite?app=${tv.clientId}#`);
     expect(await c.services.orgs.getMember(acme, uid)).toBeNull();
     ok(await v1(tv, "POST", `/orgs/${acme}/members/${uid}/link`, { delivery: "link" }), 404);
     // twice: the same invitation, and no second mail

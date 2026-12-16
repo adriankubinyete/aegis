@@ -1,7 +1,7 @@
 <% layout("./layout", it) %>
 <div class="head">
   <h1>Entrar</h1>
-  <% if (it.app) { %><p class="sub"><% if (it.app.iconUrl) { %><img class="app-icon" src="<%= it.app.iconUrl %>" alt="" width="20" height="20"><% } %>para continuar em <strong><%= it.app.name %></strong></p><% } %>
+  <% if (it.app && !it.brand?.color) { %><p class="sub"><% if (it.app.iconUrl) { %><img class="app-icon" src="<%= it.app.iconUrl %>" alt="" width="20" height="20"><% } %>para continuar em <strong><%= it.app.name %></strong></p><% } %>
 </div>
 <form method="post" action="/login" data-login-form>
   <input type="hidden" name="_csrf" value="<%= it.csrf %>">
@@ -11,7 +11,7 @@
   <% if (it.error) { %><p class="err" role="alert" data-toast-error><%= it.error %></p><% } %>
   <button type="submit">Entrar</button>
 </form>
-<p class="foot"><a href="/forgot">Esqueci minha senha</a></p>
+<p class="foot"><a href="/forgot<%= it.brand ? "?return_to=" + encodeURIComponent(it.returnTo) : "" %>">Esqueci minha senha</a></p>
 <p class="or">ou</p>
 <button type="button" class="secondary" data-passkey="login" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Entrar com chave de acesso</button>
 <script type="module" src="/static/passkey.js?v=<%= it.v %>"></script>

@@ -82,7 +82,7 @@ Passo a passo, com código: [docs/integration-guide.md](docs/integration-guide.m
 | `apps/aegis-console` | O console de administração (React, Vite, Tailwind).                                     |
 | `packages/contracts` | Tipos da API, gerados a partir da especificação OpenAPI.                                |
 | `packages/sdk`       | Um helper OIDC pequeno para os apps.                                                    |
-| `examples/`          | Dois apps de demonstração e um script de ponta a ponta.                                 |
+| `examples/`          | Apps de demonstração. `bun run demo` sobe o Sofon: login com marca, equipe e avisos.    |
 | `docs/`              | Guia de integração, arquitetura, segurança e operação (em inglês).                      |
 
 ## Configuração
@@ -164,7 +164,8 @@ Os documentos técnicos estão em inglês.
 - [ ] `prompt=login` e `max_age`
 - [x] Provisionamento por app: `client_credentials` e a API `/v1` (o app cria empresas e pessoas só nas organizações e nos papéis dele, com auditoria)
 - [x] Avisos (webhooks) assinados para os apps quando alguém é suspenso, removido ou muda de papel
-- [ ] Marca por app ou domínio na tela de login
+- [x] Marca por app na tela de login e nos e-mails (ícone, nome e cor)
+- [ ] Marca por revenda e domínio próprio na tela de login
 - [x] Ícone por app: PNG, JPEG ou WebP (até 256 KB, guardado no Aegis), mostrado na tela de login e no console (o app vem do `return_to`, sem parâmetro novo)
 
 ## Contribuindo

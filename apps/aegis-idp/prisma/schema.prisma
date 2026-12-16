@@ -97,6 +97,7 @@ model Application {
   requireMfa       Boolean  @default(false)
   provisioning     Boolean  @default(false) // its server may manage orgs and members through /v1 (client credentials)
   system           Boolean  @default(false) // the aegis app itself: no delete, no slug or permission changes
+  brandColor       String? // #rrggbb: the sign-in pages and emails take the app's icon, name and this color; null = Aegis look
   status           Status   @default(ACTIVE) // SUSPENDED: no sign-in, no token (a compromised client)
   createdAt        DateTime @default(now())
   iconUpdatedAt    DateTime? // null = no icon; also the cache-busting version of its URL

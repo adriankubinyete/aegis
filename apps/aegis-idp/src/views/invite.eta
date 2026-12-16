@@ -15,8 +15,8 @@
   </form>
 
   <button type="button" data-invite-accept hidden>Aceitar convite</button>
-  <a class="btn" data-invite-signin href="/login?return_to=%2Finvite" hidden>Entrar para aceitar</a>
-  <a class="btn" data-invite-forgot href="/forgot" hidden>Esqueci minha senha</a>
+  <a class="btn" data-invite-signin href="/login?return_to=<%= encodeURIComponent("/invite" + (it.brand ? "?app=" + it.brand.clientId : "")) %>" hidden>Entrar para aceitar</a>
+  <a class="btn" data-invite-forgot href="/forgot<%= it.brand ? "?app=" + it.brand.clientId : "" %>" hidden>Esqueci minha senha</a>
   <button type="button" class="secondary" data-invite-switch hidden>Sair e continuar</button>
 
   <p class="err" role="alert" data-invite-error hidden></p>

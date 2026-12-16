@@ -616,6 +616,11 @@
                     "maxLength": 254,
                     "format": "email",
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "app": {
+                    "description": "client id of the application the person came from: for the look of the mail",
+                    "type": "string",
+                    "maxLength": 64
                   }
                 },
                 "required": [
@@ -4022,6 +4027,11 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "brandColor": {
+                      "nullable": true,
+                      "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
+                      "type": "string"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -4062,6 +4072,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "brandColor",
                     "provisioning",
                     "status",
                     "system",
@@ -4288,6 +4299,11 @@
                           "requireMfa": {
                             "type": "boolean"
                           },
+                          "brandColor": {
+                            "nullable": true,
+                            "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
+                            "type": "string"
+                          },
                           "provisioning": {
                             "type": "boolean",
                             "description": "its server may manage organizations and members through /v1"
@@ -4323,6 +4339,7 @@
                           "redirectUris",
                           "postLogoutRedirectUris",
                           "requireMfa",
+                          "brandColor",
                           "provisioning",
                           "status",
                           "system",
@@ -4467,6 +4484,11 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "brandColor": {
+                      "nullable": true,
+                      "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
+                      "type": "string"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -4502,6 +4524,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "brandColor",
                     "provisioning",
                     "status",
                     "system",
@@ -4590,6 +4613,12 @@
                 "properties": {
                   "requireMfa": {
                     "type": "boolean"
+                  },
+                  "brandColor": {
+                    "description": "#rrggbb: the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
+                    "nullable": true,
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$"
                   },
                   "provisioning": {
                     "description": "let its server manage organizations and members through /v1 (needs a client secret)",
@@ -4681,6 +4710,11 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "brandColor": {
+                      "nullable": true,
+                      "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
+                      "type": "string"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -4716,6 +4750,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "brandColor",
                     "provisioning",
                     "status",
                     "system",
@@ -5000,6 +5035,11 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "brandColor": {
+                      "nullable": true,
+                      "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
+                      "type": "string"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -5035,6 +5075,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "brandColor",
                     "provisioning",
                     "status",
                     "system",
@@ -5172,6 +5213,11 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "brandColor": {
+                      "nullable": true,
+                      "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
+                      "type": "string"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -5207,6 +5253,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "brandColor",
                     "provisioning",
                     "status",
                     "system",
@@ -5443,6 +5490,11 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "brandColor": {
+                      "nullable": true,
+                      "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
+                      "type": "string"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -5478,6 +5530,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "brandColor",
                     "provisioning",
                     "status",
                     "system",
@@ -5632,6 +5685,11 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "brandColor": {
+                      "nullable": true,
+                      "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
+                      "type": "string"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -5667,6 +5725,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "brandColor",
                     "provisioning",
                     "status",
                     "system",
@@ -5821,6 +5880,11 @@
                     "requireMfa": {
                       "type": "boolean"
                     },
+                    "brandColor": {
+                      "nullable": true,
+                      "description": "the sign-in pages and emails take this app's icon, name and color; null: the Aegis look",
+                      "type": "string"
+                    },
                     "provisioning": {
                       "type": "boolean",
                       "description": "its server may manage organizations and members through /v1"
@@ -5861,6 +5925,7 @@
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
+                    "brandColor",
                     "provisioning",
                     "status",
                     "system",

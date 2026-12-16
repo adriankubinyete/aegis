@@ -334,7 +334,9 @@ export const oidcRoutes =
       await auth.revokeToken(cookie);
       const redirect = q.id_token_hint ? await endHintedSession(q.id_token_hint, q, reqId) : undefined;
       reply.clearCookie(SID_COOKIE, { path: "/" });
-      return redirect ? reply.redirect(redirect, 303) : reply.view("message.eta", { title: "Você saiu", message: "Você saiu do Aegis." });
+      return redirect
+        ? reply.redirect(redirect, 303)
+        : reply.view("message.eta", { title: "Você saiu", message: "Você já pode fechar esta página." });
     };
     const lo = <P extends Parts>(summary: string, parts: P) =>
       op(

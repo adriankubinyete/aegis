@@ -9,7 +9,7 @@ const csrf = root.dataset.csrf;
 
 if (location.hash.length > 1) {
   sessionStorage.setItem(KEY, decodeURIComponent(location.hash.slice(1)));
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(null, "", location.pathname + location.search);
 }
 const token = sessionStorage.getItem(KEY);
 
@@ -81,7 +81,7 @@ async function main() {
     b.addEventListener("click", async () => {
       b.disabled = true;
       await fetch("/admin/session", { method: "DELETE", credentials: "same-origin", headers: { "x-csrf-token": csrf } });
-      location.assign("/login?return_to=%2Finvite");
+      location.assign($("signin").href);
     });
   } else {
     status(`${as} Entre como ${p.email} para aceitar.`);

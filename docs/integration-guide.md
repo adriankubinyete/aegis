@@ -146,7 +146,7 @@ within seconds of a change:
 |---|---|---|
 | `member.updated` | `org_id`, `user_id`, `access`, `roles` | `access: false`: end this person's sessions in that organization. Otherwise store `roles` |
 | `org.updated` | `org_id`, `name`, `access` | `access: false`: close the organization in your application |
-| `user.signed_out` | `user_id` | the password or the factors were reset: end every session of the person |
+| `user.signed_out` | `user_id`, `before` | the password or the factors were reset: end the person's sessions whose `auth_time` (token claim, in seconds) is before `before`. A newer sign-in stays |
 
 ```ts
 import { verifyWebhook } from "@aegis/sdk";
@@ -161,6 +161,8 @@ const event = verifyWebhook(process.env.AEGIS_WEBHOOK_SECRET!, req.headers, awai
   works too. After a new secret, both sign for 24 hours.
 - Your own `/v1` changes are announced too.
 - As a safety net, compare with `GET /v1/orgs/{id}/members` once a day if you use `/v1`.
+
+A small application that uses all of this is in `examples/demo-sofon`: run it with `bun run demo` while `bun dev` is running.
 
 ## Not supported (v1)
 

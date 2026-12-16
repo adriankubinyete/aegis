@@ -4,7 +4,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 export type WebhookEvent = { timestamp: string } & (
   | { type: "member.updated"; data: { org_id: string; user_id: string; access: boolean; roles: string[] } }
   | { type: "org.updated"; data: { org_id: string; name: string | null; access: boolean } }
-  | { type: "user.signed_out"; data: { user_id: string } }
+  /** end the sessions whose `auth_time` (token claim) is before `before`; a newer sign-in stays */
+  | { type: "user.signed_out"; data: { user_id: string; before: number } }
   | { type: "ping"; data: Record<string, never> }
 );
 const TOLERANCE = 5 * 60;

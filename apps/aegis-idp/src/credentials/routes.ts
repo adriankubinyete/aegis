@@ -1,5 +1,6 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { AuditService } from "../audit";
+import type { Brand } from "../common/brand";
 import { AppError } from "../common/errors";
 import type { Guards } from "../common/guards";
 import type { Mailer } from "../common/mailer";
@@ -8,7 +9,7 @@ import { okSchema } from "../common/schemas";
 import type { Env } from "../env";
 import type { CredentialsService } from "./contract";
 import { deliverPasswordLink } from "./mail";
-import { forgotBody, previewLinkBody, previewLinkResponse, redeemBody } from "./schemas";
+import { forgotBody, forgotQuery, previewLinkBody, previewLinkResponse, redeemBody } from "./schemas";
 
 /** The pages and endpoints behind "forgot my password" and the links that set a password. Public: the link is the credential. */
 export const credentialsRoutes =
@@ -20,13 +21,14 @@ export const credentialsRoutes =
     mailer: Mailer | null,
     /** ends every browser session and refresh family of the person */
     signOutEverywhere: (userId: string) => Promise<void>,
+    brandOf: (clientId: string | null | undefined) => Promise<Brand | null>,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limited = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
     const tag = "Recovery";
 
-    app.get("/forgot", { schema: { hide: true } }, async (_req, reply) =>
-      reply.view("forgot.eta", { csrf: await reply.generateCsrf(), mail: mailer !== null }),
+    app.get("/forgot", { schema: { hide: true, querystring: forgotQuery } }, async (req, reply) =>
+      reply.view("forgot.eta", { csrf: await reply.generateCsrf(), mail: mailer !== null, returnTo: req.query.return_to ?? null }),
     );
     // the token stays in the URL fragment (never reaches servers or proxy logs): static/password.js reads it
     app.get("/password", { schema: { hide: true } }, async (_req, reply) =>
@@ -64,6 +66,7 @@ export const credentialsRoutes =
             l,
             "email",
             true,
+            await brandOf(req.body.app),
           );
           await audit.record({
             action: "auth.password_forgot",

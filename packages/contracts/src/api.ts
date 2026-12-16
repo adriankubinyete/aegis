@@ -257,6 +257,8 @@ export interface paths {
                     "application/json": {
                         /** Format: email */
                         email: string;
+                        /** @description client id of the application the person came from: for the look of the mail */
+                        app?: string;
                     };
                 };
             };
@@ -2596,6 +2598,8 @@ export interface paths {
                                 redirectUris: string[];
                                 postLogoutRedirectUris: string[];
                                 requireMfa: boolean;
+                                /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                                brandColor: string | null;
                                 /** @description its server may manage organizations and members through /v1 */
                                 provisioning: boolean;
                                 /**
@@ -2715,6 +2719,8 @@ export interface paths {
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -2819,6 +2825,8 @@ export interface paths {
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -2984,6 +2992,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         requireMfa?: boolean;
+                        /** @description #rrggbb: the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                        brandColor?: string | null;
                         /** @description let its server manage organizations and members through /v1 (needs a client secret) */
                         provisioning?: boolean;
                         name?: string;
@@ -3009,6 +3019,8 @@ export interface paths {
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -3119,6 +3131,8 @@ export interface paths {
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -3211,6 +3225,8 @@ export interface paths {
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -3390,6 +3406,8 @@ export interface paths {
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -3505,6 +3523,8 @@ export interface paths {
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**
@@ -3622,6 +3642,8 @@ export interface paths {
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
                             /** @description its server may manage organizations and members through /v1 */
                             provisioning: boolean;
                             /**

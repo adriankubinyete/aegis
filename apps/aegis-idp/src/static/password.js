@@ -6,7 +6,7 @@ const root = document.querySelector("[data-password]");
 const $ = (s) => document.querySelector(`[data-password-${s}]`);
 const { csrf } = root.dataset;
 const token = location.hash.slice(1);
-if (token) history.replaceState(null, "", location.pathname);
+if (token) history.replaceState(null, "", location.pathname + location.search);
 
 const status = (text) => ($("status").textContent = text);
 const fail = (text) => {

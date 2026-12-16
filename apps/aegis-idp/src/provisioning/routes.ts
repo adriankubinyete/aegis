@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditInput, AuditService } from "../audit";
+import type { Brand } from "../common/brand";
 import { unauthorized, unprocessable } from "../common/errors";
 import type { Mailer } from "../common/mailer";
 import { op as baseOp, type Meta, type Parts } from "../common/openapi";
@@ -43,6 +44,7 @@ export type ProvisioningDeps = {
   invitations: InvitationsService;
   mailer: Mailer | null;
   issuer: string;
+  brandOf: (clientId: string) => Promise<Brand | null>;
 };
 const who =
   "An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.";
@@ -99,7 +101,7 @@ export const provisioningRoutes =
       });
     const activation = async (req: FastifyRequest, userId: string, email: string, how: "email" | "link", orgId: string) => {
       const l = await credentials.createLink(userId);
-      const r = await deliverPasswordLink({ ...d, log: app.log }, email, l, how);
+      const r = await deliverPasswordLink({ ...d, log: app.log }, email, l, how, false, await d.brandOf(appOf(req).clientId));
       await record(req, {
         action: "user.password_link",
         orgId,
@@ -114,7 +116,16 @@ export const provisioningRoutes =
     /** Adding someone who has an account: the invitation goes out once; a repeated call only names it. */
     const invited = async (req: FastifyRequest, r: Extract<AddResult, { status: "invited" }>, how: "email" | "link", roles: string[]) => {
       const orgId = (req.params as { id: string }).id;
-      const s = r.link ? await deliverInvite({ inv: invitations, ...d, log: app.log }, how, r.email, r.orgName, r.link) : NOTHING_SENT;
+      const s = r.link
+        ? await deliverInvite(
+            { inv: invitations, ...d, log: app.log },
+            how,
+            r.email,
+            r.orgName,
+            r.link,
+            await d.brandOf(appOf(req).clientId),
+          )
+        : NOTHING_SENT;
       if (r.link)
         await record(req, {
           action: "invitation.create",
@@ -386,7 +397,14 @@ export const provisioningRoutes =
         const client = appOf(req);
         await prov.getOrg(client, req.params.id); // still managed
         const i = await invitations.newLinkForApp(client.id, req.params.id, req.params.invitationId);
-        const s = await deliverInvite({ inv: invitations, ...d, log: app.log }, req.body.delivery, i.inv.email, i.orgName, i.link);
+        const s = await deliverInvite(
+          { inv: invitations, ...d, log: app.log },
+          req.body.delivery,
+          i.inv.email,
+          i.orgName,
+          i.link,
+          await d.brandOf(client.clientId),
+        );
         await record(req, {
           action: "invitation.link",
           orgId: i.inv.orgId,

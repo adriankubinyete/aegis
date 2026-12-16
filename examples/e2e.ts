@@ -82,7 +82,7 @@ await A("PUT", `/admin/roles/${role.id}/permissions/${perm.id}`);
 const org = await A("POST", "/admin/orgs", { slug: `acme-${sfx}`, name: "Acme" });
 await A("PUT", `/admin/orgs/${org.id}/apps/${app.id}`);
 const email = `jane-${sfx}@acme.test`;
-const inv = await A("POST", `/admin/orgs/${org.id}/invitations`, { email, orgRole: "MEMBER", roleIds: [role.id] });
+const inv = await A("POST", `/admin/orgs/${org.id}/invitations`, { email, orgRole: "MEMBER", roleIds: [role.id], delivery: "link" });
 const acc = await fetch(`${AEGIS}/invitations/accept`, {
   method: "POST",
   headers: { "content-type": "application/json" },

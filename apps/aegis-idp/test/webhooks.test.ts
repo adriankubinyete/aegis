@@ -119,9 +119,24 @@ describe("what is told", () => {
   test("a reset password or factors: the app should end the sessions", async () => {
     const l = (await owner.req("POST", `/admin/users/${f.user}/password-link`, { json: { delivery: "link" } })).json().link;
     ok(await new Client(c.app).req("POST", "/password/redeem", { json: { token: l.split("#")[1], password: PASS } }));
-    expect(await sent()).toMatchObject([{ type: "user.signed_out", data: { user_id: f.user } }]);
+    const e = (await sent()) as Event[];
+    expect(e).toMatchObject([{ type: "user.signed_out", data: { user_id: f.user } }]);
+    // someone who signs in right after is not what it is about
+    const now = Math.floor(Date.now() / 1000);
+    expect(e[0]!.data.before as number).toBeLessThanOrEqual(now);
+    expect(e[0]!.data.before as number).toBeGreaterThan(now - 5);
     ok(await owner.req("POST", `/admin/users/${f.user}/reset-factors`));
-    expect(about(await sent(), "user.signed_out")).toEqual([{ user_id: f.user }]);
+    answer = 500;
+    await flush();
+    const first = about(
+      hits.splice(0).map((h) => JSON.parse(h.body)),
+      "user.signed_out",
+    )[0]!.before;
+    answer = 200;
+    await c.services.db.webhookDelivery.updateMany({ where: { deliveredAt: null }, data: { failedAt: new Date() } });
+    await Bun.sleep(1100);
+    ok(await owner.req("POST", `/admin/apps/${f.app}/webhook/retry`));
+    expect(about(await sent(), "user.signed_out")).toEqual([{ user_id: f.user, before: first }]); // sent again later, the same moment
   });
   test("nothing about another app, and nothing personal", async () => {
     const role = (await owner.req("POST", `/admin/apps/${f.other}/roles`, { json: { name: "x" } })).json().id;

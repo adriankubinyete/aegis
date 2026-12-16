@@ -11,7 +11,7 @@ form.addEventListener("submit", async (e) => {
   button.disabled = true;
   error.hidden = true;
   try {
-    await post("/password/forgot", form.dataset.csrf, { email });
+    await post("/password/forgot", form.dataset.csrf, { email, ...(form.dataset.app ? { app: form.dataset.app } : {}) });
     form.hidden = true;
     document.querySelector("[data-forgot-status]").textContent =
       `Se ${email} tiver uma conta, o link chega em instantes e vale por 1 hora. Confira também a caixa de spam.`;

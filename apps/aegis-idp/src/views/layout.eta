@@ -1,12 +1,15 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Aegis</title>
+<% const own = it.brand?.color ? it.brand : null /* the application's look instead of the Aegis one */ %>
+<% if (own) { %><title><%= own.name %></title>
+<% if (own.iconUrl) { %><link rel="icon" href="<%= own.iconUrl %>"><% } else { %><link rel="icon" href="data:,"><% } %>
+<meta name="theme-color" content="<%= own.color %>"><% } else { %><title>Aegis</title>
 <link rel="icon" href="/static/brand/favicon.ico" sizes="48x48">
 <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
 <meta name="theme-color" content="#1E3A8A">
-<script src="/static/theme.js?v=<%= it.v %>"></script>
+<script src="/static/theme.js?v=<%= it.v %>"></script><% } %>
 <style>
 /* colors: DESIGN.md (brand #1E3A8A, accent #22D3EE, ink #090F22, paper #EEF3FB, graphite #0B0B0D for the dark scheme). Cyan only on dark. Dark mode follows the system. */
 :root{--bg:#eef3fb;--card:#fff;--text:#090f22;--muted:#4a5160;--label:#2a3142;--line:#d5dbe7;--field:#c3cbdb;--accent:#1e3a8a;--accent-text:#fff;--ring:#1e3a8a33;--err:#b91c1c;--err-bg:#fef2f2;--ok:#166534;--ok-bg:#f0fdf4;--soft:#e3eaf6}
@@ -97,7 +100,9 @@ button.t-close:hover{filter:none;color:var(--text)}
 [data-style="cgit"] .toast{border-left:3px solid var(--muted)}
 [data-style="cgit"] .toast.success{border-left-color:var(--ok)}
 [data-style="cgit"] .toast.error{border-left-color:var(--err)}
+<% if (own) { %>:root:root{--accent:<%= own.color %>;--accent-text:<%= own.ink %>;--ring:<%= own.color %>55}.head-icon{color:var(--text)}.brand{font-size:20px;gap:10px}.brand img{width:36px;height:36px;border-radius:9px;object-fit:cover}<% } %>
 </style></head><body><div class="wrap">
-<div class="brand"><picture><source srcset="/static/brand/logo-horizontal-escuro.svg" media="(prefers-color-scheme: dark)"><img src="/static/brand/logo-horizontal-claro.svg" alt="Aegis" height="32"></picture></div>
+<% if (own) { %><div class="brand"><% if (own.iconUrl) { %><img src="<%= own.iconUrl %>" alt="" width="36" height="36"><% } %><span><%= own.name %></span></div>
+<% } else { %><div class="brand"><picture><source srcset="/static/brand/logo-horizontal-escuro.svg" media="(prefers-color-scheme: dark)"><img src="/static/brand/logo-horizontal-claro.svg" alt="Aegis" height="32"></picture></div><% } %>
 <main><%~ it.body %></main>
 </div></body></html>

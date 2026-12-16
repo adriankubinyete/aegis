@@ -40,10 +40,10 @@ try {
     flash(e.currentTarget, `${CHECK}<span>Copiado</span>`);
   });
   $("download").addEventListener("click", (e) => {
-    const text = `Códigos de recuperação do Aegis\nCada código entra uma única vez.\n\n${codes.join("\n")}\n`;
+    const text = `Códigos de recuperação\nCada código entra uma única vez.\n\n${codes.join("\n")}\n`;
     const a = Object.assign(document.createElement("a"), {
       href: URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" })),
-      download: "aegis-codigos-de-recuperacao.txt",
+      download: "codigos-de-recuperacao.txt",
     });
     a.click();
     URL.revokeObjectURL(a.href);

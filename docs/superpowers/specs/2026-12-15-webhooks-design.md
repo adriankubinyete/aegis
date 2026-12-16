@@ -12,7 +12,7 @@ stays open until the application asks again. Aegis has to tell it.
 - **The event carries the state, not the change.** `member.updated` says "this person, in this org: access yes or no, these
   roles", read when it is sent. A lost, repeated or late event is harmless: the next one tells the whole truth.
 - **Three events:** `member.updated`, `org.updated` (name, access) and `user.signed_out` (password or factors reset: end the
-  sessions). An application gets only events about its own access.
+  sessions that began before `before`, so a late event never ends a new one). An application gets only events about its own access.
 - **Database triggers fill the outbox**, in the transaction of the change. No code path can forget it, and a crash between the
   change and the event loses nothing. Rejected: calls next to each audit record (easy to miss, not atomic).
 - **One waiting event per person and org.** A new change refreshes it (new id, sent now), so a burst sends once.

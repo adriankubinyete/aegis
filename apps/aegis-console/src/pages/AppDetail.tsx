@@ -16,6 +16,7 @@ import { SelectAllBox, SelectBox, SelectionBar } from "@/components/selection-ba
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ColorPicker } from "@/components/ui/color-picker";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { IfResults, SearchInput } from "@/components/ui/search-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -66,11 +67,17 @@ import { AuditEvents } from "./Audit";
 
 type App = Res<"/admin/apps/{id}", "get">;
 
+/** a starting color when the brand is switched on */
+const BRAND_START = "#2563eb";
+/** the sign-in page as a person coming from this app sees it */
+const previewUrl = (a: App) => `/login?return_to=${encodeURIComponent(`/authorize?client_id=${a.clientId}`)}`;
+
 function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
   const [name, setName] = useState(app.name);
   const [redirects, setRedirects] = useState(app.redirectUris);
   const [logout, setLogout] = useState(app.postLogoutRedirectUris);
   const [mfa, setMfa] = useState(app.requireMfa);
+  const [color, setColor] = useState(app.brandColor);
   return (
     <FormDialog
       trigger="Editar"
@@ -79,7 +86,7 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
         unwrap(
           client.PATCH("/admin/apps/{id}", {
             params: { path: { id: app.id } },
-            body: { name, redirectUris: redirects, postLogoutRedirectUris: logout, requireMfa: mfa },
+            body: { name, redirectUris: redirects, postLogoutRedirectUris: logout, requireMfa: mfa, brandColor: color },
           }),
         )
       }
@@ -140,6 +147,28 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
         checked={mfa}
         onChange={setMfa}
       />
+      {!app.system && (
+        <>
+          <SwitchRow
+            label="Usar a marca do aplicativo no login"
+            help="As telas de entrada e os e-mails passam a mostrar o ícone, o nome e a cor deste aplicativo, sem a marca do Aegis."
+            checked={color !== null}
+            onChange={(on) => setColor(on ? (app.brandColor ?? BRAND_START) : null)}
+          />
+          {color !== null && (
+            <div className="flex items-center gap-3">
+              <ColorPicker
+                label="Cor da marca"
+                value={color}
+                onChange={(c) => setColor(c.length === 4 ? c.replace(/[0-9a-f]/g, "$&$&") : c)}
+              />
+              <span className="text-sm">
+                Cor dos botões <code className="font-mono text-xs text-muted-foreground">{color}</code>
+              </span>
+            </div>
+          )}
+        </>
+      )}
     </FormDialog>
   );
 }
@@ -759,6 +788,26 @@ function appItems(a: App): [string, React.ReactNode][] {
     ],
     ["Tipo", a.confidential ? "Confidencial (com client secret)" : "Público (só PKCE)"],
     ["Segundo fator", a.requireMfa ? "Exigido em toda entrada" : "Não exigido"],
+    ...(a.system
+      ? []
+      : ([
+          [
+            "Tela de login",
+            <span key="b" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {a.brandColor ? (
+                <span className="inline-flex items-center gap-2">
+                  <span className="size-4 rounded border" style={{ background: a.brandColor }} />
+                  Com a marca do aplicativo
+                </span>
+              ) : (
+                "Com a marca do Aegis"
+              )}
+              <a href={previewUrl(a)} target="_blank" rel="noreferrer" className="text-link hover:underline">
+                Ver a tela
+              </a>
+            </span>,
+          ],
+        ] as [string, React.ReactNode][])),
     ["URIs de redirecionamento", <UriList key="r" uris={a.redirectUris} empty="nenhuma" />],
     ["URIs pós-logout", <UriList key="l" uris={a.postLogoutRedirectUris} empty="nenhuma" />],
   ];

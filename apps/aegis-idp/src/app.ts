@@ -21,6 +21,7 @@ import { RulesPolicyService } from "./authorization/policy";
 import { PrismaAuthorizationService } from "./authorization/service";
 import { atLeast, canManageFactors, type Factors, hasFactor } from "./common/acr";
 import { makeRequireAuth, makeRequirePermission } from "./common/auth";
+import { type Brand, clientIdOf, inkOn } from "./common/brand";
 import { type Cache, noCache, redisCache } from "./common/cache";
 import { registerDocs } from "./common/docs";
 import { installErrorHandler, mfaRequired } from "./common/errors";
@@ -56,6 +57,9 @@ import { type WebhooksService, webhooksPlugin } from "./webhooks";
 import { PrismaWebhooksService } from "./webhooks/service";
 
 /** Composition root: plain constructor injection, no container. */
+/** pages a person sees on the way into an application */
+const BRANDED = new Set(["/login", "/login/stepup", "/login/recovery-codes", "/forgot", "/password", "/invite", "/authorize"]);
+
 export async function buildApp(env: Env, opts: { logStream?: { write(line: string): void }; cache?: Cache; mailer?: Mailer | null } = {}) {
   const metrics = createMetrics();
   // optional Redis (REDIS_URL): shared rate-limit counters and the read cache. Without it: in-memory limits, no cache.
@@ -125,6 +129,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   });
   const services: Services = {
     webhooks,
+    provisioning,
     db,
     aegisPerms,
     users,
@@ -259,17 +264,34 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
 
   // ---- modules
   /** the app named in an /authorize return_to (null = Aegis itself): its name and icon on the sign-in page */
-  const appNameFor = async (returnTo: string) => {
-    const url = new URL(returnTo, issuer);
-    const clientId = url.pathname === "/authorize" ? url.searchParams.get("client_id") : null;
-    const a = clientId && clientId.length <= 64 ? await apps.getByClientId(clientId) : null;
-    return a ? { name: a.name, iconUrl: toAppDto(a).iconUrl } : null;
+  const brandOf = async (clientId: string | null | undefined): Promise<Brand | null> => {
+    const a = clientId ? await apps.getByClientId(clientId) : null;
+    if (a?.status !== "ACTIVE") return null;
+    const { name, brandColor: color, redirectUris } = a;
+    const home = redirectUris[0] ? new URL(redirectUris[0]).origin : null;
+    return { name, clientId: a.clientId, iconUrl: toAppDto(a).iconUrl, color, ink: inkOn(color ?? "#000000"), home };
   };
+  const appNameFor = (returnTo: string) => brandOf(clientIdOf(returnTo));
+  // every page rendered on the way to an application knows it (`it.brand`): the layout shows its look when it has one
+  app.addHook("preHandler", async (req, reply) => {
+    if (!BRANDED.has(req.routeOptions.url ?? "")) return;
+    const posted = (req.body as { return_to?: unknown } | undefined)?.return_to;
+    const brand = await brandOf(clientIdOf(req.method === "POST" && typeof posted === "string" ? posted : req.url));
+    reply.locals = { ...reply.locals, brand };
+  });
   await app.register(authPlugin(auth, users, audit, guards, env, mfaState, appNameFor, mailer !== null));
   await app.register(
-    credentialsPlugin(credentials, audit, guards, env, mailer, async (userId) => {
-      await Promise.all([auth.revokeUserSessions(userId), oidc.revoke({ userId }), webhooks.signedOut(userId)]);
-    }),
+    credentialsPlugin(
+      credentials,
+      audit,
+      guards,
+      env,
+      mailer,
+      async (userId) => {
+        await Promise.all([auth.revokeUserSessions(userId), oidc.revoke({ userId }), webhooks.signedOut(userId)]);
+      },
+      brandOf,
+    ),
   );
   await app.register(passkeysPlugin(passkeys, auth, users, audit, metrics, guards, env, factors, (id) => orgs.isPlatformMember(id)));
   await app.register(totpPlugin(totp, auth, users, audit, guards, env, factors, (id) => orgs.isPlatformMember(id)));
@@ -280,7 +302,9 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   await app.register(organizationsPlugin(orgs, audit, guards));
   await app.register(authorizationPlugin(authz, audit, guards));
   await app.register(invitationsPlugin(invitations, audit, guards, sessionUser, env, mailer));
-  await app.register(provisioningPlugin({ prov: provisioning, oidc, audit, credentials, invitations, mailer, issuer: env.ISSUER }));
+  await app.register(
+    provisioningPlugin({ prov: provisioning, oidc, audit, credentials, invitations, mailer, issuer: env.ISSUER, brandOf }),
+  );
   await app.register(webhooksPlugin(webhooks, audit, guards));
   await app.register(auditPlugin(audit, users, apps, guards));
   const factorSummary = async (userId: string) => ({
@@ -321,6 +345,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
 export type Services = {
   db: Db;
   webhooks: WebhooksService;
+  provisioning: ProvisioningService;
   aegisPerms: AegisPermissionsService;
   metrics: Metrics;
   policy: PolicyService;

@@ -96,6 +96,12 @@
         "@aegis/sdk": "workspace:*",
       },
     },
+    "examples/demo-sofon": {
+      "name": "demo-sofon",
+      "dependencies": {
+        "@aegis/sdk": "workspace:*",
+      },
+    },
     "packages/contracts": {
       "name": "@aegis/contracts",
       "version": "0.2.0-alpha.1",
@@ -895,6 +901,8 @@
     "demo-app-a": ["demo-app-a@workspace:examples/demo-app-a"],
 
     "demo-app-b": ["demo-app-b@workspace:examples/demo-app-b"],
+
+    "demo-sofon": ["demo-sofon@workspace:examples/demo-sofon"],
 
     "denque": ["denque@2.1.0", "", {}, "sha512-HVQE3AAb/pxF8fQAoiqpvg9i3evqug3hoiwakOyZAwJm+6vZehbkYXZ0l4JxS+I3QxM97v5aaRNhj8v5oBhekw=="],
 

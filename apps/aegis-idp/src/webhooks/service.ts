@@ -30,6 +30,7 @@ type Row = {
   userId: string | null;
   messageId: string;
   attempts: number;
+  createdAt: Date;
 };
 type Endpoint = { url: string; secret: string; previousSecret: string | null; previousUntil: Date | null };
 const newSecret = () => `whsec_${randomBytes(24).toString("base64")}`;
@@ -116,8 +117,14 @@ export class PrismaWebhooksService implements WebhooksService {
     const failed = await this.db.webhookDelivery.findMany({ where: { applicationId, failedAt: { not: null } } });
     await this.db.$transaction(async (tx) => {
       await tx.webhookDelivery.deleteMany({ where: { id: { in: failed.map((r) => r.id) } } });
-      for (const r of failed)
+      for (const r of failed) {
         await tx.$executeRaw`SELECT aegis_webhook(${applicationId}::uuid, ${r.type}, ${r.orgId}::uuid, ${r.userId}::uuid)`;
+        // the sessions it is about are still those of back then
+        await tx.webhookDelivery.updateMany({
+          where: { applicationId, type: r.type, orgId: r.orgId, userId: r.userId, claimedAt: null, deliveredAt: null, failedAt: null },
+          data: { createdAt: r.createdAt },
+        });
+      }
     });
     return failed.length;
   }
@@ -131,7 +138,8 @@ export class PrismaWebhooksService implements WebhooksService {
   // ---- sending
   /** What is true now, not what changed: a late or repeated event cannot mislead. */
   private async data(r: Row): Promise<Record<string, unknown>> {
-    if (r.type === "user.signed_out") return { user_id: r.userId };
+    // in seconds, like auth_time: someone who signed in again since must stay in, however late this arrives
+    if (r.type === "user.signed_out") return { user_id: r.userId, before: Math.floor(r.createdAt.getTime() / 1000) };
     const org = await this.d.orgs.getById(r.orgId!);
     const orgOpen = org?.status === "ACTIVE";
     if (r.type === "org.updated") {
@@ -201,7 +209,7 @@ export class PrismaWebhooksService implements WebhooksService {
               AND f."orgId" IS NOT DISTINCT FROM w."orgId" AND f."userId" IS NOT DISTINCT FROM w."userId"
               AND f."deliveredAt" IS NULL AND f."failedAt" IS NULL AND f."claimedAt" >= timezone('utc', now()) - interval '1 minute')
         ORDER BY w."nextAt" LIMIT ${BATCH} FOR UPDATE OF w SKIP LOCKED)
-      RETURNING "id", "applicationId", "type", "orgId", "userId", "messageId", "attempts"`;
+      RETURNING "id", "applicationId", "type", "orgId", "userId", "messageId", "attempts", "createdAt"`;
   }
   private async send(r: Row) {
     const e = await this.db.webhookEndpoint.findUnique({ where: { applicationId: r.applicationId } });

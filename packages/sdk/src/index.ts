@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { AccessTokenClaims, TokenResponse } from "@aegis/contracts";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
+export { type AddedMember, AegisApiError, type AppMember, type AppOrg, createProvisioning } from "./provisioning";
 export { verifyWebhook, type WebhookEvent } from "./webhook";
 
 export type AegisConfig = {

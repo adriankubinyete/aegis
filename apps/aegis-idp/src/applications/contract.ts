@@ -15,6 +15,7 @@ export type ApplicationChanges = {
   postLogoutRedirectUris?: string[];
   requireMfa?: boolean;
   provisioning?: boolean;
+  brandColor?: string | null;
 };
 
 /** OIDC clients. The slug is immutable; secrets are stored hashed and returned once. */
