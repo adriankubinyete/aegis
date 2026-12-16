@@ -19,6 +19,15 @@ export const unprocessable = (m: string, details?: unknown) => new AppError(422,
 export const conflict = (m: string) => new AppError(409, "conflict", m);
 export const badRequest = (m: string, details?: unknown) => new AppError(400, "bad_request", m, details);
 
+/** For the access log. Validation: the paths of the refused fields, never their values. Else the message, with no email in it. */
+function logReason(err: unknown, message: string, details: unknown) {
+  if (hasZodFastifySchemaValidationErrors(err)) {
+    const paths = (details as { path: string }[]).slice(0, 5).map((d) => d.path || "/");
+    return `invalid fields: ${paths.join(" ")}`;
+  }
+  return message.replace(/[^\s@]+@[^\s@]+/g, "[email]").slice(0, 300);
+}
+
 /** Uniform error shape: { error: { code, message, details?, requestId } }. Never leaks stacks. */
 export function uniformErrorHandler(err: FastifyError | AppError, req: FastifyRequest, reply: FastifyReply) {
   {
@@ -37,6 +46,7 @@ export function uniformErrorHandler(err: FastifyError | AppError, req: FastifyRe
       code = (err.code ?? "bad_request").toLowerCase();
       message = err.message;
     }
+    req.logError = { error: code, reason: logReason(err, message, details) };
     if (status >= 500) req.log.error({ ns: "http", err }, "unhandled error");
     return reply.status(status).send({ error: { code, message, details, requestId: req.id } });
   }
@@ -44,7 +54,8 @@ export function uniformErrorHandler(err: FastifyError | AppError, req: FastifyRe
 
 export function installErrorHandler(app: FastifyInstance) {
   app.setErrorHandler(uniformErrorHandler);
-  app.setNotFoundHandler((req, reply) =>
-    reply.status(404).send({ error: { code: "not_found", message: "Route not found", requestId: req.id } }),
-  );
+  app.setNotFoundHandler((req, reply) => {
+    req.logError = { error: "route_not_found" };
+    return reply.status(404).send({ error: { code: "not_found", message: "Route not found", requestId: req.id } });
+  });
 }

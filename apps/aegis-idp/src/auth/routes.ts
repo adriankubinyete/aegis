@@ -99,6 +99,7 @@ export const authRoutes =
       reply: FastifyReply,
       { wantsJson, ...p }: { returnTo: string; wantsJson: boolean; connect: boolean },
     ) => {
+      req.logError = { error: "invalid_credentials" };
       const error = { code: "invalid_credentials", message: "Invalid email or password", requestId: req.id };
       if (wantsJson) return reply.status(401).send({ error });
       // page text (pt-BR); the JSON API stays in English

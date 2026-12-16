@@ -12,8 +12,10 @@ export interface CredentialsService {
   activated(userId: string): Promise<boolean>;
   /** A link for staff to send or hand over (activation: 7 days, reset: 24 hours). 409 for a suspended or service account. */
   createLink(userId: string): Promise<PasswordLink>;
-  /** A link the person asked for (1 hour). null: unknown, suspended or service account, or one was made minutes ago. */
-  createSelfLink(email: string): Promise<(PasswordLink & { userId: string; email: string }) | null>;
+  /** A link the person asked for (1 hour), or why there is none (for the log only: the person always gets the same answer). */
+  createSelfLink(
+    email: string,
+  ): Promise<(PasswordLink & { userId: string; email: string }) | { skipped: "no_active_account" | "asked_minutes_ago"; userId?: string }>;
   /** Spends every unused link of the person. */
   revokeLinks(userId: string): Promise<void>;
   /** The link went out by email and nobody else saw it: using it proves the address. */

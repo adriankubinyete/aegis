@@ -18,6 +18,8 @@ declare module "fastify" {
     logOrgId?: string;
     /** actor id for requests that have no session actor (OAuth endpoints) */
     logActorId?: string;
+    /** why the request failed, for the access log: a code, plus a fixed text or field paths. Never what the user typed. */
+    logError?: { error: string; reason?: string };
   }
 }
 

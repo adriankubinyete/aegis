@@ -86,7 +86,10 @@ export async function buildApp(
   const aegisPerms: AegisPermissionsService = new PrismaAegisPermissionsService(db);
   const users: UsersService = new PrismaUsersService(db);
   const credentials: CredentialsService = new PrismaCredentialsService(db);
-  const audit: AuditService = new PrismaAuditService(db);
+  const audit: AuditService = new PrismaAuditService(db, {
+    info: (o, msg) => app.log.info(o, msg),
+    warn: (o, msg) => app.log.warn(o, msg),
+  });
   const apps: ApplicationsService = new PrismaApplicationsService(db, cache);
   const orgs: OrganizationsService = new PrismaOrganizationsService(db, policy, cache, aegisPerms);
   const authz: AuthorizationService = new PrismaAuthorizationService(db, { orgs, apps, policy });
@@ -383,7 +386,7 @@ export async function buildApp(
     await webhooks.stop(); // what is on its way finishes before the database closes
     await close();
   });
-  return { app, services };
+  return { app, services, mailer };
 }
 /** Everything the composition root builds, typed by contract: callers (bootstrap, tests) never see an implementation. */
 export type Services = {

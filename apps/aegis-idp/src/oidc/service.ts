@@ -228,7 +228,7 @@ export class PrismaOidcService implements OidcService {
     const reuse = async () => {
       await this.revoke({ familyId: tok.familyId });
       this.d.metrics.refreshReuse.inc();
-      throw new OAuthError("invalid_grant", "Refresh token reuse detected; session revoked");
+      throw new OAuthError("invalid_grant", "Refresh token reuse detected; session revoked", 400, tok.family.userId);
     };
     if (tok.usedAt) return reuse();
     if (tok.family.revokedAt || tok.expiresAt <= now) throw new OAuthError("invalid_grant", "Invalid refresh token");

@@ -45,9 +45,9 @@ export class PrismaCredentialsService implements CredentialsService {
   }
   async createSelfLink(email: string) {
     const user = await this.db.user.findUnique({ where: { email: email.toLowerCase() } });
-    if (user?.kind !== "HUMAN" || user.status !== "ACTIVE") return null;
+    if (user?.kind !== "HUMAN" || user.status !== "ACTIVE") return { skipped: "no_active_account" as const, userId: user?.id };
     const link = await this.issue(user.id, true);
-    return link && { ...link, userId: user.id, email: user.email };
+    return link ? { ...link, userId: user.id, email: user.email } : { skipped: "asked_minutes_ago" as const, userId: user.id };
   }
   /** One more link for the person; past MAX_LIVE the oldest goes. The row lock makes the limits hold under parallel requests. */
   private async issue(userId: string, self: boolean): Promise<PasswordLink | null> {

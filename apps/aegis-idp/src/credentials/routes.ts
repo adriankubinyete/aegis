@@ -59,9 +59,9 @@ export const credentialsRoutes =
         // not awaited: neither the answer nor its timing says whether the account exists
         void (async () => {
           const l = await credentials.createSelfLink(req.body.email);
-          if (!l) return;
+          if ("skipped" in l) return req.log.info({ ns: "mail", reason: l.skipped, userId: l.userId }, "password link not sent");
           const { emailed } = await deliverPasswordLink(
-            { credentials, mailer, log: app.log, issuer: env.ISSUER },
+            { credentials, mailer, log: req.log, issuer: env.ISSUER },
             l.email,
             l,
             "email",
@@ -75,7 +75,7 @@ export const credentialsRoutes =
             requestId: req.id,
             metadata: { kind: l.kind, emailed },
           });
-        })().catch((e) => app.log.warn({ ns: "mail", err: (e as Error).message }, "password link failed"));
+        })().catch((e) => req.log.warn({ ns: "mail", err: (e as Error).message }, "password link failed"));
         return { ok: true as const };
       },
     );

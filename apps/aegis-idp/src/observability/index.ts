@@ -48,6 +48,17 @@ async function publicReadiness(deps: ObservabilityDeps, log: { warn: (o: object,
   return { ok, checks: pub };
 }
 
+/** Page assets and probes: one line each would bury the rest. Their failures still show. */
+const QUIET = /^\/(static\/|console(\/|$)|favicon\.ico$|healthz$|readyz$|metrics$)/;
+/** Part of normal use: no session yet, a second factor to confirm, a scanner trying random paths. */
+const EXPECTED = new Set(["unauthorized", "mfa_required", "login_required", "interaction_required", "route_not_found"]);
+/** The level of the access line: 5xx error, a refused request warn, the rest info (debug for assets and probes). */
+export function accessLevel(route: string, status: number, error?: string): "debug" | "info" | "warn" | "error" {
+  if (status >= 500) return "error";
+  if (error ? !EXPECTED.has(error) : status >= 400) return "warn";
+  return status < 400 && QUIET.test(route) ? "debug" : "info";
+}
+
 /** One access-log line + HTTP metrics per request, /metrics, /healthz, /readyz. */
 export const observabilityPlugin = (deps: ObservabilityDeps): FastifyPluginAsync =>
   fp(async (app) => {
@@ -55,6 +66,7 @@ export const observabilityPlugin = (deps: ObservabilityDeps): FastifyPluginAsync
     app.decorateRequest("actor", null);
     app.decorateRequest("logOrgId", undefined);
     app.decorateRequest("logActorId", undefined);
+    app.decorateRequest("logError", undefined);
 
     app.addHook("onRequest", async (req, reply) => {
       reply.header("x-request-id", req.id);
@@ -67,7 +79,7 @@ export const observabilityPlugin = (deps: ObservabilityDeps): FastifyPluginAsync
         metrics.httpDuration.observe({ method: req.method, route, status_class: sc }, secs);
         metrics.httpTotal.inc({ method: req.method, route, status_class: sc, status: String(reply.statusCode) });
       }
-      req.log.info(
+      req.log[accessLevel(route, reply.statusCode, req.logError?.error)](
         {
           ns: "http",
           method: req.method,
@@ -76,6 +88,7 @@ export const observabilityPlugin = (deps: ObservabilityDeps): FastifyPluginAsync
           durationMs: Math.round(reply.elapsedTime * 100) / 100,
           actorId: req.logActorId ?? req.actor?.userId,
           orgId: req.logOrgId ?? (route.startsWith("/admin/orgs/:id") ? (req.params as { id?: string }).id : undefined),
+          ...req.logError,
         },
         "request",
       );

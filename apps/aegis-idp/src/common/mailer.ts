@@ -9,6 +9,8 @@ export type Mail = {
 };
 export interface Mailer {
   send(m: Mail): Promise<void>;
+  /** connects and signs in without sending anything; throws when that fails */
+  verify(): Promise<void>;
 }
 
 export type SmtpOptions = { host: string; port: number; user?: string; password?: string; from: string };
@@ -21,15 +23,31 @@ export function smtpMailer({ host, port, user, password, from }: SmtpOptions): M
     async send({ fromName, ...m }) {
       await t.sendMail({ ...m, from: fromName ? { name: fromName, address } : from });
     },
+    async verify() {
+      await t.verify();
+    },
   };
 }
 
-export type MailLog = { warn(o: object, msg: string): void };
+export type MailLog = { info(o: object, msg: string): void; warn(o: object, msg: string): void };
+
+/** At start: says whether email works, instead of finding out at the first invitation. */
+export async function checkMailer(mailer: Mailer | null, log: MailLog) {
+  if (!mailer) return log.info({ ns: "mail" }, "email is off: SMTP_HOST is not set");
+  try {
+    await mailer.verify();
+    log.info({ ns: "mail" }, "smtp ready");
+  } catch (e) {
+    const { code, responseCode, message } = e as Error & { code?: string; responseCode?: number };
+    log.warn({ ns: "mail", smtpCode: code, responseCode, err: message }, "smtp check failed: emails will not go out");
+  }
+}
 /** Never throws: false when there is no mailer or the send failed. What was in the mail is never logged. */
 export async function deliver(mailer: Mailer | null, log: MailLog, m: Mail) {
   if (!mailer) return false;
   try {
     await mailer.send(m);
+    log.info({ ns: "mail" }, "email sent");
     return true;
   } catch (e) {
     log.warn({ ns: "mail", err: (e as Error).message }, "email failed");
@@ -44,6 +62,9 @@ export function fakeMailer(o: { fail?: boolean } = {}) {
     async send(m) {
       if (o.fail) throw new Error("smtp down");
       sent.push(m);
+    },
+    async verify() {
+      if (o.fail) throw new Error("smtp down");
     },
   };
   return { mailer, sent };

@@ -121,15 +121,19 @@ const stepUpLevel = async (d: AuthorizeDeps, q: AuthorizeQuery, g: Grant): Promi
 // Steps: client + redirect URI (else error page), parameters, session (else login), org (else picker), MFA (else step-up), code.
 const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyRequest, reply: FastifyReply) => {
   const client = await d.oidc.clientForAuthorize(q.client_id, q.redirect_uri);
-  if (!client)
+  if (!client) {
+    req.logError = { error: "unknown_client", reason: "Unknown client_id, or redirect_uri not registered" };
     return reply
       .status(400)
       .view("message.eta", { title: "Requisição inválida", message: "Aplicativo ou endereço de retorno desconhecido." });
-  const fail = (f: Fail) =>
-    reply.redirect(
+  }
+  const fail = (f: Fail) => {
+    req.logError = { error: f.error, reason: f.description }; // the answer is a 303: without this it looks like a success
+    return reply.redirect(
       withParams(q.redirect_uri!, { error: f.error, error_description: f.description, state: q.state, iss: d.oidc.issuer }),
       303,
     );
+  };
   const silent = q.prompt === "none";
 
   const params = checkAuthorizeParams(q);
@@ -172,10 +176,13 @@ export const oidcRoutes =
     // OAuth endpoints use RFC 6749 errors instead of the uniform JSON error shape.
     app.setErrorHandler((err, req, reply) => {
       if (err instanceof OAuthError) {
+        req.logError = { error: err.error, reason: err.description };
+        req.logActorId ??= err.userId;
         if (err.status === 401) reply.header("www-authenticate", wwwAuthenticate(req.url, err));
         return reply.status(err.status).headers(noStore).send({ error: err.error, error_description: err.description });
       }
       if (hasZodFastifySchemaValidationErrors(err) && req.url.startsWith("/token")) {
+        req.logError = { error: "invalid_request", reason: "Malformed request" };
         return reply.status(400).headers(noStore).send({ error: "invalid_request", error_description: "Malformed request" });
       }
       return uniformErrorHandler(err as FastifyError, req, reply);
@@ -339,7 +346,8 @@ export const oidcRoutes =
         const client = typeof p.aud === "string" ? await apps.getByClientId(p.aud) : null;
         const uri = q.post_logout_redirect_uri;
         return uri && client?.postLogoutRedirectUris.includes(uri) ? withParams(uri, { state: q.state }) : undefined;
-      } catch {
+      } catch (e) {
+        app.log.warn({ ns: "oidc", reqId, err: (e as Error).message }, "logout hint refused");
         return undefined; // invalid hint: the cookie session is still signed out, never redirect
       }
     };

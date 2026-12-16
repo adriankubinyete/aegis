@@ -11,9 +11,16 @@ const decodeCursor = (s: string) => {
   return { at: d, id };
 };
 
-/** Business events (DB). Separate from application logs. */
+type AuditLog = Record<"info" | "warn", (o: object, msg: string) => void>;
+/** The metadata that also goes to the log: fixed words and flags. The rest has emails and names, and stays in the table. */
+const LOGGED = ["reason", "method", "kind", "delivery", "emailed"] as const;
+
+/** Business events (DB). The log gets one short line for each, so it tells what happened and not only which routes were called. */
 export class PrismaAuditService implements AuditService {
-  constructor(private db: Db) {}
+  constructor(
+    private db: Db,
+    private log?: AuditLog,
+  ) {}
   async record(e: AuditInput) {
     await this.db.auditEvent.create({
       data: {
@@ -28,6 +35,10 @@ export class PrismaAuditService implements AuditService {
         requestId: e.requestId,
       },
     });
+    const { action, requestId: reqId, actorId, actorAppId, orgId, targetType, targetId, metadata = {} } = e;
+    const extra = Object.fromEntries(LOGGED.filter((k) => k in metadata).map((k) => [k, metadata[k]]));
+    const ids = { actorId: actorId ?? undefined, actorAppId: actorAppId ?? undefined, orgId: orgId ?? undefined };
+    this.log?.[action.endsWith("_failed") ? "warn" : "info"]({ ns: "audit", reqId, ...ids, targetType, targetId, ...extra }, action);
   }
   /** Fills actor and request id from the request. */
   recordFrom(req: FastifyRequest, e: Omit<AuditInput, "actorId" | "requestId">) {

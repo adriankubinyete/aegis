@@ -4,6 +4,8 @@ export class OAuthError extends Error {
     public error: string,
     public description?: string,
     public status = 400,
+    /** who it happened to, for the log */
+    public userId?: string,
   ) {
     super(error);
   }
