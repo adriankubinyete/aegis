@@ -4,28 +4,28 @@ Escudo Δ, paleta Azul-noite + Ciano. Abra `previa.html` no navegador para ver t
 
 ## Cores
 
-| Nome | Hex | Uso |
-| --- | --- | --- |
-| Azul-noite | `#1E3A8A` | cor da marca |
-| Ciano | `#22D3EE` | destaque, só sobre fundo escuro ou azul-noite |
-| Tinta | `#090F22` | fundo escuro, texto no claro |
-| Papel | `#EEF3FB` | fundo claro, texto no escuro |
+| Nome       | Hex       | Uso                                           |
+| ---------- | --------- | --------------------------------------------- |
+| Azul-noite | `#1E3A8A` | cor da marca                                  |
+| Ciano      | `#22D3EE` | destaque, só sobre fundo escuro ou azul-noite |
+| Tinta      | `#090F22` | fundo escuro, texto no claro                  |
+| Papel      | `#EEF3FB` | fundo claro, texto no escuro                  |
 
 ## Qual arquivo usar
 
-| Arquivo | Quando |
-| --- | --- |
-| `svg/logo-horizontal-claro.svg` | cabeçalho do site em fundo claro (padrão) |
-| `svg/logo-horizontal-escuro.svg` | cabeçalho em fundo escuro |
-| `svg/logo-horizontal-branco.svg` | sobre foto ou sobre a cor da marca |
-| `svg/logo-vertical-*.svg` | espaço quadrado: tela de login, rodapé, capa |
-| `svg/logotipo-*.svg` | só o nome, quando o símbolo já aparece perto |
-| `svg/simbolo.svg` | só o escudo, fundo claro |
-| `svg/simbolo-escuro.svg` | só o escudo, fundo escuro (Δ em ciano) |
-| `svg/simbolo-branco.svg`, `simbolo-preto.svg` | uma cor só (impressão, carimbo, marca d'água) |
-| `svg/icone-app.svg` | ícone com fundo e cantos arredondados |
-| `png/og-image.png` | imagem de compartilhamento (1200 × 630) |
-| `favicon/` | favicon e ícones do navegador; copie para a raiz do site |
+| Arquivo                                       | Quando                                                   |
+| --------------------------------------------- | -------------------------------------------------------- |
+| `svg/logo-horizontal-claro.svg`               | cabeçalho do site em fundo claro (padrão)                |
+| `svg/logo-horizontal-escuro.svg`              | cabeçalho em fundo escuro                                |
+| `svg/logo-horizontal-branco.svg`              | sobre foto ou sobre a cor da marca                       |
+| `svg/logo-vertical-*.svg`                     | espaço quadrado: tela de login, rodapé, capa             |
+| `svg/logotipo-*.svg`                          | só o nome, quando o símbolo já aparece perto             |
+| `svg/simbolo.svg`                             | só o escudo, fundo claro                                 |
+| `svg/simbolo-escuro.svg`                      | só o escudo, fundo escuro (Δ em ciano)                   |
+| `svg/simbolo-branco.svg`, `simbolo-preto.svg` | uma cor só (impressão, carimbo, marca d'água)            |
+| `svg/icone-app.svg`                           | ícone com fundo e cantos arredondados                    |
+| `png/og-image.png`                            | imagem de compartilhamento (1200 × 630)                  |
+| `favicon/`                                    | favicon e ícones do navegador; copie para a raiz do site |
 
 Prefira SVG. Os PNGs têm fundo transparente (menos o ícone de app e a og-image). O nome está convertido em curvas: não precisa da fonte instalada.
 

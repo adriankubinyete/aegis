@@ -92,26 +92,26 @@ Passo a passo, com código: [docs/integration-guide.md](docs/integration-guide.m
 
 Há um arquivo só, o `.env` na raiz do repositório, para desenvolvimento. Em produção, defina as variáveis no Dokploy.
 
-| Variável                                   | Obrigatória | Para quê                                                                                                       |
-| ------------------------------------------ | :---------: | -------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                             | uma das duas| Conexão com o seu PostgreSQL. É a usada em desenvolvimento                                                     |
-| `AEGIS_DB_PASSWORD`                        | uma das duas| Só em produção: o compose sobe um PostgreSQL com esta senha (letras e números, fixa após criar)                |
+| Variável                                   | Obrigatória  | Para quê                                                                                                       |
+| ------------------------------------------ | :----------: | -------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                             | uma das duas | Conexão com o seu PostgreSQL. É a usada em desenvolvimento                                                     |
+| `AEGIS_DB_PASSWORD`                        | uma das duas | Só em produção: o compose sobe um PostgreSQL com esta senha (letras e números, fixa após criar)                |
 | `KEY_ENCRYPTION_KEY`                       |      ✅      | Cifra as chaves de assinatura e os segredos dos apps autenticadores (32 bytes, base64)                         |
-| `ISSUER`                                   |             | URL pública do IdP. Padrão: `https://auth.aegis.falevox.com.br`                                                |
-| `METRICS_TOKEN`                            | em produção | Bearer token do `/metrics`                                                                                     |
-| `WEBAUTHN_RP_ID`                           |             | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                                       |
-| `WEBAUTHN_ORIGINS`                         |             | Origens que podem usar chaves de acesso, separadas por vírgula. Padrão: a do `ISSUER`                          |
-| `SEED_OWNER_LOGIN`, `SEED_OWNER_PASSWORD`  |             | Primeiro dono da plataforma (ex.: `root`), criado no primeiro boot. Em produção: 12+ caracteres                 |
-| `STAFF_ALLOWED_IPS`                        |             | IPs e faixas de onde a equipe da plataforma pode usar o console. Vazio: de qualquer lugar                       |
-| `SMTP_HOST`, `MAIL_FROM`                   |             | E-mails de convite, ativação e nova senha. Sem eles, o console mostra o link                                   |
-| `SMTP_PORT`                                |             | Padrão: 587 (STARTTLS). Use 465 para TLS direto. Em produção, o TLS é obrigatório                              |
-| `SMTP_USER`, `SMTP_PASSWORD`               |             | Login no servidor SMTP. No Gmail, use uma senha de app                                                         |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |             | Login com Google. [Como criar](docs/operations.md#sign-in-with-google-optional)                                |
-| `REDIS_URL`                                |             | Rate limit e cache de leitura compartilhados entre réplicas                                                    |
-| `TRUST_PROXY`                              |             | Quantidade de proxies na frente do IdP (1 atrás do Dokploy). Com o número errado, o IP do histórico sai errado |
-| `CONSOLE_LOG_LEVEL`, `LOG_LEVEL`           |             | Nível do log no console (padrão `info`) e no arquivo (padrão `debug`)                                          |
-| `LOG_RETENTION_DAYS`, `LOG_MAX_SIZE`       |             | Arquivos de log mantidos (padrão 14) e rotação extra por tamanho (ex.: `20m`)                                  |
-| `LOG_FILE`                                 |             | `false` desliga o arquivo de log                                                                               |
+| `ISSUER`                                   |              | URL pública do IdP. Padrão: `https://auth.aegis.falevox.com.br`                                                |
+| `METRICS_TOKEN`                            | em produção  | Bearer token do `/metrics`                                                                                     |
+| `WEBAUTHN_RP_ID`                           |              | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                                       |
+| `WEBAUTHN_ORIGINS`                         |              | Origens que podem usar chaves de acesso, separadas por vírgula. Padrão: a do `ISSUER`                          |
+| `SEED_OWNER_LOGIN`, `SEED_OWNER_PASSWORD`  |              | Primeiro dono da plataforma (ex.: `root`), criado no primeiro boot. Em produção: 12+ caracteres                |
+| `STAFF_ALLOWED_IPS`                        |              | IPs e faixas de onde a equipe da plataforma pode usar o console. Vazio: de qualquer lugar                      |
+| `SMTP_HOST`, `MAIL_FROM`                   |              | E-mails de convite, ativação e nova senha. Sem eles, o console mostra o link                                   |
+| `SMTP_PORT`                                |              | Padrão: 587 (STARTTLS). Use 465 para TLS direto. Em produção, o TLS é obrigatório                              |
+| `SMTP_USER`, `SMTP_PASSWORD`               |              | Login no servidor SMTP. No Gmail, use uma senha de app                                                         |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |              | Login com Google. [Como criar](docs/operations.md#sign-in-with-google-optional)                                |
+| `REDIS_URL`                                |              | Rate limit e cache de leitura compartilhados entre réplicas                                                    |
+| `TRUST_PROXY`                              |              | Quantidade de proxies na frente do IdP (1 atrás do Dokploy). Com o número errado, o IP do histórico sai errado |
+| `CONSOLE_LOG_LEVEL`, `LOG_LEVEL`           |              | Nível do log no console (padrão `info`) e no arquivo (padrão `debug`)                                          |
+| `LOG_RETENTION_DAYS`, `LOG_MAX_SIZE`       |              | Arquivos de log mantidos (padrão 14) e rotação extra por tamanho (ex.: `20m`)                                  |
+| `LOG_FILE`                                 |              | `false` desliga o arquivo de log                                                                               |
 
 ## Scripts
 

@@ -62,27 +62,27 @@ would have to be created twice.
 
 ### API (`/v1`, JSON, every list paged, every input bounded)
 
-| Call | Effect |
-|---|---|
-| `GET /v1/roles` | the application's roles |
-| `GET /v1/orgs`, `GET /v1/orgs/:id` | managed orgs only |
-| `POST /v1/orgs` `{ name, slug?, external_ref }` | creates it, entitled and managed. Same `external_ref`: `200` with the existing one |
-| `PATCH /v1/orgs/:id` `{ name?, active? }` | `name` only if the application created it; `active: false` closes it for this application |
-| `GET /v1/orgs/:id/members` | people with access to this application |
-| `POST /v1/orgs/:id/members` `{ email, name, roles, delivery }` | see below |
-| `PATCH /v1/orgs/:id/members/:userId` `{ roles?, active? }` | replaces its roles, or turns the access off and on |
-| `DELETE /v1/orgs/:id/members/:userId` | removes the access to this application |
-| `POST /v1/orgs/:id/members/:userId/link` `{ delivery }` | a new activation link, only for an account this application created that nobody activated |
-| `POST`, `DELETE /v1/orgs/:id/invitations/:id(/link)` | sends again or cancels an invitation it made |
+| Call                                                           | Effect                                                                                    |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET /v1/roles`                                                | the application's roles                                                                   |
+| `GET /v1/orgs`, `GET /v1/orgs/:id`                             | managed orgs only                                                                         |
+| `POST /v1/orgs` `{ name, slug?, external_ref }`                | creates it, entitled and managed. Same `external_ref`: `200` with the existing one        |
+| `PATCH /v1/orgs/:id` `{ name?, active? }`                      | `name` only if the application created it; `active: false` closes it for this application |
+| `GET /v1/orgs/:id/members`                                     | people with access to this application                                                    |
+| `POST /v1/orgs/:id/members` `{ email, name, roles, delivery }` | see below                                                                                 |
+| `PATCH /v1/orgs/:id/members/:userId` `{ roles?, active? }`     | replaces its roles, or turns the access off and on                                        |
+| `DELETE /v1/orgs/:id/members/:userId`                          | removes the access to this application                                                    |
+| `POST /v1/orgs/:id/members/:userId/link` `{ delivery }`        | a new activation link, only for an account this application created that nobody activated |
+| `POST`, `DELETE /v1/orgs/:id/invitations/:id(/link)`           | sends again or cancels an invitation it made                                              |
 
 Adding a member has four results, in `status`:
 
-| Who | `status` | What happens |
-|---|---|---|
-| No account | `created` | account waiting for activation, member, roles; returns `user_id` and the link (or Aegis emails it) |
-| Account, not in this org | `invited` | an invitation with the roles; the person signs in and accepts. No `user_id`: it arrives as `sub` at sign-in |
-| In this org, no access to the app | `member` | access with the roles at once (the person already accepted the company) |
-| Already has access | `member` | nothing changes; roles change only through `PATCH` |
+| Who                               | `status`  | What happens                                                                                                |
+| --------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------- |
+| No account                        | `created` | account waiting for activation, member, roles; returns `user_id` and the link (or Aegis emails it)          |
+| Account, not in this org          | `invited` | an invitation with the roles; the person signs in and accepts. No `user_id`: it arrives as `sub` at sign-in |
+| In this org, no access to the app | `member`  | access with the roles at once (the person already accepted the company)                                     |
+| Already has access                | `member`  | nothing changes; roles change only through `PATCH`                                                          |
 
 - Everyone enters as `MEMBER` of the org in Aegis. Typevox's `admin` is a typevox role and gives no power in the Aegis
   console. Staff name an owner there if the company needs one.

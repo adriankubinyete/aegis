@@ -53,23 +53,23 @@ for the console itself, configured with the same tools as every other applicatio
   entitled to it automatically, including new orgs.
 - Its permissions (`aegis:<resource>:<action>`, resources may be dotted):
 
-| Permission | Scope | Today's rule it replaces |
-|---|---|---|
-| `aegis:orgs:create` | platform | staff |
-| `aegis:orgs:update` | org | org OWNER |
-| `aegis:orgs:suspend` | platform | staff |
-| `aegis:orgs.entitlements:manage` | platform | staff |
-| `aegis:catalog:read` / `aegis:catalog:manage` | platform | staff (apps, roles, permissions, secrets, icons) |
-| `aegis:users:read` | org (members only) / platform (everyone) | staff |
-| `aegis:users:suspend`, `aegis:users.factors:reset`, `aegis:users.avatar:manage` | platform | staff |
-| `aegis:members:read` | org | any active member |
-| `aegis:members:invite` | org | org ADMIN (MEMBER only) / OWNER |
-| `aegis:members:manage` | org | org OWNER (role change), ADMIN (suspend/remove MEMBERs) |
-| `aegis:access:assign` | org | org ADMIN (delegable roles) / OWNER |
-| `aegis:access.grants:manage` | org | org OWNER (direct permission exceptions) |
-| `aegis:audit:read` | org (its events) / platform (all) | staff |
-| `aegis:health:read` | platform | staff |
-| `aegis:permissions:manage` | platform | staff (edit the Aegis roles themselves) |
+| Permission                                                                      | Scope                                    | Today's rule it replaces                                |
+| ------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------- |
+| `aegis:orgs:create`                                                             | platform                                 | staff                                                   |
+| `aegis:orgs:update`                                                             | org                                      | org OWNER                                               |
+| `aegis:orgs:suspend`                                                            | platform                                 | staff                                                   |
+| `aegis:orgs.entitlements:manage`                                                | platform                                 | staff                                                   |
+| `aegis:catalog:read` / `aegis:catalog:manage`                                   | platform                                 | staff (apps, roles, permissions, secrets, icons)        |
+| `aegis:users:read`                                                              | org (members only) / platform (everyone) | staff                                                   |
+| `aegis:users:suspend`, `aegis:users.factors:reset`, `aegis:users.avatar:manage` | platform                                 | staff                                                   |
+| `aegis:members:read`                                                            | org                                      | any active member                                       |
+| `aegis:members:invite`                                                          | org                                      | org ADMIN (MEMBER only) / OWNER                         |
+| `aegis:members:manage`                                                          | org                                      | org OWNER (role change), ADMIN (suspend/remove MEMBERs) |
+| `aegis:access:assign`                                                           | org                                      | org ADMIN (delegable roles) / OWNER                     |
+| `aegis:access.grants:manage`                                                    | org                                      | org OWNER (direct permission exceptions)                |
+| `aegis:audit:read`                                                              | org (its events) / platform (all)        | staff                                                   |
+| `aegis:health:read`                                                             | platform                                 | staff                                                   |
+| `aegis:permissions:manage`                                                      | platform                                 | staff (edit the Aegis roles themselves)                 |
 
 - Seeded roles, with today's powers (so nothing changes for anyone on day one):
   - **Dono**: everything with org scope.
