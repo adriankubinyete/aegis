@@ -1,13 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { conflict, forbidden, notFound, unprocessable } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
+import { INVITE_TTL_MS } from "../common/invite-ttl";
 import { afterCursor, cursorOf, orderOf, toPage } from "../common/paging";
 import type { Application, Db } from "../database";
 import type { InvitationsService } from "../invitations";
 import type { AddResult, AppMember, AppOrg, PageArgs, ProvisioningService } from "./contract";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
-const INVITE_TTL = 7 * 24 * 3600 * 1000;
 const contains = (q: string) => ({ contains: q, mode: "insensitive" as const });
 
 /** "Acme Ltda" -> acme-ltda-x7k2p: readable, and free of collisions without a lookup */
@@ -239,7 +239,7 @@ export class PrismaProvisioningService implements ProvisioningService {
     });
     if (open) return { invitationId: open.id, fresh: false };
     const inv = await tx.invitation.create({
-      data: { orgId, email, orgRole: "MEMBER", roleIds, applicationId: app.id, expiresAt: new Date(Date.now() + INVITE_TTL) },
+      data: { orgId, email, orgRole: "MEMBER", roleIds, applicationId: app.id, expiresAt: new Date(Date.now() + INVITE_TTL_MS) },
     });
     return { invitationId: inv.id, fresh: true };
   }

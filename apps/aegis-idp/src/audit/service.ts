@@ -12,8 +12,8 @@ const decodeCursor = (s: string) => {
 };
 
 type AuditLog = Record<"info" | "warn", (o: object, msg: string) => void>;
-/** The metadata that also goes to the log: fixed words and flags. The rest has emails and names, and stays in the table. */
-const LOGGED = ["reason", "method", "kind", "delivery", "emailed"] as const;
+/** The metadata that also goes to the log: fixed words, flags and where a sign-in came from. The rest has emails and names, and stays in the table. */
+const LOGGED = ["reason", "method", "kind", "delivery", "emailed", "ip"] as const;
 
 /** Business events (DB). The log gets one short line for each, so it tells what happened and not only which routes were called. */
 export class PrismaAuditService implements AuditService {

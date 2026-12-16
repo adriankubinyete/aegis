@@ -88,7 +88,7 @@ export interface paths {
          * Sign in (email + password)
          * @description Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when a platform member has none; every other route answers `401 mfa_required`. This applies to platform members and to every user who has enrolled a second factor.
          *
-         *     **Who may call:** Anyone with valid credentials. Rate limited. The response is identical for unknown accounts and wrong passwords.
+         *     **Who may call:** Anyone with valid credentials. Rate limited by address. After 10 wrong passwords for one email there is also a growing wait, up to 5 minutes (`429 login_wait`), except in a browser where the person signed in before. The response is identical for unknown accounts and wrong passwords. JSON only (`415`).
          *
          *     **Audit event:** `auth.login / auth.login_failed`
          *
@@ -610,7 +610,7 @@ export interface paths {
          *
          *     **Who may call:** Public; the token is the credential.
          *
-         *     **Side effects:** Revokes every browser session and refresh-token family of the person. An emailed link also verifies the email.
+         *     **Side effects:** Revokes every browser session and refresh-token family of the person. An emailed link also verifies the email; the first time, it removes the second factors and the Google account connected before (never for platform members).
          *
          *     **Audit event:** `user.activate / user.password_reset`
          *
@@ -1277,7 +1277,7 @@ export interface paths {
          * Remove a passkey
          * @description Deletes one of the user's passkeys. Requires a session authenticated with a passkey.
          *
-         *     **Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members cannot remove their last second factor (`409`).
+         *     **Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members, and members of an org that requires it, cannot remove their last second factor (`409`).
          *
          *     **Audit event:** `passkey.delete`
          *
@@ -1621,7 +1621,7 @@ export interface paths {
          * Remove the authenticator app
          * @description Deletes the user's authenticator app.
          *
-         *     **Who may call:** The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). Platform members cannot remove their last second factor (`409`).
+         *     **Who may call:** The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). Platform members, and members of an org that requires it, cannot remove their last second factor (`409`).
          *
          *     **Audit event:** `totp.delete`
          *
@@ -4328,7 +4328,7 @@ export interface paths {
         head?: never;
         /**
          * Update an organization
-         * @description Changes `name` and/or the organization MFA policy `requireMfa`. With `requireMfa=true`, every member must sign in with a passkey to obtain tokens for this org.
+         * @description Changes `name` and/or the organization MFA policy `requireMfa`. With `requireMfa=true`, every member needs a second factor, for the tokens of this org and for the console.
          *
          *     **Who may call:** The organization's OWNER, or platform OWNER/ADMIN. Org ADMINs cannot.
          *
@@ -4440,7 +4440,7 @@ export interface paths {
          * List members of an organization
          * @description Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application), `attention` (no second factor, or no application).
          *
-         *     **Who may call:** Platform staff, or an active member of that organization. `attention` needs members:manage there.
+         *     **Who may call:** members:read in that org. `attention` needs members:manage there.
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -5250,8 +5250,6 @@ export interface paths {
                             apps: number | null;
                             invites: {
                                 pending: number;
-                                /** @description pending, and over in the next 48 hours */
-                                expiringSoon: number;
                                 /** @description expired in the last 30 days without being accepted */
                                 expired: number;
                             } | null;
@@ -6891,7 +6889,7 @@ export interface paths {
          * List invitations
          * @description Lists invitations of the organization, newest first, keyset paged (`limit`, `cursor`); `q` searches the email; `state` is pending, accepted, expired or canceled.
          *
-         *     **Who may call:** Org OWNER/ADMIN or platform staff.
+         *     **Who may call:** members:invite in that org.
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -6994,7 +6992,7 @@ export interface paths {
         put?: never;
         /**
          * Invite a member
-         * @description Creates an invitation and emails the link (`emailed`). With `delivery: link`, without SMTP, or when the send fails, deliver `link` yourself: it is shown once.
+         * @description Creates an invitation and emails the link (`emailed`). With `delivery: link`, without SMTP, or when the send fails, deliver `link` yourself: it is shown once. It works for 1 hour, and only while whoever made it may still invite.
          *
          *     **Who may call:** Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.
          *
@@ -7135,7 +7133,7 @@ export interface paths {
         put?: never;
         /**
          * Send or copy an invitation again
-         * @description Makes one more link for an invitation that was not accepted or canceled, valid for 7 days from now (an expired invitation is open again). Earlier links work until they expire or one is used; at most 10.
+         * @description Makes one more link for an invitation that was not accepted or canceled, valid for 1 hour from now (an expired invitation is open again). Whoever sends it again answers for it from then on, and links made by someone else stop working. Your own earlier links work until they expire or one is used; at most 10.
          *
          *     **Who may call:** Whoever could create the same invitation now (its org role and app roles).
          *
@@ -8813,7 +8811,7 @@ export interface paths {
         put?: never;
         /**
          * Send or copy an invitation again
-         * @description An invitation your application made, not accepted or canceled. Valid for 7 days from now.
+         * @description An invitation your application made, not accepted or canceled. Valid for 1 hour from now.
          *
          *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
          *

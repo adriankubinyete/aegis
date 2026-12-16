@@ -59,13 +59,13 @@ export const federationRoutes =
     const record = (requestId: string, action: string, userId: string | undefined, metadata?: Record<string, string>) =>
       audit.record({ action, actorId: userId, ...(userId ? { targetType: "user", targetId: userId } : {}), requestId, metadata });
 
-    const refused = async (requestId: string, r: Finished & { kind: "refused" }) => {
+    const refused = async ({ id: requestId, ip }: FastifyRequest, r: Finished & { kind: "refused" }) => {
       if (r.purpose === "link") return `${r.returnTo}?google=${r.reason}`;
-      if (r.reason !== "canceled") await record(requestId, "auth.login_failed", undefined, { method: "google", reason: r.reason });
+      if (r.reason !== "canceled") await record(requestId, "auth.login_failed", undefined, { method: "google", reason: r.reason, ip });
       return loginPage(r.returnTo, r.reason);
     };
     const enter = async (req: FastifyRequest, reply: FastifyReply, r: Finished & { kind: "login" }) => {
-      await audit.record({ action: "auth.login", actorId: r.userId, requestId: req.id, metadata: { method: "google" } });
+      await audit.record({ action: "auth.login", actorId: r.userId, requestId: req.id, metadata: { method: "google", ip: req.ip } });
       const s = await auth.createSession(r.userId, [...AMR.google], req.cookies[SID_COOKIE]);
       reply.setCookie(SID_COOKIE, s.token, cookieOpts(s.expiresAt));
       const mfa = await d.mfaState(r.userId, AMR.google);
@@ -78,7 +78,7 @@ export const federationRoutes =
       if (r.kind === "confirm")
         return reply.setCookie(GOOGLE_COOKIE, r.state, cookieOpts(r.expiresAt)).redirect(loginPage(r.returnTo, "confirm"), 303);
       reply.clearCookie(GOOGLE_COOKIE, { path: "/" });
-      if (r.kind === "refused") return reply.redirect(await refused(req.id, r), 303);
+      if (r.kind === "refused") return reply.redirect(await refused(req, r), 303);
       if (r.kind === "linked" || r.linked) await record(req.id, "user.google_link", r.userId);
       if (r.kind === "linked") return reply.redirect(`${r.returnTo}?google=linked`, 303);
       return enter(req, reply, r);

@@ -178,8 +178,9 @@ export class PrismaAuthorizationService implements AuthorizationService {
   }
 
   async setRolePermission(userId: string, roleId: string, permissionId: string, on: boolean) {
-    await this.staff(userId);
     const role = await this.db.role.findUnique({ where: { id: roleId } });
+    if (role) await this.rolesEditor(userId, role.applicationId);
+    else await this.staff(userId);
     if (!role) throw notFound("Role");
     if (!on) {
       await this.db.rolePermission.deleteMany({ where: { roleId, permissionId } });
@@ -256,8 +257,9 @@ export class PrismaAuthorizationService implements AuthorizationService {
     };
   }
   async listAccess(userId: string, orgId: string, memberId: string) {
-    await this.d.orgs.assertCanRead(userId, orgId);
-    await this.d.orgs.getMemberById(orgId, memberId);
+    const facts = await this.d.orgs.assertCanRead(userId, orgId);
+    const member = await this.d.orgs.getMemberById(orgId, memberId);
+    if (member.userId !== userId) this.d.policy.assert(this.d.policy.readMembers(facts)); // your own is always yours to see
     const rows = await this.db.appAccess.findMany({ where: { orgMemberId: memberId, orgId }, include: { roles: true, permissions: true } });
     return rows.map((a) => ({
       applicationId: a.applicationId,

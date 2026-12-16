@@ -172,6 +172,8 @@ export class PrismaOidcService implements OidcService {
     if (!VERIFIER.test(p.code_verifier) || a.length !== b.length || !timingSafeEqual(a, b))
       throw new OAuthError("invalid_grant", "PKCE verification failed");
 
+    // signed out everywhere (or a new password) in the minute a code lives: the code goes too
+    if (!(await this.d.auth.isLive(c.sid))) throw new OAuthError("invalid_grant", "The session has ended");
     const grant: Grant = { userId: c.userId, orgId: c.orgId, sid: c.sid, scope: c.scope, amr: c.amr, authTime: c.authTime };
     const ctx = await this.currentAccess(grant, app);
     const family = await this.db.refreshFamily.create({

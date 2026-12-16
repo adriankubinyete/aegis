@@ -4,12 +4,13 @@ import { z } from "zod";
 import type { AuditService } from "../audit";
 import { AMR, atLeast, canManageFactors, hasFactor, onlyGoogle, usedRecovery } from "../common/acr";
 import { actorOf } from "../common/auth";
-import { unauthorized } from "../common/errors";
-import type { Guards } from "../common/guards";
+import { AppError, unauthorized } from "../common/errors";
+import type { Guards, Hook } from "../common/guards";
+import { KNOWN_COOKIE, KNOWN_MS } from "../common/known-browser";
 import { op } from "../common/openapi";
 import type { Env } from "../env";
 import type { UsersService } from "../users";
-import { type AuthService, SID_COOKIE } from "./contract";
+import { type AuthService, type PasswordLogin, SID_COOKIE } from "./contract";
 import { loginForm, loginQuery, sessionBody, sessionDto, stepupQuery } from "./schemas";
 
 /** `required`: the user may not use a password-only session (platform member, or has a factor); `satisfied`: this session is at level mfa or above. */
@@ -56,6 +57,27 @@ export const authRoutes =
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
 
+    const browserOf = (req: FastifyRequest) => ({ current: req.cookies[SID_COOKIE], known: req.cookies[KNOWN_COOKIE] });
+    const signedIn = (reply: FastifyReply, r: Extract<PasswordLogin, { user: unknown }>) =>
+      reply
+        .setCookie(SID_COOKIE, r.token, cookieOpts(r.expiresAt))
+        .setCookie(KNOWN_COOKIE, r.known, cookieOpts(new Date(Date.now() + KNOWN_MS)));
+    const recordLogin = (req: FastifyRequest, userId: string) =>
+      audit.record({ action: "auth.login", actorId: userId, requestId: req.id, metadata: { method: "password", ip: req.ip } });
+    /** which account was tried and from where; what was typed is never kept */
+    const recordFailure = (req: FastifyRequest, r: Extract<PasswordLogin, { error: string }>) =>
+      audit.record({
+        action: "auth.login_failed",
+        ...(r.userId ? { targetType: "user", targetId: r.userId } : {}),
+        requestId: req.id,
+        metadata: { reason: r.error, ip: req.ip },
+      });
+    const tooMany = () => new AppError(429, "login_wait", "Too many wrong passwords for this email. Wait a few minutes and try again");
+    /** a form of another site can post anything but JSON without asking first: it must not sign this browser in */
+    const jsonOnly: Hook = async (req) => {
+      if (!/^application\/json\b/i.test(req.headers["content-type"] ?? "")) throw new AppError(415, "json_only", "Send application/json");
+    };
+
     // ---- SSR login (browser flow used by /authorize)
     /** An application asked the signed-in person to confirm who they are: their email, to fill in. */
     const confirming = async (req: FastifyRequest) => {
@@ -94,11 +116,18 @@ export const authRoutes =
         await audit.record({ action: "user.google_link", actorId: userId, targetType: "user", targetId: userId, requestId: req.id });
       reply.clearCookie(google.cookie, { path: "/" });
     };
-    const wrongPassword = async (
+    const refuse = async (
       req: FastifyRequest,
       reply: FastifyReply,
+      why: "bad_credentials" | "wait",
       { wantsJson, ...p }: { returnTo: string; wantsJson: boolean; connect: boolean },
     ) => {
+      if (why === "wait") {
+        if (wantsJson) throw tooMany();
+        req.logError = { error: "login_wait" };
+        const error = "Muitas senhas erradas para esta conta. Aguarde alguns minutos e tente de novo.";
+        return reply.status(429).view("login.eta", await loginPage(req, reply, { ...p, error }));
+      }
       req.logError = { error: "invalid_credentials" };
       const error = { code: "invalid_credentials", message: "Invalid email or password", requestId: req.id };
       if (wantsJson) return reply.status(401).send({ error });
@@ -106,18 +135,18 @@ export const authRoutes =
       return reply.status(401).view("login.eta", await loginPage(req, reply, { ...p, error: "Usuário ou senha incorretos" }));
     };
     app.post("/login", { schema: { hide: true, body: loginForm }, config: limit, preHandler: g.csrf }, async (req, reply) => {
-      const r = await auth.loginWithPassword(req.body.email, req.body.password, req.cookies[SID_COOKIE]);
+      const r = await auth.loginWithPassword(req.body.email, req.body.password, browserOf(req));
       const returnTo = req.body.return_to ?? "/";
       // the page script (login.js) asks for JSON to show loading/success/error toasts and then follows the redirect
       // itself; it must never follow it through fetch (an /authorize redirect would spend the client's one-time code)
       const wantsJson = String(req.headers.accept ?? "").includes("application/json");
-      if ("error" in r) {
-        await audit.record({ action: "auth.login_failed", requestId: req.id, metadata: { reason: r.error } });
-        return wrongPassword(req, reply, { returnTo, wantsJson, connect: !!req.body.google });
+      if (r.error) {
+        await recordFailure(req, r);
+        return refuse(req, reply, r.error, { returnTo, wantsJson, connect: !!req.body.google });
       }
-      await audit.record({ action: "auth.login", actorId: r.user.id, requestId: req.id, metadata: { method: "password" } });
+      await recordLogin(req, r.user.id);
       if (req.body.google) await connectGoogle(req, reply, r.user.id);
-      reply.setCookie(SID_COOKIE, r.token, cookieOpts(r.expiresAt));
+      signedIn(reply, r);
       const mfa = await mfaState(r.user.id, AMR.password);
       const next = mfa.required ? `/login/stepup?return_to=${encodeURIComponent(returnTo)}` : returnTo;
       return wantsJson ? { redirect: next } : reply.redirect(next, 303);
@@ -143,7 +172,7 @@ export const authRoutes =
             summary: "Sign in (email + password)",
             description:
               "Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when a platform member has none; every other route answers `401 mfa_required`. This applies to platform members and to every user who has enrolled a second factor.",
-            who: "Anyone with valid credentials. Rate limited. The response is identical for unknown accounts and wrong passwords.",
+            who: "Anyone with valid credentials. Rate limited by address. After 10 wrong passwords for one email there is also a growing wait, up to 5 minutes (`429 login_wait`), except in a browser where the person signed in before. The response is identical for unknown accounts and wrong passwords. JSON only (`415`).",
             audit: "auth.login / auth.login_failed",
             auth: "none",
             errors: [401, 429],
@@ -151,15 +180,17 @@ export const authRoutes =
           { body: sessionBody, response: { 200: sessionDto } },
         ),
         config: limit,
+        preHandler: jsonOnly,
       },
       async (req, reply) => {
-        const r = await auth.loginWithPassword(req.body.email, req.body.password);
-        if ("error" in r) {
-          await audit.record({ action: "auth.login_failed", requestId: req.id, metadata: { reason: r.error } });
+        const r = await auth.loginWithPassword(req.body.email, req.body.password, browserOf(req));
+        if (r.error) {
+          await recordFailure(req, r);
+          if (r.error === "wait") throw tooMany();
           throw unauthorized("Invalid email or password");
         }
-        await audit.record({ action: "auth.login", actorId: r.user.id, requestId: req.id, metadata: { method: "password" } });
-        reply.setCookie(SID_COOKIE, r.token, cookieOpts(r.expiresAt));
+        await recordLogin(req, r.user.id);
+        signedIn(reply, r);
         return {
           userId: r.user.id,
           email: r.user.email,

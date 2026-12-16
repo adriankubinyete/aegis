@@ -47,7 +47,7 @@ export const invitationsRoutes =
             tag: "Members",
             summary: "Invite a member",
             description:
-              "Creates an invitation and emails the link (`emailed`). With `delivery: link`, without SMTP, or when the send fails, deliver `link` yourself: it is shown once.",
+              "Creates an invitation and emails the link (`emailed`). With `delivery: link`, without SMTP, or when the send fails, deliver `link` yourself: it is shown once. It works for 1 hour, and only while whoever made it may still invite.",
             who: "Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.",
             audit: "invitation.create",
             errors: [404, 422],
@@ -78,7 +78,7 @@ export const invitationsRoutes =
             tag: "Members",
             summary: "Send or copy an invitation again",
             description:
-              "Makes one more link for an invitation that was not accepted or canceled, valid for 7 days from now (an expired invitation is open again). Earlier links work until they expire or one is used; at most 10.",
+              "Makes one more link for an invitation that was not accepted or canceled, valid for 1 hour from now (an expired invitation is open again). Whoever sends it again answers for it from then on, and links made by someone else stop working. Your own earlier links work until they expire or one is used; at most 10.",
             who: "Whoever could create the same invitation now (its org role and app roles).",
             audit: "invitation.link",
             errors: [404, 409, 429],
@@ -164,7 +164,7 @@ export const invitationsRoutes =
             summary: "List invitations",
             description:
               "Lists invitations of the organization, newest first, keyset paged (`limit`, `cursor`); `q` searches the email; `state` is pending, accepted, expired or canceled.",
-            who: "Org OWNER/ADMIN or platform staff.",
+            who: "members:invite in that org.",
             errors: [400, 404],
           },
           {

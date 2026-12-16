@@ -86,7 +86,7 @@ export class PrismaCredentialsService implements CredentialsService {
     const { user, kind } = await this.live(token);
     return { email: user.email, name: user.name, kind: kind as LinkKind };
   }
-  async redeemLink(token: string, password: string) {
+  async redeemLink(token: string, password: string, onFirstProof: (userId: string) => Promise<void>) {
     const link = await this.live(token); // before the costly hash: a made-up token costs one query
     const hash = await Bun.password.hash(password);
     const { userId } = link;
@@ -98,8 +98,9 @@ export class PrismaCredentialsService implements CredentialsService {
       if (won.count !== 1) throw gone();
       await tx.oneTimeToken.updateMany({ where: { userId, kind: { in: KINDS }, usedAt: null }, data: { usedAt: now } });
       await tx.passwordCredential.upsert({ where: { userId }, create: { userId, hash }, update: { hash } });
-      if ((link.meta as { emailed?: boolean }).emailed)
-        await tx.user.updateMany({ where: { id: userId, emailVerifiedAt: null }, data: { emailVerifiedAt: now } });
+      if (!(link.meta as { emailed?: boolean }).emailed) return;
+      const first = await tx.user.updateMany({ where: { id: userId, emailVerifiedAt: null }, data: { emailVerifiedAt: now } });
+      if (first.count) await onFirstProof(userId);
     });
     return { userId, kind: link.kind as LinkKind };
   }

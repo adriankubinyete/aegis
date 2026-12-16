@@ -23,5 +23,9 @@ export interface CredentialsService {
   /** 410 when the link is unknown, used or expired, or the account is suspended. */
   previewLink(token: string): Promise<{ email: string; name: string; kind: LinkKind }>;
   /** Sets the password and spends every link of the person. Sessions are the caller's to end. */
-  redeemLink(token: string, password: string): Promise<{ userId: string; kind: LinkKind }>;
+  /**
+   * `onFirstProof` runs, before anything is final, when the link is the first proof that the address is theirs: whoever
+   * held the account until then never proved it.
+   */
+  redeemLink(token: string, password: string, onFirstProof: (userId: string) => Promise<void>): Promise<{ userId: string; kind: LinkKind }>;
 }

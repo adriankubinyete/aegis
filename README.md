@@ -72,7 +72,7 @@ Entre no console com `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` do `.env` (em de
 2. **Libere** o app para uma organização e dê acesso aos membros, ou **convide** pessoas.
 3. No seu app, use qualquer biblioteca OIDC (ou o [`@aegis/sdk`](packages/sdk), ou `jose` puro) apontando para `https://auth.aegis.falevox.com.br`.
 
-Passo a passo, com código: [docs/integration-guide.md](docs/integration-guide.md) (em inglês). A referência da API é servida pelo IdP em `/docs` (integração) e `/docs/admin` (gestão).
+Passo a passo, com código: [docs/integration-guide.md](docs/integration-guide.md) (em inglês). A referência da API é servida pelo IdP em `/docs` (integração) e `/docs/admin` (gestão), só fora de produção.
 
 ## Estrutura do projeto
 

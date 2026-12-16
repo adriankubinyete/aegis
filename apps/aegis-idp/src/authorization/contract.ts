@@ -88,6 +88,8 @@ export interface PolicyService {
   deleteOrg(a: PolicyActor): Decision;
   manageEntitlements(a: PolicyActor): Decision;
   manageCatalog(a: PolicyActor): Decision;
+  readMembers(a: PolicyActor): Decision;
+  readInvitations(a: PolicyActor): Decision;
   updateOrg(a: PolicyActor): Decision;
   suspendUser(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision;
   /** Clearing a user's second factors: same reach as suspending them. */

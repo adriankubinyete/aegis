@@ -24,7 +24,7 @@ const RESET_LINK = {
 };
 export const INVITE_LINK = {
   title: "Link do convite",
-  text: "Envie à pessoa para ela entrar na organização. Vale 7 dias e funciona uma vez.",
+  text: "Envie à pessoa para ela entrar na organização. Vale 1 hora e funciona uma vez.",
 };
 
 /** The two link actions of a person: activation while there is no password, a new password after. None for suspended or service accounts. */

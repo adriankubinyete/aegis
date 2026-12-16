@@ -53,6 +53,8 @@ export interface OrganizationsService {
   isStaff(userId: string): Promise<boolean>;
   /** Any active role in the PLATFORM org (MEMBER included). */
   isPlatformMember(userId: string): Promise<boolean>;
+  /** Platform member, or active member of an org with `requireMfa`. */
+  needsSecondFactor(userId: string): Promise<boolean>;
   /** Staff or active member, else 404 (don't reveal other tenants). */
   assertCanRead(userId: string, orgId: string): Promise<PolicyActor>;
   create(userId: string, i: { slug: string; name: string }): Promise<Organization>;

@@ -26,6 +26,7 @@ import { type Cache, noCache, redisCache } from "./common/cache";
 import { registerDocs } from "./common/docs";
 import { installErrorHandler, mfaRequired } from "./common/errors";
 import type { Guards, Hook } from "./common/guards";
+import { knownBrowser } from "./common/known-browser";
 import { createLogger } from "./common/logger";
 import { type Mailer, smtpMailer } from "./common/mailer";
 import { genReqId } from "./common/request-id";
@@ -112,6 +113,7 @@ export async function buildApp(
     credentials,
     metrics,
     sessionTtl: env.SESSION_TTL,
+    known: knownBrowser(env.KEY_ENCRYPTION_KEY),
   });
   const totp: TotpService = new PrismaTotpService(db, { sealer: sealer(env.KEY_ENCRYPTION_KEY), issuer: "Falevox", metrics, cache });
   const recovery: RecoveryCodesService = new PrismaRecoveryCodesService(db, { metrics, cache });
@@ -193,7 +195,7 @@ export async function buildApp(
   app.setSerializerCompiler(serializerCompiler);
   installErrorHandler(app);
 
-  await registerDocs(app);
+  await registerDocs(app, env.NODE_ENV !== "production");
   await app.register(helmet, {
     contentSecurityPolicy: {
       directives: {
@@ -255,10 +257,10 @@ export async function buildApp(
     if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return Promise.resolve();
     return new Promise<void>((ok, fail) => app.csrfProtection(req, reply, ((e?: Error) => (e ? fail(e) : ok())) as never));
   };
-  // platform members and users with a second factor need a session at level mfa or above, except for their own session and step-up
+  // platform members, members of an org that demands it and users with a second factor need a session at level mfa or above, except for their own session and step-up
   const mfaGate: Hook = async (req) => {
     const a = req.actor!;
-    if (!atLeast(a.amr, "mfa") && ((await orgs.isPlatformMember(a.userId)) || (await hasSecondFactor(a.userId)))) throw mfaRequired();
+    if (!atLeast(a.amr, "mfa") && ((await orgs.needsSecondFactor(a.userId)) || (await hasSecondFactor(a.userId)))) throw mfaRequired();
   };
   // adding or removing a factor needs the strongest factor the user already has: a leaked password (or code) cannot plant the attacker's own
   const factorGate: Hook = async (req) => {
@@ -284,7 +286,7 @@ export async function buildApp(
   };
   const mfaState = async (userId: string, amr: readonly string[]) => {
     const f = await factors(userId);
-    const required = hasFactor(f) || (await orgs.isPlatformMember(userId));
+    const required = hasFactor(f) || (await orgs.needsSecondFactor(userId));
     return { required, satisfied: atLeast(amr, "mfa"), ...f, recoveryCodes: await recovery.remaining(userId) };
   };
   // a session still waiting for its second factor is not "signed in" for invitations
@@ -295,7 +297,14 @@ export async function buildApp(
     return !m.required || m.satisfied ? s.userId : null;
   };
   const smtp = env.SMTP_HOST
-    ? smtpMailer({ host: env.SMTP_HOST, port: env.SMTP_PORT, user: env.SMTP_USER, password: env.SMTP_PASSWORD, from: env.MAIL_FROM! })
+    ? smtpMailer({
+        host: env.SMTP_HOST,
+        port: env.SMTP_PORT,
+        user: env.SMTP_USER,
+        password: env.SMTP_PASSWORD,
+        from: env.MAIL_FROM!,
+        requireTls: env.NODE_ENV === "production",
+      })
     : null;
   const mailer = opts.mailer !== undefined ? opts.mailer : smtp;
 
@@ -337,11 +346,15 @@ export async function buildApp(
       async (userId) => {
         await Promise.all([auth.revokeUserSessions(userId), oidc.revoke({ userId }), webhooks.signedOut(userId)]);
       },
+      async (userId) => {
+        // a platform member's factors go only by hand (POST /admin/users/:id/reset-factors): a mailbox is not enough
+        if (!(await orgs.isPlatformMember(userId))) await clearFactors(userId, ["passkeys", "totp", "recovery", "google"]);
+      },
       brandOf,
     ),
   );
-  await app.register(passkeysPlugin(passkeys, auth, users, audit, metrics, guards, env, factors, (id) => orgs.isPlatformMember(id)));
-  await app.register(totpPlugin(totp, auth, users, audit, guards, env, factors, (id) => orgs.isPlatformMember(id)));
+  await app.register(passkeysPlugin(passkeys, auth, users, audit, metrics, guards, env, factors, (id) => orgs.needsSecondFactor(id)));
+  await app.register(totpPlugin(totp, auth, users, audit, guards, env, factors, (id) => orgs.needsSecondFactor(id)));
   await app.register(recoveryPlugin(recovery, auth, audit, guards, env, factors));
   await app.register(oidcPlugin(oidc, apps, auth, audit, env));
   await app.register(usersPlugin(users, aegisPerms, guards));

@@ -4,7 +4,6 @@ import {
   AppWindowIcon,
   BriefcaseIcon,
   ChevronRightIcon,
-  ClockIcon,
   MailIcon,
   MailXIcon,
   ShieldAlertIcon,
@@ -186,19 +185,11 @@ function Attention({ data, scope }: { data: Data | null | undefined; scope: stri
   if (!data) return null;
   const org = scope ? href("orgs", scope) : undefined;
   const n = {
-    soon: data.invites?.expiringSoon ?? 0,
     expired: data.invites?.expired ?? 0,
     factor: data.factors?.without ?? 0,
     app: data.noApp ?? 0,
   };
   const items = [
-    {
-      n: n.soon,
-      icon: <ClockIcon />,
-      text: plural(n.soon, "convite vence", "convites vencem"),
-      more: "em até 48 horas",
-      to: org ? `${org}#convites` : href("users"),
-    },
     {
       n: n.expired,
       icon: <MailXIcon />,

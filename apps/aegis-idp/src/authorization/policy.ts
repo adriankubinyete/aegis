@@ -36,6 +36,8 @@ export class RulesPolicyService implements PolicyService {
   deleteOrg = this.suspendOrg;
   manageEntitlements = (a: PolicyActor) => this.need(a, "orgs.entitlements:manage", "not_platform_staff");
   manageCatalog = (a: PolicyActor) => this.need(a, "catalog:manage", "not_platform_staff");
+  readMembers = (a: PolicyActor) => this.need(a, "members:read", "no_members_read");
+  readInvitations = (a: PolicyActor) => this.need(a, "members:invite", "not_org_admin");
   updateOrg = (a: PolicyActor) => this.need(a, "orgs:update", "not_org_owner");
 
   /** Global user suspend/unsuspend. Platform OWNER/ADMIN accounts can only be touched by a platform OWNER (code rule). */

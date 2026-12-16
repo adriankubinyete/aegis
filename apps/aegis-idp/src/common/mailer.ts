@@ -13,11 +13,15 @@ export interface Mailer {
   verify(): Promise<void>;
 }
 
-export type SmtpOptions = { host: string; port: number; user?: string; password?: string; from: string };
+export type SmtpOptions = { host: string; port: number; user?: string; password?: string; from: string; requireTls?: boolean };
 
-/** Port 465 uses TLS from the start; any other port upgrades with STARTTLS when the server offers it. */
-export function smtpMailer({ host, port, user, password, from }: SmtpOptions): Mailer {
-  const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: user ? { user, pass: password } : undefined }, { from });
+/** Port 465 uses TLS from the start; any other port upgrades with STARTTLS: when the server offers it,
+ *  or always with `requireTls` (production), so nobody in the middle can hide the offer and read the password. */
+export function smtpMailer({ host, port, user, password, from, requireTls }: SmtpOptions): Mailer {
+  const t = nodemailer.createTransport(
+    { host, port, secure: port === 465, requireTLS: requireTls && port !== 465, auth: user ? { user, pass: password } : undefined },
+    { from },
+  );
   const address = /<([^>]+)>/.exec(from)?.[1] ?? from;
   return {
     async send({ fromName, ...m }) {

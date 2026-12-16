@@ -31,7 +31,7 @@ export const passkeyRoutes =
     g: Guards,
     env: Pick<Env, "RATE_LIMIT_MAX">,
     factors: (userId: string) => Promise<Factors>,
-    isPlatformMember: (userId: string) => Promise<boolean>,
+    needsSecondFactor: (userId: string) => Promise<boolean>,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
@@ -96,7 +96,7 @@ export const passkeyRoutes =
       async (req, reply) => {
         const userId = await pk.authenticate("login", asn(req.body.response)).catch(async (e) => {
           metrics.logins.inc({ method: "passkey", result: "bad_credentials" });
-          await audit.record({ action: "auth.login_failed", requestId: req.id, metadata: { method: "passkey" } });
+          await audit.record({ action: "auth.login_failed", requestId: req.id, metadata: { method: "passkey", ip: req.ip } });
           throw e;
         });
         const user = await users.byId(userId);
@@ -105,7 +105,7 @@ export const passkeyRoutes =
           throw passkeyFailed();
         }
         metrics.logins.inc({ method: "passkey", result: "success" });
-        await audit.record({ action: "auth.login", actorId: userId, requestId: req.id, metadata: { method: "passkey" } });
+        await audit.record({ action: "auth.login", actorId: userId, requestId: req.id, metadata: { method: "passkey", ip: req.ip } });
         return done(reply, await auth.createSession(userId, PASSKEY_AMR, req.cookies[SID_COOKIE]), req.body.return_to);
       },
     );
@@ -257,7 +257,7 @@ export const passkeyRoutes =
             tag,
             summary: "Remove a passkey",
             description: "Deletes one of the user's passkeys. Requires a session authenticated with a passkey.",
-            who: "The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members cannot remove their last second factor (`409`).",
+            who: "The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members, and members of an org that requires it, cannot remove their last second factor (`409`).",
             audit: "passkey.delete",
             errors: [404, 409],
           },
@@ -266,12 +266,12 @@ export const passkeyRoutes =
       },
       async (req, reply) => {
         const userId = actorOf(req).userId;
-        // without any factor a platform member falls back to enroll-on-password, which would let a password holder enroll their own
+        // without any factor someone who must have one falls back to enroll-on-password, which would let a password holder enroll their own
         const mine = await pk.list(userId);
         if (!mine.some((p) => p.id === req.params.id)) throw notFound("Passkey");
         const f = await factors(userId);
-        if (f.passkeys === 1 && !f.totp && (await isPlatformMember(userId)))
-          throw conflict("Platform members must keep a second factor; add another before removing this one");
+        if (f.passkeys === 1 && !f.totp && (await needsSecondFactor(userId)))
+          throw conflict("This account must keep a second factor; add another before removing this one");
         await pk.remove(userId, req.params.id);
         await audit.recordFrom(req, { action: "passkey.delete", targetType: "passkey", targetId: req.params.id });
         return reply.status(204).send(null);

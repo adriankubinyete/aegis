@@ -73,7 +73,7 @@ test("30 days ending today in São Paulo, across midnight UTC and the turn of th
 
 test("the org owner gets the org's numbers only", async () => {
   const o = await overview(boss, f.org);
-  expect(o).toMatchObject({ members: 2, users: null, orgs: null, invites: { pending: 2, expiringSoon: 1, expired: 1 } });
+  expect(o).toMatchObject({ members: 2, users: null, orgs: null, invites: { pending: 2, expired: 1 } });
   expect(o.access).toMatchObject({ total: 4, people: 2 });
   expect(o.access.days).toHaveLength(30);
   expect(o.access.days.at(-1)).toMatchObject({ count: 3, people: 2 });

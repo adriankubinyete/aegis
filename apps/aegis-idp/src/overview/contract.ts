@@ -7,7 +7,7 @@ export type OverviewData = {
   users: number | null;
   orgs: number | null;
   apps: number | null;
-  invites: { pending: number; expiringSoon: number; expired: number } | null;
+  invites: { pending: number; expired: number } | null;
   /** active people, and how many of them have no second factor */
   factors: { active: number; without: number } | null;
   /** active members with no application */

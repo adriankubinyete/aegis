@@ -22,7 +22,7 @@ export const totpRoutes =
     g: Guards,
     env: Pick<Env, "RATE_LIMIT_MAX">,
     factors: (userId: string) => Promise<Factors>,
-    isPlatformMember: (userId: string) => Promise<boolean>,
+    needsSecondFactor: (userId: string) => Promise<boolean>,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
@@ -94,7 +94,7 @@ export const totpRoutes =
             tag,
             summary: "Remove the authenticator app",
             description: "Deletes the user's authenticator app.",
-            who: "The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). Platform members cannot remove their last second factor (`409`).",
+            who: "The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). Platform members, and members of an org that requires it, cannot remove their last second factor (`409`).",
             audit: "totp.delete",
             errors: [404, 409],
           },
@@ -105,8 +105,8 @@ export const totpRoutes =
         const userId = actorOf(req).userId;
         const f = await factors(userId);
         if (!f.totp) throw notFound("Authenticator app");
-        if (f.passkeys === 0 && (await isPlatformMember(userId)))
-          throw conflict("Platform members must keep a second factor; add a passkey before removing the authenticator app");
+        if (f.passkeys === 0 && (await needsSecondFactor(userId)))
+          throw conflict("This account must keep a second factor; add a passkey before removing the authenticator app");
         await totp.remove(userId);
         await audit.recordFrom(req, { action: "totp.delete", targetType: "user", targetId: userId });
         return reply.status(204).send(null);

@@ -308,6 +308,16 @@ model AuditEvent {
   @@index([applicationId, at])
 }
 
+/// Wrong passwords per typed email (`key`: its SHA-256), with or without an account; a right one deletes the row.
+model LoginAttempt {
+  key      String   @id
+  failures Int
+  until    DateTime // no try counts before this moment
+  at       DateTime // the last try
+
+  @@index([at])
+}
+
 // browser SSO session (cookie __Host-aegis_sid); stores hash of the cookie value
 model Session {
   id        String    @id @default(uuid()) @db.Uuid

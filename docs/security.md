@@ -14,6 +14,14 @@ Second factors, OIDC choices and invitations, in detail. Back to the [README](..
 - **rpID** (`WEBAUTHN_RP_ID`; default the `ISSUER` hostname, `docker-compose.yml` sets `auth.aegis.falevox.com.br`, the same host as the IdP) is permanent: changing it invalidates every passkey. Set it deliberately before the first production enrollment. `WEBAUTHN_ORIGINS` defaults to the `ISSUER` origin.
 - Tests use a software authenticator (`test/soft-authenticator.ts`); it proves the server side, not a real browser or device. `examples/e2e.ts` keeps its owner passkey in `examples/.e2e-owner-passkey.json` (gitignored).
 
+## Passwords and accounts
+
+- **Wrong passwords**: 10 tries per minute and address, plus a wait per typed email after 10 wrong ones (1 s, 2 s, 4 s... up to 5 minutes; `src/auth/throttle.ts`). Emails with no account wait the same. A browser where the person signed in before (`__Host-aegis_known`, which opens nothing) does not wait, so a stranger cannot lock them out. `auth.login_failed` keeps the account tried and the address it came from.
+- **First proof of an address**: whoever may invite can hand over a link and so make an account for an address that is not theirs. The first link that went only to the inbox and is used to set a password (`emailVerifiedAt` was empty) also removes the passkeys, authenticator app, recovery codes and Google account connected before. Never for platform members: a mailbox must not be enough there.
+- **Invitations** work for 1 hour and only while whoever made them may still invite. Someone else who sends one again answers for it, and the earlier links stop working.
+- **`requireMfa` of an organization** also covers the console: its members need a second factor there, whatever they open, and cannot remove the last one.
+- **Email** in production always uses TLS: port 465, or STARTTLS on the others (a server without it is refused).
+
 ## OIDC choices
 
 - Which org is in the token: `/authorize` offers the user's orgs that are entitled to the app and where they have AppAccess. One eligible org is used automatically; several show a picker, or pass `org=<slug>`. `prompt=none` returns `interaction_required` when a choice is needed.

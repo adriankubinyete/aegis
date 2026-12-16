@@ -88,6 +88,12 @@ export class PrismaOrganizationsService implements OrganizationsService {
   async isPlatformMember(userId: string) {
     return (await this.platformRole(userId)) !== null;
   }
+  /** Platform members, and whoever belongs to an org that demands it: a password alone is not a session for them. */
+  async needsSecondFactor(userId: string) {
+    if (await this.isPlatformMember(userId)) return true;
+    const strict = { userId, status: "ACTIVE" as const, org: { status: "ACTIVE" as const, requireMfa: true } };
+    return (await this.db.orgMember.count({ where: strict })) > 0;
+  }
   /** Reads: staff or active member, else 404 (don't reveal other tenants). */
   async assertCanRead(userId: string, orgId: string) {
     const f = await this.actorFacts(userId, orgId);
@@ -214,7 +220,7 @@ export class PrismaOrganizationsService implements OrganizationsService {
       attention?: "no_factor" | "no_app";
     },
   ) {
-    await this.assertCanRead(userId, orgId);
+    this.policy.assert(this.policy.readMembers(await this.assertCanRead(userId, orgId)));
     // who is less protected is not for every member to see
     if (page.attention && !(await this.aegisPerms.scope(userId, orgId)).has("members:manage")) throw forbidden();
     const where = {

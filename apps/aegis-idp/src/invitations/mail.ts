@@ -19,7 +19,7 @@ export async function deliverInvite(
       to,
       ...(app?.color ? { fromName: app.name } : {}),
       subject: `Convite para ${orgName}`,
-      text: `Você recebeu um convite para entrar em ${orgName}.\n\nAbra este link para aceitar (vale 7 dias e funciona uma vez):\n${link}\n\nSe você não esperava este convite, ignore este e-mail.`,
+      text: `Você recebeu um convite para entrar em ${orgName}.\n\nAbra este link para aceitar (vale 1 hora e funciona uma vez):\n${link}\n\nSe você não esperava este convite, ignore este e-mail.`,
     }));
   if (!emailed) return { emailed, token: l.token, link };
   await d.inv.markEmailed(l.id);

@@ -318,7 +318,7 @@ const TOASTS: { tone: ToastTone; label: string; run: () => void }[] = [
   {
     tone: "success",
     label: "Sucesso",
-    run: () => notify("success", "Convite enviado.", { description: "jane@demo.test tem 7 dias para aceitar." }),
+    run: () => notify("success", "Convite enviado.", { description: "jane@demo.test tem 1 hora para aceitar." }),
   },
   {
     tone: "warning",
@@ -389,7 +389,7 @@ function InviteDialog() {
       <DialogTrigger asChild>
         <Button>Formulário</Button>
       </DialogTrigger>
-      <DialogContent title="Convidar pessoa" description="A pessoa recebe um link que vale 7 dias.">
+      <DialogContent title="Convidar pessoa" description="A pessoa recebe um link que vale 1 hora.">
         <form
           className="contents"
           onSubmit={async (e) => {
@@ -398,7 +398,7 @@ function InviteDialog() {
             await wait(800);
             setBusy(false);
             setOpen(false);
-            notify("success", "Convite enviado.", { description: `${email} tem 7 dias para aceitar.` });
+            notify("success", "Convite enviado.", { description: `${email} tem 1 hora para aceitar.` });
           }}
         >
           <DialogBody>

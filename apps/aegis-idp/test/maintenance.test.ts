@@ -90,6 +90,7 @@ test("codes, password links and invitation links go; the invitation and the audi
     passwordLinks: 1,
     invitationLinks: 1,
     googleSignIns: 0,
+    loginAttempts: 0,
   });
   expect((await db.authCode.findMany()).map((x) => x.codeHash)).toEqual(["new"]);
   expect(await db.oneTimeToken.count()).toBe(2);

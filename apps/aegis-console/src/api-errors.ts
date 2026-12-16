@@ -10,10 +10,10 @@ export const BY_MESSAGE: Record<string, string> = {
   "Organization slug already exists": "Já existe uma organização com esse slug.",
   "The platform organization cannot be suspended": "A organização da plataforma não pode ser suspensa.",
   "Already a member": "Essa pessoa já é membro.",
-  "Platform members must keep a second factor; add another before removing this one":
-    "Membros da plataforma precisam manter um segundo fator. Adicione outro antes de remover este.",
-  "Platform members must keep a second factor; add a passkey before removing the authenticator app":
-    "Membros da plataforma precisam manter um segundo fator. Adicione uma chave de acesso antes de remover o app autenticador.",
+  "This account must keep a second factor; add another before removing this one":
+    "Esta conta precisa manter um segundo fator. Adicione outro antes de remover este.",
+  "This account must keep a second factor; add a passkey before removing the authenticator app":
+    "Esta conta precisa manter um segundo fator. Adicione uma chave de acesso antes de remover o app autenticador.",
   "This passkey is already registered": "Essa chave de acesso já está cadastrada.",
   "Set up a passkey or an authenticator app first": "Configure uma chave de acesso ou um app autenticador antes.",
   "An authenticator app is already set up; remove it first": "Já existe um app autenticador. Remova-o antes.",

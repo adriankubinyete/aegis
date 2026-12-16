@@ -21,6 +21,8 @@ export const credentialsRoutes =
     mailer: Mailer | null,
     /** ends every browser session and refresh family of the person */
     signOutEverywhere: (userId: string) => Promise<void>,
+    /** forgets the factors enrolled before the person proved the address: someone else may have made the account */
+    onFirstProof: (userId: string) => Promise<void>,
     brandOf: (clientId: string | null | undefined) => Promise<Brand | null>,
   ): FastifyPluginAsyncZod =>
   async (app) => {
@@ -108,7 +110,8 @@ export const credentialsRoutes =
             description:
               "Single use; the person's other links stop working. Does not sign in, and a second factor is still asked at the next sign-in.",
             who: "Public; the token is the credential.",
-            effects: "Revokes every browser session and refresh-token family of the person. An emailed link also verifies the email.",
+            effects:
+              "Revokes every browser session and refresh-token family of the person. An emailed link also verifies the email; the first time, it removes the second factors and the Google account connected before (never for platform members).",
             audit: "user.activate / user.password_reset",
             auth: "none",
             errors: [410, 429],
@@ -117,7 +120,7 @@ export const credentialsRoutes =
         ),
       },
       async (req) => {
-        const r = await credentials.redeemLink(req.body.token, req.body.password);
+        const r = await credentials.redeemLink(req.body.token, req.body.password, onFirstProof);
         await signOutEverywhere(r.userId);
         await audit.record({
           action: r.kind === "activate" ? "user.activate" : "user.password_reset",

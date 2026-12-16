@@ -6,7 +6,6 @@ import type { AccessDay, OverviewService } from "./contract";
 
 const DAY = 86_400_000;
 const DAYS = 30;
-const SOON = 2 * DAY;
 /** days are the ones of the people who use it, not UTC: an evening sign-in stays on its day */
 const TZ = "America/Sao_Paulo";
 
@@ -47,12 +46,11 @@ export class PrismaOverviewService implements OverviewService {
     const now = Date.now();
     const open = { ...(orgId ? { orgId } : {}), acceptedAt: null, revokedAt: null };
     const count = (expiresAt: { gt?: Date; lte?: Date }) => this.db.invitation.count({ where: { ...open, expiresAt } });
-    const [pending, expiringSoon, expired] = await Promise.all([
+    const [pending, expired] = await Promise.all([
       count({ gt: new Date(now) }),
-      count({ gt: new Date(now), lte: new Date(now + SOON) }),
       count({ gt: new Date(now - DAYS * DAY), lte: new Date(now) }), // older ones are history, not something to do
     ]);
-    return { pending, expiringSoon, expired };
+    return { pending, expired };
   }
 
   private async factors(orgId: string | null) {

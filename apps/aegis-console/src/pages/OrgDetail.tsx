@@ -857,7 +857,8 @@ function Invitations({
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Quem recebe o convite abre o link, cria a própria senha e entra na organização. O link vale 7 dias e só pode ser usado uma vez.
+          Quem recebe o convite abre o link, cria a própria senha e entra na organização. O link vale 1 hora e só pode ser usado uma vez; se
+          vencer, envie de novo pelo menu do convite.
         </p>
         <Invite orgId={orgId} appIds={appIds} appName={appName} roles={roles} onDone={() => (invites.reload(), onChanged())} />
       </div>

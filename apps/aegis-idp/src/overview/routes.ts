@@ -16,7 +16,6 @@ const overviewDto = z.object({
   invites: z
     .object({
       pending: n,
-      expiringSoon: n.describe("pending, and over in the next 48 hours"),
       expired: n.describe("expired in the last 30 days without being accepted"),
     })
     .nullable(),

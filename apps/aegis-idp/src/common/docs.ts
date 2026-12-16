@@ -115,7 +115,8 @@ export function docSpecs(app: FastifyInstance) {
   };
 }
 
-export async function registerDocs(app: FastifyInstance) {
+/** `pages`: also serve /docs and /docs/admin. Off in production: they need a loose CSP, on the origin that holds the sessions. */
+export async function registerDocs(app: FastifyInstance, pages: boolean) {
   // Scalar needs inline scripts/styles: relax CSP on /docs only.
   app.addHook("onRoute", (o) => {
     if (o.url.startsWith("/docs")) o.config = { ...(o.config as object), helmet: { contentSecurityPolicy: false } } as typeof o.config;
@@ -154,6 +155,7 @@ export async function registerDocs(app: FastifyInstance) {
     transform: jsonSchemaTransform,
     transformObject: jsonSchemaTransformObject,
   });
+  if (!pages) return;
   await app.register(scalar, {
     routePrefix: "/docs/admin",
     configuration: { title: "Aegis Management API", content: () => docSpecs(app).admin },

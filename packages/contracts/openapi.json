@@ -251,7 +251,7 @@
         "tags": [
           "Session"
         ],
-        "description": "Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when a platform member has none; every other route answers `401 mfa_required`. This applies to platform members and to every user who has enrolled a second factor.\n\n**Who may call:** Anyone with valid credentials. Rate limited. The response is identical for unknown accounts and wrong passwords.\n\n**Audit event:** `auth.login / auth.login_failed`\n\n**Errors:** `400`, `401`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when a platform member has none; every other route answers `401 mfa_required`. This applies to platform members and to every user who has enrolled a second factor.\n\n**Who may call:** Anyone with valid credentials. Rate limited by address. After 10 wrong passwords for one email there is also a growing wait, up to 5 minutes (`429 login_wait`), except in a browser where the person signed in before. The response is identical for unknown accounts and wrong passwords. JSON only (`415`).\n\n**Audit event:** `auth.login / auth.login_failed`\n\n**Errors:** `400`, `401`, `429`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1085,7 +1085,7 @@
         "tags": [
           "Recovery"
         ],
-        "description": "Single use; the person's other links stop working. Does not sign in, and a second factor is still asked at the next sign-in.\n\n**Who may call:** Public; the token is the credential.\n\n**Side effects:** Revokes every browser session and refresh-token family of the person. An emailed link also verifies the email.\n\n**Audit event:** `user.activate / user.password_reset`\n\n**Errors:** `400`, `410`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Single use; the person's other links stop working. Does not sign in, and a second factor is still asked at the next sign-in.\n\n**Who may call:** Public; the token is the credential.\n\n**Side effects:** Revokes every browser session and refresh-token family of the person. An emailed link also verifies the email; the first time, it removes the second factors and the Google account connected before (never for platform members).\n\n**Audit event:** `user.activate / user.password_reset`\n\n**Errors:** `400`, `410`, `429`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -2129,7 +2129,7 @@
         "tags": [
           "Account security"
         ],
-        "description": "Deletes one of the user's passkeys. Requires a session authenticated with a passkey.\n\n**Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members cannot remove their last second factor (`409`).\n\n**Audit event:** `passkey.delete`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Deletes one of the user's passkeys. Requires a session authenticated with a passkey.\n\n**Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members, and members of an org that requires it, cannot remove their last second factor (`409`).\n\n**Audit event:** `passkey.delete`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -2462,7 +2462,7 @@
         "tags": [
           "Account security"
         ],
-        "description": "Deletes the user's authenticator app.\n\n**Who may call:** The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). Platform members cannot remove their last second factor (`409`).\n\n**Audit event:** `totp.delete`\n\n**Errors:** `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Deletes the user's authenticator app.\n\n**Who may call:** The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). Platform members, and members of an org that requires it, cannot remove their last second factor (`409`).\n\n**Audit event:** `totp.delete`\n\n**Errors:** `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
         "security": [
           {
             "cookieAuth": [],
@@ -6943,7 +6943,7 @@
         "tags": [
           "Organizations"
         ],
-        "description": "Changes `name` and/or the organization MFA policy `requireMfa`. With `requireMfa=true`, every member must sign in with a passkey to obtain tokens for this org.\n\n**Who may call:** The organization's OWNER, or platform OWNER/ADMIN. Org ADMINs cannot.\n\n**Side effects:** MFA policy applies to new authorizations immediately.\n\n**Audit event:** `org.update`\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Changes `name` and/or the organization MFA policy `requireMfa`. With `requireMfa=true`, every member needs a second factor, for the tokens of this org and for the console.\n\n**Who may call:** The organization's OWNER, or platform OWNER/ADMIN. Org ADMINs cannot.\n\n**Side effects:** MFA policy applies to new authorizations immediately.\n\n**Audit event:** `org.update`\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -7242,7 +7242,7 @@
         "tags": [
           "Members"
         ],
-        "description": "Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application), `attention` (no second factor, or no application).\n\n**Who may call:** Platform staff, or an active member of that organization. `attention` needs members:manage there.\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application), `attention` (no second factor, or no application).\n\n**Who may call:** members:read in that org. `attention` needs members:manage there.\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -8634,12 +8634,6 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
-                        "expiringSoon": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991,
-                          "description": "pending, and over in the next 48 hours"
-                        },
                         "expired": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -8649,7 +8643,6 @@
                       },
                       "required": [
                         "pending",
-                        "expiringSoon",
                         "expired"
                       ],
                       "additionalProperties": false
@@ -11285,7 +11278,7 @@
         "tags": [
           "Members"
         ],
-        "description": "Creates an invitation and emails the link (`emailed`). With `delivery: link`, without SMTP, or when the send fails, deliver `link` yourself: it is shown once.\n\n**Who may call:** Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.\n\n**Audit event:** `invitation.create`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Creates an invitation and emails the link (`emailed`). With `delivery: link`, without SMTP, or when the send fails, deliver `link` yourself: it is shown once. It works for 1 hour, and only while whoever made it may still invite.\n\n**Who may call:** Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.\n\n**Audit event:** `invitation.create`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -11527,7 +11520,7 @@
         "tags": [
           "Members"
         ],
-        "description": "Lists invitations of the organization, newest first, keyset paged (`limit`, `cursor`); `q` searches the email; `state` is pending, accepted, expired or canceled.\n\n**Who may call:** Org OWNER/ADMIN or platform staff.\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Lists invitations of the organization, newest first, keyset paged (`limit`, `cursor`); `q` searches the email; `state` is pending, accepted, expired or canceled.\n\n**Who may call:** members:invite in that org.\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -11771,7 +11764,7 @@
         "tags": [
           "Members"
         ],
-        "description": "Makes one more link for an invitation that was not accepted or canceled, valid for 7 days from now (an expired invitation is open again). Earlier links work until they expire or one is used; at most 10.\n\n**Who may call:** Whoever could create the same invitation now (its org role and app roles).\n\n**Audit event:** `invitation.link`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Makes one more link for an invitation that was not accepted or canceled, valid for 1 hour from now (an expired invitation is open again). Whoever sends it again answers for it from then on, and links made by someone else stop working. Your own earlier links work until they expire or one is used; at most 10.\n\n**Who may call:** Whoever could create the same invitation now (its org role and app roles).\n\n**Audit event:** `invitation.link`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`, `429`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -14637,7 +14630,7 @@
         "tags": [
           "Provisioning"
         ],
-        "description": "An invitation your application made, not accepted or canceled. Valid for 7 days from now.\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Audit event:** `invitation.link`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "description": "An invitation your application made, not accepted or canceled. Valid for 1 hour from now.\n\n**Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.\n\n**Audit event:** `invitation.link`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {

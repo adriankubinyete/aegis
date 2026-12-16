@@ -386,7 +386,7 @@ export const provisioningRoutes =
         schema: op(
           {
             summary: "Send or copy an invitation again",
-            description: "An invitation your application made, not accepted or canceled. Valid for 7 days from now.",
+            description: "An invitation your application made, not accepted or canceled. Valid for 1 hour from now.",
             audit: "invitation.link",
             errors: [404, 409, 422],
           },

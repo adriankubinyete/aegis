@@ -122,7 +122,7 @@ export const organizationsRoutes =
             tag: "Organizations",
             summary: "Update an organization",
             description:
-              "Changes `name` and/or the organization MFA policy `requireMfa`. With `requireMfa=true`, every member must sign in with a passkey to obtain tokens for this org.",
+              "Changes `name` and/or the organization MFA policy `requireMfa`. With `requireMfa=true`, every member needs a second factor, for the tokens of this org and for the console.",
             who: "The organization's OWNER, or platform OWNER/ADMIN. Org ADMINs cannot.",
             effects: "MFA policy applies to new authorizations immediately.",
             audit: "org.update",
@@ -148,7 +148,7 @@ export const organizationsRoutes =
             summary: "List members of an organization",
             description:
               "Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application), `attention` (no second factor, or no application).",
-            who: "Platform staff, or an active member of that organization. `attention` needs members:manage there.",
+            who: "members:read in that org. `attention` needs members:manage there.",
             errors: [400, 403, 404],
           },
           {

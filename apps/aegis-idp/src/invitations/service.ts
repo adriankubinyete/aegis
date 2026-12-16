@@ -1,15 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { AuthorizationService, OrgRole, PolicyService } from "../authorization";
 import { AppError, badRequest, conflict, forbidden, notFound } from "../common/errors";
+import { INVITE_TTL_MS } from "../common/invite-ttl";
 import { afterCursor, cursorOf, orderOf, type PageQuery, toPage } from "../common/paging";
 import type { CredentialsService } from "../credentials";
-import type { Db } from "../database";
+import type { Db, Invitation } from "../database";
 import type { OrganizationsService } from "../organizations";
 import type { UsersService } from "../users";
 import type { InvitationsService, InviteState } from "./contract";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-const TTL_MS = 7 * 24 * 3600 * 1000;
 const gone = () => new AppError(410, "invitation_invalid", "Invitation is invalid, expired or already used");
 
 const MAX_LINKS = 10;
@@ -51,7 +51,7 @@ export class PrismaInvitationsService implements InvitationsService {
         orgRole: i.orgRole,
         roleIds: i.roleIds,
         invitedById: actorId,
-        expiresAt: new Date(Date.now() + TTL_MS),
+        expiresAt: new Date(Date.now() + INVITE_TTL_MS),
       },
     });
     return { inv, link: await this.addLink(inv.id), orgName: org.name };
@@ -60,7 +60,7 @@ export class PrismaInvitationsService implements InvitationsService {
   private async addLink(invitationId: string) {
     const token = `aegis_inv_${randomBytes(32).toString("base64url")}`;
     const l = await this.db.invitationLink.create({
-      data: { invitationId, tokenHash: sha(token), expiresAt: new Date(Date.now() + TTL_MS) },
+      data: { invitationId, tokenHash: sha(token), expiresAt: new Date(Date.now() + INVITE_TTL_MS) },
     });
     const old = await this.db.invitationLink.findMany({ where: { invitationId }, orderBy: { createdAt: "desc" }, skip: MAX_LINKS });
     if (old.length) await this.db.invitationLink.deleteMany({ where: { id: { in: old.map((o) => o.id) } } });
@@ -95,9 +95,14 @@ export class PrismaInvitationsService implements InvitationsService {
     await this.ofApp(appId, orgId, id);
     return this.revoke(id);
   }
-  private async renew(id: string, org: { name: string; status: string }) {
+  /** `actorId`: who answers for it from now on; links that somebody else may hold stop working */
+  private async renew(id: string, org: { name: string; status: string }, actorId?: string) {
     if (org.status !== "ACTIVE") throw conflict("Organization is suspended");
-    const inv = await this.db.invitation.update({ where: { id }, data: { expiresAt: new Date(Date.now() + TTL_MS) } });
+    if (actorId) await this.db.invitationLink.deleteMany({ where: { invitationId: id, invitation: { NOT: { invitedById: actorId } } } });
+    const inv = await this.db.invitation.update({
+      where: { id },
+      data: { expiresAt: new Date(Date.now() + INVITE_TTL_MS), ...(actorId ? { invitedById: actorId } : {}) },
+    });
     return { inv, link: await this.addLink(id), orgName: org.name };
   }
   private async revoke(id: string) {
@@ -110,7 +115,7 @@ export class PrismaInvitationsService implements InvitationsService {
     const old = await this.standing(actorId, orgId, id);
     // holding the link is holding its roles: the same check as making the invitation
     if (old.roleIds.length) await this.d.authz.checkInviteRoles(actorId, orgId, old.orgRole as OrgRole, old.roleIds, true);
-    return this.renew(id, org);
+    return this.renew(id, org, old.applicationId ? undefined : actorId); // an application's invitation stays its own
   }
   async markEmailed(linkId: string) {
     const l = await this.db.invitationLink.update({ where: { id: linkId }, data: { emailed: true } });
@@ -143,7 +148,7 @@ export class PrismaInvitationsService implements InvitationsService {
 
   async list(actorId: string, orgId: string, page: PageQuery & { state?: InviteState }) {
     const f = await this.d.orgs.assertCanRead(actorId, orgId);
-    if (!this.d.policy.isStaff(f) && f.orgRole === "MEMBER") throw forbidden();
+    this.d.policy.assert(this.d.policy.readInvitations(f));
     const where = { orgId, ...stateWhere(page.state), ...(page.q ? { email: { contains: page.q, mode: "insensitive" as const } } : {}) };
     const [rows, total] = await Promise.all([
       this.db.invitation.findMany({
@@ -165,15 +170,29 @@ export class PrismaInvitationsService implements InvitationsService {
     if (!link || !inv || inv.acceptedAt || inv.revokedAt || inv.expiresAt <= now || link.expiresAt <= now) throw gone();
     const org = await this.d.orgs.mustGet(inv.orgId);
     if (org.status !== "ACTIVE") throw gone();
-    // an application's invitation lives only while the application may still manage this org
-    if (
-      inv.applicationId &&
-      !(await this.db.orgApplication.count({
-        where: { orgId: inv.orgId, applicationId: inv.applicationId, managed: true, application: { status: "ACTIVE", provisioning: true } },
-      }))
-    )
-      throw gone();
+    if (!(await this.stillBacked(inv))) throw gone();
     return { inv, org, emailed: link.emailed };
+  }
+
+  /** An invitation is worth what its author may do now: someone removed cannot come back through one made before. */
+  private async stillBacked(inv: Invitation) {
+    if (inv.applicationId)
+      return !!(await this.db.orgApplication.count({
+        where: { orgId: inv.orgId, applicationId: inv.applicationId, managed: true, application: { status: "ACTIVE", provisioning: true } },
+      }));
+    if (!inv.invitedById) return false;
+    const { orgs, policy, authz } = this.d;
+    const role = inv.orgRole as OrgRole;
+    try {
+      const facts = await orgs.actorFacts(inv.invitedById, inv.orgId);
+      policy.assert(policy.inviteMember(facts, role));
+      await orgs.assertGivesRoles(facts, [role]);
+      if (inv.roleIds.length) await authz.checkInviteRoles(inv.invitedById, inv.orgId, role, inv.roleIds, true);
+      return true;
+    } catch (e) {
+      if (e instanceof AppError) return false;
+      throw e;
+    }
   }
 
   async preview(token: string, sessionUserId: string | null) {

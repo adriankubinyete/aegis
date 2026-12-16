@@ -1,6 +1,6 @@
 /** rows deleted, by kind */
 export type Purged = Record<
-  "sessions" | "codes" | "refreshTokens" | "refreshFamilies" | "passwordLinks" | "invitationLinks" | "googleSignIns",
+  "sessions" | "codes" | "refreshTokens" | "refreshFamilies" | "passwordLinks" | "invitationLinks" | "googleSignIns" | "loginAttempts",
   number
 >;
 
