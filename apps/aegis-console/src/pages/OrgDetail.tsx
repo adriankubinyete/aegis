@@ -28,6 +28,7 @@ import { PendingBar } from "@/components/pending-bar";
 import { RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CardContent, cardListClass, cardRowClass } from "@/components/ui/card";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { notify } from "@/components/ui/sonner";
@@ -697,7 +698,7 @@ function StatLink({ onClick, children }: { onClick: () => void; children: React.
   return (
     <button
       type="button"
-      className="rounded-[10px] text-left focus-visible:outline-2 focus-visible:outline-ring [&>div]:transition-colors [&>div]:duration-100 hover:[&>div]:bg-surface-2"
+      className="rounded-xl text-left focus-visible:outline-2 focus-visible:outline-ring [&>div]:transition-colors [&>div]:duration-100 hover:[&>div]:bg-surface-2"
       onClick={onClick}
     >
       {children}
@@ -758,9 +759,9 @@ function OrgSettings({
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card title="Detalhes">
-          <dl className="divide-y">
+          <dl className={cardListClass}>
             {rows.map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
+              <div key={k} className={`flex items-center justify-between gap-4 ${cardRowClass}`}>
                 <dt className="text-muted-foreground">{k}</dt>
                 <dd className="min-w-0 truncate text-right">{v}</dd>
               </div>
@@ -768,7 +769,7 @@ function OrgSettings({
           </dl>
         </Card>
         <Card title="Entrada">
-          <div className="grid gap-2 px-4 py-4">
+          <CardContent className="grid gap-2">
             <SwitchRow
               label="Exigir segundo fator de todos os membros"
               help="Todo membro precisa entrar com uma chave de acesso em qualquer aplicativo desta organização."
@@ -777,11 +778,11 @@ function OrgSettings({
               locked={can("orgs:update") ? undefined : "Você não tem a permissão de mudar a organização (orgs:update)."}
               onChange={(v) => act.run(() => unwrap(client.PATCH("/admin/orgs/{id}", { ...p, body: { requireMfa: v } })), reload)}
             />
-          </div>
+          </CardContent>
         </Card>
       </div>
       {can("orgs:suspend") && o.kind === "CLIENT" && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-destructive/40 bg-destructive/5 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive/5 p-4">
           <div className="min-w-0 max-w-2xl">
             <div className="font-medium">Excluir esta organização</div>
             <p className="text-sm text-muted-foreground">
@@ -1274,10 +1275,7 @@ function EntitledAppCard({
   const entitled = { reload };
   return (
     <div
-      className={cn(
-        "grid content-start gap-3 rounded-[10px] border p-3 transition-colors duration-100",
-        on ? "bg-surface" : "bg-transparent",
-      )}
+      className={cn("grid content-start gap-3 rounded-xl border p-3 transition-colors duration-100", on ? "bg-surface" : "bg-transparent")}
     >
       <div className="flex items-center gap-3">
         <AppIcon id={a.id} url={a.iconUrl} name={a.name} size={36} />

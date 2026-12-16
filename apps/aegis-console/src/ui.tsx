@@ -2,6 +2,7 @@ import { ArrowLeftIcon, InboxIcon, LockIcon, PlusIcon, RotateCwIcon, SearchXIcon
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useState } from "react";
 import { Alert, AlertDetails, alertButtonClass } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { cardClass } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Empty as EmptyBox, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -311,7 +312,7 @@ function PageSkeleton() {
           <Skeleton className="h-3 w-36" />
         </div>
       </div>
-      <div className="grid gap-4 rounded-[10px] border p-4 sm:grid-cols-2">
+      <div className={cn("grid gap-4 p-4 sm:grid-cols-2", cardClass)}>
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="grid gap-2">
             <Skeleton className="h-2.5 w-20" />

@@ -10,11 +10,11 @@
   color-scheme: light dark;
   --background: light-dark(#eef3fb, #0b0b0d);
   --foreground: light-dark(#090f22, #ededf0);
-  --surface: light-dark(#ffffff, #131316);
-  --surface-2: light-dark(#e3eaf6, #1c1c21);
-  --muted: light-dark(#e3eaf6, #1c1c21);
+  --surface: light-dark(#ffffff, #18181b);
+  --surface-2: light-dark(#e3eaf6, #232328);
+  --muted: light-dark(#e3eaf6, #232328);
   --muted-foreground: light-dark(#4a5160, #9a9aa5);
-  --border: light-dark(#d5dbe7, #26262d);
+  --border: light-dark(#d5dbe7, #35353d);
   --primary: light-dark(#1e3a8a, #1e3a8a);
   --primary-foreground: light-dark(#ffffff, #ffffff);
   --destructive: light-dark(#b4231a, #ff7a6e);

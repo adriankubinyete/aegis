@@ -5,6 +5,7 @@ import { askConfirm } from "@/components/confirm-host";
 import { showLink } from "@/components/link-host";
 import { RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
+import { CardContent } from "@/components/ui/card";
 import { notify } from "@/components/ui/sonner";
 import { EVENT } from "@/lib/events";
 import { client, type Res, unwrap } from "../api";
@@ -111,7 +112,7 @@ export function AppWebhook({ app: a }: { app: App }) {
         )
       }
     >
-      <div className="grid gap-3 px-4 py-3 text-sm">
+      <CardContent className="grid gap-3">
         <ErrorBanner error={hook.error} />
         <ErrorBanner error={act.error} />
         <p className="max-w-3xl text-muted-foreground">
@@ -127,7 +128,7 @@ export function AppWebhook({ app: a }: { app: App }) {
             <Deliveries items={h.recent} pending={h.pending} failed={h.failed} />
           </>
         ) : null}
-      </div>
+      </CardContent>
     </Card>
   );
 }

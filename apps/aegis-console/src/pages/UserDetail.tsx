@@ -21,6 +21,7 @@ import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { ActionLabel, RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, cardClass, cardListClass, cardRowClass } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -329,7 +330,7 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[10px] border bg-surface px-4 py-3">
+    <div className={cn("px-4 py-3", cardClass)}>
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 truncate text-base font-semibold">{value}</div>
     </div>
@@ -346,35 +347,37 @@ function OverviewTab({ d, onOpenOrgs }: { d: Overview; onOpenOrgs: () => void })
         <Stat label="Segundo fator" value={secondFactor(d.factors)} />
         <Stat label="Último login" value={d.lastLoginAt ? when(d.lastLoginAt) : "nunca"} />
       </div>
-      <div className="rounded-[10px] border bg-surface">
-        <div className="flex items-center justify-between px-4 pt-3 pb-2">
-          <h2 className="text-sm font-semibold">Organizações</h2>
+      <Card>
+        <CardHeader>
+          <CardTitle>Organizações</CardTitle>
           <Button variant="link" size="sm" onClick={onOpenOrgs}>
             Ver acesso
           </Button>
-        </div>
+        </CardHeader>
         {d.memberships.length === 0 ? (
-          <div className="px-4 pb-4">
+          <CardContent>
             <Empty>Não está em nenhuma organização.</Empty>
-          </div>
+          </CardContent>
         ) : (
-          d.memberships.map((m) => (
-            <div key={m.memberId} className="flex items-center justify-between gap-3 border-t px-4 py-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <Avatar url={orgIcon({ id: m.orgId, iconUpdatedAt: m.orgIconUpdatedAt })} name={m.orgName} seed={m.orgId} size={28} />
-                <div className="min-w-0">
-                  <div className="truncate font-medium">{m.orgName}</div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    {ORG_ROLE_LABEL[m.orgRole]} · {m.apps.length} {m.apps.length === 1 ? "app" : "apps"}
-                    {m.apps.some((a) => a.permissionIds.length) && " · com exceções"}
+          <div className={cardListClass}>
+            {d.memberships.map((m) => (
+              <div key={m.memberId} className={cn("flex items-center justify-between gap-3", cardRowClass)}>
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar url={orgIcon({ id: m.orgId, iconUpdatedAt: m.orgIconUpdatedAt })} name={m.orgName} seed={m.orgId} size={28} />
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{m.orgName}</div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {ORG_ROLE_LABEL[m.orgRole]} · {m.apps.length} {m.apps.length === 1 ? "app" : "apps"}
+                      {m.apps.some((a) => a.permissionIds.length) && " · com exceções"}
+                    </div>
                   </div>
                 </div>
+                <Badge tone={statusTone(m.status)}>{STATUS_LABEL[m.status] ?? m.status}</Badge>
               </div>
-              <Badge tone={statusTone(m.status)}>{STATUS_LABEL[m.status] ?? m.status}</Badge>
-            </div>
-          ))
+            ))}
+          </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }
@@ -411,8 +414,8 @@ function OrgCard({ m, email, onChanged }: { m: Membership; email: string; onChan
       () => (notify("success", `Removido de ${m.orgName}.`), onChanged()),
     );
   return (
-    <section className="rounded-[10px] border bg-surface">
-      <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
+    <Card>
+      <CardHeader>
         <div className="flex min-w-0 items-center gap-3">
           <Avatar url={orgIcon({ id: m.orgId, iconUpdatedAt: m.orgIconUpdatedAt })} name={m.orgName} seed={m.orgId} size={32} />
           <div className="min-w-0">
@@ -431,8 +434,8 @@ function OrgCard({ m, email, onChanged }: { m: Membership; email: string; onChan
             ...(m.platform ? [] : [{ label: "Remover da organização", icon: <UserMinusIcon />, danger: true, onSelect: remove }]),
           ]}
         />
-      </div>
-      <div className="p-4">
+      </CardHeader>
+      <CardContent>
         <ErrorBanner error={act.error ?? entitled.error ?? roles.error} />
         {entitled.loading || roles.loading ? (
           <Loading what="acesso" shape="lines" />
@@ -445,8 +448,8 @@ function OrgCard({ m, email, onChanged }: { m: Membership; email: string; onChan
             roles={roles.data ?? {}}
           />
         )}
-      </div>
-    </section>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -545,7 +548,7 @@ function FactorRow({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3 border-t px-4 py-3 first:border-t-0">
+    <div className={cn("flex items-center gap-3", cardRowClass)}>
       <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-2 text-muted-foreground [&_svg]:size-4">{icon}</span>
       <div className="min-w-0 flex-1">
         <div className="font-medium">{title}</div>
@@ -588,7 +591,7 @@ function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
       <ErrorBanner error={act.error} />
       <section>
         <h2 className="mb-2 text-sm font-semibold">Fatores de autenticação</h2>
-        <div className="rounded-[10px] border bg-surface">
+        <div className={cn(cardListClass, cardClass, "[&>:first-child]:rounded-t-[11px]")}>
           <FactorRow
             icon={<KeyRoundIcon />}
             action={
@@ -639,7 +642,7 @@ function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
       </section>
       <section>
         <h2 className="mb-2 text-sm font-semibold text-destructive">Zona de perigo</h2>
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-destructive/40 bg-destructive-bg/40 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive-bg/40 px-4 py-3">
           <div className="min-w-0">
             <div className="font-medium">Redefinir todos os fatores</div>
             <p className="text-sm text-muted-foreground">

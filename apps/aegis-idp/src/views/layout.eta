@@ -13,7 +13,7 @@
 <style>
 /* colors: DESIGN.md (brand #1E3A8A, accent #22D3EE, ink #090F22, paper #EEF3FB, graphite #0B0B0D for the dark scheme). Cyan only on dark. Dark mode follows the system. */
 :root{--bg:#eef3fb;--card:#fff;--text:#090f22;--muted:#4a5160;--label:#2a3142;--line:#d5dbe7;--field:#c3cbdb;--accent:#1e3a8a;--accent-text:#fff;--ring:#1e3a8a33;--err:#b91c1c;--err-bg:#fef2f2;--ok:#166534;--ok-bg:#f0fdf4;--soft:#e3eaf6}
-@media (prefers-color-scheme:dark){:root{--bg:#0b0b0d;--card:#131316;--text:#ededf0;--muted:#9a9aa5;--label:#d4d4da;--line:#26262d;--field:#33333b;--accent:#1e3a8a;--ring:#22d3ee55;--err:#fca5a5;--err-bg:#450a0a80;--ok:#86efac;--ok-bg:#22c55e14;--soft:#1c1c21}}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0b0d;--card:#18181b;--text:#ededf0;--muted:#9a9aa5;--label:#d4d4da;--line:#35353d;--field:#3f3f48;--accent:#1e3a8a;--ring:#22d3ee55;--err:#fca5a5;--err-bg:#450a0a80;--ok:#86efac;--ok-bg:#22c55e14;--soft:#232328}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 .wrap{width:min(100%,380px)}

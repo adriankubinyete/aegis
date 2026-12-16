@@ -14,6 +14,7 @@ import {
 import { type ReactNode, useId, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
+import { cardClass } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
@@ -48,7 +49,7 @@ import { ErrorBanner, notifyError, PageHeader } from "../ui";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const Card = ({ title, hint, className, children }: { title?: string; hint?: string; className?: string; children: ReactNode }) => (
-  <div className={cn("rounded-xl border bg-card p-4.5", className)}>
+  <div className={cn("p-4", cardClass, className)}>
     {title && <h3 className="mb-1 text-[15px] font-semibold">{title}</h3>}
     {hint && <p className="mb-3.5 text-[13px] text-muted-foreground">{hint}</p>}
     {children}

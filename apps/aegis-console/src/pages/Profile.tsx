@@ -3,6 +3,7 @@ import { AvatarEditor } from "@/components/avatar";
 import { Card } from "@/components/cards";
 import { CopyField } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
+import { CardContent } from "@/components/ui/card";
 import { userAvatar } from "@/lib/avatar";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
@@ -20,7 +21,7 @@ export default function Profile() {
       <PageHeader title="Perfil" description="Como você aparece para as outras pessoas no Aegis e nos aplicativos." />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Card title="Você">
-          <div className="flex items-center gap-4 p-4">
+          <CardContent className="flex items-center gap-4">
             <AvatarEditor
               round
               size={64}
@@ -35,7 +36,7 @@ export default function Profile() {
               <div className="truncate text-lg font-semibold">{me.name}</div>
               <div className="text-xs text-muted-foreground">Clique na foto para trocar (PNG, JPEG ou WebP).</div>
             </div>
-          </div>
+          </CardContent>
           <dl className="grid gap-3 border-t p-4 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]">
             <dt className="text-muted-foreground">Nome</dt>
             <dd>{me.name}</dd>
@@ -57,7 +58,7 @@ export default function Profile() {
             </a>
           }
         >
-          <div className="grid gap-3 p-4 text-sm">
+          <CardContent className="grid gap-3">
             <div className="flex items-center gap-2">
               {factors > 0 ? <ShieldCheckIcon className="size-4 text-ok" /> : <ShieldAlertIcon className="size-4 text-warn" />}
               <span>{factors > 0 ? "Segundo fator ativo" : "Sem segundo fator"}</span>
@@ -73,7 +74,7 @@ export default function Profile() {
                 {me.mfa.recoveryCodes} códigos de recuperação
               </Badge>
             </div>
-          </div>
+          </CardContent>
         </Card>
       </div>
     </>

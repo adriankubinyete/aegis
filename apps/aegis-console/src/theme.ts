@@ -117,9 +117,9 @@ export type Tokens = {
 const AEGIS_EXACT: Record<Scheme, Partial<Tokens>> = {
   dark: {
     // grafite neutro: the brand blue stays on buttons, links and focus only
-    surface: "#131316",
-    "surface-2": "#1c1c21",
-    line: "#26262d",
+    surface: "#18181b",
+    "surface-2": "#232328",
+    line: "#35353d",
     ink: "#ededf0",
     muted: "#9a9aa5",
     link: "#8fb0ff",

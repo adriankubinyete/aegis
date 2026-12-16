@@ -2,6 +2,7 @@
 // with a title row.
 import { ArrowRightIcon } from "lucide-react";
 import type * as React from "react";
+import { CardHeader, CardTitle, cardClass, Card as UiCard } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function Stat({
@@ -33,7 +34,7 @@ export function Stat({
       )}
     </>
   );
-  const cls = "group flex items-center gap-3 rounded-[10px] border bg-surface p-4";
+  const cls = `group flex items-center gap-3 p-4 ${cardClass}`;
   return to ? (
     <a href={to} className={`${cls} transition-colors duration-100 hover:bg-surface-2`}>
       {body}
@@ -45,12 +46,12 @@ export function Stat({
 
 export function Card({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-[10px] border bg-surface">
-      <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
-        <h2 className="text-sm font-semibold">{title}</h2>
+    <UiCard>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
         {action}
-      </div>
+      </CardHeader>
       {children}
-    </section>
+    </UiCard>
   );
 }

@@ -16,6 +16,7 @@ import { Avatar } from "@/components/avatar";
 import { Card, Stat } from "@/components/cards";
 import { DayBars } from "@/components/day-bars";
 import { Badge } from "@/components/ui/badge";
+import { CardContent, cardListClass, cardRowClass } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { orgIcon } from "@/lib/avatar";
 import { plural } from "@/lib/chart";
@@ -46,7 +47,7 @@ function MySecurity() {
         </a>
       }
     >
-      <div className="flex items-start gap-3 px-4 py-4">
+      <CardContent className="flex items-start gap-3">
         <span
           className={`grid size-9 shrink-0 place-items-center rounded-lg [&_svg]:size-4.5 ${issues.length ? "bg-warn-bg text-warn" : "bg-ok-bg text-ok"}`}
         >
@@ -70,7 +71,7 @@ function MySecurity() {
             <Badge tone={f.recoveryCodes > 3 ? "success" : f.recoveryCodes > 0 ? "warning" : "neutral"}>{f.recoveryCodes} códigos</Badge>
           </div>
         </div>
-      </div>
+      </CardContent>
     </Card>
   );
 }
@@ -83,11 +84,11 @@ function Activity({ scope }: { scope: string | null }) {
   if (a.loading)
     return (
       <Card title="Atividade recente">
-        <div className="grid gap-3 p-4">
+        <CardContent className="grid gap-3">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-3.5 w-3/4" />
           ))}
-        </div>
+        </CardContent>
       </Card>
     );
   if (!a.data) return null; // no permission to read the audit here
@@ -103,9 +104,9 @@ function Activity({ scope }: { scope: string | null }) {
       {a.data.items.length === 0 ? (
         <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nenhum evento ainda.</p>
       ) : (
-        <ul className="divide-y">
+        <ul className={cardListClass}>
           {a.data.items.map((e) => (
-            <li key={e.id} className="flex animate-enter items-baseline justify-between gap-3 px-4 py-2.5 text-sm">
+            <li key={e.id} className={`flex animate-enter items-baseline justify-between gap-3 ${cardRowClass}`}>
               <span className="min-w-0 truncate">
                 {EVENT[e.action] ?? e.action}
                 <span className="text-muted-foreground"> · {actorText(e)}</span>
@@ -160,21 +161,21 @@ function Access({ access, loading }: { access: Data["access"] | undefined; loadi
   return (
     <Card title="Acessos aos aplicativos" action={<span className="text-xs text-muted-foreground">Últimos 30 dias</span>}>
       {!access ? (
-        <div className="p-4">
+        <CardContent>
           <Skeleton className="h-60 w-full" />
-        </div>
+        </CardContent>
       ) : access.total === 0 ? (
         <p className="px-4 py-10 text-center text-sm text-muted-foreground">
           Ninguém entrou em um aplicativo nos últimos 30 dias. Cada entrada pelo Aegis aparece aqui.
         </p>
       ) : (
-        <div className="animate-enter p-4">
+        <CardContent className="animate-enter">
           <p className="mb-5 text-sm text-muted-foreground">
             <span className="text-xl font-semibold text-foreground">{plural(access.total, "acesso", "acessos")}</span> de{" "}
             {plural(access.people, "pessoa", "pessoas")}
           </p>
           <DayBars days={access.days} label="Acessos aos aplicativos por dia" />
-        </div>
+        </CardContent>
       )}
     </Card>
   );
@@ -223,7 +224,7 @@ function Attention({ data, scope }: { data: Data | null | undefined; scope: stri
   if (items.length === 0) return null;
   return (
     <Card title="Precisa de atenção">
-      <ul className="divide-y">
+      <ul className={cardListClass}>
         {items.map((i) => {
           const body = (
             <>
@@ -234,11 +235,11 @@ function Attention({ data, scope }: { data: Data | null | undefined; scope: stri
               {i.to && <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />}
             </>
           );
-          const cls = "flex min-h-10 items-center gap-3 px-4 py-2.5 text-sm";
+          const cls = `flex min-h-10 items-center gap-3 ${cardRowClass}`;
           return (
             <li key={i.more} className="animate-enter">
               {i.to ? (
-                <a href={i.to} className={`${cls} transition-colors duration-100 hover:bg-surface-2`}>
+                <a href={i.to} className={cls}>
                   {body}
                 </a>
               ) : (

@@ -15,6 +15,7 @@ import { RowActions } from "@/components/row-actions";
 import { SelectAllBox, SelectBox, SelectionBar } from "@/components/selection-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cardListClass, cardRowClass } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
@@ -727,7 +728,7 @@ function DangerZone({ app: a }: { app: App }) {
   const [typed, setTyped] = useState("");
   return (
     <Section title="Zona de perigo">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-destructive/40 bg-destructive/5 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive/5 p-4">
         <div className="min-w-0 max-w-2xl">
           <div className="font-medium">Excluir este aplicativo</div>
           <p className="text-sm text-muted-foreground">
@@ -774,9 +775,9 @@ function AppDetails({
         </p>
       )}
       <Card title="Detalhes">
-        <dl className="divide-y">
+        <dl className={cardListClass}>
           {items.map(([k, v]) => (
-            <div key={k} className="grid gap-1 px-4 py-3 text-sm sm:grid-cols-[14rem_1fr] sm:gap-4">
+            <div key={k} className={`grid gap-1 sm:grid-cols-[14rem_1fr] sm:gap-4 ${cardRowClass}`}>
               <dt className="text-muted-foreground">{k}</dt>
               <dd className="min-w-0">{v}</dd>
             </div>

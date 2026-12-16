@@ -35,7 +35,7 @@ test("garbage from localStorage becomes the default", () => {
 test("the Aegis preset uses the DESIGN.md tokens, and they read (WCAG 4.5:1)", () => {
   for (const s of ["dark", "light"] as const) {
     const t = tokensFor(DEFAULT_APPEARANCE, s);
-    expect(t.surface).toBe(s === "dark" ? "#131316" : "#ffffff");
+    expect(t.surface).toBe(s === "dark" ? "#18181b" : "#ffffff");
     for (const [fg, bg] of [
       [t.ink, t.bg],
       [t.ink, t.surface],

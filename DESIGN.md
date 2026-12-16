@@ -11,11 +11,11 @@ colors:
   white: "#FFFFFF"
   # dark scheme
   dark-background: "{colors.graphite}"
-  dark-surface: "#131316"
-  dark-surface-2: "#1C1C21"
+  dark-surface: "#18181B"
+  dark-surface-2: "#232328"
   dark-foreground: "#EDEDF0"
   dark-muted-foreground: "#9A9AA5"
-  dark-border: "#26262D"
+  dark-border: "#35353D"
   dark-link: "#8FB0FF"
   dark-ring: "{colors.accent}"
   dark-destructive: "#FF7A6E"
@@ -130,7 +130,7 @@ components:
     backgroundColor: "{colors.light-surface}"
     borderColor: "{colors.light-border}"
     rounded: "{rounded.lg}"
-    padding: 24px
+    padding: 16px
   badge:
     rounded: "{rounded.full}"
     padding: 2px 8px
@@ -231,7 +231,7 @@ Keep the preset id `aegis`: ids are stored in each browser. The CSS defaults in 
 
 ## Elevation and depth
 
-Flat by default. Depth comes from surface color steps (`background` → `surface` → `surface-2`) and a 1 px border, not from shadows. The only shadows: a 1 px hairline under the IdP card (`0 1px 2px #0000000d`) and popovers/dialogs (`0 8px 24px #0000002e`). No gradients, no glow.
+Flat by default. Depth comes from surface color steps (`background` → `surface` → `surface-2`) and a 1 px border, not from shadows. The steps must be easy to see: a border that is almost the color of its surface looks uneven on many monitors (the top edge fades, the lines in a list seem to have different widths), even when every line is exactly 1 px. The only shadows: a 1 px hairline under the IdP card (`0 1px 2px #0000000d`) and popovers/dialogs (`0 8px 24px #0000002e`). No gradients, no glow.
 
 ## Motion and loading
 
@@ -259,7 +259,7 @@ Things appear; they do not pop. Motion is short and quiet, and only tells what c
 - **Secondary button**: transparent, 1 px border, foreground text.
 - **Danger button**: solid, `danger-solid-dark` / `danger-solid-light`, white text. Deleting asks the user to type the name.
 - **Input**: surface fill, 1 px border; focus = border in ring color plus a 3 px ring at 20% opacity. Every text input has a `maxLength` equal to its zod `.max()` (see `CLAUDE.md`).
-- **Card**: surface fill, 1 px border, `lg` corners, 24 px padding.
+- **Card** (`components/ui/card.tsx`, after the shadcn Card): surface fill, 1 px border, `lg` corners, 16 px padding. A line under the title and between rows, edge to edge; a row shows a `surface-2` block on hover. Never build a card by hand: use `Card`, or `cardClass` for a surface with its own layout.
 - **Badge**: pill, tinted background of its status color, text in the status color. The dot means a state (Ativo, Suspenso); a label that is not a state (an event: Criado, Excluído) has no dot (`dot={false}`).
 - **Technical names**: where people trace things (the audit), show the keys as recorded (`auth.login`, `orgRole`) in monospace; translate only the grouping (the kind of resource).
 - **Locked control**: a control the person may not use is hidden when it is an action (a button, a menu item) and shown disabled when it shows a state (a switch, a value), with a padlock whose tooltip names the missing permission ("Você não tem a permissão de mudar papéis (members.roles:manage)."), never a role: roles grant permissions and can change. Never disable without saying why.

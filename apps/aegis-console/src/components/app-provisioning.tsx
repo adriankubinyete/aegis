@@ -1,6 +1,7 @@
 import { Avatar } from "@/components/avatar";
 import { Card } from "@/components/cards";
 import { askConfirm } from "@/components/confirm-host";
+import { CardContent } from "@/components/ui/card";
 import { notify } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 import { orgIcon } from "@/lib/avatar";
@@ -47,7 +48,7 @@ export function AppProvisioning({ app: a, onDone }: { app: App; onDone: () => vo
         </span>
       }
     >
-      <div className="grid gap-3 px-4 py-3 text-sm">
+      <CardContent className="grid gap-3">
         <ErrorBanner error={act.error} />
         <p className="max-w-3xl text-muted-foreground">
           O servidor do aplicativo cria empresas e pessoas pela API <code className="font-mono text-xs">/v1</code>, só nas empresas dele e
@@ -80,7 +81,7 @@ export function AppProvisioning({ app: a, onDone }: { app: App; onDone: () => vo
             )}
           </div>
         )}
-      </div>
+      </CardContent>
     </Card>
   );
 }
