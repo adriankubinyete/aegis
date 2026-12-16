@@ -3,6 +3,7 @@ import { readdirSync } from "node:fs";
 import type { FastifyPluginAsync } from "fastify";
 import fp from "fastify-plugin";
 import { notFound, unauthorized } from "../common/errors";
+import { PRIVATE_IP } from "../common/origin";
 import { VERSION } from "../common/version";
 import type { Metrics } from "./metrics";
 
@@ -11,7 +12,6 @@ export { createMetrics, type Metrics } from "./metrics";
 export type Check = { name: string; run: () => Promise<unknown> };
 export type ObservabilityDeps = { metrics: Metrics; metricsToken?: string; checks: Check[] };
 
-const PRIVATE = /^(::1|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::ffff:(127|10|192\.168)\.|fc|fd)/;
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const statusClass = (s: number) => `${Math.floor(s / 100)}xx`;
 
@@ -106,7 +106,7 @@ export const observabilityPlugin = (deps: ObservabilityDeps): FastifyPluginAsync
       if (deps.metricsToken) {
         const m = /^Bearer (.+)$/.exec(req.headers.authorization ?? "");
         if (!m?.[1] || !same(m[1], deps.metricsToken)) throw unauthorized();
-      } else if (!PRIVATE.test(req.ip)) throw notFound("Route");
+      } else if (!PRIVATE_IP.test(req.ip)) throw notFound("Route");
       return reply.header("content-type", metrics.registry.contentType).send(await metrics.registry.metrics());
     });
   });

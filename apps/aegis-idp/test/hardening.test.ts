@@ -1,8 +1,13 @@
 // The holes found in the audit of 2026-12-16, each as the attack that worked.
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { INVITE_TTL_MS } from "../src/common/invite-ttl";
+import { unwritable } from "../src/common/logger";
 import { fakeMailer, smtpMailer } from "../src/common/mailer";
+import { trustHops } from "../src/common/origin";
 import { Client, type Ctx, newAuthenticator, pkce, setup } from "./helpers";
 
 const PW = "correct-horse-battery-1";
@@ -272,4 +277,34 @@ test("with requireTls the password never goes to a mail server that offers no TL
       ),
   ).toBe("sent");
   server.close();
+});
+
+test("behind a proxy each person has their own address, and cannot choose it", async () => {
+  const p = await setup({ TRUST_PROXY: "1", RATE_LIMIT_MAX: "2" });
+  const from = (forwarded: string) =>
+    new Client(p.app).req("POST", "/admin/session", {
+      json: { email: "x@h.test", password: "wrong" },
+      headers: { "x-forwarded-for": forwarded },
+    });
+  // the proxy adds the last address; what comes before it was sent by the client
+  for (const fake of ["1.1.1.1", "2.2.2.2"]) expect((await from(`${fake}, 203.0.113.7`)).statusCode).toBe(401);
+  expect((await from("3.3.3.3, 203.0.113.7")).statusCode).toBe(429);
+  expect((await from("203.0.113.8")).statusCode).toBe(401);
+  const seen = await p.services.db.auditEvent.findMany({ where: { action: "auth.login_failed" }, orderBy: { at: "asc" } });
+  expect(seen.map((e) => (e.metadata as { ip: string }).ip)).toEqual(["203.0.113.7", "203.0.113.7", "203.0.113.8"]);
+  await p.app.close();
+});
+
+test("the nearest proxy must be on a private network: a direct client is never believed", () => {
+  const trust = trustHops(1);
+  for (const ip of ["172.18.0.5", "::ffff:172.18.0.5", "10.0.1.3", "127.0.0.1"]) expect(trust(ip, 0), ip).toBe(true);
+  expect(trust("203.0.113.7", 0)).toBe(false);
+  expect(trust("10.0.0.1", 1)).toBe(false); // one hop only
+});
+
+test("a log directory that cannot be written is told apart, not a crash", () => {
+  const dir = mkdtempSync(join(tmpdir(), "aegis-log-"));
+  expect(unwritable(join(dir, "new"))).toBeNull();
+  writeFileSync(join(dir, "file"), "");
+  expect(unwritable(join(dir, "file"))).toBeString();
 });

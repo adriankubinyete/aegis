@@ -29,6 +29,7 @@ import type { Guards, Hook } from "./common/guards";
 import { knownBrowser } from "./common/known-browser";
 import { createLogger } from "./common/logger";
 import { type Mailer, smtpMailer } from "./common/mailer";
+import { trustHops } from "./common/origin";
 import { genReqId } from "./common/request-id";
 import { sealer } from "./common/seal";
 import { registerStatic } from "./common/static";
@@ -189,7 +190,7 @@ export async function buildApp(
     loggerInstance: logger as FastifyBaseLogger, // keep the default logger type every plugin is typed against
     genReqId,
     logController: new LogController({ disableRequestLogging: true }), // we write one access line ourselves
-    trustProxy: (env.TRUST_PROXY > 0 ? env.TRUST_PROXY : false) as boolean, // Fastify accepts a hop count; its typings only list boolean
+    trustProxy: env.TRUST_PROXY > 0 ? trustHops(env.TRUST_PROXY) : false,
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);

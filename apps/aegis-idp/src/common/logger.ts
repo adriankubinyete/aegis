@@ -1,3 +1,4 @@
+import { accessSync, constants, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import pino from "pino";
 import pinoRoll from "pino-roll";
@@ -35,6 +36,18 @@ export function watchFileErrors(stream: { on(event: "error", fn: (e: Error) => v
   });
 }
 
+/** Why no log file can be written there, or null. A volume left by an older image belongs to root, and this process does not. */
+export function unwritable(dir: string): string | null {
+  try {
+    mkdirSync(dir, { recursive: true });
+    accessSync(dir, constants.W_OK);
+    for (const f of readdirSync(dir)) if (/^aegis\..*\.log$/.test(f)) accessSync(join(dir, f), constants.W_OK);
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
 type Level = Env["LOG_LEVEL"];
 const ORDER: Level[] = ["trace", "debug", "info", "warn", "error", "fatal", "silent"];
 const mostVerbose = (levels: Level[]) => levels.reduce((a, b) => (ORDER.indexOf(a) <= ORDER.indexOf(b) ? a : b));
@@ -55,7 +68,10 @@ export async function createLogger(
   const streams: pino.StreamEntry[] = [
     { level: env.CONSOLE_LOG_LEVEL as pino.Level, stream: consoleStream({ color: !process.env.NO_COLOR, out: opts.out }) },
   ];
-  if (env.LOG_FILE && env.LOG_LEVEL !== "silent") {
+  const wanted = env.LOG_FILE && env.LOG_LEVEL !== "silent";
+  const refused = wanted ? unwritable(env.LOG_DIR) : null;
+  if (refused) process.stderr.write(`log file unavailable, console only: ${refused}\n`);
+  if (wanted && !refused) {
     const file = await pinoRoll({
       file: join(env.LOG_DIR, "aegis"),
       extension: ".log",
@@ -71,7 +87,11 @@ export async function createLogger(
       process.stderr.write(`log file unavailable, console only from now on: ${e.message}\n`),
     );
     // the file stream is async: write what is buffered before the process ends (SIGTERM on every deploy)
-    process.once("exit", () => (file as unknown as { flushSync?: () => void }).flushSync?.());
+    process.once("exit", () => {
+      try {
+        (file as unknown as { flushSync?: () => void }).flushSync?.();
+      } catch {} // the file broke after the start: already reported, and stdout has every line
+    });
     streams.push({ level: env.LOG_LEVEL as pino.Level, stream: file });
   }
   const level = mostVerbose(env.LOG_FILE ? [env.CONSOLE_LOG_LEVEL, env.LOG_LEVEL] : [env.CONSOLE_LOG_LEVEL]);
