@@ -3977,8 +3977,6 @@ export interface paths {
                     dir?: "asc" | "desc";
                     status?: "ACTIVE" | "SUSPENDED";
                     kind?: "PLATFORM" | "CLIENT";
-                    /** @description only this organization, when the caller can see it */
-                    orgId?: string;
                     /** @description only organizations this application manages through /v1 */
                     managedBy?: string;
                 };

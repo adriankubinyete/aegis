@@ -15,7 +15,6 @@ import { orgIcon } from "@/lib/avatar";
 import { usePagedList } from "@/lib/paged";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
-import { useOrgScope } from "../org-scope";
 import { navigate } from "../router";
 import { Empty, ErrorBanner, FormDialog, isForbidden, Loading, NoAccess, PageHeader, TextField, useAct } from "../ui";
 
@@ -137,7 +136,7 @@ export default function Orgs({ staff }: { staff: boolean }) {
   // paged by the API; the search runs there too
   const sort = useSort<"slug" | "name" | "createdAt">({ sort: "slug", dir: "asc" }, ["createdAt"]);
   const [filters, setFilters] = useState<Filters>({});
-  const scope = useOrgScope();
+  // every org the person can see, whatever is chosen in "Ver como": this is where they find the others
   const orgs = usePagedList(
     (a) =>
       unwrap(
@@ -147,14 +146,13 @@ export default function Orgs({ staff }: { staff: boolean }) {
               ...a,
               sort: sort.sort,
               dir: sort.dir,
-              orgId: scope ?? undefined, // scoped: just the chosen org, and the total counts only it
               status: filters.status as "ACTIVE" | "SUSPENDED" | undefined,
               kind: filters.kind as "PLATFORM" | "CLIENT" | undefined,
             },
           },
         }),
       ),
-    [scope, sort.sort, sort.dir, filters],
+    [sort.sort, sort.dir, filters],
     q,
   );
   const [slug, setSlug] = useState("");
