@@ -37,6 +37,8 @@ import { createDb, type Db } from "./database";
 import type { Env } from "./env";
 import { type InvitationsService, invitationsPlugin } from "./invitations";
 import { PrismaInvitationsService } from "./invitations/service";
+import type { MaintenanceService } from "./maintenance";
+import { PrismaMaintenanceService } from "./maintenance/service";
 import { managementPlugin } from "./management";
 import { type Check, countMigrationsOnDisk, createMetrics, type Metrics, observabilityPlugin, runChecks } from "./observability";
 import { type OidcService, oidcPlugin } from "./oidc";
@@ -127,7 +129,12 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     production: env.NODE_ENV === "production",
     warn: (msg, err) => app.log.warn({ ns: "webhooks", err: (err as Error).message }, msg),
   });
+  const maintenance: MaintenanceService = new PrismaMaintenanceService(db, {
+    info: (o, msg) => app.log.info(o, msg),
+    warn: (o, msg) => app.log.warn(o, msg),
+  });
   const services: Services = {
+    maintenance,
     webhooks,
     provisioning,
     db,
@@ -336,6 +343,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   );
 
   app.addHook("onClose", async () => {
+    await maintenance.stop();
     await webhooks.stop(); // what is on its way finishes before the database closes
     await close();
   });
@@ -345,6 +353,7 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
 export type Services = {
   db: Db;
   webhooks: WebhooksService;
+  maintenance: MaintenanceService;
   provisioning: ProvisioningService;
   aegisPerms: AegisPermissionsService;
   metrics: Metrics;

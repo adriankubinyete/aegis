@@ -320,6 +320,7 @@ model Session {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([expiresAt])
 }
 
 model SigningKey {
@@ -359,6 +360,7 @@ model RefreshToken {
   family    RefreshFamily @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
   @@index([familyId])
+  @@index([expiresAt])
 }
 
 model AuthCode {
@@ -376,6 +378,8 @@ model AuthCode {
   expiresAt     DateTime
   usedAt        DateTime?
   familyId      String?  @db.Uuid // set once exchanged, to revoke on code replay
+
+  @@index([expiresAt])
 }
 
 model PasskeyCredential {

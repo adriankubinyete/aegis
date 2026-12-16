@@ -159,7 +159,7 @@ Os documentos técnicos estão em inglês.
 - [x] Ícones de organização e fotos de usuário; o Aegis como app de sistema, liberado em toda organização
 - [x] Permissões do Aegis vindas dos papéis no banco, editáveis na matriz, sem escalada (o dono vê usuários e auditoria da própria empresa)
 - [x] Redefinição de senha, ativação de conta e verificação de e-mail (pelo link enviado por e-mail)
-- [ ] Limpeza de sessões e códigos expirados
+- [x] Limpeza de sessões, códigos, tokens e links vencidos (30 dias depois)
 - [ ] Login com Google
 - [ ] `prompt=login` e `max_age`
 - [x] Provisionamento por app: `client_credentials` e a API `/v1` (o app cria empresas e pessoas só nas organizações e nos papéis dele, com auditoria)

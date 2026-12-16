@@ -20,7 +20,7 @@ Running Aegis in production: deploy, observability and known limits. Back to the
 ## Known limits
 
 - Rate limiting is per instance (in memory) unless `REDIS_URL` is set: then the counters are shared by every replica. If Redis goes down, requests are let through (rate limiting off) and a warning is logged.
-- Expired codes, sessions and refresh tokens are not purged yet (planned maintenance job). Expired WebAuthn challenges are purged when new ones are created.
+- Expired or ended sessions, codes, refresh tokens, password links and invitation links are deleted 30 days later, at start and every hour (`maintenance` in the log says how many). Expired WebAuthn challenges go when new ones are created. The audit and the invitations themselves are never deleted: the audit grows, so watch its size.
 - A user who lost every factor and every recovery code needs the staff reset. If no platform staff can sign in at all, the escape hatch is SQL (then sign in with the password and enroll again): `DELETE FROM "PasskeyCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "TotpCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "RecoveryCode" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>');`
 
 ## Local development notes
