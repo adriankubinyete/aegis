@@ -1,11 +1,24 @@
 // The console's home: who you are looking as, the counts that matter, what happened lately and your own security.
 // Each block shows only when the person may see it (the API decides; a refused block is left out, not an error).
-import { AppWindowIcon, BriefcaseIcon, MailIcon, ShieldAlertIcon, ShieldCheckIcon, UsersIcon } from "lucide-react";
+import {
+  AppWindowIcon,
+  BriefcaseIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  MailIcon,
+  MailXIcon,
+  ShieldAlertIcon,
+  ShieldCheckIcon,
+  UsersIcon,
+} from "lucide-react";
+import type * as React from "react";
 import { Avatar } from "@/components/avatar";
 import { Card, Stat } from "@/components/cards";
+import { DayBars } from "@/components/day-bars";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { orgIcon } from "@/lib/avatar";
+import { plural } from "@/lib/chart";
 import { actorText, EVENT } from "@/lib/events";
 import { usePermissions } from "@/lib/perms";
 import { client, unwrap } from "../api";
@@ -106,35 +119,136 @@ function Activity({ scope }: { scope: string | null }) {
   );
 }
 
-type Counts = { apps?: number; users?: number | string; invites?: number };
+type Data = Awaited<ReturnType<typeof readOverview>>;
+const readOverview = (orgId: string | null) => unwrap(client.GET("/admin/overview", { params: { query: { orgId: orgId ?? undefined } } }));
 
-function Stats({ staff, scope, org, orgCount }: { staff: boolean; scope: string | null; org?: { id: string }; orgCount?: number }) {
-  const counts = useLoad(async (): Promise<Counts> => {
-    const q = { orgId: scope ?? undefined };
-    const [apps, users, invites] = await Promise.all([
-      staff ? orNull(unwrap(client.GET("/admin/apps", { params: { query: { ...q, limit: 1 } } }))) : null,
-      staff ? orNull(unwrap(client.GET("/admin/users", { params: { query: { ...q, limit: 1 } } }))) : null,
-      scope ? orNull(unwrap(client.GET("/admin/orgs/{id}/invitations", { params: { path: { id: scope }, query: { limit: 200 } } }))) : null,
-    ]);
-    const now = Date.now();
-    return {
-      apps: apps?.total, // the same count as the Aplicativos list (Aegis itself included)
-      users: users?.total,
-      invites: invites?.items.filter((i) => !i.acceptedAt && Date.parse(i.expiresAt) > now).length,
-    };
-  }, [scope, staff]);
-  const v = (k: keyof Counts) => counts.data?.[k];
-  /** shown while loading (skeleton), hidden when the API refused it */
-  const has = (k: keyof Counts) => counts.loading || counts.data?.[k] !== undefined;
+/** The counts. A null one (the person may not read it) has no card. */
+function Stats({ data, scope }: { data: Data | null | undefined; scope: string | null }) {
+  const org = scope ? href("orgs", scope) : undefined;
+  if (data === null) return null;
+  const f = data?.factors;
+  const cards = [
+    !scope && { icon: <BriefcaseIcon />, label: "Organizações", value: data?.orgs, to: href("orgs") },
+    !scope && { icon: <UsersIcon />, label: "Usuários", value: data?.users, to: href("users") },
+    scope && { icon: <UsersIcon />, label: "Membros", value: data?.members, to: `${org}#membros` },
+    { icon: <AppWindowIcon />, label: scope ? "Aplicativos liberados" : "Aplicativos", value: data?.apps, to: org ?? href("apps") },
+    {
+      icon: <MailIcon />,
+      label: "Convites pendentes",
+      value: data && (data.invites?.pending ?? null),
+      to: org ? `${org}#convites` : href("users"),
+    },
+    {
+      icon: <ShieldCheckIcon />,
+      label: "Pessoas ativas com 2º fator",
+      value: data && (f ? `${f.active - f.without} de ${f.active}` : null),
+      to: org && `${org}#membros`,
+    },
+  ].filter((c) => !!c && c.value !== null) as { icon: React.ReactNode; label: string; value: number | string | undefined; to?: string }[];
   return (
-    <div className="mb-6 grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
-      <Stat icon={<BriefcaseIcon />} label="Organizações" value={orgCount} to={org ? href("orgs", org.id) : href("orgs")} />
-      {staff && has("apps") && <Stat icon={<AppWindowIcon />} label="Aplicativos" value={v("apps")} to={href("apps")} />}
-      {staff && has("users") && <Stat icon={<UsersIcon />} label="Usuários" value={v("users")} to={href("users")} />}
-      {scope && has("invites") && (
-        <Stat icon={<MailIcon />} label="Convites pendentes" value={v("invites")} to={org && href("orgs", org.id)} />
-      )}
+    <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-3">
+      {cards.map((c) => (
+        <Stat key={c.label} {...c} />
+      ))}
     </div>
+  );
+}
+
+/** Sign-ins to the applications, day by day. */
+function Access({ access, loading }: { access: Data["access"] | undefined; loading: boolean }) {
+  if (!loading && !access) return null;
+  return (
+    <Card title="Acessos aos aplicativos" action={<span className="text-xs text-muted-foreground">Últimos 30 dias</span>}>
+      {!access ? (
+        <div className="p-4">
+          <Skeleton className="h-60 w-full" />
+        </div>
+      ) : access.total === 0 ? (
+        <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+          Ninguém entrou em um aplicativo nos últimos 30 dias. Cada entrada pelo Aegis aparece aqui.
+        </p>
+      ) : (
+        <div className="animate-enter p-4">
+          <p className="mb-5 text-sm text-muted-foreground">
+            <span className="text-xl font-semibold text-foreground">{plural(access.total, "acesso", "acessos")}</span> de{" "}
+            {plural(access.people, "pessoa", "pessoas")}
+          </p>
+          <DayBars days={access.days} label="Acessos aos aplicativos por dia" />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** What someone should act on, each with the list it is about. Nothing to do: no card. */
+function Attention({ data, scope }: { data: Data | null | undefined; scope: string | null }) {
+  if (!data) return null;
+  const org = scope ? href("orgs", scope) : undefined;
+  const n = {
+    soon: data.invites?.expiringSoon ?? 0,
+    expired: data.invites?.expired ?? 0,
+    factor: data.factors?.without ?? 0,
+    app: data.noApp ?? 0,
+  };
+  const items = [
+    {
+      n: n.soon,
+      icon: <ClockIcon />,
+      text: plural(n.soon, "convite vence", "convites vencem"),
+      more: "em até 48 horas",
+      to: org ? `${org}#convites` : href("users"),
+    },
+    {
+      n: n.expired,
+      icon: <MailXIcon />,
+      text: plural(n.expired, "convite venceu", "convites venceram"),
+      more: "sem resposta nos últimos 30 dias",
+      to: org ? `${org}#convites-vencidos` : href("users"),
+    },
+    {
+      n: n.factor,
+      icon: <ShieldAlertIcon />,
+      text: plural(n.factor, "pessoa", "pessoas"),
+      more: "sem segundo fator",
+      to: org && `${org}#membros-sem-fator`,
+    },
+    {
+      n: n.app,
+      icon: <AppWindowIcon />,
+      text: plural(n.app, "membro", "membros"),
+      more: "sem acesso a nenhum aplicativo",
+      to: org && `${org}#membros-sem-aplicativo`,
+    },
+  ].filter((i) => i.n > 0);
+  if (items.length === 0) return null;
+  return (
+    <Card title="Precisa de atenção">
+      <ul className="divide-y">
+        {items.map((i) => {
+          const body = (
+            <>
+              <span className="shrink-0 text-warn [&_svg]:size-4">{i.icon}</span>
+              <span className="min-w-0 flex-1">
+                <b className="font-semibold">{i.text}</b> <span className="text-muted-foreground">{i.more}</span>
+              </span>
+              {i.to && <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />}
+            </>
+          );
+          const cls = "flex min-h-10 items-center gap-3 px-4 py-2.5 text-sm";
+          return (
+            <li key={i.more} className="animate-enter">
+              {i.to ? (
+                <a href={i.to} className={`${cls} transition-colors duration-100 hover:bg-surface-2`}>
+                  {body}
+                </a>
+              ) : (
+                <div className={cls}>{body}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
 
@@ -145,7 +259,8 @@ export default function Overview({ staff }: { staff: boolean }) {
   const orgs = useLoad(() => unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200 } } })), []);
   const org = orgs.data?.items.find((o) => o.id === scope);
   const first = me.data?.name?.split(/\s+/)[0];
-  const orgCount = orgs.data && (scope ? 1 : orgs.data.total);
+  const data = useLoad(() => orNull(readOverview(scope)), [scope]);
+  const now = data.loading ? undefined : data.data; // never the previous org's numbers
   return (
     <>
       <div className="mb-6 flex items-center gap-3">
@@ -163,10 +278,14 @@ export default function Overview({ staff }: { staff: boolean }) {
           </div>
         )}
       </div>
-      <Stats staff={staff} scope={scope} org={org} orgCount={orgCount} />
+      <Stats data={now} scope={scope} />
       <div className="flex flex-wrap items-start gap-4">
-        <div className="min-w-0 flex-[2_1_28rem] empty:hidden">{(staff || perms.can("audit:read")) && <Activity scope={scope} />}</div>
-        <div className="max-w-xl min-w-0 flex-[1_1_20rem]">
+        <div className="grid min-w-0 flex-[2_1_28rem] grid-cols-1 gap-4 empty:hidden">
+          <Access access={now?.access} loading={data.loading && (staff || perms.can("audit:read"))} />
+          {(staff || perms.can("audit:read")) && <Activity scope={scope} />}
+        </div>
+        <div className="grid max-w-xl min-w-0 flex-[1_1_20rem] grid-cols-1 gap-4">
+          <Attention data={now} scope={scope} />
           <MySecurity />
         </div>
       </div>

@@ -7253,7 +7253,7 @@
         "tags": [
           "Members"
         ],
-        "description": "Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application).\n\n**Who may call:** Platform staff, or an active member of that organization.\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application), `attention` (no second factor, or no application).\n\n**Who may call:** Platform staff, or an active member of that organization. `attention` needs members:manage there.\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -7346,6 +7346,19 @@
             "name": "appId",
             "required": false,
             "description": "only members with access to this application"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "no_factor",
+                "no_app"
+              ]
+            },
+            "in": "query",
+            "name": "attention",
+            "required": false,
+            "description": "only active people with no second factor, or with no application; needs members:manage"
           },
           {
             "schema": {
@@ -8550,6 +8563,258 @@
               "application/json": {
                 "schema": {
                   "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/overview": {
+      "get": {
+        "summary": "Numbers for the console's home",
+        "tags": [
+          "Organizations"
+        ],
+        "description": "Counts and daily sign-ins of one organization (`orgId`) or, without it, of the whole platform. Each part is null when the caller lacks its permission: `members:read` (members, apps), `members:invite` (invites), `members:manage` (factors, noApp), `audit:read` (access); at platform scope also `users:read` and `catalog:read`.\n\n**Who may call:** Signed in. With `orgId`: platform staff or a member of that org (others get `404`).\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "orgId",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "members": {
+                      "nullable": true,
+                      "description": "members of `orgId`; null without it",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "users": {
+                      "nullable": true,
+                      "description": "every account; null with `orgId`",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "orgs": {
+                      "nullable": true,
+                      "description": "every organization; null with `orgId`",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "apps": {
+                      "nullable": true,
+                      "description": "applications the org may use, or the whole catalog",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "invites": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "pending": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "expiringSoon": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "pending, and over in the next 48 hours"
+                        },
+                        "expired": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "expired in the last 30 days without being accepted"
+                        }
+                      },
+                      "required": [
+                        "pending",
+                        "expiringSoon",
+                        "expired"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "factors": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "active": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "active people"
+                        },
+                        "without": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "of them, how many have no second factor"
+                        }
+                      },
+                      "required": [
+                        "active",
+                        "without"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "noApp": {
+                      "nullable": true,
+                      "description": "active members with no application, where the org has one to give",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "access": {
+                      "nullable": true,
+                      "description": "sign-ins to applications in the last 30 days, oldest day first",
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "people": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "different people in the whole period"
+                        },
+                        "days": {
+                          "maxItems": 30,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "string",
+                                "description": "yyyy-mm-dd, São Paulo time"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "people": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "count",
+                              "people"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "people",
+                        "days"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "members",
+                    "users",
+                    "orgs",
+                    "apps",
+                    "invites",
+                    "factors",
+                    "noApp",
+                    "access"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
                   "allOf": [
                     {
                       "$ref": "#/components/schemas/ErrorResponse"

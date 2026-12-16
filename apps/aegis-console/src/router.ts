@@ -32,7 +32,7 @@ export function useLeaveGuard(dirty: boolean) {
 
 /** Goes to a console path (as from href()) without reloading the page. */
 export function navigate(to: string) {
-  if (to === location.pathname + location.search) return;
+  if (to === location.pathname + location.search + location.hash) return;
   if (!mayLeave()) return;
   guards.clear();
   history.pushState(null, "", to);
@@ -47,7 +47,7 @@ function onClick(e: MouseEvent) {
   const url = new URL(a.href, location.href);
   if (url.origin !== location.origin || !url.pathname.startsWith(BASE)) return;
   e.preventDefault();
-  navigate(url.pathname + url.search);
+  navigate(url.pathname + url.search + url.hash); // the hash names a tab (OrgDetail)
 }
 
 export function usePath(): string {

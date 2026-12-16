@@ -73,12 +73,18 @@ export interface OrganizationsService {
   remove(userId: string, orgId: string): Promise<{ slug: string; name: string }>;
   /**
    * by join date, keyset paged; `q` searches email and name. Filters: `custom` (direct grants), `orgRole`, `status`,
-   * `appId` (has access to that app).
+   * `appId` (has access to that app), `attention` (active people with no second factor or no app; needs members:manage).
    */
   listMembers(
     userId: string,
     orgId: string,
-    page: PageQuery & { custom?: boolean; orgRole?: OrgRole; status?: "ACTIVE" | "SUSPENDED"; appId?: string },
+    page: PageQuery & {
+      custom?: boolean;
+      orgRole?: OrgRole;
+      status?: "ACTIVE" | "SUSPENDED";
+      appId?: string;
+      attention?: "no_factor" | "no_app";
+    },
   ): Promise<{ items: (MemberView & { customAccess: boolean })[]; nextCursor: string | null; total: number }>;
   /** Serialized per org (last-owner protection). */
   changeRole(userId: string, orgId: string, memberId: string, next: OrgRole): Promise<MemberView>;

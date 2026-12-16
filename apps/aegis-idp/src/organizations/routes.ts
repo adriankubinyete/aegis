@@ -148,9 +148,9 @@ export const organizationsRoutes =
             tag: "Members",
             summary: "List members of an organization",
             description:
-              "Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application).",
-            who: "Platform staff, or an active member of that organization.",
-            errors: [400, 404],
+              "Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application), `attention` (no second factor, or no application).",
+            who: "Platform staff, or an active member of that organization. `attention` needs members:manage there.",
+            errors: [400, 403, 404],
           },
           {
             params: idParam,
@@ -159,6 +159,10 @@ export const organizationsRoutes =
               orgRole: z.enum(["OWNER", "ADMIN", "MEMBER"]).optional().describe("only this role in the organization"),
               status: z.enum(["ACTIVE", "SUSPENDED"]).optional().describe("only this membership status"),
               appId: uuid.optional().describe("only members with access to this application"),
+              attention: z
+                .enum(["no_factor", "no_app"])
+                .optional()
+                .describe("only active people with no second factor, or with no application; needs members:manage"),
             }),
             response: { 200: pageOf(memberDto) },
           },

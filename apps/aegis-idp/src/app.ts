@@ -48,6 +48,8 @@ import { type OidcService, oidcPlugin } from "./oidc";
 import { PrismaOidcService } from "./oidc/service";
 import { type OrganizationsService, organizationsPlugin } from "./organizations";
 import { PrismaOrganizationsService } from "./organizations/service";
+import { overviewPlugin } from "./overview";
+import { PrismaOverviewService } from "./overview/service";
 import { type PasskeysService, passkeysPlugin } from "./passkeys";
 import { PrismaPasskeysService } from "./passkeys/service";
 import { type ProvisioningService, provisioningPlugin } from "./provisioning";
@@ -345,6 +347,7 @@ export async function buildApp(
   await app.register(usersPlugin(users, aegisPerms, guards));
   await app.register(applicationsPlugin(apps, audit, guards, (applicationId) => oidc.revoke({ applicationId })));
   await app.register(organizationsPlugin(orgs, audit, guards));
+  await app.register(overviewPlugin(new PrismaOverviewService(db, aegisPerms), orgs, guards));
   await app.register(authorizationPlugin(authz, audit, guards));
   await app.register(invitationsPlugin(invitations, audit, guards, sessionUser, env, mailer));
   await app.register(

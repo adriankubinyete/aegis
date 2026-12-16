@@ -1,6 +1,7 @@
 import type { AegisPermissionsService, OrgRole, PolicyActor, PolicyService } from "../authorization";
+import { activePerson, noApp, noFactor } from "../common/attention";
 import { type Cache, cached } from "../common/cache";
-import { conflict, notFound } from "../common/errors";
+import { conflict, forbidden, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import { checkImage, appIconUrl as iconUrl } from "../common/images";
 import { afterCursor, cursorOf, orderOf, type PageQuery, type Sort, sorted, toPage } from "../common/paging";
@@ -206,9 +207,17 @@ export class PrismaOrganizationsService implements OrganizationsService {
   async listMembers(
     userId: string,
     orgId: string,
-    page: PageQuery & { custom?: boolean; orgRole?: OrgRole; status?: "ACTIVE" | "SUSPENDED"; appId?: string },
+    page: PageQuery & {
+      custom?: boolean;
+      orgRole?: OrgRole;
+      status?: "ACTIVE" | "SUSPENDED";
+      appId?: string;
+      attention?: "no_factor" | "no_app";
+    },
   ) {
     await this.assertCanRead(userId, orgId);
+    // who is less protected is not for every member to see
+    if (page.attention && !(await this.aegisPerms.scope(userId, orgId)).has("members:manage")) throw forbidden();
     const where = {
       orgId,
       ...(page.q
@@ -224,7 +233,12 @@ export class PrismaOrganizationsService implements OrganizationsService {
       ...(page.custom ? { access: { some: { permissions: { some: {} } } } } : {}),
       ...(page.orgRole ? { orgRole: page.orgRole } : {}),
       ...(page.status ? { status: page.status } : {}),
-      ...(page.appId ? { AND: [{ access: { some: { applicationId: page.appId } } }] } : {}),
+      AND: [
+        page.appId ? { access: { some: { applicationId: page.appId } } } : {},
+        page.attention ? { status: "ACTIVE" as const, user: activePerson } : {},
+        page.attention === "no_factor" ? { user: noFactor } : {},
+        page.attention === "no_app" ? noApp : {},
+      ],
     };
     const [rows, total] = await Promise.all([
       this.db.orgMember.findMany({

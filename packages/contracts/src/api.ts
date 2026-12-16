@@ -4440,9 +4440,9 @@ export interface paths {
         };
         /**
          * List members of an organization
-         * @description Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application).
+         * @description Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application), `attention` (no second factor, or no application).
          *
-         *     **Who may call:** Platform staff, or an active member of that organization.
+         *     **Who may call:** Platform staff, or an active member of that organization. `attention` needs members:manage there.
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -4464,6 +4464,8 @@ export interface paths {
                     status?: "ACTIVE" | "SUSPENDED";
                     /** @description only members with access to this application */
                     appId?: string;
+                    /** @description only active people with no second factor, or with no application; needs members:manage */
+                    attention?: "no_factor" | "no_app";
                 };
                 header?: never;
                 path: {
@@ -5202,6 +5204,123 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Numbers for the console's home
+         * @description Counts and daily sign-ins of one organization (`orgId`) or, without it, of the whole platform. Each part is null when the caller lacks its permission: `members:read` (members, apps), `members:invite` (invites), `members:manage` (factors, noApp), `audit:read` (access); at platform scope also `users:read` and `catalog:read`.
+         *
+         *     **Who may call:** Signed in. With `orgId`: platform staff or a member of that org (others get `404`).
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    orgId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description members of `orgId`; null without it */
+                            members: number | null;
+                            /** @description every account; null with `orgId` */
+                            users: number | null;
+                            /** @description every organization; null with `orgId` */
+                            orgs: number | null;
+                            /** @description applications the org may use, or the whole catalog */
+                            apps: number | null;
+                            invites: {
+                                pending: number;
+                                /** @description pending, and over in the next 48 hours */
+                                expiringSoon: number;
+                                /** @description expired in the last 30 days without being accepted */
+                                expired: number;
+                            } | null;
+                            factors: {
+                                /** @description active people */
+                                active: number;
+                                /** @description of them, how many have no second factor */
+                                without: number;
+                            } | null;
+                            /** @description active members with no application, where the org has one to give */
+                            noApp: number | null;
+                            /** @description sign-ins to applications in the last 30 days, oldest day first */
+                            access: {
+                                total: number;
+                                /** @description different people in the whole period */
+                                people: number;
+                                days: {
+                                    /** @description yyyy-mm-dd, São Paulo time */
+                                    day: string;
+                                    count: number;
+                                    people: number;
+                                }[];
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;

@@ -21,7 +21,7 @@ import { activeCount, type FilterField, FilterMenu, type Filters } from "@/compo
 import { type Delivery, DeliveryField, INVITE_LINK, useInviteActions } from "@/components/link-actions";
 import { announceLink } from "@/components/link-host";
 import { ListCount, LoadMore } from "@/components/load-more";
-import { activeFilters, type MemberFilter, MemberFilters } from "@/components/member-filters";
+import { type Attention, activeFilters, type MemberFilter, MemberFilters } from "@/components/member-filters";
 import { OrgDeleteDialog } from "@/components/org-delete";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { PendingBar } from "@/components/pending-bar";
@@ -828,6 +828,7 @@ function Invitations({
   appName,
   roles,
   onChanged,
+  first = "pending",
 }: {
   orgId: string;
   appIds: string[];
@@ -835,9 +836,11 @@ function Invitations({
   roles: RolesByApp;
   /** an invitation was sent: the tab's count is read again */
   onChanged: () => void;
+  /** the state shown first */
+  first?: "pending" | "expired";
 }) {
   const [q, setQ] = useState("");
-  const [filters, setFilters] = useState<Filters>({ state: "pending" });
+  const [filters, setFilters] = useState<Filters>({ state: first });
   const state = filters.state as "pending" | "accepted" | "expired" | "canceled" | undefined;
   const invites = usePagedList(
     (a) => unwrap(client.GET("/admin/orgs/{id}/invitations", { params: { path: { id: orgId }, query: { ...a, state } } })),
@@ -1073,9 +1076,12 @@ function Members({
   roles,
   staff,
   platformOrg,
+  attention,
 }: {
   orgId: string;
   platformOrg?: boolean;
+  /** the filter on when the page opens */
+  attention?: Attention;
   /** a member joined or left: the tab's count is read again */
   onChanged: () => void;
   rolesError: unknown;
@@ -1087,7 +1093,7 @@ function Members({
 }) {
   const can = useCan();
   const [openMember, setOpenMember] = useState<string>();
-  const [filter, setFilter] = useState<MemberFilter>({});
+  const [filter, setFilter] = useState<MemberFilter>({ attention });
   const [q, setQ] = useState("");
   // paged by the API, searched there too; "Só com exceções" is a server filter
   const members = usePagedList(
@@ -1137,6 +1143,7 @@ function Members({
                   onChange={setFilter}
                   apps={appIds.map((a) => ({ id: a, name: appName(a) }))}
                   customCount={customCount}
+                  canManage={can("members:manage")}
                 />
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto px-3 max-lg:max-h-96">
@@ -1372,7 +1379,16 @@ function EntitledApps({
   );
 }
 
-const TAB_BY_HASH: Record<string, string> = { visao: "overview", membros: "members", convites: "invites", aplicativos: "apps" };
+type Landing = { tab: string; attention?: Attention; invites?: "expired" };
+const BY_HASH = new Map<string, Landing>([
+  ["visao", { tab: "overview" }],
+  ["membros", { tab: "members" }],
+  ["membros-sem-fator", { tab: "members", attention: "no_factor" }],
+  ["membros-sem-aplicativo", { tab: "members", attention: "no_app" }],
+  ["convites", { tab: "invites" }],
+  ["convites-vencidos", { tab: "invites", invites: "expired" }],
+  ["aplicativos", { tab: "apps" }],
+]);
 
 export default function OrgDetail({ id }: { id: string }) {
   const p = { params: { path: { id } } };
@@ -1422,8 +1438,9 @@ export default function OrgDetail({ id }: { id: string }) {
   }, [appIds.join(","), assigns]);
 
   const o = org.data;
-  // the URL hash may name a tab (a link from elsewhere): only known names count
-  const [tab, setTab] = useState(() => TAB_BY_HASH[location.hash.slice(1)] ?? "overview");
+  // the URL hash may name a tab and its first filter (a link from elsewhere): only known names count
+  const [landing] = useState<Landing>(() => BY_HASH.get(location.hash.slice(1)) ?? { tab: "overview" });
+  const [tab, setTab] = useState(landing.tab);
 
   if (isForbidden(org.error)) return <NoAccess what="esta organização" />;
   return (
@@ -1471,11 +1488,19 @@ export default function OrgDetail({ id }: { id: string }) {
               roles={roles.data ?? {}}
               staff={!!apps.data}
               platformOrg={o?.kind === "PLATFORM"}
+              attention={landing.attention}
             />
           </TabsContent>
           {can("members:invite") && (
             <TabsContent value="invites">
-              <Invitations orgId={id} appIds={appIds} appName={appName} roles={roles.data ?? {}} onChanged={pendingCount.reload} />
+              <Invitations
+                orgId={id}
+                appIds={appIds}
+                appName={appName}
+                roles={roles.data ?? {}}
+                onChanged={pendingCount.reload}
+                first={landing.invites}
+              />
             </TabsContent>
           )}
           {can("catalog:read") && (

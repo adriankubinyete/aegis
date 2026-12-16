@@ -16,7 +16,8 @@ import {
 import { cn } from "@/lib/utils";
 
 export type OrgRole = "OWNER" | "ADMIN" | "MEMBER";
-export type MemberFilter = { orgRole?: OrgRole; status?: "ACTIVE" | "SUSPENDED"; appId?: string; custom?: boolean };
+export type Attention = "no_factor" | "no_app";
+export type MemberFilter = { orgRole?: OrgRole; status?: "ACTIVE" | "SUSPENDED"; appId?: string; custom?: boolean; attention?: Attention };
 
 const ANY = "any";
 const ROLES: [OrgRole, string][] = [
@@ -24,13 +25,17 @@ const ROLES: [OrgRole, string][] = [
   ["ADMIN", "Administrador"],
   ["MEMBER", "Membro"],
 ];
+const ATTENTION: [Attention, string][] = [
+  ["no_factor", "Sem segundo fator"],
+  ["no_app", "Sem aplicativo"],
+];
 const STATUSES: ["ACTIVE" | "SUSPENDED", string][] = [
   ["ACTIVE", "Ativo"],
   ["SUSPENDED", "Suspenso"],
 ];
 
 /** how many filters are on (shown on the button) */
-export const activeFilters = (f: MemberFilter) => [f.orgRole, f.status, f.appId, f.custom].filter(Boolean).length;
+export const activeFilters = (f: MemberFilter) => [f.orgRole, f.status, f.appId, f.custom, f.attention].filter(Boolean).length;
 
 /**
  * The small filter button next to the members search: role, status, access to an app, only with exceptions. The
@@ -41,11 +46,14 @@ export function MemberFilters({
   onChange,
   apps,
   customCount,
+  canManage,
 }: {
   value: MemberFilter;
   onChange: (f: MemberFilter) => void;
   apps: { id: string; name: string }[];
   customCount: number;
+  /** may see who has no second factor or no application (members:manage) */
+  canManage: boolean;
 }) {
   const n = activeFilters(value);
   const set = (patch: Partial<MemberFilter>) => onChange({ ...value, ...patch });
@@ -94,6 +102,21 @@ export function MemberFilters({
             ))}
           </DropdownMenuRadioGroup>
         </Drawer>
+        {canManage && (
+          <Drawer label="Atenção" current={ATTENTION.find(([k]) => k === value.attention)?.[1]}>
+            <DropdownMenuRadioGroup
+              value={value.attention ?? ANY}
+              onValueChange={(v) => set({ attention: v === ANY ? undefined : (v as Attention) })}
+            >
+              <DropdownMenuRadioItem value={ANY}>Todos</DropdownMenuRadioItem>
+              {ATTENTION.map(([k, label]) => (
+                <DropdownMenuRadioItem key={k} value={k}>
+                  {label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </Drawer>
+        )}
         {apps.length > 0 && (
           <Drawer label="Aplicativo" current={apps.find((x) => x.id === value.appId)?.name} wide>
             <DropdownMenuRadioGroup value={value.appId ?? ANY} onValueChange={(v) => set({ appId: v === ANY ? undefined : v })}>
