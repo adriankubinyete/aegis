@@ -9,6 +9,7 @@ import { actorOf } from "../common/auth";
 import { conflict, mfaRequired, notFound } from "../common/errors";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
+import { originOf } from "../common/origin";
 import { idParam, redirectDto } from "../common/schemas";
 import type { Env } from "../env";
 import type { Metrics } from "../observability";
@@ -96,7 +97,7 @@ export const passkeyRoutes =
       async (req, reply) => {
         const userId = await pk.authenticate("login", asn(req.body.response)).catch(async (e) => {
           metrics.logins.inc({ method: "passkey", result: "bad_credentials" });
-          await audit.record({ action: "auth.login_failed", requestId: req.id, metadata: { method: "passkey", ip: req.ip } });
+          await audit.record({ action: "auth.login_failed", requestId: req.id, metadata: { method: "passkey", ...originOf(req) } });
           throw e;
         });
         const user = await users.byId(userId);
@@ -105,7 +106,7 @@ export const passkeyRoutes =
           throw passkeyFailed();
         }
         metrics.logins.inc({ method: "passkey", result: "success" });
-        await audit.record({ action: "auth.login", actorId: userId, requestId: req.id, metadata: { method: "passkey", ip: req.ip } });
+        await audit.record({ action: "auth.login", actorId: userId, requestId: req.id, metadata: { method: "passkey", ...originOf(req) } });
         return done(reply, await auth.createSession(userId, PASSKEY_AMR, req.cookies[SID_COOKIE]), req.body.return_to);
       },
     );

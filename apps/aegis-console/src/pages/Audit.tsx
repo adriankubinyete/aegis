@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
 import { actionsOf, actorText, RESOURCES, resourceOf, verbOf } from "@/lib/events";
+import { deviceText } from "@/lib/origin";
 import { type PagedList, usePagedList } from "@/lib/paged";
 import { useDebounced } from "@/lib/search";
 import { client, type Res, unwrap } from "../api";
@@ -139,6 +140,13 @@ const kindOf = (k: string) => (/added/i.test(k) ? "added" : /removed/i.test(k) ?
 
 /** One recorded value: lists as tags, lists of objects as small blocks, "a → b" as struck-out red to green. */
 function Value({ v, k }: { v: unknown; k: string }) {
+  if (k === "userAgent" && typeof v === "string")
+    return (
+      <span className="grid gap-0.5">
+        <span>{deviceText(v)}</span>
+        <span className="text-xs break-all text-muted-foreground">{v}</span>
+      </span>
+    );
   if (Array.isArray(v)) {
     if (v.some((x) => x && typeof x === "object")) return <Blocks items={v as Record<string, unknown>[]} />;
     return <Tags items={v} kind={kindOf(k)} />;

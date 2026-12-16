@@ -36,6 +36,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { orgIcon, userAvatar } from "@/lib/avatar";
 import { actorText, EVENT } from "@/lib/events";
+import { originText } from "@/lib/origin";
 import { usePermissions } from "@/lib/perms";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
@@ -679,6 +680,7 @@ function ActivityTab({ id }: { id: string }) {
         <TableRow>
           <TableHead className="w-44">Data</TableHead>
           <TableHead>Evento</TableHead>
+          <TableHead>Origem</TableHead>
           <TableHead>Autor</TableHead>
         </TableRow>
       </TableHeader>
@@ -690,6 +692,7 @@ function ActivityTab({ id }: { id: string }) {
               <div>{EVENT[e.action] ?? e.action}</div>
               {EVENT[e.action] && <div className="font-mono text-[11px] text-muted-foreground">{e.action}</div>}
             </TableCell>
+            <TableCell className="text-muted-foreground">{originText(e.metadata) ?? "—"}</TableCell>
             <TableCell className="text-muted-foreground">{actorText(e)}</TableCell>
           </TableRow>
         ))}

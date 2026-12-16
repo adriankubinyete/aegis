@@ -166,7 +166,7 @@ describe("recovery codes", () => {
     expect((await cl.req("GET", "/me/passkeys")).json()).toHaveLength(2);
 
     const actions = (await c.services.db.auditEvent.findMany({ where: { action: "recovery.used" } })).map((e) => e.metadata);
-    expect(actions).toContainEqual({ remaining: 9 });
+    expect(actions).toContainEqual(expect.objectContaining({ remaining: 9, ip: "127.0.0.1" }));
   });
 
   test("a code saved in the old hex format still works", async () => {

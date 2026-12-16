@@ -8,6 +8,7 @@ import { AppError, unauthorized } from "../common/errors";
 import type { Guards, Hook } from "../common/guards";
 import { KNOWN_COOKIE, KNOWN_MS } from "../common/known-browser";
 import { op } from "../common/openapi";
+import { originOf } from "../common/origin";
 import type { Env } from "../env";
 import type { UsersService } from "../users";
 import { type AuthService, type PasswordLogin, SID_COOKIE } from "./contract";
@@ -63,14 +64,14 @@ export const authRoutes =
         .setCookie(SID_COOKIE, r.token, cookieOpts(r.expiresAt))
         .setCookie(KNOWN_COOKIE, r.known, cookieOpts(new Date(Date.now() + KNOWN_MS)));
     const recordLogin = (req: FastifyRequest, userId: string) =>
-      audit.record({ action: "auth.login", actorId: userId, requestId: req.id, metadata: { method: "password", ip: req.ip } });
+      audit.record({ action: "auth.login", actorId: userId, requestId: req.id, metadata: { method: "password", ...originOf(req) } });
     /** which account was tried and from where; what was typed is never kept */
     const recordFailure = (req: FastifyRequest, r: Extract<PasswordLogin, { error: string }>) =>
       audit.record({
         action: "auth.login_failed",
         ...(r.userId ? { targetType: "user", targetId: r.userId } : {}),
         requestId: req.id,
-        metadata: { reason: r.error, ip: req.ip },
+        metadata: { reason: r.error, ...originOf(req) },
       });
     const tooMany = () => new AppError(429, "login_wait", "Too many wrong passwords for this email. Wait a few minutes and try again");
     /** a form of another site can post anything but JSON without asking first: it must not sign this browser in */

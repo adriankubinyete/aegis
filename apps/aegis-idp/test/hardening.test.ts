@@ -209,6 +209,26 @@ test("wrong passwords: a growing wait, the same for any email, that spares the b
   expect(failed.metadata).toMatchObject({ ip: "127.0.0.1" });
 });
 
+test("a sign-in keeps where it came from, right or wrong, with the user agent cut", async () => {
+  const u = await person("where@h.test");
+  const from = (password: string, ua: string) =>
+    browser().req("POST", "/admin/session", { json: { email: "where@h.test", password }, headers: { "user-agent": ua } });
+  await from("wrong", `curl/8.4.0 ${"x".repeat(2000)}`);
+  await from(PW, "Mozilla/5.0 Test");
+  const last = (where: object) => c.services.db.auditEvent.findFirstOrThrow({ where, orderBy: { at: "desc" } });
+  const bad = (await last({ action: "auth.login_failed", targetId: u.id })).metadata as { userAgent: string };
+  expect(bad.userAgent).toStartWith("curl/8.4.0");
+  expect(bad.userAgent).toHaveLength(300);
+  expect((await last({ action: "auth.login", actorId: u.id })).metadata).toEqual({
+    method: "password",
+    ip: "127.0.0.1",
+    userAgent: "Mozilla/5.0 Test",
+  });
+  // staff read both in the person's activity
+  const seen = (await owner.req("GET", `/admin/users/${u.id}/activity`)).json().items.map((e: { action: string }) => e.action);
+  expect(seen).toEqual(expect.arrayContaining(["auth.login", "auth.login_failed"]));
+});
+
 test("parallel guesses do not slip past the count", async () => {
   const all = await Promise.all(
     Array.from({ length: 30 }, () => browser().req("POST", "/admin/session", { json: { email: "burst@h.test", password: "wrong" } })),
