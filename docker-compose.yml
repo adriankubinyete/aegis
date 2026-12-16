@@ -3,6 +3,7 @@
 services:
   aegis-db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: aegis
       POSTGRES_PASSWORD: ${AEGIS_DB_PASSWORD:?set AEGIS_DB_PASSWORD}
@@ -16,6 +17,7 @@ services:
 
   aegis-idp:
     build: .
+    restart: unless-stopped
     depends_on:
       aegis-db: { condition: service_healthy }
     environment:

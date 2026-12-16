@@ -7,7 +7,9 @@ COPY packages/sdk/package.json packages/sdk/
 COPY packages/contracts/package.json packages/contracts/
 COPY examples/demo-app-a/package.json examples/demo-app-a/
 COPY examples/demo-app-b/package.json examples/demo-app-b/
-RUN bun install --frozen-lockfile
+COPY examples/demo-sofon/package.json examples/demo-sofon/
+# "prepare" installs the git hooks: no git in the image, and no use for them
+RUN bun pm pkg delete scripts.prepare && bun install --frozen-lockfile
 COPY apps/aegis-idp apps/aegis-idp
 COPY packages packages
 COPY apps/aegis-console apps/aegis-console
