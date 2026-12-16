@@ -22,13 +22,13 @@ export class PrismaAuthService implements AuthService {
 
   /** Returns a new password session (amr `pwd`), or the reason there is none. Unknown email, wrong password and a
    *  suspended account give the same result. A user with a second factor must still step up before the session is useful. */
-  async loginWithPassword(email: string, password: string) {
+  async loginWithPassword(email: string, password: string, current?: string) {
     const user = await this.d.users.byEmail(email);
     const okPw = await this.d.credentials.verifyPassword(user?.id ?? null, password);
     const result = !okPw ? "bad_credentials" : user!.status !== "ACTIVE" ? "suspended" : "success";
     this.d.metrics.logins.inc({ method: "password", result });
     if (result !== "success") return { error: "bad_credentials" as const };
-    return { user: user!, ...(await this.createSession(user!.id, [...AMR.password])) };
+    return { user: user!, ...(await this.createSession(user!.id, [...AMR.password], current)) };
   }
   /** After a step-up: adds amr values, resets auth_time and rotates the cookie token (same session id, so `sid` claims stay valid). */
   async elevate(sid: string, amr: string[]) {
@@ -40,9 +40,16 @@ export class PrismaAuthService implements AuthService {
     });
     return { token, expiresAt: s.expiresAt };
   }
-  async createSession(userId: string, amr: string[]) {
+  async createSession(userId: string, amr: string[], current?: string) {
     const token = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + this.d.sessionTtl * 1000);
+    const before = await this.resolve(current);
+    if (before?.userId === userId) {
+      // amr is what was proved now, not before: a second factor is asked again when it is required
+      await this.db.session.update({ where: { id: before.sid }, data: { tokenHash: sha(token), amr, authTime: new Date(), expiresAt } });
+      return { token, expiresAt };
+    }
+    await this.revokeToken(current); // the cookie is replaced: someone else's session must not live on
     await this.db.session.create({ data: { tokenHash: sha(token), userId, amr, expiresAt } });
     return { token, expiresAt };
   }

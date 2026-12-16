@@ -2705,7 +2705,28 @@
             },
             "in": "query",
             "name": "prompt",
-            "required": false
+            "required": false,
+            "description": "`login`: ask who the person is again; `none`: never show a page"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "in": "query",
+            "name": "max_age",
+            "required": false,
+            "description": "seconds: ask again when the last sign-in (`auth_time`) is older"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "in": "query",
+            "name": "auth_after",
+            "required": false,
+            "description": "internal: a sign-in after this moment (ms) satisfies prompt=login or max_age"
           },
           {
             "schema": {
@@ -2803,6 +2824,17 @@
                     "maxLength": 2048
                   },
                   "prompt": {
+                    "description": "`login`: ask who the person is again; `none`: never show a page",
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "max_age": {
+                    "description": "seconds: ask again when the last sign-in (`auth_time`) is older",
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "auth_after": {
+                    "description": "internal: a sign-in after this moment (ms) satisfies prompt=login or max_age",
                     "type": "string",
                     "maxLength": 2048
                   },

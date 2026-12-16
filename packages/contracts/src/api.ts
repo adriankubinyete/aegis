@@ -1822,7 +1822,12 @@ export interface paths {
                     nonce?: string;
                     code_challenge?: string;
                     code_challenge_method?: string;
+                    /** @description `login`: ask who the person is again; `none`: never show a page */
                     prompt?: string;
+                    /** @description seconds: ask again when the last sign-in (`auth_time`) is older */
+                    max_age?: string;
+                    /** @description internal: a sign-in after this moment (ms) satisfies prompt=login or max_age */
+                    auth_after?: string;
                     /** @description space-separated; `urn:aegis:acr:mfa` requires a passkey for this sign-in */
                     acr_values?: string;
                     /** @description Aegis extension: slug of the organization to sign in to */
@@ -1881,7 +1886,12 @@ export interface paths {
                         nonce?: string;
                         code_challenge?: string;
                         code_challenge_method?: string;
+                        /** @description `login`: ask who the person is again; `none`: never show a page */
                         prompt?: string;
+                        /** @description seconds: ask again when the last sign-in (`auth_time`) is older */
+                        max_age?: string;
+                        /** @description internal: a sign-in after this moment (ms) satisfies prompt=login or max_age */
+                        auth_after?: string;
                         /** @description space-separated; `urn:aegis:acr:mfa` requires a passkey for this sign-in */
                         acr_values?: string;
                         /** @description Aegis extension: slug of the organization to sign in to */

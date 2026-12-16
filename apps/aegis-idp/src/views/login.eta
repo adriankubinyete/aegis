@@ -1,13 +1,13 @@
 <% layout("./layout", it) %>
 <div class="head">
-  <h1>Entrar</h1>
+  <h1><%= it.confirm ? "Confirme que é você" : "Entrar" %></h1>
   <% if (it.app && !it.brand?.color) { %><p class="sub"><% if (it.app.iconUrl) { %><img class="app-icon" src="<%= it.app.iconUrl %>" alt="" width="20" height="20"><% } %>para continuar em <strong><%= it.app.name %></strong></p><% } %>
 </div>
 <form method="post" action="/login" data-login-form>
   <input type="hidden" name="_csrf" value="<%= it.csrf %>">
   <input type="hidden" name="return_to" value="<%= it.returnTo %>">
-  <label for="email">E-mail ou usuário</label><input id="email" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required autofocus>
-  <label for="password">Senha</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+  <label for="email">E-mail ou usuário</label><input id="email" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required<% if (it.confirm) { %> value="<%= it.confirm %>"<% } else { %> autofocus<% } %>>
+  <label for="password">Senha</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required<%= it.confirm ? " autofocus" : "" %>>
   <% if (it.error) { %><p class="err" role="alert" data-toast-error><%= it.error %></p><% } %>
   <button type="submit">Entrar</button>
 </form>

@@ -91,6 +91,8 @@ Authorize with a plain membership check: `claims.permissions.includes("uoe:users
 
 Levels, lowest to highest: `urn:aegis:acr:password` < `urn:aegis:acr:mfa` (password + authenticator code) < `urn:aegis:acr:phr` (passkey, phishing-resistant). Need a second factor for a sensitive app? Set `requireMfa` on the app (admin; mfa or phr both satisfy it) or send `acr_values=urn:aegis:acr:mfa`. Need a passkey specifically? Send `acr_values=urn:aegis:acr:phr`. Either way, check `acr` in the token (a higher level satisfies a lower one). With `prompt=none` a missing step answers `interaction_required`.
 
+**Asking again before something sensitive.** Send `prompt=login` (always ask) or `max_age=<seconds>` (ask when the last sign-in is older). The person sees "Confirme que é você" with their email filled in, and also confirms the second factor when they have one. These parameters travel through the browser, which can remove them, so before you act check in the id_token that `auth_time` is recent **and** that `sub` is the person you asked. With the SDK: `authorizeUrl({ maxAge: 0 })`; `handleCallback` checks `auth_time`, you compare `sub`. Keep the returned `authAfter` with the other values. With `prompt=none`, a sign-in older than `max_age` answers `login_required`.
+
 Access tokens live 5 minutes by default. Roles and permissions are fixed at issue/refresh time; changes apply on the next refresh.
 
 ## 5. Refresh
@@ -166,4 +168,4 @@ A small application that uses all of this is in `examples/demo-sofon`: run it wi
 
 ## Not supported (v1)
 
-Implicit/hybrid flows, `response_mode` other than `query`, `plain` PKCE, `prompt=login|consent|select_account`, `max_age`, request objects (`request`, `request_uri`), dynamic client registration, token introspection/revocation endpoints (RFC 7662/7009), `client_secret_jwt`/`private_key_jwt`, device flow, front/back-channel logout, `at_hash`/`c_hash`, claims parameter, pairwise subjects, encrypted tokens, alg other than RS256, SCIM/provisioning. Unknown scopes are ignored. `email_verified` is `true` once the person used a link that Aegis sent by email.
+Implicit/hybrid flows, `response_mode` other than `query`, `plain` PKCE, `prompt=consent|select_account`, request objects (`request`, `request_uri`), dynamic client registration, token introspection/revocation endpoints (RFC 7662/7009), `client_secret_jwt`/`private_key_jwt`, device flow, front/back-channel logout, `at_hash`/`c_hash`, claims parameter, pairwise subjects, encrypted tokens, alg other than RS256, SCIM/provisioning. Unknown scopes are ignored. `email_verified` is `true` once the person used a link that Aegis sent by email.

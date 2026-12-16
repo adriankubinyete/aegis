@@ -45,7 +45,7 @@ OpenID Connect provider for Falevox applications: **Authorization Code + PKCE (S
 The ID token carries the same identity/org/amr/acr/auth_time/nonce claims, without roles or permissions.
 
 ## authorize behaviour
-- \`prompt=login\` forces re-authentication; \`prompt=none\` never shows UI (\`login_required\` / \`interaction_required\`); \`max_age\` forces re-authentication when \`auth_time\` is older; \`acr_values\` containing \`urn:aegis:acr:mfa\` requires a passkey.
+- \`prompt=login\` forces re-authentication; \`prompt=none\` never shows UI (\`login_required\` / \`interaction_required\`); \`max_age\` (seconds) forces re-authentication when \`auth_time\` is older. Both travel through the browser: check \`auth_time\` in the ID token; \`acr_values\` containing \`urn:aegis:acr:mfa\` requires a passkey.
 - MFA (passkey) is required when the application or the organization sets \`requireMfa\`, or the user belongs to the platform org.
 - A bad \`client_id\` or \`redirect_uri\` renders an error page and **never redirects**. Redirect URIs match exactly.
 

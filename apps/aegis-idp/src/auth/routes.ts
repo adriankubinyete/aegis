@@ -1,3 +1,4 @@
+import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
@@ -43,18 +44,25 @@ export const authRoutes =
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
 
     // ---- SSR login (browser flow used by /authorize)
-    const loginPage = async (reply: { generateCsrf(): Promise<string> | string }, returnTo: string, error: string | null) => ({
+    /** An application asked the signed-in person to confirm who they are: their email, to fill in. */
+    const confirming = async (req: FastifyRequest, returnTo: string) => {
+      if (!new URL(returnTo, "http://x").searchParams.has("auth_after")) return null;
+      const s = await auth.resolve(req.cookies[SID_COOKIE]);
+      return s && (await users.mustGet(s.userId)).email;
+    };
+    const loginPage = async (req: FastifyRequest, reply: FastifyReply, returnTo: string, error: string | null) => ({
+      confirm: await confirming(req, returnTo),
       csrf: await reply.generateCsrf(),
       returnTo,
       app: await appNameFor(returnTo), // null = Aegis itself: no subtitle, the logo says it
       error,
     });
     app.get("/login", { schema: { hide: true, querystring: loginQuery } }, async (req, reply) =>
-      reply.view("login.eta", await loginPage(reply, req.query.return_to ?? "/", null)),
+      reply.view("login.eta", await loginPage(req, reply, req.query.return_to ?? "/", null)),
     );
 
     app.post("/login", { schema: { hide: true, body: loginForm }, config: limit, preHandler: g.csrf }, async (req, reply) => {
-      const r = await auth.loginWithPassword(req.body.email, req.body.password);
+      const r = await auth.loginWithPassword(req.body.email, req.body.password, req.cookies[SID_COOKIE]);
       const returnTo = req.body.return_to ?? "/";
       // the page script (login.js) asks for JSON to show loading/success/error toasts and then follows the redirect
       // itself; it must never follow it through fetch (an /authorize redirect would spend the client's one-time code)
@@ -65,7 +73,7 @@ export const authRoutes =
           return reply
             .status(401)
             .send({ error: { code: "invalid_credentials", message: "Invalid email or password", requestId: req.id } });
-        return reply.status(401).view("login.eta", await loginPage(reply, returnTo, "Usuário ou senha incorretos")); // page text (pt-BR); the JSON API stays in English
+        return reply.status(401).view("login.eta", await loginPage(req, reply, returnTo, "Usuário ou senha incorretos")); // page text (pt-BR); the JSON API stays in English
       }
       await audit.record({ action: "auth.login", actorId: r.user.id, requestId: req.id, metadata: { method: "password" } });
       reply.setCookie(SID_COOKIE, r.token, cookieOpts(r.expiresAt));

@@ -10,7 +10,9 @@ export const authorizeQuery = z.object({
   nonce: s.optional(),
   code_challenge: s.optional(),
   code_challenge_method: s.optional(),
-  prompt: s.optional(),
+  prompt: s.optional().describe("`login`: ask who the person is again; `none`: never show a page"),
+  max_age: s.optional().describe("seconds: ask again when the last sign-in (`auth_time`) is older"),
+  auth_after: s.optional().describe("internal: a sign-in after this moment (ms) satisfies prompt=login or max_age"),
   acr_values: s.optional().describe("space-separated; `urn:aegis:acr:mfa` requires a passkey for this sign-in"),
   org: s.optional().describe("Aegis extension: slug of the organization to sign in to"),
 });

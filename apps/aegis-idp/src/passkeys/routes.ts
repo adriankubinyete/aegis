@@ -105,9 +105,8 @@ export const passkeyRoutes =
           throw passkeyFailed();
         }
         metrics.logins.inc({ method: "passkey", result: "success" });
-        await auth.revokeToken(req.cookies[SID_COOKIE]);
         await audit.record({ action: "auth.login", actorId: userId, requestId: req.id, metadata: { method: "passkey" } });
-        return done(reply, await auth.createSession(userId, PASSKEY_AMR), req.body.return_to);
+        return done(reply, await auth.createSession(userId, PASSKEY_AMR, req.cookies[SID_COOKIE]), req.body.return_to);
       },
     );
 

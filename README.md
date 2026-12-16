@@ -161,7 +161,7 @@ Os documentos técnicos estão em inglês.
 - [x] Redefinição de senha, ativação de conta e verificação de e-mail (pelo link enviado por e-mail)
 - [x] Limpeza de sessões, códigos, tokens e links vencidos (30 dias depois)
 - [ ] Login com Google
-- [ ] `prompt=login` e `max_age`
+- [x] `prompt=login` e `max_age` (o app pede a senha de novo antes de algo sensível)
 - [x] Provisionamento por app: `client_credentials` e a API `/v1` (o app cria empresas e pessoas só nas organizações e nos papéis dele, com auditoria)
 - [x] Avisos (webhooks) assinados para os apps quando alguém é suspenso, removido ou muda de papel
 - [x] Marca por app na tela de login e nos e-mails (ícone, nome e cor)

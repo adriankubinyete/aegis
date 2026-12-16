@@ -43,8 +43,8 @@ function checkAuthorizeParams(q: AuthorizeQuery): Fail | { scope: string } {
   const scopes = (q.scope ?? "").split(" ").filter(Boolean);
   if (!scopes.includes("openid")) return { error: "invalid_scope", description: "scope must include openid" };
   if (q.prompt && !["none", "login"].includes(q.prompt)) return { error: "invalid_request", description: "Unsupported prompt value" };
-  if (q.prompt === "login")
-    return { error: "login_required", description: "prompt=login is not supported: re-authentication cannot be forced" };
+  if (q.max_age !== undefined && !/^\d{1,9}$/.test(q.max_age))
+    return { error: "invalid_request", description: "max_age must be a whole number of seconds" };
   return { scope: [...new Set(scopes.filter((s) => (SCOPES as readonly string[]).includes(s)))].join(" ") };
 }
 
@@ -63,6 +63,23 @@ type Client = NonNullable<Awaited<ReturnType<OidcService["clientForAuthorize"]>>
 /** The same request as a GET URL: for the login round-trip (a POST body can't be replayed through a redirect) and the org picker. */
 const selfUrl = (q: AuthorizeQuery, extra: Record<string, string> = {}) =>
   `/authorize?${new URLSearchParams(Object.entries({ ...q, ...extra }).filter(([, v]) => v !== undefined) as [string, string][])}`;
+
+/**
+ * Must the person sign in again? `auth_after` is ours: on the way to the login page it takes the place of prompt and
+ * max_age, so coming back does not ask forever, and coming back without signing in asks again. All of this travels
+ * through the browser, so someone can edit it out: the application has to check `auth_time` (the SDK does).
+ */
+function stale(q: AuthorizeQuery, authTime: Date): boolean {
+  if (q.auth_after && /^\d{1,15}$/.test(q.auth_after)) return authTime.getTime() < Number(q.auth_after);
+  if (q.prompt === "login") return true;
+  return q.max_age !== undefined && authTime.getTime() + Number(q.max_age) * 1000 <= Date.now();
+}
+/** Where the person signs in, and comes back from. */
+function loginUrl(q: AuthorizeQuery): string {
+  const { prompt, max_age, auth_after, ...rest } = q;
+  const forced = prompt === "login" || max_age !== undefined || auth_after !== undefined;
+  return `/login?return_to=${encodeURIComponent(forced ? selfUrl(rest, { auth_after: String(Date.now()) }) : selfUrl(q))}`;
+}
 
 const wwwAuthenticate = (url: string, err: OAuthError) =>
   url.startsWith("/userinfo") ? `Bearer error="${err.error}"` : 'Basic realm="aegis"';
@@ -117,10 +134,10 @@ const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyReques
   const params = checkAuthorizeParams(q);
   if ("error" in params) return fail(params);
   const session = await d.auth.resolve(req.cookies[SID_COOKIE]);
-  if (!session)
+  if (!session || stale(q, session.authTime))
     return silent
-      ? fail({ error: "login_required", description: "No active session" })
-      : reply.redirect(`/login?return_to=${encodeURIComponent(selfUrl(q))}`, 303);
+      ? fail({ error: "login_required", description: "No active session, or the last sign-in is too old" })
+      : reply.redirect(loginUrl(q), 303);
   req.logActorId = session.userId;
 
   const orgs = await d.oidc.eligibleOrgs(session.userId, client);

@@ -75,6 +75,7 @@ export class PrismaOidcService implements OidcService {
       token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
       code_challenge_methods_supported: ["S256"],
       authorization_response_iss_parameter_supported: true,
+      prompt_values_supported: ["none", "login"],
       acr_values_supported: Object.values(ACR),
       claims_supported: [
         "sub",

@@ -33,7 +33,9 @@ type Session = {
   flash?: Flash;
 };
 const sessions = new Map<string, Session>();
-const pending = new Map<string, { state: string; nonce: string; verifier: string }>();
+/** `remove`: waiting for this session's person to confirm who they are, to remove someone from the team */
+type Pending = { state: string; nonce: string; verifier: string; authAfter?: number; remove?: { sid: string; userId: string } };
+const pending = new Map<string, Pending>();
 const log: { at: Date; event: WebhookEvent; ended: number }[] = [];
 
 const sid = (req: Request) => /(?:^|; )sofon_sid=([^;]+)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? "";
@@ -45,16 +47,17 @@ const say = (s: Session, to: string, text: string, link?: string | null) => {
 };
 
 // ---- 1. sign-in
-function login() {
-  const a = aegis.authorizeUrl();
-  pending.set(a.state, a);
+function login(remove?: Pending["remove"]) {
+  const a = aegis.authorizeUrl(remove ? { maxAge: 0 } : {}); // maxAge 0: ask for the password again
+  pending.set(a.state, { ...a, remove });
   if (pending.size > 1000) pending.delete(pending.keys().next().value!); // abandoned sign-ins
   return go(a.url);
 }
-async function callback(url: URL) {
+async function callback(req: Request, url: URL) {
   const saved = pending.get(url.searchParams.get("state") ?? "");
   if (!saved) return go("/");
   pending.delete(saved.state);
+  if (saved.remove) return confirmed(req, url, saved, saved.remove);
   if (url.searchParams.get("error"))
     return page(
       null,
@@ -76,6 +79,20 @@ async function callback(url: URL) {
     idToken: tokens.id_token!,
   });
   return go("/", { "set-cookie": `sofon_sid=${id}; HttpOnly; SameSite=Lax; Path=/` });
+}
+/** Back from "Confirme que é você": only now the person is removed. */
+async function confirmed(req: Request, url: URL, saved: Pending, remove: { sid: string; userId: string }) {
+  const s = sessions.get(remove.sid);
+  if (!s || sid(req) !== remove.sid) return go("/");
+  if (url.searchParams.get("error")) return say(s, "/equipe", "Não foi possível confirmar. Ninguém foi removido.");
+  const tokens = await aegis.handleCallback(url.searchParams, saved).catch(() => null); // refuses an old sign-in
+  if (!tokens) return say(s, "/equipe", "Não foi possível confirmar. Ninguém foi removido.");
+  const c = await aegis.verifyAccessToken(tokens.access_token);
+  if (c.sub !== s.user) return say(s, "/equipe", "A confirmação foi feita com outra conta. Ninguém foi removido.");
+  if (!s.roles.some((r) => SECTIONS.equipe!.includes(r))) return go("/"); // the role may have changed meanwhile
+  s.authTime = c.auth_time;
+  await api.removeMember(s.org, remove.userId, { as: s.user });
+  return say(s, "/equipe", "Pessoa removida.");
 }
 
 // ---- 2. companies and people, through /v1
@@ -118,13 +135,13 @@ async function addPerson(s: Session, f: FormData) {
   if (r.status === "invited") return say(s, "/equipe", "Essa pessoa já tem conta: ela precisa aceitar o convite.", r.link);
   return say(s, "/equipe", "Essa pessoa já fazia parte da empresa.");
 }
-async function changePerson(s: Session, userId: string, action: string, f: FormData) {
+async function changePerson(req: Request, s: Session, userId: string, action: string, f: FormData) {
   if (userId === s.user) return say(s, "/equipe", "Você não pode mudar o próprio acesso.");
   const as = { as: s.user };
   if (action === "papel") await api.updateMember(s.org, userId, { roles: [role(f)] }, as);
   else if (action === "suspender") await api.updateMember(s.org, userId, { active: false }, as);
   else if (action === "reativar") await api.updateMember(s.org, userId, { active: true }, as);
-  else if (action === "remover") await api.removeMember(s.org, userId, as);
+  else if (action === "remover") return login({ sid: sid(req), userId });
   else if (action === "link")
     return say(s, "/equipe", "Novo link de ativação:", (await api.activationLink(s.org, userId, "link", as)).link);
   else return new Response("not found", { status: 404 });
@@ -195,7 +212,7 @@ async function show(s: Session, section: string) {
 async function act(req: Request, s: Session, [section, id, action]: string[]) {
   if (req.headers.get("origin") !== ORIGIN) return new Response("cross-site post", { status: 403 });
   const f = await req.formData();
-  if (section === "equipe") return id ? changePerson(s, id, action ?? "", f) : addPerson(s, f);
+  if (section === "equipe") return id ? changePerson(req, s, id, action ?? "", f) : addPerson(s, f);
   if (section === "empresas") return addCompany(s, f);
   return new Response("not found", { status: 404 });
 }
@@ -217,7 +234,7 @@ async function route(req: Request, url: URL) {
     case "/login":
       return login();
     case "/callback":
-      return callback(url);
+      return callback(req, url);
     case "/alive": // the pages ask: still signed in?
       return new Response(null, { status: s ? 204 : 401 });
     case "/sair":

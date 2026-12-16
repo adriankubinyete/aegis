@@ -386,7 +386,7 @@ describe("OIDC", () => {
       expect(r.headers.location).toBeUndefined();
     }
   });
-  test("POST /authorize works like GET (OIDC Core 3.1.2.1); prompt=login is refused with login_required", async () => {
+  test("POST /authorize works like GET (OIDC Core 3.1.2.1)", async () => {
     const { challenge } = pkce();
     const form = {
       client_id: f.clientId!,
@@ -402,7 +402,6 @@ describe("OIDC", () => {
     expect(new URL(String(r.headers.location)).searchParams.get("code")).toBeTruthy();
     const anon = await newClient().req("POST", "/authorize", { form });
     expect(String(anon.headers.location)).toStartWith("/login?return_to=%2Fauthorize%3F"); // replayable as GET
-    expect((await authorize(carol, { challenge, prompt: "login" })).url!.searchParams.get("error")).toBe("login_required");
   });
   test("PKCE is mandatory and S256 only; errors go back to the client", async () => {
     const { challenge } = pkce();
