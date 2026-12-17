@@ -287,6 +287,7 @@ function AppRoles({
   current,
   currentGrants,
   hasAccess,
+  byRole,
   onSaved,
 }: {
   orgId: string;
@@ -298,6 +299,8 @@ function AppRoles({
   currentGrants: string[];
   /** the member has an access record for this app (the org being entitled is not enough to sign in) */
   hasAccess: boolean;
+  /** the Aegis app: the member already holds what their org role gives; the switch adds extra roles */
+  byRole?: string;
   onSaved: () => void;
 }) {
   const perms = useLoad(() => unwrap(client.GET("/admin/apps/{id}/permissions", { params: { path: { id: appId } } })), [appId]);
@@ -336,9 +339,16 @@ function AppRoles({
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold">{appName}</div>
-          <div className="text-xs text-muted-foreground">{access ? summary : "sem acesso"}</div>
+          <div className="text-xs text-muted-foreground">
+            {byRole ? `pelo papel ${byRole}${access ? ` · extras: ${summary}` : ""}` : access ? summary : "sem acesso"}
+          </div>
         </div>
-        <Switch checked={access} onCheckedChange={setAccess} disabled={act.busy} aria-label={`Acesso a ${appName}`} />
+        <Switch
+          checked={access}
+          onCheckedChange={setAccess}
+          disabled={act.busy}
+          aria-label={byRole ? `Papéis extras no ${appName}` : `Acesso a ${appName}`}
+        />
       </div>
       {access && (
         <div className="mt-3">
@@ -373,12 +383,39 @@ function AppRoles({
   );
 }
 
+/** Aegis's slug never changes (a database trigger), so it finds the Aegis app in an org's list. */
+export const findAegisApp = (apps: { id: string; slug: string }[] | undefined) => apps?.find((a) => a.slug === "aegis")?.id;
+export type AegisRow = { appId: string; orgRole: OrgRole; platform: boolean };
+const aegisRow = (appId: string | undefined, orgRole: OrgRole, platform?: boolean): AegisRow | undefined =>
+  appId ? { appId, orgRole, platform: !!platform } : undefined;
+
+/** What a platform member's org role gives in Aegis: here the role is all that counts (no extra roles, no exceptions). */
+const PLATFORM_POWERS: Record<OrgRole, string> = {
+  OWNER: "todas as permissões, em todas as organizações",
+  ADMIN: "o papel Equipe da plataforma, em todas as organizações",
+  MEMBER: "ver os membros desta organização",
+};
+function AegisByRole({ orgRole }: { orgRole: OrgRole }) {
+  return (
+    <div className="rounded-lg border bg-surface-2/50 p-3">
+      <div className="text-sm font-semibold">Aegis</div>
+      <div className="text-xs text-muted-foreground">
+        pelo papel {ORG_ROLE_LABEL[orgRole]}: {PLATFORM_POWERS[orgRole]}
+      </div>
+      <p className="mt-1.5 text-[11px] text-muted-foreground">
+        Na organização da plataforma, os poderes no Aegis vêm só do papel na organização. Para mudar, mude o papel acima.
+      </p>
+    </div>
+  );
+}
+
 export function MemberAccess({
   orgId,
   member,
   appIds,
   appName,
   roles,
+  aegis,
   onChange,
 }: {
   orgId: string;
@@ -386,6 +423,8 @@ export function MemberAccess({
   appIds: string[];
   appName: (id: string) => string;
   roles: RolesByApp;
+  /** the Aegis app in this org: its powers come from the org role, not from an access record */
+  aegis?: AegisRow;
   /** after a save (e.g. a list of apps that shows who has access) */
   onChange?: () => void;
 }) {
@@ -405,20 +444,25 @@ export function MemberAccess({
             {appName(x.applicationId)} suspendeu esta pessoa: ela não entra nele até o próprio aplicativo reativar.
           </p>
         ))}
-      {appIds.map((a) => (
-        <AppRoles
-          key={a}
-          orgId={orgId}
-          member={member}
-          appId={a}
-          appName={appName(a)}
-          roles={roles[a] ?? []}
-          current={cur.data?.find((x) => x.applicationId === a)?.roleIds ?? []}
-          currentGrants={cur.data?.find((x) => x.applicationId === a)?.permissionIds ?? []}
-          hasAccess={!!cur.data?.some((x) => x.applicationId === a)}
-          onSaved={() => (cur.reload(), onChange?.())}
-        />
-      ))}
+      {appIds.map((a) =>
+        aegis && a === aegis.appId && aegis.platform ? (
+          <AegisByRole key={a} orgRole={aegis.orgRole} />
+        ) : (
+          <AppRoles
+            key={a}
+            byRole={aegis && a === aegis.appId ? ORG_ROLE_LABEL[aegis.orgRole] : undefined}
+            orgId={orgId}
+            member={member}
+            appId={a}
+            appName={appName(a)}
+            roles={roles[a] ?? []}
+            current={cur.data?.find((x) => x.applicationId === a)?.roleIds ?? []}
+            currentGrants={cur.data?.find((x) => x.applicationId === a)?.permissionIds ?? []}
+            hasAccess={!!cur.data?.some((x) => x.applicationId === a)}
+            onSaved={() => (cur.reload(), onChange?.())}
+          />
+        ),
+      )}
     </div>
   );
 }
@@ -938,6 +982,8 @@ function MemberDetail({
   appName,
   roles,
   staff,
+  aegisAppId,
+  platformOrg,
 }: {
   orgId: string;
   m: Member;
@@ -947,6 +993,8 @@ function MemberDetail({
   appName: (id: string) => string;
   roles: RolesByApp;
   staff?: boolean;
+  aegisAppId?: string;
+  platformOrg?: boolean;
 }) {
   const can = useCan();
   const mp = { params: { path: { id: orgId, memberId: m.id } } };
@@ -1061,7 +1109,14 @@ function MemberDetail({
       </div>
       {canAccess && (
         <div className="px-5 pb-5">
-          <MemberAccess orgId={orgId} member={m} appIds={appIds} appName={appName} roles={roles} />
+          <MemberAccess
+            orgId={orgId}
+            member={m}
+            appIds={appIds}
+            appName={appName}
+            roles={roles}
+            aegis={aegisRow(aegisAppId, m.orgRole as OrgRole, platformOrg)}
+          />
         </div>
       )}
     </section>
@@ -1078,10 +1133,12 @@ function Members({
   roles,
   staff,
   platformOrg,
+  aegisAppId,
   attention,
 }: {
   orgId: string;
   platformOrg?: boolean;
+  aegisAppId?: string;
   /** the filter on when the page opens */
   attention?: Attention;
   /** a member joined or left: the tab's count is read again */
@@ -1213,6 +1270,8 @@ function Members({
                   appName={appName}
                   roles={roles}
                   staff={staff}
+                  aegisAppId={aegisAppId}
+                  platformOrg={platformOrg}
                 />
               </div>
             )}
@@ -1487,6 +1546,7 @@ export default function OrgDetail({ id }: { id: string }) {
               roles={roles.data ?? {}}
               staff={!!apps.data}
               platformOrg={o?.kind === "PLATFORM"}
+              aegisAppId={findAegisApp(entitled.data)}
               attention={landing.attention}
             />
           </TabsContent>

@@ -45,7 +45,7 @@ import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { navigate } from "../router";
 import { Empty, ErrorBanner, Field, isForbidden, Loading, NoAccess, useAct, useLoad, when } from "../ui";
-import { MemberAccess, type RolesByApp } from "./OrgDetail";
+import { findAegisApp, MemberAccess, type RolesByApp } from "./OrgDetail";
 
 type Overview = Res<"/admin/users/{id}/overview", "get">;
 type Membership = Overview["memberships"][number];
@@ -212,6 +212,15 @@ function OrgAccess({ m }: { m: Membership }) {
   );
   const app = (id: string) => entitled.data?.find((a) => a.id === id);
   const has = new Set((access.data ?? []).map((a) => a.applicationId));
+  // Aegis: the powers come from the org role; an access record there only adds extra roles (never in the platform org)
+  const aegisId = findAegisApp(entitled.data);
+  const aegis = aegisId ? { appId: aegisId, orgRole: m.orgRole, platform: m.platform } : undefined;
+  const accessText = (a: string) =>
+    a === aegisId
+      ? `pelo papel ${ORG_ROLE_LABEL[m.orgRole]}${has.has(a) && !m.platform ? " + extras" : ""}`
+      : has.has(a)
+        ? "com acesso"
+        : "sem acesso";
   return (
     <>
       <DrillColumn title="Aplicativo">
@@ -226,8 +235,8 @@ function OrgAccess({ m }: { m: Membership }) {
               <AppIcon id={a} url={app(a)?.iconUrl ?? null} name={app(a)?.name ?? a} size={24} />
               <span className="min-w-0">
                 <span className="block truncate">{app(a)?.name ?? a}</span>
-                <span className={cn("block text-xs font-normal", has.has(a) ? "text-ok" : "text-muted-foreground")}>
-                  {has.has(a) ? "com acesso" : "sem acesso"}
+                <span className={cn("block text-xs font-normal", has.has(a) || a === aegisId ? "text-ok" : "text-muted-foreground")}>
+                  {accessText(a)}
                 </span>
               </span>
             </DrillRow>
@@ -254,6 +263,7 @@ function OrgAccess({ m }: { m: Membership }) {
                 appIds={[current]}
                 appName={(a) => app(a)?.name ?? a}
                 roles={roles.data ?? {}}
+                aegis={aegis}
                 onChange={access.reload}
               />
             )}
@@ -418,6 +428,10 @@ function OrgCard({ m, email, onChanged }: { m: Membership; email: string; onChan
     return Object.fromEntries(appIds.map((a, i) => [a, all[i] ?? []]));
   }, [appIds.join(",")]);
   const names = new Map(entitled.data?.map((a) => [a.id, a.name]));
+  const aegisOf = (apps: typeof entitled.data) => {
+    const appId = findAegisApp(apps);
+    return appId ? { appId, orgRole: m.orgRole, platform: m.platform } : undefined;
+  };
   const remove = async () =>
     (await askConfirm(`Remover ${email} de ${m.orgName}? A pessoa perde o acesso aos aplicativos desta organização.`)) &&
     act.run(
@@ -457,6 +471,7 @@ function OrgCard({ m, email, onChanged }: { m: Membership; email: string; onChan
             appIds={appIds}
             appName={(a) => names.get(a) ?? a}
             roles={roles.data ?? {}}
+            aegis={aegisOf(entitled.data)}
           />
         )}
       </CardContent>
