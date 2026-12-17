@@ -1,6 +1,7 @@
 // Browser half of the passkey ceremonies on the Aegis SSR pages (/login, /login/stepup).
 // External file because the CSP forbids inline scripts. Uses the native WebAuthn JSON helpers (no library).
 import { post } from "./http.js";
+import { flashSignedIn, toast } from "./toast.js";
 
 const supported = window.PublicKeyCredential && PublicKeyCredential.parseRequestOptionsFromJSON;
 
@@ -22,21 +23,28 @@ const flows = {
   },
 };
 
-const errorBox = document.querySelector("[data-passkey-error]");
+/** WebAuthn errors come from the browser in English; API errors are already pt-BR (http.js). */
+const browserError = {
+  NotAllowedError: "A chave de acesso foi cancelada ou o tempo acabou.",
+  InvalidStateError: "Esta chave de acesso já está cadastrada neste dispositivo.",
+  SecurityError: "Este endereço não pode usar chaves de acesso.",
+};
 for (const b of document.querySelectorAll("[data-passkey]")) {
   if (!supported) {
     b.disabled = true;
-    b.textContent = "Passkeys are not supported in this browser";
+    b.textContent = "Este navegador não aceita chaves de acesso";
     continue;
   }
   b.addEventListener("click", async () => {
     b.disabled = true;
-    errorBox.hidden = true;
+    const id = toast("loading", "Aguardando a chave de acesso...", { description: "Siga o que o navegador pedir." });
     try {
-      location.assign((await flows[b.dataset.passkey](b)).redirect);
+      const { redirect } = await flows[b.dataset.passkey](b);
+      toast("success", b.dataset.passkey === "login" ? "Login feito." : "Confirmado.", { id });
+      flashSignedIn("passkey");
+      location.assign(redirect);
     } catch (e) {
-      errorBox.textContent = e.name === "NotAllowedError" ? "The passkey request was cancelled or timed out." : e.message;
-      errorBox.hidden = false;
+      toast("error", browserError[e.name] ?? (e instanceof DOMException ? "Não foi possível usar a chave de acesso." : e.message), { id });
       b.disabled = false;
     }
   });

@@ -1,3 +1,5 @@
 <% layout("./layout", it) %>
-<h1><%= it.title %></h1>
-<p><%= it.message %></p>
+<div class="head" style="margin:0">
+  <h1><%= it.title %></h1>
+  <p class="sub"><%= it.message %></p>
+</div>

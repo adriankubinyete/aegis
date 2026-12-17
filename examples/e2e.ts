@@ -8,8 +8,8 @@ import { SoftAuthenticator } from "../apps/aegis-idp/test/soft-authenticator";
 
 const AEGIS = process.env.AEGIS_URL ?? "http://localhost:3000";
 const OWNER = {
-  email: process.env.SEED_OWNER_EMAIL ?? "owner@falevox.com.br",
-  password: process.env.SEED_OWNER_PASSWORD ?? "change-me-please-123",
+  email: process.env.SEED_OWNER_LOGIN ?? "root",
+  password: process.env.SEED_OWNER_PASSWORD ?? "",
 };
 const sfx = Math.random().toString(36).slice(2, 7);
 
@@ -82,7 +82,7 @@ await A("PUT", `/admin/roles/${role.id}/permissions/${perm.id}`);
 const org = await A("POST", "/admin/orgs", { slug: `acme-${sfx}`, name: "Acme" });
 await A("PUT", `/admin/orgs/${org.id}/apps/${app.id}`);
 const email = `jane-${sfx}@acme.test`;
-const inv = await A("POST", `/admin/orgs/${org.id}/invitations`, { email, orgRole: "MEMBER", roleIds: [role.id] });
+const inv = await A("POST", `/admin/orgs/${org.id}/invitations`, { email, orgRole: "MEMBER", roleIds: [role.id], delivery: "link" });
 const acc = await fetch(`${AEGIS}/invitations/accept`, {
   method: "POST",
   headers: { "content-type": "application/json" },
@@ -91,7 +91,7 @@ const acc = await fetch(`${AEGIS}/invitations/accept`, {
 if (!acc.ok) throw new Error(`accept failed ${await acc.text()}`);
 console.log("fixture ready:", slug, email);
 
-const demo = spawn(["bun", "examples/demo-app-a/server.ts"], {
+const demo = spawn([process.execPath, "examples/demo-app-a/server.ts"], {
   env: { ...process.env, AEGIS_CLIENT_ID: app.clientId, AEGIS_ISSUER: AEGIS },
   stdout: "inherit",
   stderr: "inherit",

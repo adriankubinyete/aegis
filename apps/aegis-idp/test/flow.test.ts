@@ -183,9 +183,118 @@ describe("management API: delegation over HTTP", () => {
     ok(await owner.req("PATCH", `/admin/apps/${f.appId}`, { json: { slug: "other" } }), 400);
     ok(await owner.req("POST", `/admin/apps/${f.appId}/permissions`, { json: { resource: "Bad Resource", action: "read" } }), 400);
   });
+  test("direct permission grants: OWNER/staff only, in the token, flagged on the member, readable audit", async () => {
+    await mkUser("gina@acme.test", f.acme!, "MEMBER");
+    const perm = (
+      await owner.req("POST", `/admin/apps/${f.appId}/permissions`, { json: { resource: "files", action: "download" } })
+    ).json();
+    const url = `/admin/orgs/${f.acme}/members/${f.gina}/apps/${f.appId}/permissions`;
+    const put = (cl: Client, permissionIds: string[]) => cl.req("PUT", url, { json: { permissionIds } });
+
+    ok(await put(bob, [perm.id]), 403); // org ADMIN: a single permission has no "delegable"
+    ok(await put(dave, [perm.id]), 404); // another org's owner
+    const other = (await owner.req("POST", `/admin/apps/${f.confId}/permissions`, { json: { resource: "files", action: "zap" } })).json();
+    ok(await put(alice, [other.id]), 422);
+
+    const r = await put(alice, [perm.id]);
+    ok(r);
+    expect(r.json()).toEqual({ added: ["uoe:files:download"], removed: [], now: ["uoe:files:download"] });
+    expect((await c.services.authz.claimsFor(f.gina!, { id: f.appId!, slug: "uoe" }))?.permissions).toContain("uoe:files:download");
+    const members = (await alice.req("GET", `/admin/orgs/${f.acme}/members`)).json().items as { id: string; customAccess?: boolean }[];
+    expect(members.find((m) => m.id === f.gina)?.customAccess).toBe(true);
+    expect(members.find((m) => m.id === f.carol)?.customAccess).toBe(false);
+    const access = (await alice.req("GET", `/admin/orgs/${f.acme}/members/${f.gina}/apps`)).json();
+    expect(access).toEqual([{ applicationId: f.appId, suspendedByApp: false, roleIds: [], permissionIds: [perm.id] }]);
+
+    ok(await put(alice, [perm.id])); // no change: no event
+    ok(await put(alice, []));
+    const events = (await owner.req("GET", "/admin/audit?action=app_access.grants.set")).json().items as {
+      actorEmail: string;
+      orgId: string;
+      targetId: string;
+      metadata: Record<string, unknown>;
+    }[];
+    expect(events.map((e) => e.metadata)).toEqual([
+      { applicationId: f.appId, app: "uoe", member: "gina@acme.test", added: [], removed: ["uoe:files:download"], now: [] },
+      {
+        applicationId: f.appId,
+        app: "uoe",
+        member: "gina@acme.test",
+        added: ["uoe:files:download"],
+        removed: [],
+        now: ["uoe:files:download"],
+      },
+    ]);
+    expect(events[0]).toMatchObject({ actorEmail: "alice@acme.test", orgId: f.acme, targetId: f.gina });
+
+    // role changes are readable too: names added and removed
+    ok(await alice.req("PUT", `/admin/orgs/${f.acme}/members/${f.gina}/apps/${f.appId}`, { json: { roleIds: [f.viewer] } }));
+    const roleEvent = (await owner.req("GET", "/admin/audit?action=app_access.set")).json().items[0];
+    expect(roleEvent.metadata).toMatchObject({ app: "uoe", member: "gina@acme.test", rolesAdded: ["viewer"], rolesRemoved: [] });
+  });
+  test("a resource may have sub-resources separated by dots; the key keeps 3 parts", async () => {
+    const mk = (resource: string) => owner.req("POST", `/admin/apps/${f.appId}/permissions`, { json: { resource, action: "configure" } });
+    const r = await mk("panel.alerts");
+    ok(r, 201);
+    expect(r.json().key).toBe("uoe:panel.alerts:configure");
+    ok(await mk("panel.rotator.schedule"), 201);
+    for (const bad of ["panel..alerts", ".panel", "panel.", "panel:alerts", "Panel.alerts"]) ok(await mk(bad), 400);
+  });
   test("a permission of another app cannot join a role", async () => {
     const p = await owner.req("POST", `/admin/apps/${f.confId}/permissions`, { json: { resource: "deals", action: "read" } });
     ok(await owner.req("PUT", `/admin/roles/${f.viewer}/permissions/${p.json().id}`), 422);
+  });
+  test("role x permission matrix: one atomic save, one audit event with the diff", async () => {
+    const app = f.confId!;
+    const role = async (name: string) => (await owner.req("POST", `/admin/apps/${app}/roles`, { json: { name } })).json().id as string;
+    const perm = async (action: string) =>
+      (await owner.req("POST", `/admin/apps/${app}/permissions`, { json: { resource: "files", action } })).json().id as string;
+    const [r1, r2] = [await role("mx_one"), await role("mx_two")];
+    const [a, b, cc] = [await perm("upload"), await perm("download"), await perm("delete")];
+    const put = (cl: Client, roles: { roleId: string; permissionIds: string[] }[]) =>
+      cl.req("PUT", `/admin/apps/${app}/role-permissions`, { json: { roles } });
+    const permsOf = async (id: string) =>
+      ((await owner.req("GET", `/admin/apps/${app}/roles`)).json() as { id: string; permissionIds: string[] }[])
+        .find((r) => r.id === id)!
+        .permissionIds.sort();
+
+    const first = await put(owner, [
+      { roleId: r1, permissionIds: [a, b] },
+      { roleId: r2, permissionIds: [cc] },
+    ]);
+    ok(first);
+    expect(first.json().changes).toHaveLength(2);
+    expect(await permsOf(r1)).toEqual([a, b].sort());
+
+    // only the listed roles change; the answer says what was added and removed
+    const second = await put(owner, [{ roleId: r1, permissionIds: [b] }]);
+    ok(second);
+    expect(second.json().changes).toEqual([{ roleId: r1, added: [], removed: [a] }]);
+    expect(await permsOf(r2)).toEqual([cc]);
+
+    // nothing to change: no event
+    expect((await put(owner, [{ roleId: r1, permissionIds: [b] }])).json().changes).toEqual([]);
+
+    // a permission of another app: 422 and nothing is written (all or nothing)
+    const other = await owner.req("POST", `/admin/apps/${f.appId}/permissions`, { json: { resource: "mx", action: "read" } });
+    ok(
+      await put(owner, [
+        { roleId: r2, permissionIds: [] },
+        { roleId: r1, permissionIds: [b, other.json().id] },
+      ]),
+      422,
+    );
+    expect(await permsOf(r2)).toEqual([cc]);
+
+    ok(await put(alice, [{ roleId: r1, permissionIds: [] }]), 403);
+
+    const events = (await owner.req("GET", "/admin/audit?action=role.permissions.set")).json().items as {
+      targetId: string;
+      metadata: { changes: { role: string; added: string[]; removed: string[] }[] };
+    }[];
+    expect(events).toHaveLength(2);
+    expect(events[0]!.targetId).toBe(app);
+    expect(events[0]!.metadata.changes).toEqual([{ role: "mx_one", added: [], removed: [expect.stringMatching(/:files:upload$/)] }]);
   });
 
   test("invitations: ADMIN may invite MEMBER with delegable roles only; accept is single-use", async () => {
@@ -243,12 +352,25 @@ describe("OIDC", () => {
     expect(at.acr).toBeTruthy();
     expect(at.exp - at.iat).toBe(c.env.ACCESS_TOKEN_TTL);
     const id = await claims(t.id_token);
-    expect(id).toMatchObject({ nonce: "abc", aud: f.clientId, sub: f.carolUser, name: "carol", email: "carol@acme.test" });
+    expect(id).toMatchObject({
+      nonce: "abc",
+      aud: f.clientId,
+      sub: f.carolUser,
+      name: "carol",
+      email: "carol@acme.test",
+      email_verified: false,
+    });
     expect(id.permissions).toBeUndefined();
     const ui = await newClient().req("GET", "/userinfo", { headers: { authorization: `Bearer ${t.access_token}` } });
     ok(ui);
-    expect(ui.json()).toMatchObject({ sub: f.carolUser, org_slug: "acme" });
+    expect(ui.json()).toMatchObject({ sub: f.carolUser, org_slug: "acme", email_verified: false });
+    await c.services.users.markEmailVerified(f.carolUser!);
+    const again = await newClient().req("GET", "/userinfo", { headers: { authorization: `Bearer ${t.access_token}` } });
+    expect(again.json().email_verified).toBe(true);
+    await c.services.db.user.update({ where: { id: f.carolUser }, data: { emailVerifiedAt: null } });
     ok(await newClient().req("GET", "/userinfo"), 401);
+    // a person's token is not an application's
+    ok(await newClient().req("GET", "/v1/orgs", { headers: { authorization: `Bearer ${t.access_token}` } }), 401);
   });
 
   test("authorize never redirects for a bad client or redirect_uri", async () => {
@@ -264,7 +386,7 @@ describe("OIDC", () => {
       expect(r.headers.location).toBeUndefined();
     }
   });
-  test("POST /authorize works like GET (OIDC Core 3.1.2.1); prompt=login is refused with login_required", async () => {
+  test("POST /authorize works like GET (OIDC Core 3.1.2.1)", async () => {
     const { challenge } = pkce();
     const form = {
       client_id: f.clientId!,
@@ -280,7 +402,6 @@ describe("OIDC", () => {
     expect(new URL(String(r.headers.location)).searchParams.get("code")).toBeTruthy();
     const anon = await newClient().req("POST", "/authorize", { form });
     expect(String(anon.headers.location)).toStartWith("/login?return_to=%2Fauthorize%3F"); // replayable as GET
-    expect((await authorize(carol, { challenge, prompt: "login" })).url!.searchParams.get("error")).toBe("login_required");
   });
   test("PKCE is mandatory and S256 only; errors go back to the client", async () => {
     const { challenge } = pkce();
@@ -323,7 +444,7 @@ describe("OIDC", () => {
     expect(sc).not.toMatch(/Domain=/);
     const bad = await post({ _csrf: csrf, password: "wrong" });
     ok(bad, 401);
-    expect(bad.body).toContain("Invalid email or password");
+    expect(bad.body).toContain("Usuário ou senha incorretos");
   });
 
   test("auth code is single use; replay revokes the tokens it produced", async () => {
@@ -430,7 +551,7 @@ describe("OIDC", () => {
     const { challenge } = pkce();
     const picker = await authorize(eve, { challenge });
     ok(picker.r);
-    expect(picker.r.body).toContain("Choose an organization");
+    expect(picker.r.body).toContain("Escolha uma organização");
     expect(picker.r.body).toContain("org=globex");
     expect((await authorize(eve, { challenge, prompt: "none" })).url!.searchParams.get("error")).toBe("interaction_required");
     expect((await authorize(eve, { challenge, org: "nope" })).url!.searchParams.get("error")).toBe("access_denied");
@@ -491,7 +612,7 @@ describe("suspension revokes sessions and refresh families", () => {
     ok(await owner.req("POST", `/admin/orgs/${f.acme}/unsuspend`));
   });
   test("a platform ADMIN cannot suspend the platform OWNER, but can suspend ordinary users", async () => {
-    const platform = (await owner.req("GET", "/admin/orgs")).json().find((o: any) => o.kind === "PLATFORM");
+    const platform = (await owner.req("GET", "/admin/orgs")).json().items.find((o: any) => o.kind === "PLATFORM");
     const u = await c.services.users.create({ email: "padmin@falevox.test", name: "PA" });
     await c.services.credentials.setPassword(u.id, PW);
     await c.services.orgs.addMember(platform.id, u.id, "ADMIN");
@@ -514,10 +635,45 @@ describe("suspension revokes sessions and refresh families", () => {
     ok(await cl.req("PATCH", `/admin/orgs/${org.id}/members/${m1.id}`, { json: { orgRole: "MEMBER" } }), 403);
   });
   test("the platform org cannot be suspended; staff cannot suspend themselves", async () => {
-    const platform = (await owner.req("GET", "/admin/orgs")).json().find((o: any) => o.kind === "PLATFORM");
+    const platform = (await owner.req("GET", "/admin/orgs")).json().items.find((o: any) => o.kind === "PLATFORM");
     ok(await owner.req("POST", `/admin/orgs/${platform.id}/suspend`), 409);
     const me = (await owner.req("GET", "/admin/session")).json();
     ok(await owner.req("POST", `/admin/users/${me.userId}/suspend`), 409);
+  });
+
+  test("user page: overview with every org, factors and app access; staff only", async () => {
+    const r = await owner.req("GET", `/admin/users/${f.aliceUser}/overview`);
+    ok(r);
+    const o = r.json();
+    expect(o.user).toMatchObject({ id: f.aliceUser, email: "alice@acme.test" });
+    expect(o.factors).toEqual({ passkeys: expect.any(Number), totp: expect.any(Boolean), recoveryCodes: expect.any(Number), google: null });
+    const acme = o.memberships.find((m: { orgId: string }) => m.orgId === f.acme);
+    expect(acme).toMatchObject({ memberId: f.alice, orgSlug: "acme", orgRole: "OWNER", status: "ACTIVE" });
+    expect(Array.isArray(acme.apps)).toBe(true);
+    ok(await alice.req("GET", `/admin/users/${f.aliceUser}/overview`), 403); // org owners keep the org page
+  });
+
+  test("staff add an existing user to another org directly (audited); never into the platform org", async () => {
+    const add = (cl: Client, orgId: string, userId: string, orgRole = "MEMBER") =>
+      cl.req("POST", `/admin/orgs/${orgId}/members`, { json: { userId, orgRole } });
+    ok(await add(alice, f.globex!, f.carolUser!), 403); // an org owner invites instead
+    const r = await add(owner, f.globex!, f.carolUser!);
+    ok(r, 201);
+    expect(r.json()).toMatchObject({ orgId: f.globex, userId: f.carolUser, orgRole: "MEMBER" });
+    ok(await add(owner, f.globex!, f.carolUser!), 409); // already a member
+    const orgs = (await owner.req("GET", `/admin/users/${f.carolUser}/overview`))
+      .json()
+      .memberships.map((m: { orgSlug: string }) => m.orgSlug);
+    expect(orgs.sort()).toEqual(["acme", "globex"]);
+    const platform = (await owner.req("GET", "/admin/orgs")).json().items.find((o: any) => o.kind === "PLATFORM");
+    ok(await add(owner, platform.id, f.carolUser!, "ADMIN"), 403);
+    const ev = (await owner.req("GET", "/admin/audit?action=org.member.add")).json().items[0];
+    expect(ev).toMatchObject({ orgId: f.globex, metadata: { member: "carol@acme.test", orgRole: "MEMBER" } });
+
+    // activity: events where the user acted or was the target (also as a member of an org)
+    const act = (await owner.req("GET", `/admin/users/${f.carolUser}/activity`)).json().items as { action: string }[];
+    expect(act.map((e) => e.action)).toContain("org.member.add");
+    ok(await alice.req("GET", `/admin/users/${f.carolUser}/activity`), 403);
   });
 });
 
@@ -600,6 +756,12 @@ describe("observability", () => {
     expect(Object.keys(r.json().checks).sort()).toEqual(["database", "migrations", "signing_key"]);
     expect(r.json().checks.database.ms).toBeGreaterThanOrEqual(0);
   });
+  test("/admin/health: the same checks for staff (with errors), refused to everyone else", async () => {
+    const h = await owner.req("GET", "/admin/health");
+    ok(h);
+    expect(Object.keys(h.json().checks).sort()).toEqual(["database", "migrations", "signing_key"]);
+    expect((await newClient().req("GET", "/admin/health")).statusCode).toBe(401);
+  });
   test("/metrics is protected and uses route templates with bounded labels", async () => {
     ok(await newClient().req("GET", "/does-not-exist/123"), 404);
     ok(await newClient().req("GET", "/metrics"), 401);
@@ -650,7 +812,7 @@ describe("observability", () => {
       expect(e.action.startsWith("auth.")).toBe(true);
       expect(e.actorEmail).toBe("owner@falevox.com.br");
     }
-    expect((await owner.req("GET", "/admin/audit?actor=nobody%40x.test")).json()).toEqual({ items: [], nextCursor: null });
+    expect((await owner.req("GET", "/admin/audit?actor=nobody%40x.test")).json()).toEqual({ items: [], nextCursor: null, total: 0 });
 
     // walk all events 3 by 3: no duplicates, no gaps, newest first
     const all = (await owner.req("GET", "/admin/audit?limit=200")).json().items.map((e: any) => e.id);

@@ -33,7 +33,7 @@ const userHandle = (userId: string) => Buffer.from(userId).toString("base64url")
 export class PrismaPasskeysService implements PasskeysService {
   constructor(
     private db: Db,
-    private d: { rpId: string; origins: string[]; metrics: Metrics; cache: Cache },
+    private d: { rpId: string; rpName: string; origins: string[]; metrics: Metrics; cache: Cache; warn?: (msg: string) => void },
   ) {}
 
   count(userId: string) {
@@ -64,7 +64,7 @@ export class PrismaPasskeysService implements PasskeysService {
       select: { credentialId: true, transports: true },
     });
     const options = await generateRegistrationOptions({
-      rpName: "Aegis",
+      rpName: this.d.rpName,
       rpID: this.d.rpId,
       userName: user.email,
       userDisplayName: user.name,
@@ -87,7 +87,8 @@ export class PrismaPasskeysService implements PasskeysService {
       expectedOrigin: this.d.origins,
       expectedRPID: this.d.rpId,
       requireUserVerification: true,
-    }).catch(() => {
+    }).catch((e) => {
+      this.d.warn?.(`passkey verification failed: ${(e as Error).message}`); // origin/rpID/challenge mismatch: no secrets
       throw fail();
     });
     if (!v.verified) throw fail();
@@ -151,7 +152,8 @@ export class PrismaPasskeysService implements PasskeysService {
         counter: Number(cred.counter),
         transports: cred.transports as AuthenticatorTransport[],
       },
-    }).catch(() => {
+    }).catch((e) => {
+      this.d.warn?.(`passkey verification failed: ${(e as Error).message}`); // origin/rpID/challenge mismatch: no secrets
       throw fail();
     });
     if (!v.verified) throw fail();

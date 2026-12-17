@@ -1,12 +1,14 @@
 import { useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { readyz } from "../api";
-import { ErrorBanner, Loading, PageTitle, useLoad } from "../ui";
+import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
+import { client, unwrap } from "../api";
+import { ErrorBanner, Loading, PageHeader, useLoad } from "../ui";
 
 export default function Health() {
-  const h = useLoad(readyz, []);
+  // staff only: the checks with their error text (the public /readyz hides it)
+  const h = useLoad(() => unwrap(client.GET("/admin/health")), []);
   const { reload } = h;
+  const paged = usePaged(h.data ? Object.entries(h.data.checks ?? {}) : undefined);
   useEffect(() => {
     const t = setInterval(reload, 10_000);
     return () => clearInterval(t);
@@ -14,29 +16,33 @@ export default function Health() {
 
   return (
     <>
-      <PageTitle>Health</PageTitle>
+      <PageHeader
+        title="Saúde"
+        description="O estado do IdP e do que ele usa (banco, migrações, chave de assinatura). Atualiza a cada 10 segundos."
+      />
       <ErrorBanner error={h.error} />
-      {h.loading && !h.data ? <Loading what="health" /> : null}
+      {h.loading && !h.data ? <Loading what="status" /> : null}
       {h.data && (
         <>
           <p aria-live="polite" className="mb-3">
-            Overall: <Badge variant={h.data.status === "ok" || h.data.status === "ready" ? "solid" : "destructive"}>{h.data.status}</Badge>
+            Geral: <Badge variant={h.data.ok ? "solid" : "destructive"}>{h.data.ok ? "Pronto" : "Indisponível"}</Badge>
           </p>
+          <TableToolbar pager={<Pager paged={paged} noun="verificações" />} />
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Check</TableHead>
+                <TableHead>Verificação</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Latency</TableHead>
-                <TableHead>Error</TableHead>
+                <TableHead>Latência</TableHead>
+                <TableHead>Erro</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {Object.entries(h.data.checks ?? {}).map(([k, c]) => (
+              {paged.items.map(([k, c]) => (
                 <TableRow key={k}>
                   <TableCell>{k}</TableCell>
                   <TableCell>
-                    <Badge variant={c.ok ? "outline" : "destructive"}>{c.ok ? "ok" : "failing"}</Badge>
+                    <Badge variant={c.ok ? "outline" : "destructive"}>{c.ok ? "ok" : "falhando"}</Badge>
                   </TableCell>
                   <TableCell>{c.ms} ms</TableCell>
                   <TableCell className="text-destructive">{c.error}</TableCell>
@@ -46,7 +52,6 @@ export default function Health() {
           </Table>
         </>
       )}
-      <p className="mt-3 text-xs text-muted-foreground">Refreshes every 10 seconds.</p>
     </>
   );
 }

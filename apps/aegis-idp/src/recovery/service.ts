@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { type Cache, cached } from "../common/cache";
 import { AppError } from "../common/errors";
 import type { Db } from "../database";
@@ -8,13 +8,19 @@ import type { RecoveryCodesService } from "./contract";
 const COUNT = 10;
 const leftKey = (userId: string) => `recovery:left:${userId}`;
 export const recoveryFailed = () => new AppError(400, "recovery_failed", "The recovery code is not valid or was already used");
-/** `xxxx-xxxx-xxxx-xxxx` hex: 64 random bits, so a plain SHA-256 is enough (no password-style hashing needed). */
+/** Crockford base32: no I, L, O, U, so no two characters look alike. */
+const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+/** `K7QM-2XH9-PDA4`: 12 characters x 5 bits = 60 random bits, so a plain SHA-256 is enough (no password-style hashing needed). */
 const newCode = () =>
-  randomBytes(8)
-    .toString("hex")
+  Array.from({ length: 12 }, () => ALPHABET[randomInt(32)])
+    .join("")
     .replace(/(.{4})(?!$)/g, "$1-");
-/** Accepts any case, spaces and dashes. */
-const hash = (code: string) => createHash("sha256").update(code.toLowerCase().replace(/[\s-]/g, "")).digest("hex");
+/**
+ * Accepts any case, spaces and dashes, and reads O as 0 and I / L as 1.
+ * Lower case on purpose: codes from the old hex format (`3f9a-0c1e-b27d-84e0`) still hash the same.
+ */
+const normalize = (code: string) => code.toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1").toLowerCase();
+const hash = (code: string) => createHash("sha256").update(normalize(code)).digest("hex");
 
 export class PrismaRecoveryCodesService implements RecoveryCodesService {
   constructor(

@@ -6,6 +6,7 @@ import { actorOf } from "../common/auth";
 import { conflict } from "../common/errors";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
+import { originOf } from "../common/origin";
 import { redirectDto } from "../common/schemas";
 import type { Env } from "../env";
 import type { RecoveryCodesService } from "./contract";
@@ -96,7 +97,7 @@ export const recoveryRoutes =
       async (req, reply) => {
         const a = actorOf(req);
         await rc.use(a.userId, req.body.code);
-        await audit.recordFrom(req, { action: "recovery.used", metadata: { remaining: await rc.remaining(a.userId) } });
+        await audit.recordFrom(req, { action: "recovery.used", metadata: { remaining: await rc.remaining(a.userId), ...originOf(req) } });
         const s = await auth.elevate(a.sid, [...AMR.recovery]);
         reply.setCookie(SID_COOKIE, s.token, cookieOpts(s.expiresAt));
         return { redirect: req.body.return_to ?? "/", csrfToken: await reply.generateCsrf() };

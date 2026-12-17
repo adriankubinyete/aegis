@@ -13,7 +13,8 @@
       "!packages/contracts/src/api.ts",
       "!packages/contracts/src/index.ts",
       "!packages/contracts/openapi.json",
-      "!observability/grafana/dashboards"
+      "!observability/grafana/dashboards",
+      "!DESIGN.md"
     ]
   },
   "formatter": {

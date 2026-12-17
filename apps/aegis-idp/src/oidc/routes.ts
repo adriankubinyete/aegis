@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { ApplicationsService } from "../applications";
 import type { AuditService } from "../audit";
 import { type AuthService, type ResolvedSession, SID_COOKIE } from "../auth";
-import { atLeast, type Level, maxLevel, requestedLevel } from "../common/acr";
+import { atLeast, type Level, maxLevel, onlyGoogle, requestedLevel } from "../common/acr";
 import { uniformErrorHandler } from "../common/errors";
 import { op, type Parts } from "../common/openapi";
 import type { Env } from "../env";
@@ -43,8 +43,8 @@ function checkAuthorizeParams(q: AuthorizeQuery): Fail | { scope: string } {
   const scopes = (q.scope ?? "").split(" ").filter(Boolean);
   if (!scopes.includes("openid")) return { error: "invalid_scope", description: "scope must include openid" };
   if (q.prompt && !["none", "login"].includes(q.prompt)) return { error: "invalid_request", description: "Unsupported prompt value" };
-  if (q.prompt === "login")
-    return { error: "login_required", description: "prompt=login is not supported: re-authentication cannot be forced" };
+  if (q.max_age !== undefined && !/^\d{1,9}$/.test(q.max_age))
+    return { error: "invalid_request", description: "max_age must be a whole number of seconds" };
   return { scope: [...new Set(scopes.filter((s) => (SCOPES as readonly string[]).includes(s)))].join(" ") };
 }
 
@@ -63,6 +63,24 @@ type Client = NonNullable<Awaited<ReturnType<OidcService["clientForAuthorize"]>>
 /** The same request as a GET URL: for the login round-trip (a POST body can't be replayed through a redirect) and the org picker. */
 const selfUrl = (q: AuthorizeQuery, extra: Record<string, string> = {}) =>
   `/authorize?${new URLSearchParams(Object.entries({ ...q, ...extra }).filter(([, v]) => v !== undefined) as [string, string][])}`;
+
+const forced = (q: AuthorizeQuery) => q.prompt === "login" || q.max_age !== undefined || q.auth_after !== undefined;
+/**
+ * Must the person sign in again? `auth_after` is ours: on the way to the login page it takes the place of prompt and
+ * max_age, so coming back does not ask forever, and coming back without signing in asks again. All of this travels
+ * through the browser, so someone can edit it out: the application has to check `auth_time` (the SDK does).
+ */
+function stale(q: AuthorizeQuery, { authTime, amr }: ResolvedSession): boolean {
+  if (forced(q) && onlyGoogle(amr)) return true;
+  if (q.auth_after && /^\d{1,15}$/.test(q.auth_after)) return authTime.getTime() < Number(q.auth_after);
+  if (q.prompt === "login") return true;
+  return q.max_age !== undefined && authTime.getTime() + Number(q.max_age) * 1000 <= Date.now();
+}
+/** Where the person signs in, and comes back from. */
+function loginUrl(q: AuthorizeQuery): string {
+  const { prompt: _p, max_age: _m, auth_after: _a, ...rest } = q;
+  return `/login?return_to=${encodeURIComponent(forced(q) ? selfUrl(rest, { auth_after: String(Date.now()) }) : selfUrl(q))}`;
+}
 
 const wwwAuthenticate = (url: string, err: OAuthError) =>
   url.startsWith("/userinfo") ? `Bearer error="${err.error}"` : 'Basic realm="aegis"';
@@ -103,21 +121,28 @@ const stepUpLevel = async (d: AuthorizeDeps, q: AuthorizeQuery, g: Grant): Promi
 // Steps: client + redirect URI (else error page), parameters, session (else login), org (else picker), MFA (else step-up), code.
 const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyRequest, reply: FastifyReply) => {
   const client = await d.oidc.clientForAuthorize(q.client_id, q.redirect_uri);
-  if (!client) return reply.status(400).view("message.eta", { title: "Invalid request", message: "Unknown client or redirect URI." });
-  const fail = (f: Fail) =>
-    reply.redirect(
+  if (!client) {
+    req.logError = { error: "unknown_client", reason: "Unknown client_id, or redirect_uri not registered" };
+    return reply
+      .status(400)
+      .view("message.eta", { title: "Requisição inválida", message: "Aplicativo ou endereço de retorno desconhecido." });
+  }
+  const fail = (f: Fail) => {
+    req.logError = { error: f.error, reason: f.description }; // the answer is a 303: without this it looks like a success
+    return reply.redirect(
       withParams(q.redirect_uri!, { error: f.error, error_description: f.description, state: q.state, iss: d.oidc.issuer }),
       303,
     );
+  };
   const silent = q.prompt === "none";
 
   const params = checkAuthorizeParams(q);
   if ("error" in params) return fail(params);
   const session = await d.auth.resolve(req.cookies[SID_COOKIE]);
-  if (!session)
+  if (!session || stale(q, session))
     return silent
-      ? fail({ error: "login_required", description: "No active session" })
-      : reply.redirect(`/login?return_to=${encodeURIComponent(selfUrl(q))}`, 303);
+      ? fail({ error: "login_required", description: "No active session, or the last sign-in is too old" })
+      : reply.redirect(loginUrl(q), 303);
   req.logActorId = session.userId;
 
   const orgs = await d.oidc.eligibleOrgs(session.userId, client);
@@ -151,10 +176,13 @@ export const oidcRoutes =
     // OAuth endpoints use RFC 6749 errors instead of the uniform JSON error shape.
     app.setErrorHandler((err, req, reply) => {
       if (err instanceof OAuthError) {
+        req.logError = { error: err.error, reason: err.description };
+        req.logActorId ??= err.userId;
         if (err.status === 401) reply.header("www-authenticate", wwwAuthenticate(req.url, err));
         return reply.status(err.status).headers(noStore).send({ error: err.error, error_description: err.description });
       }
       if (hasZodFastifySchemaValidationErrors(err) && req.url.startsWith("/token")) {
+        req.logError = { error: "invalid_request", reason: "Malformed request" };
         return reply.status(400).headers(noStore).send({ error: "invalid_request", error_description: "Malformed request" });
       }
       return uniformErrorHandler(err as FastifyError, req, reply);
@@ -254,7 +282,7 @@ export const oidcRoutes =
             tag: "OIDC",
             summary: "Token endpoint",
             description:
-              "Exchanges an authorization code (with the PKCE verifier) or a refresh token. Confidential clients authenticate with `client_secret_basic` or `client_secret_post`; public clients send `client_id` only. Refresh tokens are issued only with the `offline_access` scope and rotate on every use; reusing a rotated token revokes the whole family. Responses carry `Cache-Control: no-store`. Errors follow RFC 6749 §5.2.",
+              "Exchanges an authorization code (with the PKCE verifier) or a refresh token. With `client_credentials`, a confidential application with provisioning on gets its own token for `/v1` (no person, no refresh token). Confidential clients authenticate with `client_secret_basic` or `client_secret_post`; public clients send `client_id` only. Refresh tokens are issued only with the `offline_access` scope and rotate on every use; reusing a rotated token revokes the whole family. Responses carry `Cache-Control: no-store`. Errors follow RFC 6749 §5.2.",
             who: "Applications (server side).",
             auth: "none",
             errors: [429],
@@ -263,7 +291,7 @@ export const oidcRoutes =
             body: tokenBody,
             response: {
               200: tokenResponse,
-              400: oauthError.describe("invalid_request | invalid_grant | unsupported_grant_type"),
+              400: oauthError.describe("invalid_request | invalid_grant | unauthorized_client | unsupported_grant_type"),
               401: oauthError.describe("invalid_client"),
             },
           },
@@ -274,8 +302,9 @@ export const oidcRoutes =
         const client = await oidc.authenticateClient(basicCreds(req.headers.authorization), req.body);
         reply.headers(noStore);
         const g = req.body.grant_type;
+        if (g === "client_credentials") return oidc.clientCredentials(client);
         if (g !== "authorization_code" && g !== "refresh_token")
-          throw new OAuthError("unsupported_grant_type", "Supported: authorization_code, refresh_token");
+          throw new OAuthError("unsupported_grant_type", "Supported: authorization_code, refresh_token, client_credentials");
         const r = g === "authorization_code" ? await oidc.exchangeCode(client, req.body) : await oidc.refresh(client, req.body);
         req.logActorId = r.userId;
         req.logOrgId = r.orgId;
@@ -317,7 +346,8 @@ export const oidcRoutes =
         const client = typeof p.aud === "string" ? await apps.getByClientId(p.aud) : null;
         const uri = q.post_logout_redirect_uri;
         return uri && client?.postLogoutRedirectUris.includes(uri) ? withParams(uri, { state: q.state }) : undefined;
-      } catch {
+      } catch (e) {
+        app.log.warn({ ns: "oidc", reqId, err: (e as Error).message }, "logout hint refused");
         return undefined; // invalid hint: the cookie session is still signed out, never redirect
       }
     };
@@ -332,7 +362,7 @@ export const oidcRoutes =
       reply.clearCookie(SID_COOKIE, { path: "/" });
       return redirect
         ? reply.redirect(redirect, 303)
-        : reply.view("message.eta", { title: "Signed out", message: "You have been signed out of Aegis." });
+        : reply.view("message.eta", { title: "Você saiu", message: "Você já pode fechar esta página." });
     };
     const lo = <P extends Parts>(summary: string, parts: P) =>
       op(

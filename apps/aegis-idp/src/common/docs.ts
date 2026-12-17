@@ -39,13 +39,13 @@ OpenID Connect provider for Falevox applications: **Authorization Code + PKCE (S
 | \`roles\`, \`permissions\` | roles and full permission keys (\`<app-slug>:<resource>:<action>\`) of the **audience app only** |
 | \`sid\` | Aegis SSO session id |
 | \`auth_time\` | when the user last authenticated |
-| \`amr\` | \`pwd\` password, \`hwk\` passkey (hardware-bound key), \`user\` user verification, \`fed\` federated login (Google) |
-| \`acr\` | \`urn:aegis:acr:password\`, \`urn:aegis:acr:federated\` (single factor) or \`urn:aegis:acr:mfa\` (passkey) |
+| \`amr\` | \`pwd\` password, \`fed\` Google, \`otp\` authenticator app, \`rec\` recovery code, \`hwk\` and \`user\` passkey |
+| \`acr\` | \`urn:aegis:acr:password\` (one factor: password or Google), \`urn:aegis:acr:mfa\` (plus a code) or \`urn:aegis:acr:phr\` (passkey) |
 
 The ID token carries the same identity/org/amr/acr/auth_time/nonce claims, without roles or permissions.
 
 ## authorize behaviour
-- \`prompt=login\` forces re-authentication; \`prompt=none\` never shows UI (\`login_required\` / \`interaction_required\`); \`max_age\` forces re-authentication when \`auth_time\` is older; \`acr_values\` containing \`urn:aegis:acr:mfa\` requires a passkey.
+- \`prompt=login\` forces re-authentication; \`prompt=none\` never shows UI (\`login_required\` / \`interaction_required\`); \`max_age\` (seconds) forces re-authentication when \`auth_time\` is older. Both travel through the browser: check \`auth_time\` in the ID token; \`acr_values\` containing \`urn:aegis:acr:mfa\` requires a passkey.
 - MFA (passkey) is required when the application or the organization sets \`requireMfa\`, or the user belongs to the platform org.
 - A bad \`client_id\` or \`redirect_uri\` renders an error page and **never redirects**. Redirect URIs match exactly.
 
@@ -54,7 +54,15 @@ Authorize (returned on the redirect): \`invalid_request\`, \`invalid_scope\`, \`
 Token (RFC 6749 §5.2, \`Cache-Control: no-store\`): \`invalid_request\`, \`invalid_client\` (401), \`invalid_grant\` (bad/expired/replayed code, bad PKCE, refresh-token reuse, access revoked), \`unsupported_grant_type\`. UserInfo: \`invalid_token\` (401).
 
 ## NOT supported
-Implicit and hybrid flows, \`response_mode\` other than \`query\`, \`plain\` PKCE, \`prompt=consent|select_account\`, request objects (\`request\`, \`request_uri\`), dynamic client registration, introspection and revocation endpoints, \`client_secret_jwt\`/\`private_key_jwt\`, client-credentials/device/password grants, front/back-channel logout, \`at_hash\`/\`c_hash\`, claims parameter, pairwise subjects, encrypted tokens, algorithms other than RS256, SCIM. Unknown scopes are ignored; \`email_verified\` mirrors Aegis verification.
+Implicit and hybrid flows, \`response_mode\` other than \`query\`, \`plain\` PKCE, \`prompt=consent|select_account\`, request objects (\`request\`, \`request_uri\`), dynamic client registration, introspection and revocation endpoints, \`client_secret_jwt\`/\`private_key_jwt\`, device/password grants, front/back-channel logout, \`at_hash\`/\`c_hash\`, claims parameter, pairwise subjects, encrypted tokens, algorithms other than RS256, SCIM. Unknown scopes are ignored; \`email_verified\` mirrors Aegis verification.
+
+## Provisioning (\`/v1\`)
+A confidential application that platform staff switched on gets its own token with \`grant_type=client_credentials\` and manages organizations and people from its server.
+- **Boundary:** only organizations it created or that staff handed to it, and only its own roles. Anything else is \`404\` or \`422\`.
+- **People:** a new email gets an account that waits for activation; someone who already has an account is invited and must accept. The application never sets or resets a password.
+- **Suspending** an organization or a person affects your application only.
+- **\`Aegis-On-Behalf-Of: <user id>\`** on a write names the person who asked, for the audit. The person must have access to your application. Aegis records what your application says; it cannot prove it.
+- Repeating a create call is safe.
 
 ## First-party account APIs
 \`/auth/*\`, \`/me/*\`, \`/recovery/*\`, \`/invitations/*\` serve the Aegis login pages and console (passkeys, recovery, invitations). They are not for third-party applications.
@@ -73,6 +81,7 @@ const ADMIN_TAGS = [
   { name: "Roles", description: "Per-application roles with a permission set and a `delegable` flag." },
   { name: "Entitlements", description: "Which organizations may use which applications." },
   { name: "Audit", description: "Business event log (separate from application logs)." },
+  { name: "Observability", description: "Readiness with error details, for the console (the public `/readyz` hides them)." },
   { name: "Signing keys", description: "RS256 signing key rotation." },
 ];
 const INTEGRATION_TAGS = [
@@ -84,6 +93,10 @@ const INTEGRATION_TAGS = [
   { name: "Account security", description: "First-party self-service: passkeys, recovery codes, sessions." },
   { name: "Recovery", description: "Account recovery and enrollment flows." },
   { name: "Invitations", description: "Redeeming invitations." },
+  {
+    name: "Provisioning",
+    description: "Your application's server creates organizations and adds, changes and removes their people (`/v1`, application token).",
+  },
 ];
 
 /** One OpenAPI spec, served as two filtered documents split by path prefix. Exposed so tests can assert the split. */
@@ -102,7 +115,8 @@ export function docSpecs(app: FastifyInstance) {
   };
 }
 
-export async function registerDocs(app: FastifyInstance) {
+/** `pages`: also serve /docs and /docs/admin. Off in production: they need a loose CSP, on the origin that holds the sessions. */
+export async function registerDocs(app: FastifyInstance, pages: boolean) {
   // Scalar needs inline scripts/styles: relax CSP on /docs only.
   app.addHook("onRoute", (o) => {
     if (o.url.startsWith("/docs")) o.config = { ...(o.config as object), helmet: { contentSecurityPolicy: false } } as typeof o.config;
@@ -130,12 +144,18 @@ export async function registerDocs(app: FastifyInstance) {
             name: "x-csrf-token",
             description: "CSRF token, required on POST/PUT/PATCH/DELETE. Returned by `POST /admin/session` and `GET /admin/session`.",
           },
+          appToken: {
+            type: "http",
+            scheme: "bearer",
+            description: "The application's own token: `POST /token` with `grant_type=client_credentials`. Only for `/v1`.",
+          },
         },
       },
     },
     transform: jsonSchemaTransform,
     transformObject: jsonSchemaTransformObject,
   });
+  if (!pages) return;
   await app.register(scalar, {
     routePrefix: "/docs/admin",
     configuration: { title: "Aegis Management API", content: () => docSpecs(app).admin },

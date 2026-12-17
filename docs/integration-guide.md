@@ -1,12 +1,14 @@
 # Integrating an app with Aegis (no registry, plain `jose`)
 
+> New here, or your system already has its own users? Start with the [manual in Portuguese](manual-de-integracao.md): it covers both cases step by step. This page is the reference.
+
 For apps outside this monorepo. You need `jose` and nothing else. (Inside the monorepo you can use `@aegis/sdk` via `"workspace:*"`; it is this guide in ~80 lines.)
 
 Issuer: `https://auth.aegis.falevox.com.br` (`ISSUER` env). Discovery: `{issuer}/.well-known/openid-configuration`.
 
 ## 1. Register the app (platform admin)
 
-Done once, with the Management API (`/docs/admin`). In short: create the app (`POST /admin/apps`, exact redirect URIs; `confidential: true` for server-side apps, which returns a `clientSecret` once), create its permissions (`POST /admin/apps/:id/permissions`, `{resource, action}`; the full key is `<slug>:<resource>:<action>`), create roles and attach permissions, entitle client orgs (`PUT /admin/orgs/:id/apps/:appId`), then org owners/admins assign roles to members.
+Done once, with the Management API (`/docs/admin`). In short: create the app (`POST /admin/apps`, exact redirect URIs: absolute `http` or `https`, no fragment; prefer `https`, the code travels in the URL; `confidential: true` for server-side apps, which returns a `clientSecret` once), create its permissions (`POST /admin/apps/:id/permissions`, `{resource, action}`; the full key is `<slug>:<resource>:<action>`, and the resource may have sub-resources joined by dots, `panel.alerts`), create roles and set the matrix (`PUT /admin/apps/:id/role-permissions`, every role in one call), entitle client orgs (`PUT /admin/orgs/:id/apps/:appId`), then org owners/admins assign roles to members. An org owner can also give one member a permission outside their roles (a direct grant).
 
 A user can only sign in to your app if their org is entitled to it **and** they have an `AppAccess` (roles may be empty). Platform admins get no automatic access.
 
@@ -77,19 +79,22 @@ Always verify `aud` (= your `client_id`): tokens for other apps must not work on
 
 ## 4. Claims
 
-| claim                                     | meaning                                                                                                                                                                                |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sub`                                     | user id (stable, global across orgs)                                                                                                                                                   |
-| `org_id`, `org_slug`, `org_role`          | the one active org, and the user's role in it (`OWNER`/`ADMIN`/`MEMBER`)                                                                                                               |
-| `roles`                                   | role names the user holds **in your app**                                                                                                                                              |
-| `permissions`                             | full keys `<app-slug>:<resource>:<action>` of **your app only**. No wildcards. Aegis does not interpret them; you do                                                                   |
-| `sid`                                     | Aegis SSO session id                                                                                                                                                                   |
-| `amr`, `acr`                              | how the user authenticated: `pwd` → `urn:aegis:acr:password`; + `otp` (authenticator app) or `rec` (recovery code) → `urn:aegis:acr:mfa`; `hwk`,`user` (passkey) → `urn:aegis:acr:phr` |
-| `scope`, `client_id`, `jti`, `iat`, `exp` | usual                                                                                                                                                                                  |
+| claim                                     | meaning                                                                                                                                                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sub`                                     | user id (stable, global across orgs)                                                                                                                                                                                                                                |
+| `org_id`, `org_slug`, `org_role`          | the one active org, and the user's role in it (`OWNER`/`ADMIN`/`MEMBER`)                                                                                                                                                                                            |
+| `roles`                                   | role names the user holds **in your app**                                                                                                                                                                                                                           |
+| `permissions`                             | full keys `<app-slug>:<resource>:<action>` of **your app only**: the roles' permissions plus the member's direct grants. No wildcards, and a parent does not imply its sub-resources (`panel` does not grant `panel.alerts`). Aegis does not interpret them; you do |
+| `sid`                                     | Aegis SSO session id                                                                                                                                                                                                                                                |
+| `auth_time`                               | when the person signed in, in seconds. Keep it in your session: `user.signed_out` (section 8) is compared with it                                                                                                                                                   |
+| `amr`, `acr`                              | how the user authenticated: `pwd`, or `fed` (Google) → `urn:aegis:acr:password`; + `otp` (authenticator app) or `rec` (recovery code) → `urn:aegis:acr:mfa`; `hwk`,`user` (passkey) → `urn:aegis:acr:phr`                                                           |
+| `scope`, `client_id`, `jti`, `iat`, `exp` | usual                                                                                                                                                                                                                                                               |
 
 Authorize with a plain membership check: `claims.permissions.includes("uoe:users:write")`.
 
 Levels, lowest to highest: `urn:aegis:acr:password` < `urn:aegis:acr:mfa` (password + authenticator code) < `urn:aegis:acr:phr` (passkey, phishing-resistant). Need a second factor for a sensitive app? Set `requireMfa` on the app (admin; mfa or phr both satisfy it) or send `acr_values=urn:aegis:acr:mfa`. Need a passkey specifically? Send `acr_values=urn:aegis:acr:phr`. Either way, check `acr` in the token (a higher level satisfies a lower one). With `prompt=none` a missing step answers `interaction_required`.
+
+**Asking again before something sensitive.** Send `prompt=login` (always ask) or `max_age=<seconds>` (ask when the last sign-in is older). The person sees "Confirme que é você" with their email filled in, and also confirms the second factor when they have one. These parameters travel through the browser, which can remove them, so before you act check in the id_token that `auth_time` is recent **and** that `sub` is the person you asked. With the SDK: `authorizeUrl({ maxAge: 0 })`; `handleCallback` checks `auth_time`, you compare `sub`. An `amr` of only `fed` does not count: Google may let someone in without asking for anything (the SDK refuses it). Keep the returned `authAfter` with the other values. With `prompt=none`, a sign-in older than `max_age` answers `login_required`.
 
 Access tokens live 5 minutes by default. Roles and permissions are fixed at issue/refresh time; changes apply on the next refresh.
 
@@ -109,6 +114,66 @@ Each response carries a **new** refresh token; store it and discard the old one.
 
 `GET {issuer}/userinfo` with the access token returns `sub`, org claims and (by scope) `name`/`email`.
 
+## 7. Manage organizations and people from your server
+
+For an application that creates its own companies and users. Platform staff switch on "Gerenciar empresas e usuários" on the
+application's page; it needs a client secret.
+
+```
+POST {issuer}/token
+  grant_type=client_credentials   (client_secret_basic or client_secret_post)
+-> { "access_token": "...", "expires_in": ..., "scope": "provisioning" }
+```
+
+Use that token as `Authorization: Bearer` on `{issuer}/v1` (never in a browser). The full reference is in `/docs` of a development server, tag Provisioning.
+
+```
+POST /v1/orgs                  { "name": "ACME", "external_ref": "your-id" }
+POST /v1/orgs/{id}/members     { "email": "joao@acme.com", "name": "João", "roles": ["agent"], "delivery": "email" }
+PATCH /v1/orgs/{id}/members/{user_id}   { "roles": ["supervisor"] }   or   { "active": false }
+DELETE /v1/orgs/{id}/members/{user_id}
+```
+
+- You reach only organizations you created or that staff handed to you (others are `404`), and only your own roles (`422`).
+- Adding a person answers `created` (a new account, waiting for activation), `invited` (they have an account and must accept; there is
+  no `user_id` until then) or `member` (already in the organization). `user_id` is the `sub` of their tokens.
+- `delivery: "link"` gives you the link to send yourself. The email then stays unverified.
+- Repeating a create call is safe: the same `external_ref` or email never makes a second one.
+- `active: false` stops a person or an organization in your application only. Their refresh tokens end at once; access tokens by TTL.
+- Send `Aegis-On-Behalf-Of: <user_id>` on a write to name who asked. The audit shows your application and that person.
+
+## 8. Webhooks: know at once that access changed
+
+Your own session outlives a suspension in Aegis. Platform staff set an address on the application's page, and Aegis calls it
+within seconds of a change:
+
+| `type`            | `data`                                           | What to do                                                                                                                                                                                  |
+| ----------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `member.updated`  | `org_id`, `user_id`, `access`, `roles`, `reason` | `access: false`: end this person's sessions in that organization. Otherwise store `roles`                                                                                                   |
+| `org.updated`     | `org_id`, `name`, `access`, `reason`             | `access: false`: close the organization in your application                                                                                                                                 |
+| `user.signed_out` | `user_id`, `before`                              | the password or the factors were reset: end the person's sessions whose `auth_time` (token claim, in seconds) is before `before`. A newer sign-in stays                                     |
+| `user.deleted`    | `user_id`                                        | the account was deleted for good (after a `member.updated` with `access: false`): erase or anonymize what you keep about the person. Sent to the applications they could use at that moment |
+
+```ts
+import { verifyWebhook } from "@aegis/sdk";
+
+const event = verifyWebhook(process.env.AEGIS_WEBHOOK_SECRET!, req.headers, await req.text()); // throws if it is not from Aegis
+```
+
+- `reason` comes only with `access: false`. `not_authorized`: the person is active in the organization (or the organization is active),
+  only the use of your application was taken away. `inactive`: the account, the membership or the organization is suspended or
+  gone. It is about that organization only: the same person may be active in another. In `/v1` terms, `inactive` is `blocked: true`
+  on the member or on the org (or a `404`: no longer there), and `not_authorized` is everything else, `active: false` included.
+- Each event carries the state of now, not the change, so handling one twice is harmless. If two cross, keep the newer `timestamp`.
+- Answer `2xx` within 10 seconds and do slow work after. Anything else, a redirect included, is tried again for about two days
+  with the same `webhook-id`.
+- Signed with the [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks) scheme: a library of that standard
+  works too. After a new secret, both sign for 24 hours.
+- Your own `/v1` changes are announced too.
+- As a safety net, compare with `GET /v1/orgs/{id}/members` once a day if you use `/v1`.
+
+A small application that uses all of this is in `examples/demo-sofon`: run it with `bun run demo` while `bun dev` is running.
+
 ## Not supported (v1)
 
-Implicit/hybrid flows, `response_mode` other than `query`, `plain` PKCE, `prompt=login|consent|select_account`, `max_age`, request objects (`request`, `request_uri`), dynamic client registration, token introspection/revocation endpoints (RFC 7662/7009), `client_secret_jwt`/`private_key_jwt`, client credentials grant, device flow, front/back-channel logout, `at_hash`/`c_hash`, claims parameter, pairwise subjects, encrypted tokens, alg other than RS256, SCIM/provisioning. Unknown scopes are ignored. `email_verified` is always `false`.
+Implicit/hybrid flows, `response_mode` other than `query`, `plain` PKCE, `prompt=consent|select_account`, request objects (`request`, `request_uri`), dynamic client registration, token introspection/revocation endpoints (RFC 7662/7009), `client_secret_jwt`/`private_key_jwt`, device flow, front/back-channel logout, `at_hash`/`c_hash`, claims parameter, pairwise subjects, encrypted tokens, alg other than RS256, SCIM/provisioning. Unknown scopes are ignored. `email_verified` is `true` once the person used a link that Aegis sent by email.

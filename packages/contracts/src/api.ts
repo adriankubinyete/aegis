@@ -40,7 +40,16 @@ export interface paths {
                             userId: string;
                             email: string;
                             name: string;
+                            /**
+                             * Format: date-time
+                             * @description the user's picture: /users/{userId}/avatar?v=<epoch ms>, null = none
+                             */
+                            avatarUpdatedAt: string | null;
                             csrfToken: string;
+                            /** @description the server can send email (SMTP_HOST is set) */
+                            mailEnabled: boolean;
+                            /** @description not null: a platform member outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed` */
+                            refusedIp: string | null;
                             mfa: {
                                 /** @description a password-only session is restricted: the user is a platform member or has enrolled a second factor */
                                 required: boolean;
@@ -81,7 +90,7 @@ export interface paths {
          * Sign in (email + password)
          * @description Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when a platform member has none; every other route answers `401 mfa_required`. This applies to platform members and to every user who has enrolled a second factor.
          *
-         *     **Who may call:** Anyone with valid credentials. Rate limited. The response is identical for unknown accounts and wrong passwords.
+         *     **Who may call:** Anyone with valid credentials. Rate limited by address. After 10 wrong passwords for one email there is also a growing wait, up to 5 minutes (`429 login_wait`), except in a browser where the person signed in before. The response is identical for unknown accounts and wrong passwords. JSON only (`415`).
          *
          *     **Audit event:** `auth.login / auth.login_failed`
          *
@@ -114,7 +123,16 @@ export interface paths {
                             userId: string;
                             email: string;
                             name: string;
+                            /**
+                             * Format: date-time
+                             * @description the user's picture: /users/{userId}/avatar?v=<epoch ms>, null = none
+                             */
+                            avatarUpdatedAt: string | null;
                             csrfToken: string;
+                            /** @description the server can send email (SMTP_HOST is set) */
+                            mailEnabled: boolean;
+                            /** @description not null: a platform member outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed` */
+                            refusedIp: string | null;
                             mfa: {
                                 /** @description a password-only session is restricted: the user is a platform member or has enrolled a second factor */
                                 required: boolean;
@@ -207,6 +225,459 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your Google account
+         * @description Whether a Google account is connected, and which.
+         *
+         *     **Who may call:** Any authenticated user.
+         *
+         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description the server has sign-in with Google */
+                            enabled: boolean;
+                            connected: {
+                                email: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Connect a Google account
+         * @description Answers the address to open in the browser. Google sends the person back to the Security page.
+         *
+         *     **Who may call:** Any authenticated user. Once the user has a second factor, the session must have proven the strongest one (`401 mfa_required` otherwise).
+         *
+         *     **Audit event:** `user.google_link`
+         *
+         *     **Errors:** `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            redirect: string;
+                        };
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /**
+         * Disconnect your Google account
+         * @description Sign-in with Google stops working for this account. `409` when it is the only way in (no password and no passkey).
+         *
+         *     **Who may call:** Any authenticated user, with the strongest factor they have.
+         *
+         *     **Audit event:** `user.google_unlink`
+         *
+         *     **Errors:** `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description no content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": null;
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a password link
+         * @description Emails a link (1 hour, single use) if an active account has this email. The answer is the same for any email. At most one mail per person every 5 minutes.
+         *
+         *     **Who may call:** Public. Rate limited.
+         *
+         *     **Audit event:** `auth.password_forgot`
+         *
+         *     **Errors:** `400`, `409`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        /** @description client id of the application the person came from: for the look of the mail */
+                        app?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/password/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look at a password link
+         * @description Whose it is, and whether it activates the account or resets its password. Used by the /password page.
+         *
+         *     **Who may call:** Public; the token is the credential.
+         *
+         *     **Errors:** `400`, `410`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        token: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            email: string;
+                            name: string;
+                            /**
+                             * @description activate: the account has no password yet
+                             * @enum {string}
+                             */
+                            kind: "activate" | "reset";
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/password/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the password with a link
+         * @description Single use; the person's other links stop working. Does not sign in, and a second factor is still asked at the next sign-in.
+         *
+         *     **Who may call:** Public; the token is the credential.
+         *
+         *     **Side effects:** Revokes every browser session and refresh-token family of the person. An emailed link also verifies the email; the first time, it removes the second factors and the Google account connected before (never for platform members).
+         *
+         *     **Audit event:** `user.activate / user.password_reset`
+         *
+         *     **Errors:** `400`, `410`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        token: string;
+                        password: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -810,7 +1281,7 @@ export interface paths {
          * Remove a passkey
          * @description Deletes one of the user's passkeys. Requires a session authenticated with a passkey.
          *
-         *     **Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members cannot remove their last second factor (`409`).
+         *     **Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members, and members of an org that requires it, cannot remove their last second factor (`409`).
          *
          *     **Audit event:** `passkey.delete`
          *
@@ -1154,7 +1625,7 @@ export interface paths {
          * Remove the authenticator app
          * @description Deletes the user's authenticator app.
          *
-         *     **Who may call:** The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). Platform members cannot remove their last second factor (`409`).
+         *     **Who may call:** The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). Platform members, and members of an org that requires it, cannot remove their last second factor (`409`).
          *
          *     **Audit event:** `totp.delete`
          *
@@ -1556,7 +2027,12 @@ export interface paths {
                     nonce?: string;
                     code_challenge?: string;
                     code_challenge_method?: string;
+                    /** @description `login`: ask who the person is again; `none`: never show a page */
                     prompt?: string;
+                    /** @description seconds: ask again when the last sign-in (`auth_time`) is older */
+                    max_age?: string;
+                    /** @description internal: a sign-in after this moment (ms) satisfies prompt=login or max_age */
+                    auth_after?: string;
                     /** @description space-separated; `urn:aegis:acr:mfa` requires a passkey for this sign-in */
                     acr_values?: string;
                     /** @description Aegis extension: slug of the organization to sign in to */
@@ -1615,7 +2091,12 @@ export interface paths {
                         nonce?: string;
                         code_challenge?: string;
                         code_challenge_method?: string;
+                        /** @description `login`: ask who the person is again; `none`: never show a page */
                         prompt?: string;
+                        /** @description seconds: ask again when the last sign-in (`auth_time`) is older */
+                        max_age?: string;
+                        /** @description internal: a sign-in after this moment (ms) satisfies prompt=login or max_age */
+                        auth_after?: string;
                         /** @description space-separated; `urn:aegis:acr:mfa` requires a passkey for this sign-in */
                         acr_values?: string;
                         /** @description Aegis extension: slug of the organization to sign in to */
@@ -1661,7 +2142,7 @@ export interface paths {
         put?: never;
         /**
          * Token endpoint
-         * @description Exchanges an authorization code (with the PKCE verifier) or a refresh token. Confidential clients authenticate with `client_secret_basic` or `client_secret_post`; public clients send `client_id` only. Refresh tokens are issued only with the `offline_access` scope and rotate on every use; reusing a rotated token revokes the whole family. Responses carry `Cache-Control: no-store`. Errors follow RFC 6749 §5.2.
+         * @description Exchanges an authorization code (with the PKCE verifier) or a refresh token. With `client_credentials`, a confidential application with provisioning on gets its own token for `/v1` (no person, no refresh token). Confidential clients authenticate with `client_secret_basic` or `client_secret_post`; public clients send `client_id` only. Refresh tokens are issued only with the `offline_access` scope and rotate on every use; reusing a rotated token revokes the whole family. Responses carry `Cache-Control: no-store`. Errors follow RFC 6749 §5.2.
          *
          *     **Who may call:** Applications (server side).
          *
@@ -1706,7 +2187,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description invalid_request | invalid_grant | unsupported_grant_type */
+                /** @description invalid_request | invalid_grant | unauthorized_client | unsupported_grant_type */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1954,9 +2435,9 @@ export interface paths {
         };
         /**
          * List users
-         * @description Lists global user identities, newest first. A user is one identity that can belong to many organizations.
+         * @description Lists global user identities, newest first. A user is one identity that can belong to many organizations. `q` searches email and name (contains, any case) over every user; `orgId` keeps only members of that organization. Keyset paged (`limit`, `cursor`).
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** users:read at platform scope; with `orgId`, users:read in that org (then each person shows that org only).
          *
          *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
@@ -1964,6 +2445,23 @@ export interface paths {
             parameters: {
                 query?: {
                     limit?: number;
+                    /** @description nextCursor of the previous page */
+                    cursor?: string;
+                    /** @description rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored */
+                    offset?: number;
+                    /** @description search */
+                    q?: string;
+                    /** @description field to sort by */
+                    sort?: "createdAt" | "email" | "name";
+                    /** @description sort direction */
+                    dir?: "asc" | "desc";
+                    /** @description only members of this organization */
+                    orgId?: string;
+                    /** @description PENDING: active, but waits for activation (no password) */
+                    status?: "ACTIVE" | "SUSPENDED" | "PENDING";
+                    kind?: "HUMAN" | "SERVICE";
+                    /** @description accounts that may be left over, platform members never: `no_org` (in no organization), `no_app` (no application anywhere, and manages no organization), `unused` (no sign-in nor token for 90 days, and not newer than that). Needs users:read at platform scope */
+                    usage?: "no_org" | "no_app" | "unused";
                 };
                 header?: never;
                 path?: never;
@@ -1978,17 +2476,53 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            /** Format: uuid */
-                            id: string;
-                            /** @enum {string} */
-                            kind: "HUMAN" | "SERVICE";
-                            email: string;
-                            name: string;
-                            /** @enum {string} */
-                            status: "ACTIVE" | "SUSPENDED";
-                            /** Format: date-time */
-                            createdAt: string;
-                        }[];
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                kind: "HUMAN" | "SERVICE";
+                                email: string;
+                                name: string;
+                                /** @enum {string} */
+                                status: "ACTIVE" | "SUSPENDED";
+                                /** Format: date-time */
+                                createdAt: string;
+                                /**
+                                 * Format: date-time
+                                 * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                                 */
+                                lastSeenAt: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
+                                 */
+                                avatarUpdatedAt: string | null;
+                                /** @description false: the account waits for the person to choose a password */
+                                activated: boolean;
+                                /** @description the organizations this person belongs to, by name */
+                                orgs: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    /** Format: date-time */
+                                    iconUpdatedAt: string | null;
+                                    /**
+                                     * Format: uuid
+                                     * @description the membership, for the member routes
+                                     */
+                                    memberId: string;
+                                    /**
+                                     * @description the membership's status in that org
+                                     * @enum {string}
+                                     */
+                                    status: "ACTIVE" | "SUSPENDED";
+                                }[];
+                            }[];
+                            /** @description pass it as cursor for the next page; null = no more */
+                            nextCursor: string | null;
+                            /** @description rows matching the filters, all pages */
+                            total: number;
+                        };
                     };
                 };
                 /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
@@ -2021,7 +2555,113 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Create an account
+         * @description Creates the account without a password: it waits for activation until the person opens an activation link and chooses one. An organization is optional. With `delivery: email` and no SMTP (or a failed send), the link comes back instead.
+         *
+         *     **Who may call:** users:create at platform scope; with `org`, also members:invite there and every power of the role.
+         *
+         *     **Audit event:** `user.create, org.member.add, user.password_link`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        name: string;
+                        /** @description join this organization at once; never the platform org */
+                        org?: {
+                            /** Format: uuid */
+                            id: string;
+                            /**
+                             * @default MEMBER
+                             * @enum {string}
+                             */
+                            role?: "OWNER" | "ADMIN" | "MEMBER";
+                        };
+                        /**
+                         * @description what to do with the activation link; none: make one later
+                         * @default none
+                         * @enum {string}
+                         */
+                        delivery?: "email" | "link" | "none";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            email: string;
+                            /** @description true: the link went out by email */
+                            emailed: boolean;
+                            /** @description shown once, to hand over; null when it was emailed or none was made */
+                            link: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2071,6 +2711,16 @@ export interface paths {
                             status: "ACTIVE" | "SUSPENDED";
                             /** Format: date-time */
                             createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                             */
+                            lastSeenAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
+                             */
+                            avatarUpdatedAt: string | null;
                         };
                     };
                 };
@@ -2114,7 +2764,88 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a user
+         * @description Deletes the account with its password, second factors, Google connection, picture, sessions, memberships and application access, and withdraws the open invitations to its email. There is no way back: the same email can have a new account, with another id. To stop someone for a while, suspend instead. `409` while the person is the only active OWNER of an organization.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be deleted by a platform OWNER. Not yourself.
+         *
+         *     **Side effects:** Ends every session and revokes every refresh-token family; access tokens die by TTL. Applications the person could use get `member.updated` (`access: false`) and `user.deleted`.
+         *
+         *     **Audit event:** `user.delete (metadata: email, name)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -2129,15 +2860,29 @@ export interface paths {
         };
         /**
          * List applications
-         * @description Lists all registered applications (client secrets are never returned).
+         * @description Lists all registered applications (client secrets are never returned). With `orgId`, only the ones entitled to that organization. By slug, keyset paged (`limit`, `cursor`); `q` searches slug, name and client id.
          *
          *     **Who may call:** Platform OWNER or ADMIN only.
          *
-         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    /** @description nextCursor of the previous page */
+                    cursor?: string;
+                    /** @description rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored */
+                    offset?: number;
+                    /** @description search */
+                    q?: string;
+                    /** @description field to sort by */
+                    sort?: "slug" | "name" | "createdAt";
+                    /** @description sort direction */
+                    dir?: "asc" | "desc";
+                    orgId?: string;
+                    status?: "ACTIVE" | "SUSPENDED";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -2151,18 +2896,48 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            /** Format: uuid */
-                            id: string;
-                            slug: string;
-                            name: string;
-                            clientId: string;
-                            confidential: boolean;
-                            redirectUris: string[];
-                            postLogoutRedirectUris: string[];
-                            requireMfa: boolean;
-                            /** Format: date-time */
-                            createdAt: string;
-                        }[];
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                slug: string;
+                                name: string;
+                                clientId: string;
+                                confidential: boolean;
+                                redirectUris: string[];
+                                postLogoutRedirectUris: string[];
+                                requireMfa: boolean;
+                                /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                                brandColor: string | null;
+                                /** @description its sign-in page offers Google, when the server has it */
+                                googleLogin: boolean;
+                                /** @description its server may manage organizations and members through /v1 */
+                                provisioning: boolean;
+                                /**
+                                 * @description SUSPENDED: no sign-in and no token until reactivated
+                                 * @enum {string}
+                                 */
+                                status: "ACTIVE" | "SUSPENDED";
+                                /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
+                                system: boolean;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** @description public URL of the icon (same origin as the API), or null */
+                                iconUrl: string | null;
+                            }[];
+                            /** @description pass it as cursor for the next page; null = no more */
+                            nextCursor: string | null;
+                            /** @description rows matching the filters, all pages */
+                            total: number;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
@@ -2254,8 +3029,23 @@ export interface paths {
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
+                            /** @description its server may manage organizations and members through /v1 */
+                            provisioning: boolean;
+                            /**
+                             * @description SUSPENDED: no sign-in and no token until reactivated
+                             * @enum {string}
+                             */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
+                            system: boolean;
                             /** Format: date-time */
                             createdAt: string;
+                            /** @description public URL of the icon (same origin as the API), or null */
+                            iconUrl: string | null;
                             /** @description shown once */
                             clientSecret: string | null;
                         };
@@ -2347,8 +3137,23 @@ export interface paths {
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
+                            /** @description its server may manage organizations and members through /v1 */
+                            provisioning: boolean;
+                            /**
+                             * @description SUSPENDED: no sign-in and no token until reactivated
+                             * @enum {string}
+                             */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
+                            system: boolean;
                             /** Format: date-time */
                             createdAt: string;
+                            /** @description public URL of the icon (same origin as the API), or null */
+                            iconUrl: string | null;
                         };
                     };
                 };
@@ -2392,7 +3197,88 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete an application
+         * @description Deletes the app with its roles, permissions and icon. Refused (`409`) while any organization is entitled to it (the message names them) and for the aegis system app.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN only.
+         *
+         *     **Side effects:** Sign-ins to it stop at once; issued access tokens die by TTL.
+         *
+         *     **Audit event:** `application.delete`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         /**
@@ -2420,6 +3306,12 @@ export interface paths {
                 content: {
                     "application/json": {
                         requireMfa?: boolean;
+                        /** @description #rrggbb: the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                        brandColor?: string | null;
+                        /** @description offer Google on its sign-in page (Google shows the name of the Aegis project there) */
+                        googleLogin?: boolean;
+                        /** @description let its server manage organizations and members through /v1 (needs a client secret) */
+                        provisioning?: boolean;
                         name?: string;
                         redirectUris?: string[];
                         postLogoutRedirectUris?: string[];
@@ -2443,8 +3335,23 @@ export interface paths {
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
+                            /** @description its server may manage organizations and members through /v1 */
+                            provisioning: boolean;
+                            /**
+                             * @description SUSPENDED: no sign-in and no token until reactivated
+                             * @enum {string}
+                             */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
+                            system: boolean;
                             /** Format: date-time */
                             createdAt: string;
+                            /** @description public URL of the icon (same origin as the API), or null */
+                            iconUrl: string | null;
                         };
                     };
                 };
@@ -2486,6 +3393,531 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/admin/apps/{id}/icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the application icon
+         * @description Stores the icon shown on the sign-in page and in the console. PNG, JPEG or WebP, at most 256 KiB; the type is read from the bytes. SVG is refused (it can carry script).
+         *
+         *     **Who may call:** Platform OWNER or ADMIN only.
+         *
+         *     **Side effects:** The icon is served publicly at `iconUrl`; a new icon gets a new URL.
+         *
+         *     **Audit event:** `application.icon_update`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description PNG, JPEG or WebP, base64, at most 256 KiB decoded. SVG is refused. */
+                        image: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            clientId: string;
+                            confidential: boolean;
+                            redirectUris: string[];
+                            postLogoutRedirectUris: string[];
+                            requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
+                            /** @description its server may manage organizations and members through /v1 */
+                            provisioning: boolean;
+                            /**
+                             * @description SUSPENDED: no sign-in and no token until reactivated
+                             * @enum {string}
+                             */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
+                            system: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @description public URL of the icon (same origin as the API), or null */
+                            iconUrl: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove the application icon
+         * @description Removes the icon.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN only.
+         *
+         *     **Audit event:** `application.icon_remove`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            clientId: string;
+                            confidential: boolean;
+                            redirectUris: string[];
+                            postLogoutRedirectUris: string[];
+                            requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
+                            /** @description its server may manage organizations and members through /v1 */
+                            provisioning: boolean;
+                            /**
+                             * @description SUSPENDED: no sign-in and no token until reactivated
+                             * @enum {string}
+                             */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
+                            system: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @description public URL of the icon (same origin as the API), or null */
+                            iconUrl: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apps/{clientId}/icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an application icon
+         * @description Public: the sign-in page shows it. The `v` query (from `iconUrl`) only busts caches.
+         *
+         *     **Who may call:** Anyone.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    v?: string;
+                };
+                header?: never;
+                path: {
+                    clientId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/apps/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend an application
+         * @description For a client thought compromised: sign-ins (`/authorize`) and token calls (`/token`) are refused at once and its refresh tokens are revoked. Access tokens already issued die by TTL. Not the aegis system app (`409`).
+         *
+         *     **Who may call:** Platform OWNER or ADMIN only.
+         *
+         *     **Audit event:** `application.suspend`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            clientId: string;
+                            confidential: boolean;
+                            redirectUris: string[];
+                            postLogoutRedirectUris: string[];
+                            requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
+                            /** @description its server may manage organizations and members through /v1 */
+                            provisioning: boolean;
+                            /**
+                             * @description SUSPENDED: no sign-in and no token until reactivated
+                             * @enum {string}
+                             */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
+                            system: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @description public URL of the icon (same origin as the API), or null */
+                            iconUrl: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/apps/{id}/unsuspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reactivate an application
+         * @description Sign-ins and token calls work again. Revoked refresh tokens stay revoked: people sign in again.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN only.
+         *
+         *     **Audit event:** `application.unsuspend`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            clientId: string;
+                            confidential: boolean;
+                            redirectUris: string[];
+                            postLogoutRedirectUris: string[];
+                            requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
+                            /** @description its server may manage organizations and members through /v1 */
+                            provisioning: boolean;
+                            /**
+                             * @description SUSPENDED: no sign-in and no token until reactivated
+                             * @enum {string}
+                             */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
+                            system: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @description public URL of the icon (same origin as the API), or null */
+                            iconUrl: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/apps/{id}/rotate-secret": {
@@ -2536,8 +3968,23 @@ export interface paths {
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
+                            /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
+                            brandColor: string | null;
+                            /** @description its sign-in page offers Google, when the server has it */
+                            googleLogin: boolean;
+                            /** @description its server may manage organizations and members through /v1 */
+                            provisioning: boolean;
+                            /**
+                             * @description SUSPENDED: no sign-in and no token until reactivated
+                             * @enum {string}
+                             */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
+                            system: boolean;
                             /** Format: date-time */
                             createdAt: string;
+                            /** @description public URL of the icon (same origin as the API), or null */
+                            iconUrl: string | null;
                             /** @description shown once */
                             clientSecret: string | null;
                         };
@@ -2605,15 +4052,31 @@ export interface paths {
         };
         /**
          * List organizations
-         * @description Platform staff see every organization; everyone else sees only the organizations where they are an active member.
+         * @description Platform staff see every organization; everyone else sees only the organizations where they are an active member. By slug, keyset paged (`limit`, `cursor`); `q` searches slug and name.
          *
          *     **Who may call:** Any authenticated user (scoped to their memberships).
          *
-         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    /** @description nextCursor of the previous page */
+                    cursor?: string;
+                    /** @description rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored */
+                    offset?: number;
+                    /** @description search */
+                    q?: string;
+                    /** @description field to sort by */
+                    sort?: "slug" | "name" | "createdAt";
+                    /** @description sort direction */
+                    dir?: "asc" | "desc";
+                    status?: "ACTIVE" | "SUSPENDED";
+                    kind?: "PLATFORM" | "CLIENT";
+                    /** @description only organizations this application manages through /v1 */
+                    managedBy?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -2627,18 +4090,38 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            /** Format: uuid */
-                            id: string;
-                            slug: string;
-                            name: string;
-                            /** @enum {string} */
-                            kind: "PLATFORM" | "CLIENT";
-                            /** @enum {string} */
-                            status: "ACTIVE" | "SUSPENDED";
-                            requireMfa: boolean;
-                            /** Format: date-time */
-                            createdAt: string;
-                        }[];
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                slug: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "PLATFORM" | "CLIENT";
+                                /** @enum {string} */
+                                status: "ACTIVE" | "SUSPENDED";
+                                requireMfa: boolean;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /**
+                                 * Format: date-time
+                                 * @description when the icon last changed, null = none; the icon is at /orgs/{id}/icon?v=<epoch ms>
+                                 */
+                                iconUpdatedAt: string | null;
+                            }[];
+                            /** @description pass it as cursor for the next page; null = no more */
+                            nextCursor: string | null;
+                            /** @description rows matching the filters, all pages */
+                            total: number;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
@@ -2712,6 +4195,11 @@ export interface paths {
                             requireMfa: boolean;
                             /** Format: date-time */
                             createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description when the icon last changed, null = none; the icon is at /orgs/{id}/icon?v=<epoch ms>
+                             */
+                            iconUpdatedAt: string | null;
                         };
                     };
                 };
@@ -2803,6 +4291,11 @@ export interface paths {
                             requireMfa: boolean;
                             /** Format: date-time */
                             createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description when the icon last changed, null = none; the icon is at /orgs/{id}/icon?v=<epoch ms>
+                             */
+                            iconUpdatedAt: string | null;
                         };
                     };
                 };
@@ -2846,12 +4339,93 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete an organization
+         * @description Deletes a client organization with its memberships, invitations, entitlements and app access. The people keep their accounts (and their other organizations). The PLATFORM org cannot be deleted.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN only.
+         *
+         *     **Side effects:** Revokes every refresh-token family of the org.
+         *
+         *     **Audit event:** `org.delete (metadata: slug, name)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         /**
          * Update an organization
-         * @description Changes `name` and/or the organization MFA policy `requireMfa`. With `requireMfa=true`, every member must sign in with a passkey to obtain tokens for this org.
+         * @description Changes `name` and/or the organization MFA policy `requireMfa`. With `requireMfa=true`, every member needs a second factor, for the tokens of this org and for the console.
          *
          *     **Who may call:** The organization's OWNER, or platform OWNER/ADMIN. Org ADMINs cannot.
          *
@@ -2904,6 +4478,11 @@ export interface paths {
                             requireMfa: boolean;
                             /** Format: date-time */
                             createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description when the icon last changed, null = none; the icon is at /orgs/{id}/icon?v=<epoch ms>
+                             */
+                            iconUpdatedAt: string | null;
                         };
                     };
                 };
@@ -2956,15 +4535,33 @@ export interface paths {
         };
         /**
          * List members of an organization
-         * @description Lists memberships with the user's email and name.
+         * @description Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application), `attention` (no second factor, or no application).
          *
-         *     **Who may call:** Platform staff, or an active member of that organization.
+         *     **Who may call:** members:read in that org. `attention` needs members:manage there.
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    /** @description nextCursor of the previous page */
+                    cursor?: string;
+                    /** @description rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored */
+                    offset?: number;
+                    /** @description search */
+                    q?: string;
+                    /** @description only members with direct grants */
+                    custom?: "true";
+                    /** @description only this role in the organization */
+                    orgRole?: "OWNER" | "ADMIN" | "MEMBER";
+                    /** @description only this membership status */
+                    status?: "ACTIVE" | "SUSPENDED";
+                    /** @description only members with access to this application */
+                    appId?: string;
+                    /** @description only active people with no second factor, or with no application; needs members:manage */
+                    attention?: "no_factor" | "no_app";
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -2980,19 +4577,32 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            /** Format: uuid */
-                            id: string;
-                            /** Format: uuid */
-                            orgId: string;
-                            /** Format: uuid */
-                            userId: string;
-                            email: string;
-                            name: string;
-                            /** @enum {string} */
-                            orgRole: "OWNER" | "ADMIN" | "MEMBER";
-                            /** @enum {string} */
-                            status: "ACTIVE" | "SUSPENDED";
-                        }[];
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                orgId: string;
+                                /** Format: uuid */
+                                userId: string;
+                                email: string;
+                                name: string;
+                                /**
+                                 * Format: date-time
+                                 * @description the user's picture: /users/{userId}/avatar?v=<epoch ms>, null = none
+                                 */
+                                avatarUpdatedAt: string | null;
+                                /** @enum {string} */
+                                orgRole: "OWNER" | "ADMIN" | "MEMBER";
+                                /** @enum {string} */
+                                status: "ACTIVE" | "SUSPENDED";
+                                /** @description has direct permission grants in some app (exceptions to the roles) */
+                                customAccess?: boolean;
+                            }[];
+                            /** @description pass it as cursor for the next page; null = no more */
+                            nextCursor: string | null;
+                            /** @description rows matching the filters, all pages */
+                            total: number;
+                        };
                     };
                 };
                 /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
@@ -3034,7 +4644,105 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Add an existing user to an organization
+         * @description Adds the user directly, without an invitation. Never into the platform org (that would grant platform powers): use an invitation there. App access is set afterwards, like for any member.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN only. Org owners and admins invite instead.
+         *
+         *     **Audit event:** `org.member.add (member email and org role)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        userId: string;
+                        /**
+                         * @default MEMBER
+                         * @enum {string}
+                         */
+                        orgRole?: "OWNER" | "ADMIN" | "MEMBER";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            orgId: string;
+                            /** Format: uuid */
+                            userId: string;
+                            /** @enum {string} */
+                            orgRole: "OWNER" | "ADMIN" | "MEMBER";
+                            status: string;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -3176,10 +4884,17 @@ export interface paths {
                             userId: string;
                             email: string;
                             name: string;
+                            /**
+                             * Format: date-time
+                             * @description the user's picture: /users/{userId}/avatar?v=<epoch ms>, null = none
+                             */
+                            avatarUpdatedAt: string | null;
                             /** @enum {string} */
                             orgRole: "OWNER" | "ADMIN" | "MEMBER";
                             /** @enum {string} */
                             status: "ACTIVE" | "SUSPENDED";
+                            /** @description has direct permission grants in some app (exceptions to the roles) */
+                            customAccess?: boolean;
                         };
                     };
                 };
@@ -3232,7 +4947,7 @@ export interface paths {
         };
         /**
          * List the applications an organization is entitled to
-         * @description Returns application ids. A member can only receive app roles for entitled applications (enforced by composite foreign keys).
+         * @description The entitled applications, by name, with what a member needs to show them (the catalog itself is staff-only). A member can only receive app roles for entitled applications (enforced by composite foreign keys).
          *
          *     **Who may call:** Platform staff, or an active member of that organization.
          *
@@ -3255,7 +4970,19 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": string[];
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            iconUrl: string | null;
+                            /** @description the application can manage organizations (staff switched it on) */
+                            provisioning: boolean;
+                            /** @description it manages this one */
+                            managed: boolean;
+                            /** @description the application closed this organization for itself */
+                            suspendedByApp: boolean;
+                        }[];
                     };
                 };
                 /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
@@ -3297,6 +5024,110 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orgs/{id}/apps/{appId}/management": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Let an application manage an organization
+         * @description With `managed: true` the application's server adds, changes and removes this organization's people through `/v1` (its own roles only). The application must have provisioning on. Never the platform org.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN.
+         *
+         *     **Side effects:** Turning it off stops the application at once, and its pending invitations here no longer work.
+         *
+         *     **Audit event:** `org.app.managed, org.app.unmanaged`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    appId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        managed: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -3387,7 +5218,7 @@ export interface paths {
         post?: never;
         /**
          * Remove an application entitlement
-         * @description Idempotent. Removing the entitlement also deletes every member's access to that application in this org (cascade).
+         * @description Idempotent. Removing the entitlement also deletes every member's access to that application in this org (cascade). The Aegis application itself cannot be removed from any org (409).
          *
          *     **Who may call:** Platform OWNER or ADMIN.
          *
@@ -3395,7 +5226,7 @@ export interface paths {
          *
          *     **Audit event:** `org.entitlement.remove`
          *
-         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
          */
         delete: {
             parameters: {
@@ -3457,8 +5288,134 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Numbers for the console's home
+         * @description Counts and daily sign-ins of one organization (`orgId`) or, without it, of the whole platform. Each part is null when the caller lacks its permission: `members:read` (members, apps), `members:invite` (invites), `members:manage` (factors, noApp), `audit:read` (access); at platform scope also `users:read` (users, noOrg) and `catalog:read`.
+         *
+         *     **Who may call:** Signed in. With `orgId`: platform staff or a member of that org (others get `404`).
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    orgId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description members of `orgId`; null without it */
+                            members: number | null;
+                            /** @description every account; null with `orgId` */
+                            users: number | null;
+                            /** @description people in no organization; null with `orgId` */
+                            noOrg: number | null;
+                            /** @description every organization; null with `orgId` */
+                            orgs: number | null;
+                            /** @description applications the org may use, or the whole catalog */
+                            apps: number | null;
+                            invites: {
+                                pending: number;
+                                /** @description expired in the last 30 days without being accepted */
+                                expired: number;
+                            } | null;
+                            factors: {
+                                /** @description active people */
+                                active: number;
+                                /** @description of them, how many have no second factor */
+                                without: number;
+                            } | null;
+                            /** @description active members with no application, where the org has one to give */
+                            noApp: number | null;
+                            /** @description sign-ins to applications in the last 30 days, oldest day first */
+                            access: {
+                                total: number;
+                                /** @description different people in the whole period */
+                                people: number;
+                                days: {
+                                    /** @description yyyy-mm-dd, São Paulo time */
+                                    day: string;
+                                    count: number;
+                                    people: number;
+                                }[];
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3503,6 +5460,8 @@ export interface paths {
                             applicationId: string;
                             name: string;
                             delegable: boolean;
+                            /** @description a role the code knows (aegis: OWNER, ADMIN, MEMBER, STAFF); cannot be deleted */
+                            systemKey: string | null;
                             permissionIds: string[];
                         }[];
                     };
@@ -3597,6 +5556,8 @@ export interface paths {
                             applicationId: string;
                             name: string;
                             delegable: boolean;
+                            /** @description a role the code knows (aegis: OWNER, ADMIN, MEMBER, STAFF); cannot be deleted */
+                            systemKey: string | null;
                             permissionIds: string[];
                         };
                     };
@@ -3782,6 +5743,8 @@ export interface paths {
                             applicationId: string;
                             name: string;
                             delegable: boolean;
+                            /** @description a role the code knows (aegis: OWNER, ADMIN, MEMBER, STAFF); cannot be deleted */
+                            systemKey: string | null;
                             permissionIds: string[];
                         };
                     };
@@ -4006,6 +5969,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/apps/{id}/role-permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the role x permission matrix
+         * @description Sets the exact permission set of every listed role of this application, all or nothing, in one transaction. Roles not listed are untouched. A role or permission of another application is `422` and nothing is written.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN.
+         *
+         *     **Side effects:** Applies to tokens issued or refreshed afterwards.
+         *
+         *     **Audit event:** `role.permissions.set (one event per save, with what each role gained and lost; none when nothing changed)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "roles": [
+                     *         {
+                     *           "roleId": "0b6f1c8e-6c36-4f43-9f5c-3d2a6f1a7b10",
+                     *           "permissionIds": [
+                     *             "7d9e2a41-3b5c-4f1e-9a8d-2c6b4e0f1a23"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": {
+                        roles: {
+                            /** Format: uuid */
+                            roleId: string;
+                            /** @description the complete permission set this role should hold */
+                            permissionIds: string[];
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description only the roles that changed */
+                            changes: {
+                                /** Format: uuid */
+                                roleId: string;
+                                added: string[];
+                                removed: string[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/apps/{id}/permissions": {
         parameters: {
             query?: never;
@@ -4112,11 +6200,12 @@ export interface paths {
                 content: {
                     /**
                      * @example {
-                     *       "resource": "users",
-                     *       "action": "write"
+                     *       "resource": "panel.alerts",
+                     *       "action": "configure"
                      *     }
                      */
                     "application/json": {
+                        /** @description dots for sub-resources: panel.alerts */
                         resource: string;
                         action: string;
                     };
@@ -4280,6 +6369,225 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/apps/{id}/permissions/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete permissions in bulk
+         * @description Deletes the listed permissions, or a whole resource branch: `resource: panel` takes `panel` and `panel.alerts` (not `panelx`). In one transaction; roles lose them too. The aegis app's permissions are fixed (`409`).
+         *
+         *     **Who may call:** Platform OWNER or ADMIN.
+         *
+         *     **Audit event:** `permission.delete_many (the keys)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        permissionIds?: string[];
+                        resource?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            deleted: string[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/apps/{id}/roles/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete roles in bulk
+         * @description Deletes the listed roles of the app; members lose them. System roles cannot be deleted (`409`).
+         *
+         *     **Who may call:** Platform OWNER or ADMIN.
+         *
+         *     **Audit event:** `role.delete_many (the names)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        roleIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            deleted: string[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orgs/{id}/members/{memberId}/apps": {
         parameters: {
             query?: never;
@@ -4289,7 +6597,7 @@ export interface paths {
         };
         /**
          * List a member's application access
-         * @description Returns, per application, the role ids the member holds.
+         * @description Returns, per application, the role ids the member holds and their direct permission grants.
          *
          *     **Who may call:** Platform staff, or an active member of that organization.
          *
@@ -4317,6 +6625,10 @@ export interface paths {
                             /** Format: uuid */
                             applicationId: string;
                             roleIds: string[];
+                            /** @description direct grants to this member, on top of the roles */
+                            permissionIds: string[];
+                            /** @description the application itself stopped this person (through /v1): no sign-in to it, whatever the roles */
+                            suspendedByApp: boolean;
                         }[];
                     };
                 };
@@ -4382,7 +6694,7 @@ export interface paths {
          *
          *     **Side effects:** Changes apply to tokens at the next refresh.
          *
-         *     **Audit event:** `app_access.set`
+         *     **Audit event:** `app_access.set (app slug, member email, roles added and removed by name)`
          *
          *     **Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).
          */
@@ -4475,11 +6787,11 @@ export interface paths {
         post?: never;
         /**
          * Remove a member's access to an application
-         * @description Removes all roles and the access record. Same delegation rules as setting roles.
+         * @description Removes all roles, the direct grants and the access record. Same delegation rules as setting roles; dropping direct grants also needs an org OWNER or platform staff.
          *
          *     **Who may call:** Org OWNER, org ADMIN (delegable roles only), platform staff.
          *
-         *     **Audit event:** `app_access.remove`
+         *     **Audit event:** `app_access.remove (app slug, member email, roles and direct grants lost)`
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -4551,6 +6863,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/orgs/{id}/members/{memberId}/apps/{appId}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a member's direct permission grants in an application
+         * @description Replaces the member's direct grants for one application: permissions on top of their roles (grants only, never removals). Creates the access record if needed. Only an org OWNER or platform staff: a single permission has no `delegable` flag. The organization must be entitled to the application (`403` otherwise); a permission of another application is `422`.
+         *
+         *     **Who may call:** Org OWNER, platform staff.
+         *
+         *     **Side effects:** Changes apply to tokens at the next refresh.
+         *
+         *     **Audit event:** `app_access.grants.set (app slug, member email, permission keys added and removed, and the resulting set); none when nothing changed`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    memberId: string;
+                    appId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "permissionIds": [
+                     *         "7d9e2a41-3b5c-4f1e-9a8d-2c6b4e0f1a23"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description the complete set of direct grants the member should hold in this app */
+                        permissionIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            added: string[];
+                            removed: string[];
+                            now: string[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orgs/{id}/invitations": {
         parameters: {
             query?: never;
@@ -4560,15 +6986,24 @@ export interface paths {
         };
         /**
          * List invitations
-         * @description Lists invitations of the organization.
+         * @description Lists invitations of the organization, newest first, keyset paged (`limit`, `cursor`); `q` searches the email; `state` is pending, accepted, expired or canceled.
          *
-         *     **Who may call:** Org OWNER/ADMIN or platform staff.
+         *     **Who may call:** members:invite in that org.
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    /** @description nextCursor of the previous page */
+                    cursor?: string;
+                    /** @description rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored */
+                    offset?: number;
+                    /** @description search */
+                    q?: string;
+                    state?: "pending" | "accepted" | "expired" | "canceled";
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -4584,19 +7019,35 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            /** Format: uuid */
-                            id: string;
-                            /** Format: uuid */
-                            orgId: string;
-                            email: string;
-                            /** @enum {string} */
-                            orgRole: "OWNER" | "ADMIN" | "MEMBER";
-                            roleIds: string[];
-                            /** Format: date-time */
-                            expiresAt: string;
-                            /** Format: date-time */
-                            acceptedAt: string | null;
-                        }[];
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                orgId: string;
+                                email: string;
+                                /** @enum {string} */
+                                orgRole: "OWNER" | "ADMIN" | "MEMBER";
+                                roleIds: string[];
+                                /** Format: date-time */
+                                expiresAt: string;
+                                /** Format: date-time */
+                                acceptedAt: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description canceled at
+                                 */
+                                revokedAt: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description when a link last went out by email
+                                 */
+                                lastSentAt: string | null;
+                            }[];
+                            /** @description pass it as cursor for the next page; null = no more */
+                            nextCursor: string | null;
+                            /** @description rows matching the filters, all pages */
+                            total: number;
+                        };
                     };
                 };
                 /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
@@ -4640,7 +7091,7 @@ export interface paths {
         put?: never;
         /**
          * Invite a member
-         * @description Creates an invitation and emails the link when SMTP is set up (`emailed`). Otherwise deliver `link` yourself: it is shown once.
+         * @description Creates an invitation and emails the link (`emailed`). With `delivery: link`, without SMTP, or when the send fails, deliver `link` yourself: it is shown once. It works for 1 hour, and only while whoever made it may still invite.
          *
          *     **Who may call:** Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.
          *
@@ -4669,6 +7120,12 @@ export interface paths {
                         orgRole?: "OWNER" | "ADMIN" | "MEMBER";
                         /** @default [] */
                         roleIds?: string[];
+                        /**
+                         * @description email: only the inbox gets the link; link: it comes back to hand over
+                         * @default email
+                         * @enum {string}
+                         */
+                        delivery?: "email" | "link";
                     };
                 };
             };
@@ -4692,11 +7149,21 @@ export interface paths {
                             expiresAt: string;
                             /** Format: date-time */
                             acceptedAt: string | null;
-                            /** @description shown once */
-                            token: string;
-                            /** @description invite page for the invitee (token in the URL fragment, never sent to servers); shown once */
-                            link: string;
-                            /** @description true: the link was emailed (SMTP_URL set and the send worked). false: deliver the link yourself */
+                            /**
+                             * Format: date-time
+                             * @description canceled at
+                             */
+                            revokedAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when a link last went out by email
+                             */
+                            lastSentAt: string | null;
+                            /** @description shown once; null when it was emailed */
+                            token: string | null;
+                            /** @description invite page for the invitee (token in the URL fragment, never sent to servers); shown once, null when it was emailed */
+                            link: string | null;
+                            /** @description true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_HOST, or the send failed) */
                             emailed: boolean;
                         };
                     };
@@ -4748,6 +7215,347 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orgs/{id}/invitations/{invitationId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send or copy an invitation again
+         * @description Makes one more link for an invitation that was not accepted or canceled, valid for 1 hour from now (an expired invitation is open again). Whoever sends it again answers for it from then on, and links made by someone else stop working. Your own earlier links work until they expire or one is used; at most 10.
+         *
+         *     **Who may call:** Whoever could create the same invitation now (its org role and app roles).
+         *
+         *     **Audit event:** `invitation.link`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        delivery: "email" | "link";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            orgId: string;
+                            email: string;
+                            /** @enum {string} */
+                            orgRole: "OWNER" | "ADMIN" | "MEMBER";
+                            roleIds: string[];
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            acceptedAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description canceled at
+                             */
+                            revokedAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when a link last went out by email
+                             */
+                            lastSentAt: string | null;
+                            /** @description shown once; null when it was emailed */
+                            token: string | null;
+                            /** @description invite page for the invitee (token in the URL fragment, never sent to servers); shown once, null when it was emailed */
+                            link: string | null;
+                            /** @description true: only the inbox has the link. false: deliver `link` yourself (asked for, no SMTP_HOST, or the send failed) */
+                            emailed: boolean;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orgs/{id}/invitations/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel an invitation
+         * @description None of its links work any more. The invitation stays in the list as canceled.
+         *
+         *     **Who may call:** Whoever could create the same invitation now.
+         *
+         *     **Audit event:** `invitation.cancel`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description no content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": null;
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List every organization's invitations
+         * @description Every organization's invitations with the org's name, newest first, keyset paged (`limit`, `cursor`). `q` searches the email; `orgId` keeps one org; `state` is pending (not accepted, not expired), accepted or expired.
+         *
+         *     **Who may call:** Platform staff.
+         *
+         *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    /** @description nextCursor of the previous page */
+                    cursor?: string;
+                    /** @description rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored */
+                    offset?: number;
+                    /** @description search */
+                    q?: string;
+                    orgId?: string;
+                    state?: "pending" | "accepted" | "expired" | "canceled";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                orgId: string;
+                                email: string;
+                                /** @enum {string} */
+                                orgRole: "OWNER" | "ADMIN" | "MEMBER";
+                                roleIds: string[];
+                                /** Format: date-time */
+                                expiresAt: string;
+                                /** Format: date-time */
+                                acceptedAt: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description canceled at
+                                 */
+                                revokedAt: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description when a link last went out by email
+                                 */
+                                lastSentAt: string | null;
+                                orgName: string;
+                            }[];
+                            /** @description pass it as cursor for the next page; null = no more */
+                            nextCursor: string | null;
+                            /** @description rows matching the filters, all pages */
+                            total: number;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4900,6 +7708,8 @@ export interface paths {
                             orgRole: "OWNER" | "ADMIN" | "MEMBER";
                             /** @description the invited email already has an Aegis account: sign in as it to accept */
                             hasAccount: boolean;
+                            /** @description the account has no password yet: it must be activated with its own link first */
+                            needsActivation: boolean;
                             /** @description email of this browser's session (with its second factor done), if any */
                             signedInAs: string | null;
                         };
@@ -4949,6 +7759,1909 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your application's roles
+         * @description The names to use in `roles`, with their permissions.
+         *
+         *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
+         *
+         *     **Errors:** `401`, `403`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                name: string;
+                                permissions: string[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The application may not do this to this organization. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per application). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organizations you manage
+         * @description Oldest first, keyset paged (`limit`, `cursor`). `external_ref` finds one by your own id; `q` searches name and slug.
+         *
+         *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
+         *
+         *     **Errors:** `400`, `401`, `403`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    /** @description nextCursor of the previous page */
+                    cursor?: string;
+                    /** @description rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored */
+                    offset?: number;
+                    /** @description search */
+                    q?: string;
+                    external_ref?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                slug: string;
+                                name: string;
+                                external_ref: string | null;
+                                /** @description false: your application closed this org for itself; other applications are not affected */
+                                active: boolean;
+                                /** @description Aegis staff suspended the org: nobody signs in */
+                                blocked: boolean;
+                                created_by_app: boolean;
+                            }[];
+                            next_cursor: string | null;
+                            total: number;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The application may not do this to this organization. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per application). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create an organization
+         * @description Creates it already released to your application and managed by it. Safe to repeat: the same `external_ref` answers `200` with the organization that exists, unchanged.
+         *
+         *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
+         *
+         *     **Audit event:** `org.create`
+         *
+         *     **Errors:** `400`, `401`, `403`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @description made from the name when omitted */
+                        slug?: string;
+                        external_ref: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            external_ref: string | null;
+                            /** @description false: your application closed this org for itself; other applications are not affected */
+                            active: boolean;
+                            /** @description Aegis staff suspended the org: nobody signs in */
+                            blocked: boolean;
+                            created_by_app: boolean;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            external_ref: string | null;
+                            /** @description false: your application closed this org for itself; other applications are not affected */
+                            active: boolean;
+                            /** @description Aegis staff suspended the org: nobody signs in */
+                            blocked: boolean;
+                            created_by_app: boolean;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The application may not do this to this organization. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per application). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an organization
+         * @description One organization you manage.
+         *
+         *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            external_ref: string | null;
+                            /** @description false: your application closed this org for itself; other applications are not affected */
+                            active: boolean;
+                            /** @description Aegis staff suspended the org: nobody signs in */
+                            blocked: boolean;
+                            created_by_app: boolean;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The application may not do this to this organization. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description It does not exist, or your application does not manage it (the answer is the same). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per application). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename, close or open an organization
+         * @description `active: false` closes it for your application only. `name` changes only an organization your application created (`403`).
+         *
+         *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
+         *
+         *     **Side effects:** Closing revokes the refresh tokens of your application in this org.
+         *
+         *     **Audit event:** `org.update, org.app.suspend, org.app.unsuspend`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `422`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        active?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            external_ref: string | null;
+                            /** @description false: your application closed this org for itself; other applications are not affected */
+                            active: boolean;
+                            /** @description Aegis staff suspended the org: nobody signs in */
+                            blocked: boolean;
+                            created_by_app: boolean;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The application may not do this to this organization. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description It does not exist, or your application does not manage it (the answer is the same). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per application). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/orgs/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the people with access to your application
+         * @description Oldest first, keyset paged. `q` searches email and name. Members without access to your application are not listed.
+         *
+         *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    /** @description nextCursor of the previous page */
+                    cursor?: string;
+                    /** @description rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored */
+                    offset?: number;
+                    /** @description search */
+                    q?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /**
+                                 * Format: uuid
+                                 * @description the `sub` of this person's tokens
+                                 */
+                                user_id: string;
+                                email: string;
+                                name: string;
+                                roles: string[];
+                                /** @description false: your application suspended this person for itself */
+                                active: boolean;
+                                /** @description the account or the membership is suspended in Aegis */
+                                blocked: boolean;
+                                /** @description false: the person has not chosen a password yet */
+                                activated: boolean;
+                            }[];
+                            next_cursor: string | null;
+                            total: number;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The application may not do this to this organization. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description It does not exist, or your application does not manage it (the answer is the same). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per application). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a person
+         * @description By email. `201 created`: there was no account; it waits for activation, with the link in the answer or emailed. `202 invited`: the person has an account, so they must accept the invitation. `200 member`: already in the organization; without access to your application they get it now, with access nothing changes (use PATCH for roles). Safe to repeat: no second account, invitation or mail. Everyone enters as a plain MEMBER of the organization in Aegis.
+         *
+         *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
+         *
+         *     **Audit event:** `user.create, org.member.add, app_access.set, invitation.create, user.password_link`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        name: string;
+                        /** @description role names of your application */
+                        roles: string[];
+                        /**
+                         * @default email
+                         * @enum {string}
+                         */
+                        delivery?: "email" | "link";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            status: "created" | "invited" | "member";
+                            /**
+                             * Format: uuid
+                             * @description null while `invited`: it arrives as `sub` when the person signs in
+                             */
+                            user_id: string | null;
+                            /** Format: uuid */
+                            invitation_id: string | null;
+                            /** @description the person's roles now; null while `invited` */
+                            roles: string[] | null;
+                            /** @description true: Aegis emailed the link */
+                            emailed: boolean;
+                            /** @description shown once, to send yourself; null when it was emailed or none was made */
+                            link: string | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            status: "created" | "invited" | "member";
+                            /**
+                             * Format: uuid
+                             * @description null while `invited`: it arrives as `sub` when the person signs in
+                             */
+                            user_id: string | null;
+                            /** Format: uuid */
+                            invitation_id: string | null;
+                            /** @description the person's roles now; null while `invited` */
+                            roles: string[] | null;
+                            /** @description true: Aegis emailed the link */
+                            emailed: boolean;
+                            /** @description shown once, to send yourself; null when it was emailed or none was made */
+                            link: string | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            status: "created" | "invited" | "member";
+                            /**
+                             * Format: uuid
+                             * @description null while `invited`: it arrives as `sub` when the person signs in
+                             */
+                            user_id: string | null;
+                            /** Format: uuid */
+                            invitation_id: string | null;
+                            /** @description the person's roles now; null while `invited` */
+                            roles: string[] | null;
+                            /** @description true: Aegis emailed the link */
+                            emailed: boolean;
+                            /** @description shown once, to send yourself; null when it was emailed or none was made */
+                            link: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The application may not do this to this organization. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description It does not exist, or your application does not manage it (the answer is the same). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per application). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{id}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a person from your application
+         * @description Ends their access to your application in this organization. They also leave the organization if your application added them and no other application is in use. The account always stays.
+         *
+         *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
+         *
+         *     **Side effects:** Revokes the person's refresh tokens of your application in this org.
+         *
+         *     **Audit event:** `app_access.remove, org.member.remove`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `422`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description no content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": null;
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The application may not do this to this organization. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description It does not exist, or your application does not manage it (the answer is the same). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per application). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change a person's roles, or turn their access off and on
+         * @description `roles` replaces the person's roles in your application. `active: false` stops them in your application only.
+         *
+         *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
+         *
+         *     **Side effects:** Turning off revokes the person's refresh tokens of your application in this org. New roles apply at the next refresh.
+         *
+         *     **Audit event:** `app_access.set, app_access.suspend, app_access.unsuspend`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `422`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description role names of your application */
+                        roles?: string[];
+                        active?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * Format: uuid
+                             * @description the `sub` of this person's tokens
+                             */
+                            user_id: string;
+                            email: string;
+                            name: string;
+                            roles: string[];
+                            /** @description false: your application suspended this person for itself */
+                            active: boolean;
+                            /** @description the account or the membership is suspended in Aegis */
+                            blocked: boolean;
+                            /** @description false: the person has not chosen a password yet */
+                            activated: boolean;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The application may not do this to this organization. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description It does not exist, or your application does not manage it (the answer is the same). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per application). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/orgs/{id}/members/{userId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make another activation link
+         * @description Only for an account your application created, that nobody activated and that no one else put in another organization (`409` otherwise). It never resets a password: the person uses "Esqueci minha senha".
+         *
+         *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
+         *
+         *     **Audit event:** `user.password_link`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @default email
+                         * @enum {string}
+                         */
+                        delivery?: "email" | "link";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description true: Aegis emailed the link */
+                            emailed: boolean;
+                            /** @description shown once, to send yourself; null when it was emailed or none was made */
+                            link: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The application may not do this to this organization. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description It does not exist, or your application does not manage it (the answer is the same). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per application). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{id}/invitations/{invitationId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send or copy an invitation again
+         * @description An invitation your application made, not accepted or canceled. Valid for 1 hour from now.
+         *
+         *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
+         *
+         *     **Audit event:** `invitation.link`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @default email
+                         * @enum {string}
+                         */
+                        delivery?: "email" | "link";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description true: Aegis emailed the link */
+                            emailed: boolean;
+                            /** @description shown once, to send yourself; null when it was emailed or none was made */
+                            link: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The application may not do this to this organization. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description It does not exist, or your application does not manage it (the answer is the same). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per application). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{id}/invitations/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel an invitation
+         * @description An invitation your application made. Its links stop working.
+         *
+         *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
+         *
+         *     **Audit event:** `invitation.cancel`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description no content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": null;
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid application token: missing, expired, not for `/v1`, or the application is suspended or has provisioning off. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The application may not do this to this organization. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description It does not exist, or your application does not manage it (the answer is the same). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per application). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/apps/{id}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The application's webhook
+         * @description Its address, how many events wait or failed, and the newest ones.
+         *
+         *     **Who may call:** catalog:read at platform scope.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description null: no webhook */
+                            url: string | null;
+                            pending: number;
+                            /** @description given up after about two days of tries */
+                            failed: number;
+                            /** @description the newest 10 */
+                            recent: {
+                                /** Format: uuid */
+                                id: string;
+                                type: string;
+                                /** @enum {string} */
+                                state: "sent" | "waiting" | "failed";
+                                attempts: number;
+                                /** @description HTTP status of the last answer; its body is never kept */
+                                last_status: number | null;
+                                last_error: string | null;
+                                /** Format: date-time */
+                                at: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /**
+         * Set the webhook address
+         * @description Aegis calls it when access to the application changes. The first time the answer carries the signing `secret`, once. In production: https, and not an address of this machine or link-local.
+         *
+         *     **Who may call:** catalog:manage at platform scope.
+         *
+         *     **Audit event:** `application.webhook_set`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        url: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            url: string;
+                            /** @description signs the calls (Standard Webhooks, HMAC-SHA256); shown once */
+                            secret: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove the webhook
+         * @description Events that still wait are dropped.
+         *
+         *     **Who may call:** catalog:manage at platform scope.
+         *
+         *     **Audit event:** `application.webhook_remove`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description no content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": null;
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/apps/{id}/webhook/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a new signing secret
+         * @description Both secrets sign for 24 hours, so the application can change without losing events.
+         *
+         *     **Who may call:** catalog:manage at platform scope.
+         *
+         *     **Audit event:** `application.webhook_secret`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description signs the calls (Standard Webhooks, HMAC-SHA256); shown once */
+                            secret: string;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/apps/{id}/webhook/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test call
+         * @description Sends a `ping` now and tells what came back.
+         *
+         *     **Who may call:** catalog:manage at platform scope.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ok: boolean;
+                            status: number | null;
+                            error: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/apps/{id}/webhook/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the failed events again
+         * @description Each goes out with the state of now.
+         *
+         *     **Who may call:** catalog:manage at platform scope.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            queued: number;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/audit": {
         parameters: {
             query?: never;
@@ -4960,7 +9673,7 @@ export interface paths {
          * List audit events
          * @description Business events recorded in the database (not application logs), newest first. Filters: `orgId`, `actor` (email), `action` (prefix), `from`/`to` (ISO dates). Pages: pass `nextCursor` back as `cursor`. Metadata never contains secrets or tokens.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** audit:read at platform scope; with `orgId`, audit:read in that org (its own events only).
          *
          *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
@@ -4998,6 +9711,11 @@ export interface paths {
                                 at: string;
                                 /** Format: uuid */
                                 actorId: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description the application that acted through /v1; `actorId` is then the person it says it acted for
+                                 */
+                                actorAppId: string | null;
                                 /** Format: uuid */
                                 orgId: string | null;
                                 action: string;
@@ -5006,8 +9724,11 @@ export interface paths {
                                 metadata: unknown;
                                 requestId: string | null;
                                 actorEmail: string | null;
+                                actorAppName: string | null;
                             }[];
                             nextCursor: string | null;
+                            /** @description events matching the filters, all pages */
+                            total: number;
                         };
                     };
                 };
@@ -5031,6 +9752,124 @@ export interface paths {
                 };
                 /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/apps/{id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List one application's audit events
+         * @description The events about this application only (the app itself, its roles and permissions, members' access to it, sign-ins to it), newest first. The application is fixed by the server: the filters (`orgId`, `actor`, `action`, `from`/`to`) narrow inside it and never widen it. Pages: pass `nextCursor` back as `cursor`.
+         *
+         *     **Who may call:** audit:read at platform scope (later: whoever manages this application).
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    orgId?: string;
+                    /** @description email of the user who acted */
+                    actor?: string;
+                    /** @description prefix, e.g. `auth.` or `user.suspend` */
+                    action?: string;
+                    from?: unknown;
+                    to?: unknown;
+                    /** @description `nextCursor` of the previous page */
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date-time */
+                                at: string;
+                                /** Format: uuid */
+                                actorId: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description the application that acted through /v1; `actorId` is then the person it says it acted for
+                                 */
+                                actorAppId: string | null;
+                                /** Format: uuid */
+                                orgId: string | null;
+                                action: string;
+                                targetType: string | null;
+                                targetId: string | null;
+                                metadata: unknown;
+                                requestId: string | null;
+                                actorEmail: string | null;
+                                actorAppName: string | null;
+                            }[];
+                            nextCursor: string | null;
+                            /** @description events matching the filters, all pages */
+                            total: number;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5619,13 +10458,13 @@ export interface paths {
         put?: never;
         /**
          * Reset a user's second factors
-         * @description Deletes the user's passkeys, authenticator app and recovery codes. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.
+         * @description Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`, `google`), or all of them when the body is empty: the user's passkeys, authenticator app, recovery codes and the connection to a Google account. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.
          *
          *     **Who may call:** Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be reset by a platform OWNER. Not yourself: use the Security page.
          *
          *     **Side effects:** Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.
          *
-         *     **Audit event:** `user.factors_reset`
+         *     **Audit event:** `user.factors_reset (which factors)`
          *
          *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
          */
@@ -5638,7 +10477,14 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description which factors to clear; all of them when omitted */
+                        factors?: ("passkeys" | "totp" | "recovery" | "google")[];
+                    } | null;
+                };
+            };
             responses: {
                 /** @description Default Response */
                 200: {
@@ -5699,6 +10545,1482 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete users in bulk
+         * @description Deletes each listed account as `DELETE /admin/users/{id}` does, with the same rules. One that cannot be deleted does not stop the others: it comes back in `refused` with the reason. There is no way back.
+         *
+         *     **Who may call:** As for one user: platform OWNER or ADMIN; platform OWNER/ADMIN accounts only by a platform OWNER; not yourself.
+         *
+         *     **Side effects:** The same as deleting each one.
+         *
+         *     **Audit event:** `user.delete, one per account`
+         *
+         *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        userIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            deleted: string[];
+                            refused: {
+                                /** Format: uuid */
+                                id: string;
+                                status: number;
+                                code: string;
+                                message: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}/password-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make an activation or password link
+         * @description For an account that waits for activation (7 days), or to reset the password of an active one (24 hours). Emailed, or returned to hand over: whoever opens it sets the password, so confirm who is asking. Earlier links keep working until one is used; at most 10 live ones.
+         *
+         *     **Who may call:** users.password:reset at platform scope. Platform OWNER/ADMIN accounts: a platform OWNER only. Not yourself.
+         *
+         *     **Audit event:** `user.password_link (kind and delivery, never the link)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        delivery: "email" | "link";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            kind: "activate" | "reset";
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** @description true: the link went out by email */
+                            emailed: boolean;
+                            /** @description shown once, to hand over; null when it was emailed or none was made */
+                            link: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A user across every organization
+         * @description The person (name, email, status), their factor counts, the last sign-in, and every membership with its app access (roles and direct grants). For the console's user page.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN only. Org owners and admins use the organization's members.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            user: {
+                                /** Format: uuid */
+                                id: string;
+                                email: string;
+                                name: string;
+                                /** @enum {string} */
+                                status: "ACTIVE" | "SUSPENDED";
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                avatarUpdatedAt: string | null;
+                                /** @description false: the account waits for the person to choose a password */
+                                activated: boolean;
+                                /**
+                                 * Format: date-time
+                                 * @description when the person first used a link that only their inbox had
+                                 */
+                                emailVerifiedAt: string | null;
+                            };
+                            factors: {
+                                passkeys: number;
+                                totp: boolean;
+                                recoveryCodes: number;
+                                /** @description the Google account connected */
+                                google: string | null;
+                            };
+                            /** Format: date-time */
+                            lastLoginAt: string | null;
+                            memberships: {
+                                /** Format: uuid */
+                                memberId: string;
+                                /** Format: uuid */
+                                orgId: string;
+                                orgSlug: string;
+                                orgName: string;
+                                /** Format: date-time */
+                                orgIconUpdatedAt: string | null;
+                                platform: boolean;
+                                /** @enum {string} */
+                                orgRole: "OWNER" | "ADMIN" | "MEMBER";
+                                status: string;
+                                apps: {
+                                    /** Format: uuid */
+                                    applicationId: string;
+                                    roleIds: string[];
+                                    permissionIds: string[];
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A user's recent activity
+         * @description Audit events where the user acted, or was the target (as a user or as a member of any organization), newest first.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN only.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date-time */
+                                at: string;
+                                action: string;
+                                /** Format: uuid */
+                                orgId: string | null;
+                                /** Format: uuid */
+                                actorId: string | null;
+                                /** @description null with an `actorId`: that account was deleted */
+                                actorEmail: string | null;
+                                /**
+                                 * Format: uuid
+                                 * @description the application that acted through /v1
+                                 */
+                                actorAppId: string | null;
+                                actorAppName: string | null;
+                                metadata: unknown;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/me/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Aegis permissions
+         * @description The `aegis:*` permissions the signed-in person holds in `orgId`, or at platform scope without it. The console shows only what they allow; the API checks them again on every call.
+         *
+         *     **Who may call:** Signed in. With `orgId`: platform staff or a member of that org (others get `404`).
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    orgId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            permissions: string[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness checks with their errors
+         * @description The same checks as `/readyz`, with the error text (which can name hosts and users). The public `/readyz` hides it.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN.
+         *
+         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ok: boolean;
+                            checks: {
+                                [key: string]: {
+                                    ok: boolean;
+                                    ms: number;
+                                    error?: string;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orgs/{id}/icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the organization icon
+         * @description PNG, JPEG or WebP, at most 256 KiB; the type is read from the bytes. SVG is refused (it can carry script).
+         *
+         *     **Who may call:** The organization's OWNER, or platform OWNER/ADMIN (the same rule as updating the org).
+         *
+         *     **Audit event:** `org.icon_update`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description PNG, JPEG or WebP, base64, at most 256 KiB decoded. SVG is refused. */
+                        image: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "PLATFORM" | "CLIENT";
+                            /** @enum {string} */
+                            status: "ACTIVE" | "SUSPENDED";
+                            requireMfa: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description when the icon last changed, null = none; the icon is at /orgs/{id}/icon?v=<epoch ms>
+                             */
+                            iconUpdatedAt: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove the organization icon
+         * @description Removes the icon.
+         *
+         *     **Who may call:** The organization's OWNER, or platform OWNER/ADMIN (the same rule as updating the org).
+         *
+         *     **Audit event:** `org.icon_remove`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            slug: string;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "PLATFORM" | "CLIENT";
+                            /** @enum {string} */
+                            status: "ACTIVE" | "SUSPENDED";
+                            requireMfa: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description when the icon last changed, null = none; the icon is at /orgs/{id}/icon?v=<epoch ms>
+                             */
+                            iconUpdatedAt: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{id}/icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an organization icon
+         * @description Platform staff or a member of the org.
+         *
+         *     **Who may call:** Signed in, with read access to the org.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description only busts caches */
+                    v?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set my picture
+         * @description PNG, JPEG or WebP, at most 256 KiB; the type is read from the bytes. SVG is refused (it can carry script).
+         *
+         *     **Who may call:** Signed in (yourself).
+         *
+         *     **Audit event:** `user.avatar_update`
+         *
+         *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description PNG, JPEG or WebP, base64, at most 256 KiB decoded. SVG is refused. */
+                        image: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "HUMAN" | "SERVICE";
+                            email: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** Format: date-time */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                             */
+                            lastSeenAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
+                             */
+                            avatarUpdatedAt: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove my picture
+         * @description Removes your picture.
+         *
+         *     **Who may call:** Signed in (yourself).
+         *
+         *     **Audit event:** `user.avatar_remove`
+         *
+         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "HUMAN" | "SERVICE";
+                            email: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** Format: date-time */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                             */
+                            lastSeenAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
+                             */
+                            avatarUpdatedAt: string | null;
+                        };
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a user's picture
+         * @description PNG, JPEG or WebP, at most 256 KiB; the type is read from the bytes. SVG is refused (it can carry script).
+         *
+         *     **Who may call:** Platform OWNER or ADMIN.
+         *
+         *     **Audit event:** `user.avatar_update`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description PNG, JPEG or WebP, base64, at most 256 KiB decoded. SVG is refused. */
+                        image: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "HUMAN" | "SERVICE";
+                            email: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** Format: date-time */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                             */
+                            lastSeenAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
+                             */
+                            avatarUpdatedAt: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove a user's picture
+         * @description Removes the picture.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN.
+         *
+         *     **Audit event:** `user.avatar_remove`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "HUMAN" | "SERVICE";
+                            email: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** Format: date-time */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                             */
+                            lastSeenAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
+                             */
+                            avatarUpdatedAt: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a user's picture
+         * @description Any signed-in person (the console lists members with it).
+         *
+         *     **Who may call:** Signed in.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description only busts caches */
+                    v?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change my name
+         * @description The name people and applications see. Applications get the new one at the next sign-in or token refresh.
+         *
+         *     **Who may call:** Signed in (yourself).
+         *
+         *     **Audit event:** `user.update (the name before and after)`
+         *
+         *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "HUMAN" | "SERVICE";
+                            email: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** Format: date-time */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                             */
+                            lastSeenAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
+                             */
+                            avatarUpdatedAt: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/me/orgs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My organizations
+         * @description Every organization you belong to, by name, with your role and the applications you can use in it.
+         *
+         *     **Who may call:** Signed in (yourself).
+         *
+         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** Format: date-time */
+                            iconUpdatedAt: string | null;
+                            /** @description the organization of the Aegis staff */
+                            platform: boolean;
+                            /** @enum {string} */
+                            orgRole: "OWNER" | "ADMIN" | "MEMBER";
+                            /** Format: date-time */
+                            since: string;
+                            /** @description false: the membership or the organization is suspended; nothing opens through it */
+                            active: boolean;
+                            apps: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                iconUrl: string | null;
+                                /** @description your roles in this application, by name */
+                                roles: string[];
+                                /** @description false: you cannot sign in to it through this organization now */
+                                open: boolean;
+                            }[];
+                        }[];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5795,7 +12117,7 @@ export interface components {
             permissions: string[];
             amr: string[];
             /** @enum {string} */
-            acr: "urn:aegis:acr:password" | "urn:aegis:acr:federated" | "urn:aegis:acr:mfa";
+            acr: "urn:aegis:acr:password" | "urn:aegis:acr:mfa" | "urn:aegis:acr:phr";
         };
         TokenResponse: {
             access_token: string;

@@ -4,26 +4,38 @@ import type { AuditService } from "../audit";
 import { actorOf } from "../common/auth";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
-import { idParam, okSchema, uuid } from "../common/schemas";
+import { idParam, okSchema, resourcePath, uuid } from "../common/schemas";
 import type { AuthorizationService } from "./contract";
 import {
   accessDto,
   accessParams,
   createPermissionBody,
   createRoleBody,
+  grantsResult,
+  matrixBody,
+  matrixResult,
   permissionDto,
   roleDto,
   rolePermParams,
   setAccessBody,
+  setGrantsBody,
   updateRoleBody,
 } from "./schemas";
 
-type RoleRow = { id: string; applicationId: string; name: string; delegable: boolean; permissions: { permissionId: string }[] };
+type RoleRow = {
+  id: string;
+  applicationId: string;
+  name: string;
+  delegable: boolean;
+  systemKey: string | null;
+  permissions: { permissionId: string }[];
+};
 const roleView = (r: RoleRow) => ({
   id: r.id,
   applicationId: r.applicationId,
   name: r.name,
   delegable: r.delegable,
+  systemKey: r.systemKey,
   permissionIds: r.permissions.map((p) => p.permissionId),
 });
 const staff = "Platform OWNER or ADMIN.";
@@ -54,7 +66,13 @@ export const authorizationRoutes =
       },
       async (req, reply) => {
         const r = await az.createRole(uid(req), req.params.id, req.body);
-        await audit.recordFrom(req, { action: "role.create", targetType: "role", targetId: r.id, metadata: { name: r.name } });
+        await audit.recordFrom(req, {
+          action: "role.create",
+          targetType: "role",
+          targetId: r.id,
+          applicationId: req.params.id,
+          metadata: { name: r.name },
+        });
         return reply.status(201).send(roleView(r));
       },
     );
@@ -94,7 +112,13 @@ export const authorizationRoutes =
       },
       async (req) => {
         const r = await az.updateRole(uid(req), req.params.id, req.body);
-        await audit.recordFrom(req, { action: "role.update", targetType: "role", targetId: r.id, metadata: req.body });
+        await audit.recordFrom(req, {
+          action: "role.update",
+          targetType: "role",
+          targetId: r.id,
+          applicationId: r.applicationId,
+          metadata: req.body,
+        });
         return roleView(r);
       },
     );
@@ -116,8 +140,8 @@ export const authorizationRoutes =
         ),
       },
       async (req) => {
-        await az.deleteRole(uid(req), req.params.id);
-        await audit.recordFrom(req, { action: "role.delete", targetType: "role", targetId: req.params.id });
+        const { applicationId } = await az.deleteRole(uid(req), req.params.id);
+        await audit.recordFrom(req, { action: "role.delete", targetType: "role", targetId: req.params.id, applicationId });
         return { ok: true as const };
       },
     );
@@ -157,6 +181,37 @@ export const authorizationRoutes =
       );
     }
 
+    app.put(
+      "/admin/apps/:id/role-permissions",
+      {
+        preHandler: pre,
+        schema: op(
+          {
+            tag: "Roles",
+            summary: "Save the role x permission matrix",
+            description:
+              "Sets the exact permission set of every listed role of this application, all or nothing, in one transaction. Roles not listed are untouched. A role or permission of another application is `422` and nothing is written.",
+            who: staff,
+            effects: "Applies to tokens issued or refreshed afterwards.",
+            audit: "role.permissions.set (one event per save, with what each role gained and lost; none when nothing changed)",
+            errors: [404, 422],
+          },
+          { params: idParam, body: matrixBody, response: { 200: matrixResult } },
+        ),
+      },
+      async (req) => {
+        const changes = await az.setMatrix(uid(req), req.params.id, req.body.roles);
+        if (changes.length)
+          await audit.recordFrom(req, {
+            action: "role.permissions.set",
+            targetType: "application",
+            targetId: req.params.id,
+            metadata: { changes: changes.map((c) => ({ role: c.role, added: c.addedKeys, removed: c.removedKeys })) },
+          });
+        return { changes: changes.map((c) => ({ roleId: c.roleId, added: c.added, removed: c.removed })) };
+      },
+    );
+
     app.post(
       "/admin/apps/:id/permissions",
       {
@@ -176,7 +231,13 @@ export const authorizationRoutes =
       },
       async (req, reply) => {
         const p = await az.createPermission(uid(req), req.params.id, req.body);
-        await audit.recordFrom(req, { action: "permission.create", targetType: "permission", targetId: p.id, metadata: { key: p.key } });
+        await audit.recordFrom(req, {
+          action: "permission.create",
+          targetType: "permission",
+          targetId: p.id,
+          applicationId: req.params.id,
+          metadata: { key: p.key },
+        });
         return reply.status(201).send(p);
       },
     );
@@ -214,9 +275,75 @@ export const authorizationRoutes =
         ),
       },
       async (req) => {
-        await az.deletePermission(uid(req), req.params.id);
-        await audit.recordFrom(req, { action: "permission.delete", targetType: "permission", targetId: req.params.id });
+        const { applicationId } = await az.deletePermission(uid(req), req.params.id);
+        await audit.recordFrom(req, { action: "permission.delete", targetType: "permission", targetId: req.params.id, applicationId });
         return { ok: true as const };
+      },
+    );
+
+    app.post(
+      "/admin/apps/:id/permissions/delete",
+      {
+        preHandler: pre,
+        schema: op(
+          {
+            tag: "Permissions",
+            summary: "Delete permissions in bulk",
+            description:
+              "Deletes the listed permissions, or a whole resource branch: `resource: panel` takes `panel` and `panel.alerts` (not `panelx`). In one transaction; roles lose them too. The aegis app's permissions are fixed (`409`).",
+            who: staff,
+            audit: "permission.delete_many (the keys)",
+            errors: [400, 404, 409, 422],
+          },
+          {
+            params: idParam,
+            body: z
+              .object({ permissionIds: z.array(uuid).min(1).max(500).optional(), resource: resourcePath.optional() })
+              .refine((b) => b.permissionIds || b.resource, "give permissionIds or resource"),
+            response: { 200: z.object({ deleted: z.array(z.string()) }) },
+          },
+        ),
+      },
+      async (req) => {
+        const deleted = await az.deletePermissions(uid(req), req.params.id, req.body);
+        await audit.recordFrom(req, {
+          action: "permission.delete_many",
+          targetType: "application",
+          targetId: req.params.id,
+          metadata: { keys: deleted, ...(req.body.resource ? { resource: req.body.resource } : {}) },
+        });
+        return { deleted };
+      },
+    );
+    app.post(
+      "/admin/apps/:id/roles/delete",
+      {
+        preHandler: pre,
+        schema: op(
+          {
+            tag: "Roles",
+            summary: "Delete roles in bulk",
+            description: "Deletes the listed roles of the app; members lose them. System roles cannot be deleted (`409`).",
+            who: staff,
+            audit: "role.delete_many (the names)",
+            errors: [404, 409, 422],
+          },
+          {
+            params: idParam,
+            body: z.object({ roleIds: z.array(uuid).min(1).max(200) }),
+            response: { 200: z.object({ deleted: z.array(z.string()) }) },
+          },
+        ),
+      },
+      async (req) => {
+        const deleted = await az.deleteRoles(uid(req), req.params.id, req.body.roleIds);
+        await audit.recordFrom(req, {
+          action: "role.delete_many",
+          targetType: "application",
+          targetId: req.params.id,
+          metadata: { roles: deleted },
+        });
+        return { deleted };
       },
     );
 
@@ -229,7 +356,7 @@ export const authorizationRoutes =
           {
             tag: "Members",
             summary: "List a member's application access",
-            description: "Returns, per application, the role ids the member holds.",
+            description: "Returns, per application, the role ids the member holds and their direct permission grants.",
             who: "Platform staff, or an active member of that organization.",
             errors: [404],
           },
@@ -250,22 +377,70 @@ export const authorizationRoutes =
               "Replaces the member's role set for one application and creates the access record if needed (an empty list grants access without roles). Delegation is evaluated on the **difference**: an org ADMIN may only add or remove `delegable` roles, and may not touch an OWNER's access. The organization must be entitled to the application (`403` otherwise); a role of another application is `422`. Platform admins get no automatic access inside client apps.",
             who: "Org OWNER, org ADMIN (delegable roles, not OWNERs' access), platform staff.",
             effects: "Changes apply to tokens at the next refresh.",
-            audit: "app_access.set",
+            audit: "app_access.set (app slug, member email, roles added and removed by name)",
             errors: [404, 422],
           },
           { params: accessParams, body: setAccessBody, response: { 200: okSchema } },
         ),
       },
       async (req) => {
-        await az.setAccess(uid(req), req.params.id, req.params.memberId, req.params.appId, req.body.roleIds);
+        const ch = await az.setAccess(uid(req), req.params.id, req.params.memberId, req.params.appId, req.body.roleIds);
         await audit.recordFrom(req, {
           action: "app_access.set",
           orgId: req.params.id,
+          applicationId: req.params.appId,
           targetType: "org_member",
           targetId: req.params.memberId,
-          metadata: { applicationId: req.params.appId, roleIds: req.body.roleIds },
+          metadata: {
+            applicationId: req.params.appId,
+            app: ch.app,
+            member: ch.member,
+            rolesAdded: ch.rolesAdded,
+            rolesRemoved: ch.rolesRemoved,
+            roleIds: req.body.roleIds,
+          },
         });
         return { ok: true as const };
+      },
+    );
+    app.put(
+      "/admin/orgs/:id/members/:memberId/apps/:appId/permissions",
+      {
+        preHandler: pre,
+        schema: op(
+          {
+            tag: "Members",
+            summary: "Set a member's direct permission grants in an application",
+            description:
+              "Replaces the member's direct grants for one application: permissions on top of their roles (grants only, never removals). Creates the access record if needed. Only an org OWNER or platform staff: a single permission has no `delegable` flag. The organization must be entitled to the application (`403` otherwise); a permission of another application is `422`.",
+            who: "Org OWNER, platform staff.",
+            effects: "Changes apply to tokens at the next refresh.",
+            audit:
+              "app_access.grants.set (app slug, member email, permission keys added and removed, and the resulting set); none when nothing changed",
+            errors: [404, 422],
+          },
+          { params: accessParams, body: setGrantsBody, response: { 200: grantsResult } },
+        ),
+      },
+      async (req) => {
+        const ch = await az.setGrants(uid(req), req.params.id, req.params.memberId, req.params.appId, req.body.permissionIds);
+        if (ch.added.length || ch.removed.length)
+          await audit.recordFrom(req, {
+            action: "app_access.grants.set",
+            orgId: req.params.id,
+            applicationId: req.params.appId,
+            targetType: "org_member",
+            targetId: req.params.memberId,
+            metadata: {
+              applicationId: req.params.appId,
+              app: ch.app,
+              member: ch.member,
+              added: ch.added,
+              removed: ch.removed,
+              now: ch.now,
+            },
+          });
+        return { added: ch.added, removed: ch.removed, now: ch.now };
       },
     );
     app.delete(
@@ -276,22 +451,30 @@ export const authorizationRoutes =
           {
             tag: "Members",
             summary: "Remove a member's access to an application",
-            description: "Removes all roles and the access record. Same delegation rules as setting roles.",
+            description:
+              "Removes all roles, the direct grants and the access record. Same delegation rules as setting roles; dropping direct grants also needs an org OWNER or platform staff.",
             who: "Org OWNER, org ADMIN (delegable roles only), platform staff.",
-            audit: "app_access.remove",
+            audit: "app_access.remove (app slug, member email, roles and direct grants lost)",
             errors: [404],
           },
           { params: accessParams, response: { 200: okSchema } },
         ),
       },
       async (req) => {
-        await az.removeAccess(uid(req), req.params.id, req.params.memberId, req.params.appId);
+        const ch = await az.removeAccess(uid(req), req.params.id, req.params.memberId, req.params.appId);
         await audit.recordFrom(req, {
           action: "app_access.remove",
           orgId: req.params.id,
+          applicationId: req.params.appId,
           targetType: "org_member",
           targetId: req.params.memberId,
-          metadata: { applicationId: req.params.appId },
+          metadata: {
+            applicationId: req.params.appId,
+            app: ch.app,
+            member: ch.member,
+            rolesRemoved: ch.rolesRemoved,
+            grantsRemoved: ch.grantsRemoved,
+          },
         });
         return { ok: true as const };
       },

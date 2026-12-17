@@ -7,13 +7,18 @@ COPY packages/sdk/package.json packages/sdk/
 COPY packages/contracts/package.json packages/contracts/
 COPY examples/demo-app-a/package.json examples/demo-app-a/
 COPY examples/demo-app-b/package.json examples/demo-app-b/
-RUN bun install --frozen-lockfile
+COPY examples/demo-sofon/package.json examples/demo-sofon/
+# "prepare" installs the git hooks: no git in the image, and no use for them
+RUN bun pm pkg delete scripts.prepare && bun install --frozen-lockfile
 COPY apps/aegis-idp apps/aegis-idp
 COPY packages packages
 COPY apps/aegis-console apps/aegis-console
 RUN cd apps/aegis-console && bunx vite build   # served by the IdP under /console/
 WORKDIR /app/apps/aegis-idp
 RUN DATABASE_URL=postgresql://x bunx prisma generate
+# a break-in stays inside a user with no rights; a new log volume takes its owner from this directory
+RUN mkdir -p logs && chown bun:bun logs
+USER bun
 ENV NODE_ENV=production PORT=3000
 EXPOSE 3000
 # no curl in the image: probe readiness with bun itself

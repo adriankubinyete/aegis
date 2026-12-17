@@ -2,19 +2,18 @@ import { z } from "zod";
 import { ex } from "../common/openapi";
 import { segment, uuid } from "../common/schemas";
 
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
-/** Absolute URI, no fragment; https only (http allowed for loopback dev). */
+/** Absolute http or https URI, no fragment. Plain http is allowed (internal hosts without TLS): the owner chose it. */
 export const redirectUri = z
   .string()
   .max(2000)
   .refine((v) => {
     try {
       const u = new URL(v);
-      return !u.hash && (u.protocol === "https:" || (u.protocol === "http:" && LOOPBACK.has(u.hostname)));
+      return !u.hash && (u.protocol === "https:" || u.protocol === "http:");
     } catch {
       return false;
     }
-  }, "must be an absolute https URI (http only for localhost) without fragment");
+  }, "must be an absolute http or https URI without fragment");
 
 export const appDto = z.object({
   id: uuid,
@@ -25,8 +24,15 @@ export const appDto = z.object({
   redirectUris: z.array(z.string()),
   postLogoutRedirectUris: z.array(z.string()),
   requireMfa: z.boolean(),
+  brandColor: z.string().nullable().describe("the sign-in pages and emails take this app's icon, name and color; null: the Aegis look"),
+  googleLogin: z.boolean().describe("its sign-in page offers Google, when the server has it"),
+  provisioning: z.boolean().describe("its server may manage organizations and members through /v1"),
+  status: z.enum(["ACTIVE", "SUSPENDED"]).describe("SUSPENDED: no sign-in and no token until reactivated"),
+  system: z.boolean().describe("Aegis itself: cannot be deleted, renamed or lose its permissions"),
   createdAt: z.date(),
+  iconUrl: z.string().nullable().describe("public URL of the icon (same origin as the API), or null"),
 });
+export { imageBody as iconBody } from "../common/images";
 export const createAppBody = ex(
   z.object({
     slug: segment,
@@ -48,6 +54,14 @@ export const createAppBody = ex(
 export const updateAppBody = z
   .object({
     requireMfa: z.boolean().optional(),
+    brandColor: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/, "must be #rrggbb")
+      .nullable()
+      .optional()
+      .describe("#rrggbb: the sign-in pages and emails take this app's icon, name and color; null: the Aegis look"),
+    googleLogin: z.boolean().optional().describe("offer Google on its sign-in page (Google shows the name of the Aegis project there)"),
+    provisioning: z.boolean().optional().describe("let its server manage organizations and members through /v1 (needs a client secret)"),
     name: z.string().min(1).max(120).optional(),
     redirectUris: z.array(redirectUri).min(1).max(20).optional(),
     postLogoutRedirectUris: z.array(redirectUri).max(20).optional(),

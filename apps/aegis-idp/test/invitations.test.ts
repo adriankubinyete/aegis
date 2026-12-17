@@ -5,8 +5,8 @@ import { Client, type Ctx, setup } from "./helpers";
 let c: Ctx, owner: Client, orgId: string;
 const mail = fakeMailer();
 const ok = (r: { statusCode: number; body: string }, code = 200) => expect(r.statusCode, r.body).toBe(code);
-const invite = async (email: string) => {
-  const r = await owner.req("POST", `/admin/orgs/${orgId}/invitations`, { json: { email } });
+const invite = async (email: string, delivery: "email" | "link" = "link") => {
+  const r = await owner.req("POST", `/admin/orgs/${orgId}/invitations`, { json: { email, delivery } });
   ok(r, 201);
   return r.json();
 };
@@ -24,13 +24,15 @@ afterAll(async () => {
 
 describe("invitations", () => {
   test("the link carries the token in the fragment and is emailed in plain text", async () => {
-    const i = await invite("new@inv.test");
-    expect(i.link).toBe(`https://auth.test/invite#${i.token}`);
-    expect(i.emailed).toBe(true);
+    const copied = await invite("new@inv.test");
+    expect(copied.link).toBe(`https://auth.test/invite#${copied.token}`);
+    expect(copied.emailed).toBe(false);
+    const i = await invite("new@inv.test", "email");
+    expect(i).toMatchObject({ emailed: true, link: null, token: null }); // emailed: only the inbox has it
     const m = mail.sent.at(-1)!;
     expect(m.to).toBe("new@inv.test");
     expect(m.subject).toContain("Inv Corp");
-    expect(m.text).toContain(i.link);
+    expect(m.text).toContain("https://auth.test/invite#aegis_inv_");
   });
 
   test("a failed send still creates the invitation (emailed: false, link to deliver by hand)", async () => {
@@ -49,7 +51,14 @@ describe("invitations", () => {
     const anon = new Client(c.app);
     const p = await anon.req("POST", "/invitations/preview", { json: { token: i.token } });
     ok(p);
-    expect(p.json()).toEqual({ orgName: "Inv Corp", email: "fresh@inv.test", orgRole: "MEMBER", hasAccount: false, signedInAs: null });
+    expect(p.json()).toEqual({
+      orgName: "Inv Corp",
+      email: "fresh@inv.test",
+      orgRole: "MEMBER",
+      hasAccount: false,
+      needsActivation: false,
+      signedInAs: null,
+    });
     ok(await anon.req("POST", "/invitations/accept", { json: { token: i.token, name: "Fresh", password: "fresh-password-123" } }));
     ok(await anon.req("POST", "/invitations/preview", { json: { token: i.token } }), 410);
     ok(await anon.req("POST", "/invitations/preview", { json: { token: "aegis_inv_does-not-exist-000" } }), 410);
@@ -79,6 +88,66 @@ describe("invitations", () => {
     expect((await half.req("POST", "/invitations/preview", { json: { token: i.token } })).json().signedInAs).toBeNull();
     ok(await half.req("POST", "/invitations/accept", { json: { token: i.token } }), 401);
     ok(await owner.req("POST", "/invitations/accept", { json: { token: i.token } }));
+  });
+
+  const again = (id: string, delivery: "email" | "link") =>
+    owner.req("POST", `/admin/orgs/${orgId}/invitations/${id}/link`, { json: { delivery } });
+  const accept = (token: string) =>
+    new Client(c.app).req("POST", "/invitations/accept", { json: { token, name: "N", password: "a-good-password-1" } });
+
+  test("another link for the same invitation: both work until one is used; an expired invitation comes back to life", async () => {
+    const i = await invite("twice@inv.test");
+    const b = await again(i.id, "link");
+    ok(b);
+    await c.services.db.invitation.update({ where: { id: i.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    ok(await new Client(c.app).req("POST", "/invitations/preview", { json: { token: i.token } }), 410);
+    const d = (await again(i.id, "link")).json();
+    ok(await accept(d.token));
+    ok(await accept(b.json().token), 410);
+    ok(await again(i.id, "link"), 409); // accepted
+  });
+  test("a canceled invitation cannot be used, is not pending, and gets no new link", async () => {
+    const i = await invite("cancel@inv.test");
+    ok(await owner.req("DELETE", `/admin/orgs/${orgId}/invitations/${i.id}`), 204);
+    ok(await accept(i.token), 410);
+    ok(await again(i.id, "link"), 409);
+    const count = async (state: string) =>
+      (await owner.req("GET", `/admin/orgs/${orgId}/invitations?state=${state}&q=cancel@inv`)).json().total;
+    expect([await count("pending"), await count("canceled")]).toEqual([0, 1]);
+  });
+  test("another org's invitation is not found", async () => {
+    const i = await invite("tenant@inv.test");
+    const other = (await owner.req("POST", "/admin/orgs", { json: { slug: "invother", name: "Other" } })).json().id;
+    ok(await owner.req("POST", `/admin/orgs/${other}/invitations/${i.id}/link`, { json: { delivery: "link" } }), 404);
+    ok(await owner.req("DELETE", `/admin/orgs/${other}/invitations/${i.id}`), 404);
+  });
+  test("an org ADMIN cannot take the link of an invitation stronger than them", async () => {
+    const r = await owner.req("POST", `/admin/orgs/${orgId}/invitations`, {
+      json: { email: "boss@inv.test", orgRole: "OWNER", delivery: "email" },
+    });
+    ok(r, 201);
+    const a = await c.services.users.create({ email: "adm@inv.test", name: "Adm" });
+    await c.services.credentials.setPassword(a.id, "a-good-password-1");
+    await c.services.orgs.addMember(orgId, a.id, "ADMIN");
+    const admin = await new Client(c.app).login("adm@inv.test", "a-good-password-1");
+    const url = `/admin/orgs/${orgId}/invitations/${r.json().id}`;
+    ok(await admin.req("POST", `${url}/link`, { json: { delivery: "link" } }), 403);
+    ok(await admin.req("DELETE", url), 403);
+  });
+  test("accepting verifies the email only when the link was emailed", async () => {
+    await invite("mailed@inv.test", "email");
+    ok(await accept(mail.sent.at(-1)!.text.match(/#(\S+)/)![1]!));
+    ok(await accept((await invite("handed@inv.test")).token));
+    const at = async (e: string) => (await c.services.users.byEmail(e))!.emailVerifiedAt;
+    expect(await at("mailed@inv.test")).not.toBeNull();
+    expect(await at("handed@inv.test")).toBeNull();
+  });
+  test("an account waiting for activation cannot be taken through an invitation", async () => {
+    ok(await owner.req("POST", "/admin/users", { json: { email: "waiting@inv.test", name: "W" } }), 201);
+    const i = await invite("waiting@inv.test");
+    const p = await new Client(c.app).req("POST", "/invitations/preview", { json: { token: i.token } });
+    expect(p.json()).toMatchObject({ hasAccount: true, needsActivation: true });
+    ok(await accept(i.token), 401);
   });
 
   test("the invite page is served without the token", async () => {

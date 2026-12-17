@@ -25,7 +25,7 @@ const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 let csrf: string | null = null;
 
 function toLogin(path: string) {
-  window.location.assign(`${path}?return_to=${encodeURIComponent(location.pathname + location.search + location.hash)}`);
+  window.location.assign(`${path}?return_to=${encodeURIComponent(location.pathname + location.search)}`);
 }
 
 const mw: Middleware = {
@@ -65,14 +65,4 @@ export async function unwrap<T>(p: Promise<{ data?: T; error?: unknown; response
     throw new ApiError(e?.message ?? `HTTP ${response.status}`, e?.code ?? "unknown", response.status, e?.requestId, e?.details);
   }
   return data as T;
-}
-
-export interface Ready {
-  status: string;
-  checks: Record<string, { ok: boolean; ms: number; error?: string }>;
-}
-// /readyz is not in the OpenAPI spec; 503 still carries a JSON body.
-export async function readyz(): Promise<Ready> {
-  const r = await fetch("/readyz", { headers: { accept: "application/json" } });
-  return (await r.json()) as Ready;
 }

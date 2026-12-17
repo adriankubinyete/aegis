@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "quickstart": "bun scripts/quickstart.ts",
-    "dev": "bun --filter aegis-idp --filter @aegis/console dev",
+    "dev": "bun scripts/dev.ts",
     "dev:idp": "bun --filter aegis-idp dev",
     "dev:console": "bun --filter @aegis/console dev",
     "build": "bun --filter @aegis/console build",
@@ -17,6 +17,7 @@
     "db:reset": "bun run --cwd apps/aegis-idp db:reset",
     "db:seed": "bun run --cwd apps/aegis-idp db:seed",
     "db:studio": "bun run --cwd apps/aegis-idp db:studio",
+    "demo": "bun scripts/demo.ts",
     "e2e": "bun examples/e2e.ts",
     "test": "bun --filter '*' test",
     "typecheck": "bun --filter '*' typecheck",

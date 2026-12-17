@@ -2,6 +2,9 @@ import { createHash, randomBytes } from "node:crypto";
 import type { AccessTokenClaims, TokenResponse } from "@aegis/contracts";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
+export { type AddedMember, AegisApiError, type AppMember, type AppOrg, createProvisioning } from "./provisioning";
+export { verifyWebhook, type WebhookEvent } from "./webhook";
+
 export type AegisConfig = {
   issuer: string;
   clientId: string;
@@ -9,6 +12,9 @@ export type AegisConfig = {
   clientSecret?: string;
   /** default: openid profile email offline_access */ scope?: string;
 };
+
+/** seconds the clocks of your server and of Aegis may differ */
+const CLOCK_SKEW = 10;
 
 /** Minimal OIDC relying-party helper: Authorization Code + PKCE (S256), refresh, and access-token verification via JWKS. */
 export function createAegis(cfg: AegisConfig) {
@@ -26,9 +32,29 @@ export function createAegis(cfg: AegisConfig) {
     return json as TokenResponse;
   }
 
+  async function checkIdToken(idToken: string | undefined, saved: { nonce: string; authAfter?: number }) {
+    if (!idToken) {
+      if (saved.authAfter !== undefined) throw new Error("no id_token to check the sign-in time");
+      return;
+    }
+    const { payload } = await jwtVerify(idToken, jwks, { issuer, audience: cfg.clientId });
+    if (payload.nonce !== saved.nonce) throw new Error("nonce mismatch");
+    if (saved.authAfter !== undefined && !(Number(payload.auth_time) >= saved.authAfter - CLOCK_SKEW))
+      throw new Error("the person did not sign in again");
+    // Google may let someone in without asking for anything: alone, it does not prove who is there now
+    const amr = payload.amr as string[] | undefined;
+    if (saved.authAfter !== undefined && amr?.length && amr.every((a) => a === "fed")) throw new Error("the person did not sign in again");
+  }
+
   return {
     /** Returns the URL to redirect the browser to, plus the values you must keep (session) for the callback. */
-    authorizeUrl(opts: { org?: string } = {}) {
+    authorizeUrl(
+      opts: {
+        org?: string;
+        /** ask who the person is again when they signed in more than this many seconds ago; 0: always */
+        maxAge?: number;
+      } = {},
+    ) {
       const verifier = randomBytes(32).toString("base64url");
       const state = randomBytes(16).toString("base64url"),
         nonce = randomBytes(16).toString("base64url");
@@ -43,10 +69,17 @@ export function createAegis(cfg: AegisConfig) {
         code_challenge_method: "S256",
       });
       if (opts.org) q.set("org", opts.org);
-      return { url: `${issuer}/authorize?${q}`, state, nonce, verifier };
+      if (opts.maxAge === 0) q.set("prompt", "login");
+      else if (opts.maxAge !== undefined) q.set("max_age", String(opts.maxAge));
+      const authAfter = opts.maxAge === undefined ? undefined : Math.floor(Date.now() / 1000) - opts.maxAge;
+      return { url: `${issuer}/authorize?${q}`, state, nonce, verifier, authAfter };
     },
-    /** Call from your redirect_uri handler. Checks state + iss, exchanges the code, verifies the id_token nonce. */
-    async handleCallback(params: URLSearchParams, saved: { state: string; nonce: string; verifier: string }) {
+    /**
+     * Call from your redirect_uri handler. Checks state + iss, exchanges the code, verifies the id_token nonce and, when
+     * `maxAge` was used, that the person really signed in again (the URL went through their browser, which can change it).
+     * Who it was is yours to check: compare `sub` with the person you asked.
+     */
+    async handleCallback(params: URLSearchParams, saved: { state: string; nonce: string; verifier: string; authAfter?: number }) {
       if (params.get("error")) throw new Error(`aegis authorize error: ${params.get("error")} ${params.get("error_description") ?? ""}`);
       if (params.get("state") !== saved.state) throw new Error("state mismatch");
       if (params.get("iss") !== issuer) throw new Error("issuer mismatch");
@@ -56,10 +89,7 @@ export function createAegis(cfg: AegisConfig) {
         redirect_uri: cfg.redirectUri,
         code_verifier: saved.verifier,
       });
-      if (tokens.id_token) {
-        const { payload } = await jwtVerify(tokens.id_token, jwks, { issuer, audience: cfg.clientId });
-        if (payload.nonce !== saved.nonce) throw new Error("nonce mismatch");
-      }
+      await checkIdToken(tokens.id_token, saved);
       return tokens;
     },
     refresh: (refreshToken: string) => token({ grant_type: "refresh_token", refresh_token: refreshToken }),

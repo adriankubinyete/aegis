@@ -7,13 +7,21 @@ export type AuditInput = {
   orgId?: string | null;
   targetType?: string;
   targetId?: string;
+  /** the application the event is about (filled from the target when the target is the app itself) */
+  applicationId?: string | null;
+  /** the application that acted, through /v1 (actorId is then the person it acted for, or null) */
+  actorAppId?: string | null;
   /** never put secrets/tokens here */ metadata?: Record<string, unknown>;
   requestId?: string;
 };
 
 export type AuditFilter = {
   orgId?: string;
+  /** one application's events (its own audit) */
+  applicationId?: string;
   actorId?: string;
+  /** events where any of these ids is the actor or the target (a person and their memberships) */
+  subjectIds?: string[];
   /** prefix: `auth.` matches auth.login, auth.stepup... */
   action?: string;
   from?: Date;
@@ -28,5 +36,5 @@ export interface AuditService {
   /** Fills actor and request id from the request. */
   recordFrom(req: FastifyRequest, e: Omit<AuditInput, "actorId" | "requestId">): Promise<void>;
   /** Newest first. `cursor` is the previous page's `nextCursor` (null when there is no more). */
-  list(q: AuditFilter): Promise<{ items: AuditEvent[]; nextCursor: string | null }>;
+  list(q: AuditFilter): Promise<{ items: (AuditEvent & { actorAppName: string | null })[]; nextCursor: string | null; total: number }>;
 }

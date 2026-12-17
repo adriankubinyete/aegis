@@ -49,10 +49,14 @@ export interface OidcService {
   ): Promise<Application>;
   exchangeCode(app: Application, p: { code?: string; redirect_uri?: string; code_verifier?: string }): Promise<TokenResult>;
   refresh(app: Application, p: { refresh_token?: string }): Promise<TokenResult>;
+  /** client_credentials: the application's own token, only for /v1. `unauthorized_client` unless staff switched provisioning on. */
+  clientCredentials(app: Application): Promise<TokenBody>;
+  /** The application behind a /v1 token, read again on every call; null when the token or the application is not good (any more). */
+  provisioningClient(token: string): Promise<Application | null>;
   verify(token: string, opts?: { typ?: string; ignoreExpiry?: boolean }): Promise<JWTPayload>;
   userinfo(token: string): Promise<Userinfo>;
   /** Revokes refresh-token families. Access tokens die by TTL. */
-  revoke(w: { familyId?: string; userId?: string; orgId?: string; sid?: string }): Promise<void>;
+  revoke(w: { familyId?: string; userId?: string; orgId?: string; sid?: string; applicationId?: string }): Promise<void>;
   /** A member suspended or removed from one org. */
   revokeUserInOrg(userId: string, orgId: string): Promise<void>;
 }

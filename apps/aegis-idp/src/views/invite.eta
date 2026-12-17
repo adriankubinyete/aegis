@@ -1,21 +1,24 @@
 <% layout("./layout", it) %>
 <div data-invite data-csrf="<%= it.csrf %>">
-  <h1 data-invite-title>Invitation</h1>
-  <p class="muted" data-invite-status role="status">Loading the invitation…</p>
+  <div class="head">
+    <h1 data-invite-title>Convite</h1>
+    <p class="sub" data-invite-status role="status">Carregando o convite…</p>
+  </div>
 
   <form data-invite-new hidden>
-    <label for="name">Your name</label><input id="name" name="name" autocomplete="name" maxlength="120" required>
-    <label for="password">Password (at least 12 characters)</label>
+    <label for="name">Seu nome</label><input id="name" name="name" autocomplete="name" maxlength="120" required>
+    <label for="password">Senha (mínimo de 12 caracteres)</label>
     <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
-    <label for="password2">Password again</label>
+    <label for="password2">Repita a senha</label>
     <input id="password2" name="password2" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
-    <button type="submit">Create account and join</button>
+    <button type="submit">Criar conta e entrar</button>
   </form>
 
-  <button type="button" data-invite-accept hidden>Accept invitation</button>
-  <a class="btn" data-invite-signin href="/login?return_to=%2Finvite" hidden>Sign in to accept</a>
-  <button type="button" class="secondary" data-invite-switch hidden>Sign out and continue</button>
+  <button type="button" data-invite-accept hidden>Aceitar convite</button>
+  <a class="btn" data-invite-signin href="/login?return_to=<%= encodeURIComponent("/invite" + (it.brand ? "?app=" + it.brand.clientId : "")) %>" hidden>Entrar para aceitar</a>
+  <a class="btn" data-invite-forgot href="/forgot<%= it.brand ? "?app=" + it.brand.clientId : "" %>" hidden>Esqueci minha senha</a>
+  <button type="button" class="secondary" data-invite-switch hidden>Sair e continuar</button>
 
   <p class="err" role="alert" data-invite-error hidden></p>
 </div>
-<script type="module" src="/static/invite.js"></script>
+<script type="module" src="/static/invite.js?v=<%= it.v %>"></script>

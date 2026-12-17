@@ -1,17 +1,62 @@
-import { useState } from "react";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  LayoutGridIcon,
+  MailIcon,
+  PauseCircleIcon,
+  PlayCircleIcon,
+  ShieldIcon,
+  UserIcon,
+  UserMinusIcon,
+  UsersIcon,
+} from "lucide-react";
+import type * as React from "react";
+import { useEffect, useState } from "react";
+import { AppIcon } from "@/components/app-icon";
+import { Avatar, AvatarEditor } from "@/components/avatar";
+import { Card, Stat } from "@/components/cards";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { askConfirm } from "@/components/confirm-host";
+import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
+import { type Delivery, DeliveryField, INVITE_LINK, useInviteActions } from "@/components/link-actions";
+import { announceLink } from "@/components/link-host";
+import { ListCount, LoadMore } from "@/components/load-more";
+import { type Attention, activeFilters, type MemberFilter, MemberFilters } from "@/components/member-filters";
+import { OrgDeleteDialog } from "@/components/org-delete";
+import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
+import { PendingBar } from "@/components/pending-bar";
+import { RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CardContent, cardListClass, cardRowClass } from "@/components/ui/card";
+import { SearchInput } from "@/components/ui/search-input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { notify } from "@/components/ui/sonner";
+import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tip } from "@/components/ui/tooltip";
+import { orgIcon, userAvatar } from "@/lib/avatar";
+import { useMail } from "@/lib/mail";
+import { resourceTree, setMany } from "@/lib/matrix";
+import { usePagedList } from "@/lib/paged";
+import { CanContext, useCan, usePermissions } from "@/lib/perms";
+import { matches, useDebounced } from "@/lib/search";
+import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
+import { href } from "../layout/nav";
+import { navigate, useLeaveGuard } from "../router";
 import {
   Check,
   Empty,
   ErrorBanner,
+  Field,
   FormDialog,
+  isForbidden,
+  ListState,
   Loading,
-  PageTitle,
-  Secret,
-  Section,
+  LockedTip,
+  NoAccess,
   SwitchRow,
   TextField,
   useAct,
@@ -20,25 +65,219 @@ import {
 } from "../ui";
 
 type Role = Res<"/admin/apps/{id}/roles", "get">[number];
-type Member = Res<"/admin/orgs/{id}/members", "get">[number];
+type Member = Res<"/admin/orgs/{id}/members", "get">["items"][number];
 type OrgRole = Member["orgRole"];
 const ORG_ROLES: OrgRole[] = ["OWNER", "ADMIN", "MEMBER"];
-type RolesByApp = Record<string, Role[]>;
+const ORG_ROLE_LABEL: Record<OrgRole, string> = { OWNER: "Dono", ADMIN: "Administrador", MEMBER: "Membro" };
+const ORG_STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativa", SUSPENDED: "Suspensa" };
+const MEMBER_STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativo", SUSPENDED: "Suspenso" };
+const ORG_KIND_LABEL: Record<string, string> = { PLATFORM: "Plataforma", CLIENT: "Cliente" };
+export type RolesByApp = Record<string, Role[]>;
 
 function EditName({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
   const [v, setV] = useState(name);
   return (
     <FormDialog
-      trigger="Edit name"
-      title="Edit organization"
+      trigger="Editar nome"
+      title="Editar organização"
       submit={() => unwrap(client.PATCH("/admin/orgs/{id}", { params: { path: { id } }, body: { name: v } }))}
       onDone={onDone}
     >
-      <TextField label="Name" required maxLength={120} value={v} onChange={(e) => setV(e.target.value)} />
+      <TextField label="Nome" name="name" required maxLength={120} value={v} onChange={(e) => setV(e.target.value)} />
     </FormDialog>
   );
 }
 
+const sameKey = (xs: string[]) => [...xs].sort().join(",");
+const fromKey = (k: string) => new Set(k ? k.split(",") : []);
+
+type AccessPath = { params: { path: { id: string; memberId: string; appId: string } } };
+
+/** Saves a member's access to one app: access off removes the record (roles and exceptions with it). */
+async function saveAccess(
+  path: AccessPath,
+  d: {
+    access: boolean;
+    hasAccess: boolean;
+    accessDiff: number;
+    roleDiff: number;
+    grantDiff: number;
+    roleIds: string[];
+    permissionIds: string[];
+  },
+) {
+  if (!d.access) {
+    if (d.hasAccess) await unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}/apps/{appId}", path));
+    return;
+  }
+  if (d.roleDiff || d.accessDiff)
+    await unwrap(client.PUT("/admin/orgs/{id}/members/{memberId}/apps/{appId}", { ...path, body: { roleIds: d.roleIds } }));
+  if (d.grantDiff)
+    await unwrap(
+      client.PUT("/admin/orgs/{id}/members/{memberId}/apps/{appId}/permissions", { ...path, body: { permissionIds: d.permissionIds } }),
+    );
+}
+
+/** For each permission, the selected roles that already give it. */
+function viaRoles(roles: Role[], sel: Set<string>) {
+  const via = new Map<string, string[]>();
+  for (const r of roles.filter((x) => sel.has(x.id))) for (const p of r.permissionIds) via.set(p, [...(via.get(p) ?? []), r.name]);
+  return via;
+}
+
+/** A member's roles in one app as toggle pills: on = highlighted with ✓, a pending change = dashed outline. */
+function RolePills({
+  roles,
+  sel,
+  current,
+  busy,
+  appName,
+  onToggle,
+}: {
+  roles: Role[];
+  sel: Set<string>;
+  current: string[];
+  busy: boolean;
+  appName: string;
+  onToggle: (roleId: string, on: boolean) => void;
+}) {
+  if (roles.length === 0) return <p className="text-sm text-muted-foreground">Este aplicativo não tem papéis.</p>;
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0" aria-label={`Papéis em ${appName}`}>
+      {roles.map((r) => {
+        const on = sel.has(r.id);
+        return (
+          <button
+            key={r.id}
+            type="button"
+            aria-pressed={on}
+            disabled={busy}
+            onClick={() => onToggle(r.id, !on)}
+            className={cn(
+              "inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors disabled:opacity-50",
+              on
+                ? "border-link/60 bg-link/12 text-link"
+                : "border-border text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+              on !== current.includes(r.id) && "outline-2 outline-offset-1 outline-warn/70 outline-dashed",
+            )}
+          >
+            {on && <CheckIcon className="size-3.5" />}
+            {r.name}
+          </button>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+/**
+ * The member's exceptions in one app: a collapsible row ("Exceções · 2") under the roles. Open, one line per resource
+ * with its actions as toggle chips; what a selected role already gives is shown checked and dimmed ("via …").
+ */
+function GrantsBox({
+  perms,
+  via,
+  grants,
+  currentGrants,
+  setGrants,
+  busy,
+  open,
+  onToggle,
+}: {
+  perms: { id: string; key: string; resource: string; action: string }[];
+  via: Map<string, string[]>;
+  grants: Set<string>;
+  currentGrants: string[];
+  setGrants: (f: (x: Set<string>) => Set<string>) => void;
+  busy: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const [q, setQ] = useState("");
+  if (perms.length === 0) return null;
+  const rows = resourceTree(perms)
+    .filter((n) => n.perms.length > 0)
+    .map((n) => ({ path: n.path, perms: n.perms.filter((p) => matches(q, p.key)) }))
+    .filter((n) => n.perms.length > 0);
+  return (
+    <div className="mt-3 border-t pt-2">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-xs text-muted-foreground hover:text-foreground"
+      >
+        <ChevronRightIcon className={cn("size-3.5 transition-transform duration-150", open && "rotate-90")} />
+        <span className="font-medium">Exceções</span>
+        {grants.size > 0 && (
+          <Badge tone="warning" dot={false}>
+            {grants.size}
+          </Badge>
+        )}
+        <span className="ml-auto">permissões além dos papéis</span>
+      </button>
+      {open && (
+        <div className="mt-2 grid gap-2">
+          {perms.length > 12 && (
+            <SearchInput value={q} onChange={setQ} placeholder="Buscar permissão" label="Buscar permissão" className="w-full" />
+          )}
+          <div className="grid gap-1.5">
+            {rows.map((n) => (
+              <div key={n.path} className="grid items-start gap-x-3 gap-y-1 sm:grid-cols-[9rem_minmax(0,1fr)]">
+                <span className="truncate pt-1 font-mono text-xs text-muted-foreground" title={n.path}>
+                  {n.path}
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {n.perms.map((p) => {
+                    const inherited = via.get(p.id);
+                    const on = !!inherited || grants.has(p.id);
+                    const changed = grants.has(p.id) !== currentGrants.includes(p.id);
+                    const chip = (
+                      <button
+                        key={p.id}
+                        type="button"
+                        aria-pressed={on}
+                        aria-label={`Exceção: ${p.key}`}
+                        disabled={!!inherited || busy}
+                        onClick={() => setGrants((x) => setMany(x, [p.id], !grants.has(p.id)))}
+                        className={cn(
+                          "inline-flex h-6 items-center gap-1 rounded-md border px-2 font-mono text-[11px] transition-colors",
+                          inherited
+                            ? "border-transparent bg-foreground/6 text-muted-foreground"
+                            : on
+                              ? "border-warn/50 bg-warn/12 text-warn"
+                              : "border-border text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+                          changed && "outline-2 outline-offset-1 outline-warn/70 outline-dashed",
+                        )}
+                      >
+                        {on && <CheckIcon className="size-3" />}
+                        {p.action}
+                      </button>
+                    );
+                    return inherited ? (
+                      <Tip key={p.id} text={`Já vem por ${inherited.join(", ")}`}>
+                        <span className="inline-flex">{chip}</span>
+                      </Tip>
+                    ) : (
+                      chip
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            {rows.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma permissão com “{q}”.</p>}
+          </div>
+          <p className="text-[11px] text-muted-foreground">Dar exceções pede a permissão access.grants:manage. Fica na auditoria.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One app in a member's access: roles, and direct permission grants (exceptions on top of the roles). Both are a local
+ * draft; "Aplicar" saves what changed (roles, then grants: one audit event each). Grants need an org OWNER or staff.
+ */
 function AppRoles({
   orgId,
   member,
@@ -46,78 +285,126 @@ function AppRoles({
   appName,
   roles,
   current,
+  currentGrants,
+  hasAccess,
   onSaved,
 }: {
   orgId: string;
-  member: Member;
+  member: { id: string };
   appId: string;
   appName: string;
   roles: Role[];
   current: string[];
+  currentGrants: string[];
+  /** the member has an access record for this app (the org being entitled is not enough to sign in) */
+  hasAccess: boolean;
   onSaved: () => void;
 }) {
+  const perms = useLoad(() => unwrap(client.GET("/admin/apps/{id}/permissions", { params: { path: { id: appId } } })), [appId]);
   const [sel, setSel] = useState(new Set(current));
+  const [grants, setGrants] = useState(new Set(currentGrants));
+  const [grantsOpen, setGrantsOpen] = useState(false);
+  const [access, setAccess] = useState(hasAccess);
+  useEffect(() => setAccess(hasAccess), [hasAccess]);
+  // a new server state (after saving or reloading) resets the draft; keyed on the content, not the array
+  const curKey = sameKey(current);
+  const grantKey = sameKey(currentGrants);
+  useEffect(() => setSel(fromKey(curKey)), [curKey]);
+  useEffect(() => setGrants(fromKey(grantKey)), [grantKey]);
   const act = useAct();
+  const roleDiff = roles.filter((r) => sel.has(r.id) !== current.includes(r.id)).length;
+  const grantDiff = (perms.data ?? []).filter((p) => grants.has(p.id) !== currentGrants.includes(p.id)).length;
+  const accessDiff = access !== hasAccess ? 1 : 0;
+  const pending = accessDiff + (access ? roleDiff + grantDiff : 0);
+  useLeaveGuard(pending > 0);
+  const path = { params: { path: { id: orgId, memberId: member.id, appId } } };
   const save = () =>
     act.run(
-      () =>
-        unwrap(
-          client.PUT("/admin/orgs/{id}/members/{memberId}/apps/{appId}", {
-            params: { path: { id: orgId, memberId: member.id, appId } },
-            body: { roleIds: [...sel] },
-          }),
-        ),
-      onSaved,
+      () => saveAccess(path, { access, hasAccess, accessDiff, roleDiff, grantDiff, roleIds: [...sel], permissionIds: [...grants] }),
+      () => (notify("success", access ? `Acesso a ${appName} aplicado.` : `Acesso a ${appName} removido.`), onSaved()),
     );
-  const toggle = (id: string, on: boolean) =>
-    setSel((s) => {
-      const n = new Set(s);
-      if (on) n.add(id);
-      else n.delete(id);
-      return n;
-    });
+  // what the selected roles already give, and through which role (shown greyed, not editable)
+  const via = viaRoles(roles, sel);
+  const summary = [
+    `${sel.size} ${sel.size === 1 ? "papel" : "papéis"}`,
+    currentGrants.length > 0 && `${currentGrants.length} ${currentGrants.length === 1 ? "exceção" : "exceções"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <fieldset className="mb-3">
-      <legend className="mb-1 font-medium">{appName}</legend>
-      <ErrorBanner error={act.error} />
-      {roles.length === 0 ? (
-        <Empty>This application has no roles.</Empty>
-      ) : (
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          {roles.map((r) => (
-            <Check key={r.id} label={r.name} checked={sel.has(r.id)} onChange={(v) => toggle(r.id, v)} />
-          ))}
+    <div className={cn("rounded-lg border p-3 transition-colors duration-100", access ? "bg-surface-2/50" : "bg-transparent")}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold">{appName}</div>
+          <div className="text-xs text-muted-foreground">{access ? summary : "sem acesso"}</div>
+        </div>
+        <Switch checked={access} onCheckedChange={setAccess} disabled={act.busy} aria-label={`Acesso a ${appName}`} />
+      </div>
+      {access && (
+        <div className="mt-3">
+          <ErrorBanner error={act.error} />
+          <RolePills
+            roles={roles}
+            sel={sel}
+            current={current}
+            busy={act.busy}
+            appName={appName}
+            onToggle={(id, on) => setSel((x) => setMany(x, [id], on))}
+          />
+          <GrantsBox
+            perms={perms.data ?? []}
+            via={via}
+            grants={grants}
+            currentGrants={currentGrants}
+            setGrants={setGrants}
+            busy={act.busy}
+            open={grantsOpen}
+            onToggle={() => setGrantsOpen((o) => !o)}
+          />
         </div>
       )}
-      <Button size="sm" className="mt-2" onClick={save} disabled={act.busy}>
-        Save access
-      </Button>
-    </fieldset>
+      <PendingBar
+        count={pending}
+        busy={act.busy}
+        onApply={save}
+        onDiscard={() => (setSel(new Set(current)), setGrants(new Set(currentGrants)), setAccess(hasAccess))}
+      />
+    </div>
   );
 }
 
-function MemberAccess({
+export function MemberAccess({
   orgId,
   member,
   appIds,
   appName,
   roles,
+  onChange,
 }: {
   orgId: string;
-  member: Member;
+  member: { id: string };
   appIds: string[];
   appName: (id: string) => string;
   roles: RolesByApp;
+  /** after a save (e.g. a list of apps that shows who has access) */
+  onChange?: () => void;
 }) {
   const cur = useLoad(
     () => unwrap(client.GET("/admin/orgs/{id}/members/{memberId}/apps", { params: { path: { id: orgId, memberId: member.id } } })),
     [orgId, member.id],
   );
-  if (cur.loading) return <Loading what="access" />;
+  if (cur.loading) return <Loading what="acesso" shape="lines" />;
   if (cur.error) return <ErrorBanner error={cur.error} />;
-  if (appIds.length === 0) return <Empty>The organization is not entitled to any application.</Empty>;
+  if (appIds.length === 0) return <Empty>A organização não tem acesso liberado a nenhum aplicativo.</Empty>;
   return (
-    <>
+    <div className="grid gap-2">
+      {cur.data
+        ?.filter((x) => x.suspendedByApp)
+        .map((x) => (
+          <p key={x.applicationId} className="rounded-lg border bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
+            {appName(x.applicationId)} suspendeu esta pessoa: ela não entra nele até o próprio aplicativo reativar.
+          </p>
+        ))}
       {appIds.map((a) => (
         <AppRoles
           key={a}
@@ -127,63 +414,55 @@ function MemberAccess({
           appName={appName(a)}
           roles={roles[a] ?? []}
           current={cur.data?.find((x) => x.applicationId === a)?.roleIds ?? []}
-          onSaved={cur.reload}
+          currentGrants={cur.data?.find((x) => x.applicationId === a)?.permissionIds ?? []}
+          hasAccess={!!cur.data?.some((x) => x.applicationId === a)}
+          onSaved={() => (cur.reload(), onChange?.())}
         />
       ))}
-    </>
+    </div>
   );
 }
 
-function Invite({
-  orgId,
+/**
+ * App roles in the invitation: optional, so collapsed ("+ Papéis nos aplicativos"); with many apps a search filters
+ * them. Access per app can also be set later in the member's panel.
+ */
+function InviteAppRoles({
   appIds,
   appName,
   roles,
-  onDone,
+  sel,
+  setSel,
 }: {
-  orgId: string;
   appIds: string[];
   appName: (id: string) => string;
   roles: RolesByApp;
-  onDone: () => void;
+  sel: string[];
+  setSel: (f: (s: string[]) => string[]) => void;
 }) {
-  const [email, setEmail] = useState("");
-  const [orgRole, setOrgRole] = useState<OrgRole>("MEMBER");
-  const [sel, setSel] = useState<string[]>([]);
-  const [created, setCreated] = useState<{ email: string; link: string; emailed: boolean } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const withRoles = appIds.filter((a) => (roles[a] ?? []).length > 0);
+  if (!withRoles.length) return null;
+  if (!open)
+    return (
+      <button type="button" className="w-max text-sm text-link hover:underline" onClick={() => setOpen(true)}>
+        + Papéis nos aplicativos{sel.length ? ` (${sel.length})` : ""}
+      </button>
+    );
+  const shown = withRoles.filter((a) => matches(q, appName(a), ...(roles[a] ?? []).map((r) => r.name)));
   return (
-    <>
-      <FormDialog
-        trigger="Invite member"
-        title="Invite member"
-        submitLabel="Send invitation"
-        submit={async () => {
-          const r = await unwrap(
-            client.POST("/admin/orgs/{id}/invitations", { params: { path: { id: orgId } }, body: { email, orgRole, roleIds: sel } }),
-          );
-          setCreated({ email: r.email, link: r.link, emailed: r.emailed });
-        }}
-        onDone={() => (setEmail(""), setSel([]), onDone())}
-      >
-        <TextField label="Email" type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
-        <div className="grid gap-1">
-          <label htmlFor="inv-role" className="text-xs font-medium text-muted-foreground">
-            Organization role
-          </label>
-          <select
-            id="inv-role"
-            className="h-8 rounded-md border bg-background px-2"
-            value={orgRole}
-            onChange={(e) => setOrgRole(e.target.value as OrgRole)}
-          >
-            {ORG_ROLES.map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-          </select>
-        </div>
-        {appIds.map((a) => (
-          <fieldset key={a}>
-            <legend className="mb-1 text-xs font-medium text-muted-foreground">{appName(a)} roles</legend>
+    <div className="grid gap-3 rounded-lg border p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-muted-foreground">Papéis nos aplicativos (opcional)</span>
+        {withRoles.length > 4 && (
+          <SearchInput value={q} onChange={setQ} label="Buscar aplicativos" placeholder="Buscar app..." className="w-44" />
+        )}
+      </div>
+      <div className="grid max-h-56 gap-3 overflow-y-auto">
+        {shown.map((a) => (
+          <fieldset key={a} className="m-0 border-0 p-0">
+            <legend className="mb-1 text-xs font-medium">{appName(a)}</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {(roles[a] ?? []).map((r) => (
                 <Check
@@ -196,326 +475,1048 @@ function Invite({
             </div>
           </fieldset>
         ))}
-      </FormDialog>
-      {created &&
-        (created.emailed ? (
-          <p role="status" className="my-3 rounded-md border p-3">
-            Invitation emailed to <strong>{created.email}</strong>.{" "}
-            <Button size="sm" variant="ghost" onClick={() => setCreated(null)}>
-              Dismiss
-            </Button>
-          </p>
-        ) : (
-          <Secret
-            label={`Invite link for ${created.email}. No email was sent: send it yourself (valid 7 days, works once).`}
-            value={created.link}
-            onDismiss={() => setCreated(null)}
-          />
-        ))}
-    </>
+        {!shown.length && <p className="text-sm text-muted-foreground">Nenhum app para “{q}”.</p>}
+      </div>
+    </div>
   );
 }
 
-/** One member: role select, suspend/remove actions, and the expandable app-access editor. */
-function MemberRow({
+/**
+ * Platform staff link an existing account to this org right away: no invitation, no wait for the person.
+ * The platform org is refused by the API (staff are managed elsewhere).
+ */
+function AddExisting({
   orgId,
-  member: m,
-  open,
-  onToggle,
-  act,
-  reload,
+  memberUserIds,
+  onDone,
+  wide,
+}: {
+  orgId: string;
+  memberUserIds: Set<string>;
+  onDone: () => void;
+  wide?: boolean;
+}) {
+  const [q, setQ] = useState("");
+  const [userId, setUserId] = useState("");
+  const [orgRole, setOrgRole] = useState<OrgRole>("MEMBER");
+  const search = useDebounced(q.trim());
+  // the server searches every user (not only the newest page); members of this org are left out here
+  const users = useLoad(
+    () => unwrap(client.GET("/admin/users", { params: { query: { limit: 50, q: search || undefined } } })).then((p) => p.items),
+    [search],
+  );
+  const candidates = (users.data ?? []).filter((u) => !memberUserIds.has(u.id)).slice(0, 8);
+  const picked = users.data?.find((u) => u.id === userId);
+  return (
+    <FormDialog
+      trigger="Adicionar existente"
+      triggerClassName={wide ? "w-full" : undefined}
+      title="Adicionar usuário existente"
+      description="Vincula agora uma conta que já existe, sem convite. Os papéis nos aplicativos se escolhem depois, no painel do membro."
+      submitLabel="Adicionar"
+      submit={async () => {
+        if (!userId) throw new Error("Escolha o usuário.");
+        await unwrap(client.POST("/admin/orgs/{id}/members", { params: { path: { id: orgId } }, body: { userId, orgRole } }));
+        notify("success", `${picked?.email ?? "Usuário"} adicionado.`);
+      }}
+      onDone={() => (setQ(""), setUserId(""), setOrgRole("MEMBER"), onDone())}
+    >
+      <SearchInput value={q} onChange={setQ} label="Buscar usuário" placeholder="Buscar por nome ou e-mail..." className="w-full" />
+      <div role="listbox" aria-label="Usuários" className="grid max-h-56 gap-0.5 overflow-y-auto rounded-lg border p-1">
+        {candidates.map((u) => (
+          <button
+            key={u.id}
+            type="button"
+            role="option"
+            aria-selected={u.id === userId}
+            onClick={() => setUserId(u.id)}
+            className={cn(
+              "flex items-baseline justify-between gap-3 rounded-md px-2.5 py-1.5 text-left hover:bg-surface-2",
+              u.id === userId && "bg-link/12 text-link hover:bg-link/12",
+            )}
+          >
+            <span className="truncate text-sm font-medium">{u.email}</span>
+            <span className="truncate text-xs text-muted-foreground">{u.name}</span>
+          </button>
+        ))}
+        {!candidates.length && (
+          <p className="px-2.5 py-3 text-sm text-muted-foreground">
+            {users.loading ? "Carregando..." : "Nenhum usuário fora desta organização."}
+          </p>
+        )}
+      </div>
+      <Field label="Papel na organização" name="orgRole">
+        {(id) => (
+          <Select value={orgRole} onValueChange={(v) => setOrgRole(v as OrgRole)}>
+            <SelectTrigger id={id}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="MEMBER">Membro</SelectItem>
+              <SelectItem value="ADMIN">Administrador</SelectItem>
+              <SelectItem value="OWNER">Dono</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+      </Field>
+    </FormDialog>
+  );
+}
+
+function Invite({
+  orgId,
   appIds,
   appName,
   roles,
+  onDone,
+  wide,
 }: {
   orgId: string;
-  member: Member;
-  open: boolean;
-  onToggle: () => void;
-  act: ReturnType<typeof useAct>;
-  reload: () => void;
   appIds: string[];
   appName: (id: string) => string;
   roles: RolesByApp;
+  onDone: () => void;
+  wide?: boolean;
 }) {
-  const mp = { params: { path: { id: orgId, memberId: m.id } } };
+  const [email, setEmail] = useState("");
+  const [orgRole, setOrgRole] = useState<OrgRole>("MEMBER");
+  const [sel, setSel] = useState<string[]>([]);
+  const mail = useMail();
+  const [chosen, setDelivery] = useState<Delivery | null>(null);
+  const delivery = chosen === "link" || !mail ? "link" : "email";
   return (
-    <>
-      <TableRow>
-        <TableCell>{m.email}</TableCell>
-        <TableCell>{m.name}</TableCell>
-        <TableCell>
-          <select
-            aria-label={`Role of ${m.email}`}
-            className="h-7 rounded-md border bg-background px-1"
-            value={m.orgRole}
-            disabled={act.busy}
-            onChange={(e) =>
-              act.run(
-                () =>
-                  unwrap(
-                    client.PATCH("/admin/orgs/{id}/members/{memberId}", {
-                      ...mp,
-                      body: { orgRole: e.target.value as OrgRole },
-                    }),
-                  ),
-                reload,
-              )
-            }
-          >
+    <FormDialog
+      trigger="Convidar membro"
+      triggerClassName={wide ? "w-full" : undefined}
+      create
+      title="Convidar membro"
+      submitLabel={delivery === "email" ? "Enviar convite" : "Criar convite"}
+      submit={async () => {
+        const r = await unwrap(
+          client.POST("/admin/orgs/{id}/invitations", {
+            params: { path: { id: orgId } },
+            body: { email, orgRole, roleIds: sel, delivery },
+          }),
+        );
+        announceLink(r, r.email, { ...INVITE_LINK, asked: delivery === "email" });
+      }}
+      onDone={() => (setEmail(""), setSel([]), setDelivery(null), onDone())}
+    >
+      <TextField
+        label="E-mail"
+        name="email"
+        type="email"
+        required
+        maxLength={254}
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <div className="grid gap-1">
+        <label htmlFor="inv-role" className="text-xs font-medium text-muted-foreground">
+          Papel na organização
+        </label>
+        <Select value={orgRole} onValueChange={(v) => setOrgRole(v as OrgRole)}>
+          <SelectTrigger id="inv-role">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
             {ORG_ROLES.map((r) => (
-              <option key={r}>{r}</option>
+              <SelectItem key={r} value={r}>
+                {ORG_ROLE_LABEL[r]}
+              </SelectItem>
             ))}
-          </select>
-        </TableCell>
-        <TableCell>
-          <Badge variant={m.status === "ACTIVE" ? "outline" : "destructive"}>{m.status}</Badge>
-        </TableCell>
-        <TableCell className="whitespace-nowrap">
-          <Button size="sm" variant="ghost" aria-expanded={open} onClick={onToggle}>
-            Access
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={act.busy}
-            onClick={() =>
-              act.run(
-                () =>
-                  unwrap(
-                    m.status === "ACTIVE"
-                      ? client.POST("/admin/orgs/{id}/members/{memberId}/suspend", mp)
-                      : client.POST("/admin/orgs/{id}/members/{memberId}/unsuspend", mp),
-                  ),
-                reload,
-              )
-            }
-          >
-            {m.status === "ACTIVE" ? "Suspend" : "Unsuspend"}
-          </Button>
-          <Button
-            size="sm"
-            variant="destructive"
-            disabled={act.busy}
-            onClick={() =>
-              confirm(`Remove ${m.email}?`) && act.run(() => unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}", mp)), reload)
-            }
-          >
-            Remove
-          </Button>
-        </TableCell>
-      </TableRow>
-      {open && (
-        <TableRow>
-          <TableCell colSpan={5} className="bg-muted">
-            <MemberAccess orgId={orgId} member={m} appIds={appIds} appName={appName} roles={roles} />
-          </TableCell>
-        </TableRow>
-      )}
-    </>
+          </SelectContent>
+        </Select>
+      </div>
+      <InviteAppRoles appIds={appIds} appName={appName} roles={roles} sel={sel} setSel={setSel} />
+      <DeliveryField value={delivery} onChange={setDelivery} />
+    </FormDialog>
   );
 }
 
 type Org = Res<"/admin/orgs/{id}", "get">;
 /** Name, status, suspend toggle, facts and MFA policy of one organization. */
 function OrgHeader({ org: o, act, reload }: { org: Org; act: ReturnType<typeof useAct>; reload: () => void }) {
+  const can = useCan();
   const id = o.id;
   const p = { params: { path: { id } } };
   const suspended = o.status === "SUSPENDED";
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <PageTitle>
-          {o.name} <Badge variant={suspended ? "destructive" : "outline"}>{o.status}</Badge>
-        </PageTitle>
-        <div className="flex gap-2">
-          <EditName id={id} name={o.name} onDone={reload} />
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
+        {can("orgs:update") ? (
+          <AvatarEditor
+            url={orgIcon(o)}
+            name={o.name}
+            seed={o.id}
+            upload={(image) => unwrap(client.PUT("/admin/orgs/{id}/icon", { ...p, body: { image } }))}
+            remove={() => unwrap(client.DELETE("/admin/orgs/{id}/icon", p))}
+            onDone={reload}
+          />
+        ) : (
+          <Avatar url={orgIcon(o)} name={o.name} seed={o.id} size={44} />
+        )}
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-xl font-semibold">{o.name}</h1>
+            <Badge tone={suspended ? "error" : "success"}>{ORG_STATUS_LABEL[o.status] ?? o.status}</Badge>
+          </div>
+          <div className="truncate font-mono text-xs text-muted-foreground">{o.slug}</div>
+        </div>
+      </div>
+      <div className="flex gap-2">
+        {can("orgs:update") && <EditName id={id} name={o.name} onDone={reload} />}
+        {can("orgs:suspend") && (
           <Button
             disabled={act.busy}
-            onClick={() =>
+            onClick={async () => {
+              // suspending stops every member of the org at once: it asks first (reactivating does not)
+              if (
+                !suspended &&
+                !(await askConfirm(
+                  `Suspender ${o.name}? Ninguém da organização entra nos aplicativos e as sessões dos membros são encerradas até reativar.`,
+                ))
+              )
+                return;
               act.run(
                 () => unwrap(suspended ? client.POST("/admin/orgs/{id}/unsuspend", p) : client.POST("/admin/orgs/{id}/suspend", p)),
                 reload,
-              )
-            }
+              );
+            }}
           >
-            {suspended ? "Unsuspend" : "Suspend"}
+            {suspended ? "Reativar" : "Suspender"}
           </Button>
-        </div>
+        )}
       </div>
-      <dl className="mb-3 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1">
-        <dt className="text-muted-foreground">Slug</dt>
-        <dd>{o.slug}</dd>
-        <dt className="text-muted-foreground">Kind</dt>
-        <dd>{o.kind}</dd>
-        <dt className="text-muted-foreground">Created</dt>
-        <dd>{when(o.createdAt)}</dd>
-      </dl>
-      <SwitchRow
-        label="Require MFA (passkey) for every member"
-        checked={o.requireMfa}
-        disabled={act.busy}
-        onChange={(v) => act.run(() => unwrap(client.PATCH("/admin/orgs/{id}", { ...p, body: { requireMfa: v } })), reload)}
-      />
-    </>
+    </div>
+  );
+}
+
+/** The overview tab: the numbers that matter (each opens its tab), the org's facts, and its sign-in policy. */
+/** A number on the overview that opens its tab. */
+function StatLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      className="rounded-xl text-left focus-visible:outline-2 focus-visible:outline-ring [&>div]:transition-colors [&>div]:duration-100 hover:[&>div]:bg-surface-2"
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+function OrgSettings({
+  org: o,
+  act,
+  reload,
+  counts,
+  onOpen,
+}: {
+  org: Org;
+  act: ReturnType<typeof useAct>;
+  reload: () => void;
+  counts: { members?: number; apps?: number; admins?: number; invites?: number };
+  onOpen: (tab: string) => void;
+}) {
+  const can = useCan();
+  const p = { params: { path: { id: o.id } } };
+  const rows: [string, React.ReactNode][] = [
+    [
+      "Slug",
+      <code key="s" className="font-mono text-xs">
+        {o.slug}
+      </code>,
+    ],
+    ["Tipo", ORG_KIND_LABEL[o.kind] ?? o.kind],
+    [
+      "Status",
+      <Badge key="st" variant={o.status === "SUSPENDED" ? "destructive" : "outline"}>
+        {ORG_STATUS_LABEL[o.status] ?? o.status}
+      </Badge>,
+    ],
+    ["Criada em", when(o.createdAt)],
+  ];
+  return (
+    <div className="grid gap-4">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+        <StatLink onClick={() => onOpen("members")}>
+          <Stat icon={<UsersIcon />} label="Membros" value={counts.members} />
+        </StatLink>
+        <StatLink onClick={() => onOpen("members")}>
+          <Stat icon={<ShieldIcon />} label="Administradores" value={counts.admins} />
+        </StatLink>
+        {can("members:invite") && (
+          <StatLink onClick={() => onOpen("invites")}>
+            <Stat icon={<MailIcon />} label="Convites pendentes" value={counts.invites} />
+          </StatLink>
+        )}
+        {can("catalog:read") && (
+          <StatLink onClick={() => onOpen("apps")}>
+            <Stat icon={<LayoutGridIcon />} label="Aplicativos liberados" value={counts.apps} />
+          </StatLink>
+        )}
+      </div>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Card title="Detalhes">
+          <dl className={cardListClass}>
+            {rows.map(([k, v]) => (
+              <div key={k} className={`flex items-center justify-between gap-4 ${cardRowClass}`}>
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="min-w-0 truncate text-right">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+        <Card title="Entrada">
+          <CardContent className="grid gap-2">
+            <SwitchRow
+              label="Exigir segundo fator de todos os membros"
+              help="Todo membro precisa entrar com uma chave de acesso em qualquer aplicativo desta organização."
+              checked={o.requireMfa}
+              disabled={act.busy}
+              locked={can("orgs:update") ? undefined : "Você não tem a permissão de mudar a organização (orgs:update)."}
+              onChange={(v) => act.run(() => unwrap(client.PATCH("/admin/orgs/{id}", { ...p, body: { requireMfa: v } })), reload)}
+            />
+          </CardContent>
+        </Card>
+      </div>
+      {can("orgs:suspend") && o.kind === "CLIENT" && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive/5 p-4">
+          <div className="min-w-0 max-w-2xl">
+            <div className="font-medium">Excluir esta organização</div>
+            <p className="text-sm text-muted-foreground">
+              Apaga os membros, os convites e o acesso aos aplicativos dela. As pessoas continuam com as contas. Não dá para desfazer.
+            </p>
+          </div>
+          <OrgDeleteDialog org={o} trigger={<Button variant="danger">Excluir organização</Button>} onDone={() => navigate(href("orgs"))} />
+        </div>
+      )}
+    </div>
   );
 }
 
 /** Pending and accepted invitations of an org, with the invite dialog. */
+/** Where an invitation stands: accepted, expired or still waiting (and until when). */
+function inviteState(i: { acceptedAt: string | null; revokedAt: string | null; expiresAt: string }) {
+  if (i.acceptedAt) return { label: "Aceito", tone: "success" as const, when: `aceito em ${when(i.acceptedAt)}` };
+  if (i.revokedAt) return { label: "Cancelado", tone: "neutral" as const, when: `cancelado em ${when(i.revokedAt)}` };
+  if (Date.parse(i.expiresAt) < Date.now()) return { label: "Expirado", tone: "neutral" as const, when: `expirou em ${when(i.expiresAt)}` };
+  return { label: "Pendente", tone: "warning" as const, when: `expira em ${when(i.expiresAt)}` };
+}
+
+const INVITE_FILTERS: FilterField[] = [
+  {
+    key: "state",
+    label: "Situação",
+    all: "Todas as situações",
+    options: [
+      ["pending", "Pendente"],
+      ["accepted", "Aceito"],
+      ["expired", "Expirado"],
+      ["canceled", "Cancelado"],
+    ],
+  },
+];
+
+/**
+ * The org's invitations: a short note and the invite button on one line, then the table (search by e-mail, filter by
+ * state, pending first by default), 50 at a time as it scrolls, with the count on top and at the bottom.
+ */
 function Invitations({
   orgId,
   appIds,
   appName,
   roles,
+  onChanged,
+  first = "pending",
 }: {
   orgId: string;
   appIds: string[];
   appName: (id: string) => string;
   roles: RolesByApp;
+  /** an invitation was sent: the tab's count is read again */
+  onChanged: () => void;
+  /** the state shown first */
+  first?: "pending" | "expired";
 }) {
-  const invites = useLoad(() => unwrap(client.GET("/admin/orgs/{id}/invitations", { params: { path: { id: orgId } } })), [orgId]);
+  const [q, setQ] = useState("");
+  const [filters, setFilters] = useState<Filters>({ state: first });
+  const state = filters.state as "pending" | "accepted" | "expired" | "canceled" | undefined;
+  const invites = usePagedList(
+    (a) => unwrap(client.GET("/admin/orgs/{id}/invitations", { params: { path: { id: orgId }, query: { ...a, state } } })),
+    [orgId, state],
+    q,
+  );
+  const can = useCan();
+  const invite = useInviteActions(() => (invites.reload(), onChanged()));
+  /** still open, and not for a role beyond what this person may give (the API refuses it anyway) */
+  const mayTouch = (i: (typeof invites.items)[number]) =>
+    !i.acceptedAt && !i.revokedAt && can("members:invite") && (i.orgRole === "MEMBER" || can("members.roles:manage"));
   return (
-    <Section title="Invitations">
-      <div className="mb-2">
-        <Invite orgId={orgId} appIds={appIds} appName={appName} roles={roles} onDone={invites.reload} />
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          Quem recebe o convite abre o link, cria a própria senha e entra na organização. O link vale 1 hora e só pode ser usado uma vez; se
+          vencer, envie de novo pelo menu do convite.
+        </p>
+        <Invite orgId={orgId} appIds={appIds} appName={appName} roles={roles} onDone={() => (invites.reload(), onChanged())} />
       </div>
       <ErrorBanner error={invites.error} />
+      <ErrorBanner error={invite.act.error} />
+      <TableToolbar>
+        <div className="flex items-center gap-2">
+          <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por e-mail..." label="Buscar convites" />
+          <FilterMenu fields={INVITE_FILTERS} value={filters} onChange={setFilters} />
+        </div>
+        <ListCount shown={invites.items.length} total={invites.total} noun="convites" />
+      </TableToolbar>
       {invites.loading ? (
-        <Loading what="invitations" />
-      ) : invites.data?.length === 0 ? (
-        <Empty>No invitations.</Empty>
+        <Loading what="convites" />
+      ) : invites.items.length === 0 ? (
+        <Empty icon={<MailIcon />}>
+          {q.trim() ? <>Nenhum convite para “{q}”.</> : activeCount(filters) ? "Nenhum convite com esses filtros." : "Nenhum convite."}
+        </Empty>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Expires</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {invites.data?.map((i) => (
-              <TableRow key={i.id}>
-                <TableCell>{i.email}</TableCell>
-                <TableCell>{i.orgRole}</TableCell>
-                <TableCell>{when(i.expiresAt)}</TableCell>
-                <TableCell>
-                  <Badge>{i.acceptedAt ? "accepted" : "pending"}</Badge>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-    </Section>
-  );
-}
-
-export default function OrgDetail({ id }: { id: string }) {
-  const p = { params: { path: { id } } };
-  const org = useLoad(() => unwrap(client.GET("/admin/orgs/{id}", p)), [id]);
-  const members = useLoad(() => unwrap(client.GET("/admin/orgs/{id}/members", p)), [id]);
-  const entitled = useLoad(() => unwrap(client.GET("/admin/orgs/{id}/apps", p)), [id]);
-  const apps = useLoad(() => unwrap(client.GET("/admin/apps")), []); // 403 for non-staff: fall back to ids
-  const act = useAct();
-  const [openMember, setOpenMember] = useState<string>();
-
-  const appIds = entitled.data ?? [];
-  const names = new Map(apps.data?.map((a) => [a.id, a.name]));
-  const appName = (a: string) => names.get(a) ?? a;
-  const roles = useLoad(async (): Promise<RolesByApp> => {
-    const all = await Promise.all(appIds.map((a) => unwrap(client.GET("/admin/apps/{id}/roles", { params: { path: { id: a } } }))));
-    return Object.fromEntries(appIds.map((a, i) => [a, all[i] ?? []]));
-  }, [appIds.join(",")]);
-
-  const o = org.data;
-
-  return (
-    <>
-      <p>
-        <a className="text-link underline" href="#/orgs">
-          ← Organizations
-        </a>
-      </p>
-      <ErrorBanner error={org.error} />
-      <ErrorBanner error={act.error} />
-      {org.loading && <Loading what="organization" />}
-      {o && <OrgHeader org={o} act={act} reload={org.reload} />}
-
-      <Section title="Members">
-        <ErrorBanner error={members.error} />
-        <ErrorBanner error={roles.error} />
-        {members.loading ? (
-          <Loading what="members" />
-        ) : members.data?.length === 0 ? (
-          <Empty>No members.</Empty>
-        ) : (
+        <>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Email</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
+                <TableHead>E-mail</TableHead>
+                <TableHead>Papel</TableHead>
+                <TableHead>Nos aplicativos</TableHead>
+                <TableHead>Situação</TableHead>
+                <TableHead>Validade</TableHead>
+                <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
-              {members.data?.map((m) => (
-                <MemberRow
-                  key={m.id}
-                  orgId={id}
-                  member={m}
-                  open={openMember === m.id}
-                  onToggle={() => setOpenMember(openMember === m.id ? undefined : m.id)}
-                  act={act}
-                  reload={members.reload}
-                  appIds={appIds}
-                  appName={appName}
-                  roles={roles.data ?? {}}
-                />
-              ))}
+              {invites.items.map((i) => {
+                const st = inviteState(i);
+                return (
+                  <TableRow key={i.id}>
+                    <TableCell className="font-medium">{i.email}</TableCell>
+                    <TableCell>{ORG_ROLE_LABEL[i.orgRole] ?? i.orgRole}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {i.roleIds.length ? `${i.roleIds.length} ${i.roleIds.length === 1 ? "papel" : "papéis"}` : "nenhum papel"}
+                    </TableCell>
+                    <TableCell>
+                      <Badge tone={st.tone}>{st.label}</Badge>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{st.when}</TableCell>
+                    <TableCell>
+                      {mayTouch(i) && (
+                        <RowActions label={`Ações do convite de ${i.email}`} disabled={invite.act.busy} actions={invite.actions(i)} />
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
-        )}
-      </Section>
+          <LoadMore
+            shown={invites.items.length}
+            total={invites.total}
+            noun="convites"
+            hasMore={invites.hasMore}
+            busy={invites.loadingMore}
+            onMore={invites.loadMore}
+          />
+        </>
+      )}
+    </div>
+  );
+}
 
-      <Invitations orgId={id} appIds={appIds} appName={appName} roles={roles.data ?? {}} />
-
-      <Section title="Application entitlements">
-        <ErrorBanner error={entitled.error} />
-        {apps.error ? <p className="mb-2 text-muted-foreground">Application names are unavailable for your account; showing ids.</p> : null}
-        {entitled.loading || (apps.loading && !apps.data) ? (
-          <Loading what="entitlements" />
-        ) : (
-          <div className="grid gap-2">
-            {/* Staff: every app is toggleable. Otherwise only the entitled ids (names unknown). */}
-            {(apps.data ? apps.data.map((a) => a.id) : appIds).map((a) => (
-              <SwitchRow
-                key={a}
-                label={appName(a)}
-                checked={appIds.includes(a)}
-                disabled={act.busy}
-                onChange={(v) =>
-                  act.run(
-                    () =>
-                      unwrap(
-                        v
-                          ? client.PUT("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a } } })
-                          : client.DELETE("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a } } }),
-                      ),
-                    entitled.reload,
-                  )
-                }
-              />
-            ))}
-            {appIds.length === 0 && !apps.data && <Empty>No entitlements.</Empty>}
+/** One member, on the right of the list: who, their role in the org, the actions and their access to each app. */
+function MemberDetail({
+  orgId,
+  m,
+  act,
+  reload,
+  appIds,
+  appName,
+  roles,
+  staff,
+}: {
+  orgId: string;
+  m: Member;
+  act: ReturnType<typeof useAct>;
+  reload: () => void;
+  appIds: string[];
+  appName: (id: string) => string;
+  roles: RolesByApp;
+  staff?: boolean;
+}) {
+  const can = useCan();
+  const mp = { params: { path: { id: orgId, memberId: m.id } } };
+  // the panel itself is the access editor: the menu keeps the rest (see the user, suspend, remove)
+  const canAccess = can("access:assign") && (can("access:assign_all") || m.orgRole !== "OWNER");
+  const canManage = can("members:manage") && (can("members.roles:manage") || m.orgRole === "MEMBER");
+  const active = m.status === "ACTIVE";
+  const who = m.name || m.email;
+  return (
+    <section className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar url={userAvatar(m.userId, m.avatarUpdatedAt)} name={who} seed={m.userId} size={40} round />
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-semibold">{who}</span>
+              <Badge tone={active ? "success" : "warning"}>{MEMBER_STATUS_LABEL[m.status] ?? m.status}</Badge>
+            </div>
+            <div className="truncate text-sm text-muted-foreground">{m.email}</div>
           </div>
+        </div>
+        {/* the same buttons as the org header: outline, small; the destructive ones ask first */}
+        <div className="flex items-center gap-2">
+          {staff && (
+            <Button size="sm" variant="ghost" onClick={() => navigate(href("users", m.userId))}>
+              <UserIcon />
+              Ver usuário
+            </Button>
+          )}
+          {canManage &&
+            (active ? (
+              <ConfirmDialog
+                trigger={
+                  <Button size="sm" variant="outline" disabled={act.busy}>
+                    <PauseCircleIcon />
+                    Suspender
+                  </Button>
+                }
+                icon={<PauseCircleIcon />}
+                title={`Suspender ${who}?`}
+                description="A pessoa deixa de entrar nos aplicativos desta organização até ser reativada. As outras organizações dela não mudam."
+                actionLabel="Suspender"
+                onConfirm={() => act.run(() => unwrap(client.POST("/admin/orgs/{id}/members/{memberId}/suspend", mp)), reload)}
+              />
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={act.busy}
+                onClick={() => act.run(() => unwrap(client.POST("/admin/orgs/{id}/members/{memberId}/unsuspend", mp)), reload)}
+              >
+                <PlayCircleIcon />
+                Reativar
+              </Button>
+            ))}
+          {canManage && (
+            <ConfirmDialog
+              trigger={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={act.busy}
+                  className="hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <UserMinusIcon />
+                  Remover
+                </Button>
+              }
+              icon={<UserMinusIcon />}
+              title={`Remover ${who} da organização?`}
+              description="A pessoa perde o acesso a todos os aplicativos desta organização. A conta continua existindo; para voltar, precisa de um novo convite."
+              actionLabel="Remover"
+              onConfirm={() => act.run(() => unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}", mp)), reload)}
+            />
+          )}
+        </div>
+      </div>
+      {/* the role sits right after its label, not across the panel */}
+      <div className="flex items-center gap-3 px-5 py-3 text-sm">
+        <span className="text-muted-foreground">Papel na organização</span>
+        {can("members.roles:manage") ? (
+          <Select
+            value={m.orgRole}
+            disabled={act.busy}
+            onValueChange={(v) =>
+              act.run(() => unwrap(client.PATCH("/admin/orgs/{id}/members/{memberId}", { ...mp, body: { orgRole: v as OrgRole } })), reload)
+            }
+          >
+            <SelectTrigger aria-label={`Papel de ${m.email}`} className="h-8 w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ORG_ROLES.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {ORG_ROLE_LABEL[r]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <span className="inline-flex items-center gap-2 font-medium">
+            {ORG_ROLE_LABEL[m.orgRole as OrgRole] ?? m.orgRole}
+            <LockedTip reason="Você não tem a permissão de mudar papéis (members.roles:manage)." />
+          </span>
         )}
-      </Section>
-    </>
+      </div>
+      <div className="px-5 pb-2">
+        <h3 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Acesso aos aplicativos</h3>
+        {!canAccess && (
+          <p className="mt-1 text-sm text-muted-foreground">Você não tem a permissão de mudar o acesso desta pessoa (access:assign).</p>
+        )}
+      </div>
+      {canAccess && (
+        <div className="px-5 pb-5">
+          <MemberAccess orgId={orgId} member={m} appIds={appIds} appName={appName} roles={roles} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Members({
+  orgId,
+  onChanged,
+  rolesError,
+  act,
+  appIds,
+  appName,
+  roles,
+  staff,
+  platformOrg,
+  attention,
+}: {
+  orgId: string;
+  platformOrg?: boolean;
+  /** the filter on when the page opens */
+  attention?: Attention;
+  /** a member joined or left: the tab's count is read again */
+  onChanged: () => void;
+  rolesError: unknown;
+  act: ReturnType<typeof useAct>;
+  appIds: string[];
+  appName: (id: string) => string;
+  roles: RolesByApp;
+  staff?: boolean;
+}) {
+  const can = useCan();
+  const [openMember, setOpenMember] = useState<string>();
+  const [filter, setFilter] = useState<MemberFilter>({ attention });
+  const [q, setQ] = useState("");
+  // paged by the API, searched there too; "Só com exceções" is a server filter
+  const members = usePagedList(
+    (a) =>
+      unwrap(
+        client.GET("/admin/orgs/{id}/members", {
+          params: { path: { id: orgId }, query: { ...a, ...filter, custom: filter.custom ? "true" : undefined } },
+        }),
+      ),
+    [orgId, filter],
+    q,
+  );
+  const reload = () => (members.reload(), onChanged());
+  const shown = members.data;
+  // how many have exceptions, in the whole org (not just the loaded pages)
+  const customTotal = useLoad(
+    () =>
+      unwrap(client.GET("/admin/orgs/{id}/members", { params: { path: { id: orgId }, query: { limit: 1, custom: "true" } } })).then(
+        (p) => p.total,
+      ),
+    [orgId, members.total],
+  );
+  // the person on the right: the one clicked, else the first of the page
+  const current = shown?.find((m) => m.id === openMember) ?? shown?.[0];
+  const customCount = customTotal.data ?? 0;
+  const id = orgId;
+  return (
+    <div>
+      <ErrorBanner error={members.error} />
+      <ErrorBanner error={rolesError} />
+      <ListState
+        loading={members.loading}
+        empty={members.data?.length === 0 && !q.trim() && !activeFilters(filter) && "Nenhum membro."}
+        what="membros"
+      >
+        <div>
+          {/*
+            one frame as tall as the screen: the list scrolls inside its column, so the search stays on top and the ways
+            in (invite, add existing) stay at the bottom however many members there are; the person scrolls on its own
+          */}
+          <div className="grid overflow-hidden rounded-[12px] border lg:h-[calc(100dvh-15rem)] lg:min-h-[30rem] lg:grid-cols-[20rem_minmax(0,1fr)]">
+            <div className="flex min-h-0 min-w-0 flex-col border-b lg:border-r lg:border-b-0">
+              <div className="flex shrink-0 items-center gap-2 p-3 pb-2">
+                <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar" label="Buscar membros" className="min-w-0 flex-1" />
+                <MemberFilters
+                  value={filter}
+                  onChange={setFilter}
+                  apps={appIds.map((a) => ({ id: a, name: appName(a) }))}
+                  customCount={customCount}
+                  canManage={can("members:manage")}
+                />
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-3 max-lg:max-h-96">
+                <ul className="grid gap-0.5">
+                  {(shown ?? []).map((m) => (
+                    <li key={m.id}>
+                      <button
+                        type="button"
+                        onClick={() => setOpenMember(m.id)}
+                        aria-current={current?.id === m.id}
+                        className={cn(
+                          "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-100 hover:bg-surface-2",
+                          current?.id === m.id && "bg-surface-2 font-medium",
+                        )}
+                      >
+                        <Avatar url={userAvatar(m.userId, m.avatarUpdatedAt)} name={m.name || m.email} seed={m.userId} size={28} round />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">{m.name || m.email}</span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {ORG_ROLE_LABEL[m.orgRole as OrgRole] ?? m.orgRole}
+                          </span>
+                        </span>
+                        {m.status !== "ACTIVE" && <Badge tone="warning">{MEMBER_STATUS_LABEL[m.status] ?? m.status}</Badge>}
+                        {m.customAccess && (
+                          <Badge tone="warning" dot={false}>
+                            exceções
+                          </Badge>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <LoadMore
+                  shown={members.items.length}
+                  total={members.total}
+                  noun="membros"
+                  hasMore={members.hasMore}
+                  busy={members.loadingMore}
+                  onMore={members.loadMore}
+                />
+              </div>
+              {(can("members:invite") || (staff && !platformOrg)) && (
+                <div className="grid shrink-0 gap-2 border-t p-3">
+                  {can("members:invite") && <Invite orgId={orgId} appIds={appIds} appName={appName} roles={roles} onDone={() => {}} wide />}
+                  {staff && !platformOrg && (
+                    <AddExisting orgId={orgId} memberUserIds={new Set((members.data ?? []).map((m) => m.userId))} onDone={reload} wide />
+                  )}
+                </div>
+              )}
+            </div>
+            {!shown?.length && (
+              <p className="p-6 text-sm text-muted-foreground">
+                {q.trim() ? <>Nenhum resultado para “{q}”.</> : "Ninguém com esses filtros."}
+              </p>
+            )}
+            {current && (
+              <div className="min-h-0 min-w-0 overflow-y-auto">
+                <MemberDetail
+                  key={current.id}
+                  orgId={id}
+                  m={current}
+                  act={act}
+                  reload={reload}
+                  appIds={appIds}
+                  appName={appName}
+                  roles={roles}
+                  staff={staff}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      </ListState>
+    </div>
+  );
+}
+
+type CardApp = { id: string; name: string; slug: string; iconUrl: string | null; system?: boolean };
+type Entitled = Res<"/admin/orgs/{id}/apps", "get">[number];
+/** An app that can manage organizations: whether it manages this one (staff switch), and whether it closed it for itself. */
+function ManagedByApp({ a, orgId, act, reload }: { a: Entitled; orgId: string; act: ReturnType<typeof useAct>; reload: () => void }) {
+  const can = useCan();
+  const toggle = async (managed: boolean) => {
+    const question = managed
+      ? `Deixar ${a.name} gerenciar esta organização? Ele poderá adicionar e remover pessoas e mudar os papéis delas nele, sem alguém da equipe aprovar.`
+      : `Impedir ${a.name} de gerenciar esta organização? Os convites pendentes que ele enviou deixam de funcionar. Quem já tem acesso continua entrando.`;
+    if (!(await askConfirm(question, { actionLabel: managed ? "Permitir" : "Impedir", danger: !managed }))) return;
+    act.run(
+      () =>
+        unwrap(client.PUT("/admin/orgs/{id}/apps/{appId}/management", { params: { path: { id: orgId, appId: a.id } }, body: { managed } })),
+      reload,
+    );
+  };
+  return (
+    <div className="grid gap-1.5 border-t pt-2.5 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-muted-foreground">Gerencia os membros daqui</span>
+        {can("orgs.entitlements:manage") ? (
+          <Switch checked={a.managed} disabled={act.busy} aria-label={`${a.name} gerencia esta organização`} onCheckedChange={toggle} />
+        ) : (
+          <span>{a.managed ? "Sim" : "Não"}</span>
+        )}
+      </div>
+      {a.suspendedByApp && <Badge tone="warning">Fechada pelo próprio aplicativo</Badge>}
+    </div>
+  );
+}
+/** One app of the catalog for this org: its switch says whether the org may use it (Aegis itself is always on). */
+function EntitledAppCard({
+  a,
+  on,
+  orgId: id,
+  act,
+  reload,
+  link,
+  platform,
+}: {
+  a: CardApp;
+  /** what this org has with the app, when it may use it */
+  link?: Entitled;
+  platform: boolean;
+  on: boolean;
+  orgId: string;
+  act: ReturnType<typeof useAct>;
+  reload: () => void;
+}) {
+  const can = useCan();
+  const entitled = { reload };
+  return (
+    <div
+      className={cn("grid content-start gap-3 rounded-xl border p-3 transition-colors duration-100", on ? "bg-surface" : "bg-transparent")}
+    >
+      <div className="flex items-center gap-3">
+        <AppIcon id={a.id} url={a.iconUrl} name={a.name} size={36} />
+        <div className="min-w-0 flex-1">
+          {/* long names are cut with "…": the full one on hover */}
+          <Tip text={a.name}>
+            <div className="truncate text-sm font-medium">{a.name}</div>
+          </Tip>
+          {a.slug && <div className="truncate font-mono text-xs text-muted-foreground">{a.slug}</div>}
+        </div>
+        {a.system ? (
+          // Aegis itself: on in every org, never switchable (the API refuses it too)
+          <span className="inline-flex items-center gap-1.5">
+            <Switch checked disabled aria-label={a.name} />
+            <LockedTip reason="O Aegis fica liberado em todas as organizações: é ele que decide o que cada pessoa pode fazer no console." />
+          </span>
+        ) : can("orgs.entitlements:manage") ? (
+          <Switch
+            checked={on}
+            disabled={act.busy}
+            aria-label={`${on ? "Tirar" : "Liberar"} ${a.name}`}
+            onCheckedChange={async (v) => {
+              // turning an app off takes it from every member of the org: it asks first
+              if (
+                !v &&
+                !(await askConfirm(`Tirar ${a.name} desta organização? Os membros perdem o acesso a ele e os papéis que tinham nele.`, {
+                  actionLabel: "Tirar acesso",
+                }))
+              )
+                return;
+              act.run(
+                () =>
+                  unwrap(
+                    v
+                      ? client.PUT("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a.id } } })
+                      : client.DELETE("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a.id } } }),
+                  ),
+                entitled.reload,
+              );
+            }}
+          />
+        ) : (
+          <span className="inline-flex items-center gap-1.5">
+            <Switch checked={on} disabled aria-label={a.name} />
+            <LockedTip reason="Você não tem a permissão de liberar aplicativos (orgs.entitlements:manage)." />
+          </span>
+        )}
+      </div>
+      {link && !platform && (link.provisioning || link.managed) && <ManagedByApp a={link} orgId={id} act={act} reload={reload} />}
+    </div>
+  );
+}
+
+/** Which apps the org may use: staff toggle them; others see the list. */
+function EntitledApps({
+  id,
+  entitled,
+  platform,
+  apps,
+  appIds,
+  appName,
+  act,
+}: {
+  id: string;
+  entitled: { data?: Entitled[]; error: unknown; loading: boolean; reload: () => void };
+  platform: boolean;
+  apps: { data?: CardApp[]; error: unknown; loading: boolean };
+  appIds: string[];
+  appName: (id: string) => string;
+  act: ReturnType<typeof useAct>;
+}) {
+  const _can = useCan();
+  return (
+    <div>
+      <ErrorBanner error={entitled.error} />
+      {apps.error ? (
+        <p className="mb-2 text-muted-foreground">Os nomes dos aplicativos não estão disponíveis para sua conta; mostrando os IDs.</p>
+      ) : null}
+      {entitled.loading || (apps.loading && !apps.data) ? (
+        <Loading what="aplicativos liberados" />
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
+          {/* every app of the catalog, as a card; the switch says whether this org may use it */}
+          {(apps.data ?? appIds.map((a) => ({ id: a, name: appName(a), slug: "", iconUrl: null, system: false }))).map((a) => (
+            <EntitledAppCard
+              key={a.id}
+              a={a}
+              link={entitled.data?.find((x) => x.id === a.id)}
+              platform={platform}
+              on={appIds.includes(a.id)}
+              orgId={id}
+              act={act}
+              reload={entitled.reload}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Landing = { tab: string; attention?: Attention; invites?: "expired" };
+const BY_HASH = new Map<string, Landing>([
+  ["visao", { tab: "overview" }],
+  ["membros", { tab: "members" }],
+  ["membros-sem-fator", { tab: "members", attention: "no_factor" }],
+  ["membros-sem-aplicativo", { tab: "members", attention: "no_app" }],
+  ["convites", { tab: "invites" }],
+  ["convites-vencidos", { tab: "invites", invites: "expired" }],
+  ["aplicativos", { tab: "apps" }],
+]);
+
+export default function OrgDetail({ id }: { id: string }) {
+  const p = { params: { path: { id } } };
+  const { can } = usePermissions(id);
+  // the app catalog (names, roles) is read only by who assigns access or invites with roles
+  const assigns = can("access:assign") || can("members:invite");
+  const org = useLoad(() => unwrap(client.GET("/admin/orgs/{id}", p)), [id]);
+  const pendingCount = useLoad(
+    () =>
+      can("members:invite")
+        ? unwrap(client.GET("/admin/orgs/{id}/invitations", { ...p, params: { ...p.params, query: { limit: 1, state: "pending" } } })).then(
+            (r) => r.total,
+          )
+        : Promise.resolve(undefined),
+    [id, can("members:invite")],
+  );
+  const adminCount = useLoad(
+    () =>
+      unwrap(client.GET("/admin/orgs/{id}/members", { ...p, params: { ...p.params, query: { limit: 1, orgRole: "ADMIN" } } })).then(
+        (r) => r.total,
+      ),
+    [id],
+  );
+  // the members themselves are paged inside their tab: here only how many there are
+  const memberCount = useLoad(
+    () => unwrap(client.GET("/admin/orgs/{id}/members", { ...p, params: { ...p.params, query: { limit: 1 } } })).then((r) => r.total),
+    [id],
+  );
+  const entitled = useLoad(() => unwrap(client.GET("/admin/orgs/{id}/apps", p)), [id]);
+  const apps = useLoad(
+    () =>
+      can("catalog:read")
+        ? unwrap(client.GET("/admin/apps", { params: { query: { limit: 200 } } })).then((p) => p.items)
+        : Promise.resolve(undefined),
+    [can("catalog:read")],
+  );
+  const act = useAct();
+
+  // the org's apps come with their names (any member reads them); the catalog adds the others for staff
+  const appIds = (entitled.data ?? []).map((a) => a.id);
+  const names = new Map([...(apps.data ?? []), ...(entitled.data ?? [])].map((a) => [a.id, a.name]));
+  const appName = (a: string) => names.get(a) ?? a;
+  const roles = useLoad(async (): Promise<RolesByApp> => {
+    if (!assigns) return {};
+    const all = await Promise.all(appIds.map((a) => unwrap(client.GET("/admin/apps/{id}/roles", { params: { path: { id: a } } }))));
+    return Object.fromEntries(appIds.map((a, i) => [a, all[i] ?? []]));
+  }, [appIds.join(","), assigns]);
+
+  const o = org.data;
+  // the URL hash may name a tab and its first filter (a link from elsewhere): only known names count
+  const [landing] = useState<Landing>(() => BY_HASH.get(location.hash.slice(1)) ?? { tab: "overview" });
+  const [tab, setTab] = useState(landing.tab);
+
+  if (isForbidden(org.error)) return <NoAccess what="esta organização" />;
+  return (
+    <CanContext.Provider value={can}>
+      <ErrorBanner error={org.error} />
+      <ErrorBanner error={act.error} />
+      {org.loading && <Loading what="organização" shape="page" />}
+      {o && (
+        <Tabs value={tab} onValueChange={setTab}>
+          <PageBand header={<OrgHeader org={o} act={act} reload={org.reload} />}>
+            <TabsTrigger value="overview" className={bandTab}>
+              Visão geral
+            </TabsTrigger>
+            <TabsTrigger value="members" className={bandTab}>
+              Membros <TabCount n={memberCount.data} />
+            </TabsTrigger>
+            {can("members:invite") && (
+              <TabsTrigger value="invites" className={bandTab}>
+                Convites <TabCount n={pendingCount.data} />
+              </TabsTrigger>
+            )}
+            {can("catalog:read") && (
+              <TabsTrigger value="apps" className={bandTab}>
+                Aplicativos <TabCount n={entitled.data?.filter((a) => a !== undefined).length} />
+              </TabsTrigger>
+            )}
+          </PageBand>
+          <TabsContent value="overview">
+            <OrgSettings
+              org={o}
+              act={act}
+              reload={org.reload}
+              counts={{ members: memberCount.data, apps: entitled.data?.length, admins: adminCount.data, invites: pendingCount.data }}
+              onOpen={setTab}
+            />
+          </TabsContent>
+          <TabsContent value="members">
+            <Members
+              orgId={id}
+              onChanged={memberCount.reload}
+              rolesError={roles.error}
+              act={act}
+              appIds={appIds}
+              appName={appName}
+              roles={roles.data ?? {}}
+              staff={!!apps.data}
+              platformOrg={o?.kind === "PLATFORM"}
+              attention={landing.attention}
+            />
+          </TabsContent>
+          {can("members:invite") && (
+            <TabsContent value="invites">
+              <Invitations
+                orgId={id}
+                appIds={appIds}
+                appName={appName}
+                roles={roles.data ?? {}}
+                onChanged={pendingCount.reload}
+                first={landing.invites}
+              />
+            </TabsContent>
+          )}
+          {can("catalog:read") && (
+            <TabsContent value="apps">
+              <EntitledApps
+                id={id}
+                platform={o?.kind === "PLATFORM"}
+                entitled={entitled}
+                apps={apps}
+                appIds={appIds}
+                appName={appName}
+                act={act}
+              />
+            </TabsContent>
+          )}
+        </Tabs>
+      )}
+    </CanContext.Provider>
   );
 }

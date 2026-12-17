@@ -135,3 +135,15 @@ describe("assert()", () => {
     expect(() => q.assert(q.updateOrg(A("OWNER")))).not.toThrow();
   });
 });
+
+describe("per-member permission grants", () => {
+  test("only an org OWNER or platform staff grant permissions directly; never for a non-entitled app", () => {
+    allow(p.grantPermissions(A("OWNER"), true));
+    allow(p.grantPermissions(staff(), true));
+    expect(rule(p.grantPermissions(A("ADMIN"), true))).toBe("not_org_owner");
+    deny(p.grantPermissions(A("MEMBER"), true));
+    expect(rule(p.grantPermissions(A("OWNER"), false))).toBe("app_not_entitled");
+    // inside the platform org only the real role counts
+    deny(p.grantPermissions(A(null, { platformRole: "ADMIN", targetIsPlatform: true }), true));
+  });
+});

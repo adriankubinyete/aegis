@@ -101,7 +101,9 @@ describe("authenticator app (TOTP)", () => {
     const s = await cl.req("POST", "/me/totp/setup");
     ok(s);
     const { secret, uri, qrSvg } = s.json();
-    expect(uri).toStartWith("otpauth://totp/Falevox:enroll%40otp.test?");
+    expect(decodeURIComponent(uri)).toStartWith("otpauth://totp/Aegis Identity Provider:enroll@otp.test?");
+    expect(new URL(uri).searchParams.get("issuer")).toBe("Aegis Identity Provider");
+    expect((await cl.req("POST", "/auth/stepup/options")).json().options.rp.name).toBe("Aegis Identity Provider"); // the same name
     expect(uri).toContain(`secret=${secret}`);
     expect(qrSvg).toStartWith("<svg");
     // the secret is stored encrypted
@@ -224,7 +226,7 @@ describe("authenticator app (TOTP)", () => {
     expect(phr.url!.pathname).toBe("/login/stepup");
     expect(phr.url!.searchParams.get("level")).toBe("phr");
     const page = await cl.req("GET", phr.url!.pathname + phr.url!.search);
-    expect(page.body).toContain("Create passkey"); // the otp session may add one
+    expect(page.body).toContain("Criar chave de acesso"); // the otp session may add one
     expect(page.body).not.toContain("data-totp");
     const silent = await authorize(cl, { acr_values: "urn:aegis:acr:phr", prompt: "none" });
     expect(silent.url!.searchParams.get("error")).toBe("interaction_required");

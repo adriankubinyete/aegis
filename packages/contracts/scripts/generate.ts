@@ -4,11 +4,15 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const check = process.argv.includes("--check");
 
-const spec = spawnSync("bun", [join(root, "../../apps/aegis-idp/scripts/openapi.ts")], { encoding: "utf8", maxBuffer: 64 << 20 });
+const spec = spawnSync(process.execPath, [join(root, "../../apps/aegis-idp/scripts/openapi.ts")], {
+  encoding: "utf8",
+  maxBuffer: 64 << 20,
+});
 if (spec.status !== 0) {
   console.error(spec.stderr);
   process.exit(1);

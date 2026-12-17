@@ -6,74 +6,81 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import view from "@fastify/view";
 import { Eta } from "eta";
-import Fastify, { LogController } from "fastify";
+import Fastify, { type FastifyBaseLogger, LogController } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import Redis from "ioredis";
 import { type ApplicationsService, applicationsPlugin } from "./applications";
-import { PrismaApplicationsService } from "./applications/service";
+import { PrismaApplicationsService, toDto as toAppDto } from "./applications/service";
 import { type AuditService, auditPlugin } from "./audit";
 import { PrismaAuditService } from "./audit/service";
 import { type AuthService, authPlugin, SID_COOKIE } from "./auth";
 import { PrismaAuthService } from "./auth/service";
-import { type AuthorizationService, authorizationPlugin, type PolicyService } from "./authorization";
+import { type AegisPermissionsService, type AuthorizationService, authorizationPlugin, type PolicyService } from "./authorization";
+import { PrismaAegisPermissionsService } from "./authorization/aegis-permissions";
 import { RulesPolicyService } from "./authorization/policy";
 import { PrismaAuthorizationService } from "./authorization/service";
 import { atLeast, canManageFactors, type Factors, hasFactor } from "./common/acr";
 import { makeRequireAuth, makeRequirePermission } from "./common/auth";
+import { type Brand, clientIdOf, inkOn } from "./common/brand";
 import { type Cache, noCache, redisCache } from "./common/cache";
 import { registerDocs } from "./common/docs";
-import { installErrorHandler, mfaRequired } from "./common/errors";
+import { installErrorHandler, ipNotAllowed, mfaRequired } from "./common/errors";
 import type { Guards, Hook } from "./common/guards";
+import { ipList } from "./common/ip-list";
+import { knownBrowser } from "./common/known-browser";
+import { createLogger } from "./common/logger";
 import { type Mailer, smtpMailer } from "./common/mailer";
+import { trustHops } from "./common/origin";
 import { genReqId } from "./common/request-id";
 import { sealer } from "./common/seal";
 import { registerStatic } from "./common/static";
-import type { CredentialsService } from "./credentials";
+import { type CredentialsService, credentialsPlugin } from "./credentials";
 import { PrismaCredentialsService } from "./credentials/service";
 import { createDb, type Db } from "./database";
 import type { Env } from "./env";
+import { type FederationService, federationPlugin, GOOGLE_COOKIE, type GoogleClient } from "./federation";
+import { googleClient } from "./federation/google";
+import { PrismaFederationService } from "./federation/service";
 import { type InvitationsService, invitationsPlugin } from "./invitations";
 import { PrismaInvitationsService } from "./invitations/service";
+import type { MaintenanceService } from "./maintenance";
+import { PrismaMaintenanceService } from "./maintenance/service";
 import { managementPlugin } from "./management";
-import { countMigrationsOnDisk, createMetrics, type Metrics, observabilityPlugin } from "./observability";
+import { type Check, countMigrationsOnDisk, createMetrics, type Metrics, observabilityPlugin, runChecks } from "./observability";
 import { type OidcService, oidcPlugin } from "./oidc";
 import { PrismaOidcService } from "./oidc/service";
 import { type OrganizationsService, organizationsPlugin } from "./organizations";
 import { PrismaOrganizationsService } from "./organizations/service";
+import { overviewPlugin } from "./overview";
+import { PrismaOverviewService } from "./overview/service";
 import { type PasskeysService, passkeysPlugin } from "./passkeys";
 import { PrismaPasskeysService } from "./passkeys/service";
+import { type ProvisioningService, provisioningPlugin } from "./provisioning";
+import { PrismaProvisioningService } from "./provisioning/service";
 import { type RecoveryCodesService, recoveryPlugin } from "./recovery";
 import { PrismaRecoveryCodesService } from "./recovery/service";
 import { type TotpService, totpPlugin } from "./totp";
 import { PrismaTotpService } from "./totp/service";
 import { type UsersService, usersPlugin } from "./users";
 import { PrismaUsersService } from "./users/service";
-
-const REDACT = [
-  "req.headers.authorization",
-  "req.headers.cookie",
-  'res.headers["set-cookie"]',
-  "*.password",
-  "*.token",
-  "*.access_token",
-  "*.refresh_token",
-  "*.id_token",
-  "*.code",
-  "*.code_verifier",
-  "*.client_secret",
-  "*.api_key",
-  "*.authorization",
-  "*.cookie",
-];
+import { type WebhooksService, webhooksPlugin } from "./webhooks";
+import { PrismaWebhooksService } from "./webhooks/service";
 
 /** Composition root: plain constructor injection, no container. */
-export async function buildApp(env: Env, opts: { logStream?: { write(line: string): void }; cache?: Cache; mailer?: Mailer | null } = {}) {
+/** pages a person sees on the way into an application */
+const BRANDED = new Set(["/login", "/login/stepup", "/login/recovery-codes", "/forgot", "/password", "/invite", "/authorize"]);
+
+export async function buildApp(
+  env: Env,
+  opts: { logStream?: { write(line: string): void }; cache?: Cache; mailer?: Mailer | null; google?: GoogleClient } = {},
+) {
   const metrics = createMetrics();
   // optional Redis (REDIS_URL): shared rate-limit counters and the read cache. Without it: in-memory limits, no cache.
   const redis = env.REDIS_URL
     ? new Redis(env.REDIS_URL, { connectTimeout: 1000, maxRetriesPerRequest: 1, enableOfflineQueue: false })
     : null;
-  const cache = opts.cache ?? (redis ? redisCache(redis, (msg, err) => app.log.warn({ err: (err as Error).message }, msg)) : noCache);
+  const cache =
+    opts.cache ?? (redis ? redisCache(redis, (msg, err) => app.log.warn({ ns: "cache", err: (err as Error).message }, msg)) : noCache);
   const { db, pool, close } = createDb(env.DATABASE_URL, {
     onQuery: (model, operation, s) => metrics.dbDuration.observe({ model, operation }, s),
   });
@@ -81,17 +88,23 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
 
   // ---- services
   const policy: PolicyService = new RulesPolicyService((rule) => metrics.authzDenied.inc({ rule }));
+  const aegisPerms: AegisPermissionsService = new PrismaAegisPermissionsService(db);
   const users: UsersService = new PrismaUsersService(db);
   const credentials: CredentialsService = new PrismaCredentialsService(db);
-  const audit: AuditService = new PrismaAuditService(db);
+  const audit: AuditService = new PrismaAuditService(db, {
+    info: (o, msg) => app.log.info(o, msg),
+    warn: (o, msg) => app.log.warn(o, msg),
+  });
   const apps: ApplicationsService = new PrismaApplicationsService(db, cache);
-  const orgs: OrganizationsService = new PrismaOrganizationsService(db, policy, cache);
+  const orgs: OrganizationsService = new PrismaOrganizationsService(db, policy, cache, aegisPerms);
   const authz: AuthorizationService = new PrismaAuthorizationService(db, { orgs, apps, policy });
   const issuer = new URL(env.ISSUER);
   const passkeys: PasskeysService = new PrismaPasskeysService(db, {
     metrics,
     cache,
+    warn: (msg) => app.log.warn({ ns: "passkeys" }, msg),
     rpId: env.WEBAUTHN_RP_ID || issuer.hostname,
+    rpName: env.SERVICE_NAME,
     origins: env.WEBAUTHN_ORIGINS
       ? env.WEBAUTHN_ORIGINS.split(",")
           .map((o) => o.trim())
@@ -103,11 +116,17 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     credentials,
     metrics,
     sessionTtl: env.SESSION_TTL,
+    known: knownBrowser(env.KEY_ENCRYPTION_KEY),
   });
-  const totp: TotpService = new PrismaTotpService(db, { sealer: sealer(env.KEY_ENCRYPTION_KEY), issuer: "Falevox", metrics, cache });
+  const totp: TotpService = new PrismaTotpService(db, { sealer: sealer(env.KEY_ENCRYPTION_KEY), issuer: env.SERVICE_NAME, metrics, cache });
   const recovery: RecoveryCodesService = new PrismaRecoveryCodesService(db, { metrics, cache });
-  const clearFactors = async (userId: string) => {
-    await Promise.all([passkeys.removeAll(userId), totp.remove(userId), recovery.removeAll(userId)]);
+  const clearFactors = async (userId: string, which: readonly ("passkeys" | "totp" | "recovery" | "google")[]) => {
+    await Promise.all([
+      which.includes("passkeys") && passkeys.removeAll(userId),
+      which.includes("totp") && totp.remove(userId),
+      which.includes("recovery") && recovery.removeAll(userId),
+      which.includes("google") && federation.unlink(userId),
+    ]);
   };
   const factors = async (userId: string): Promise<Factors> => ({
     passkeys: await passkeys.count(userId),
@@ -116,8 +135,42 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   const hasSecondFactor = async (userId: string) => hasFactor(await factors(userId));
   const oidc: OidcService = new PrismaOidcService(db, { env, users, orgs, apps, authz, auth, metrics, hasSecondFactor });
   const invitations: InvitationsService = new PrismaInvitationsService(db, { orgs, authz, users, credentials, policy });
+  const provisioning: ProvisioningService = new PrismaProvisioningService(db, { invitations });
+  const webhooks: WebhooksService = new PrismaWebhooksService(db, {
+    apps,
+    orgs,
+    users,
+    authz,
+    sealer: sealer(env.KEY_ENCRYPTION_KEY),
+    metrics,
+    production: env.NODE_ENV === "production",
+    warn: (msg, err) => app.log.warn({ ns: "webhooks", err: (err as Error).message }, msg),
+  });
+  const google =
+    opts.google ??
+    (env.GOOGLE_CLIENT_ID
+      ? googleClient({
+          clientId: env.GOOGLE_CLIENT_ID,
+          clientSecret: env.GOOGLE_CLIENT_SECRET!,
+          redirectUri: `${issuer.origin}/login/google/callback`,
+        })
+      : null);
+  const federation: FederationService = new PrismaFederationService(db, {
+    google,
+    metrics,
+    warn: (msg, err) => app.log.warn({ ns: "google", err: (err as Error).message }, msg),
+  });
+  const maintenance: MaintenanceService = new PrismaMaintenanceService(db, {
+    info: (o, msg) => app.log.info(o, msg),
+    warn: (o, msg) => app.log.warn(o, msg),
+  });
   const services: Services = {
+    maintenance,
+    federation,
+    webhooks,
+    provisioning,
     db,
+    aegisPerms,
     users,
     credentials,
     audit,
@@ -134,21 +187,18 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     recovery,
   };
 
+  const logger = await createLogger(env, { logStream: opts.logStream });
   const app = Fastify({
-    logger: {
-      level: env.LOG_LEVEL,
-      redact: { paths: REDACT, censor: "[redacted]" },
-      ...(opts.logStream ? { stream: opts.logStream } : {}),
-    },
+    loggerInstance: logger as FastifyBaseLogger, // keep the default logger type every plugin is typed against
     genReqId,
     logController: new LogController({ disableRequestLogging: true }), // we write one access line ourselves
-    trustProxy: (env.TRUST_PROXY > 0 ? env.TRUST_PROXY : false) as boolean, // Fastify accepts a hop count; its typings only list boolean
+    trustProxy: env.TRUST_PROXY > 0 ? trustHops(env.TRUST_PROXY) : false,
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   installErrorHandler(app);
 
-  await registerDocs(app);
+  await registerDocs(app, env.NODE_ENV !== "production");
   await app.register(helmet, {
     contentSecurityPolicy: {
       directives: {
@@ -167,7 +217,9 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
   });
   await registerStatic(app);
   if (redis) {
-    redis.on("error", (e) => app.log.warn({ err: e.message }, "redis unavailable: rate limiting and cache are off until it is back"));
+    redis.on("error", (e) =>
+      app.log.warn({ ns: "redis", err: e.message }, "redis unavailable: rate limiting and cache are off until it is back"),
+    );
     app.addHook("onClose", async () => void (await redis.quit().catch(() => undefined)));
   }
   // REDIS_URL: one counter for all replicas. If Redis is down, requests are let through (skipOnError) rather than refused.
@@ -177,29 +229,26 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     onExceeded: (req) => metrics.rateLimitHits.inc({ route: req.routeOptions?.url ?? "unmatched" }),
   });
   const viewsDir = fileURLToPath(new URL("./views", import.meta.url));
-  await app.register(view, { engine: { eta: new Eta({ views: viewsDir }) }, root: viewsDir });
+  // `v` busts the browser cache of the page scripts on every start (deploy): `/static/x.js?v=<%= it.v %>`
+  const assetVersion = Date.now().toString(36);
+  await app.register(view, { engine: { eta: new Eta({ views: viewsDir }) }, root: viewsDir, defaultContext: { v: assetVersion } });
 
-  await app.register(
-    observabilityPlugin({
-      metrics,
-      metricsToken: env.METRICS_TOKEN,
-      checks: [
-        { name: "database", run: () => db.$queryRaw`SELECT 1` },
-        {
-          name: "migrations",
-          run: async () => {
-            const r = await db.$queryRaw<
-              { applied: bigint; pending: bigint }[]
-            >`SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS applied, count(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL) AS pending FROM _prisma_migrations`;
-            const { applied, pending } = r[0]!;
-            if (pending > 0n || Number(applied) !== countMigrationsOnDisk())
-              throw new Error(`migrations not up to date (applied ${applied}, expected ${countMigrationsOnDisk()})`);
-          },
-        },
-        { name: "signing_key", run: () => oidc.hasActiveKey() },
-      ],
-    }),
-  );
+  const checks: Check[] = [
+    { name: "database", run: () => db.$queryRaw`SELECT 1` },
+    {
+      name: "migrations",
+      run: async () => {
+        const r = await db.$queryRaw<
+          { applied: bigint; pending: bigint }[]
+        >`SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS applied, count(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL) AS pending FROM _prisma_migrations`;
+        const { applied, pending } = r[0]!;
+        if (pending > 0n || Number(applied) !== countMigrationsOnDisk())
+          throw new Error(`migrations not up to date (applied ${applied}, expected ${countMigrationsOnDisk()})`);
+      },
+    },
+    { name: "signing_key", run: () => oidc.hasActiveKey() },
+  ];
+  await app.register(observabilityPlugin({ metrics, metricsToken: env.METRICS_TOKEN, checks }));
 
   // ---- guards
   const requireAuth = makeRequireAuth(async (req) => {
@@ -211,10 +260,15 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return Promise.resolve();
     return new Promise<void>((ok, fail) => app.csrfProtection(req, reply, ((e?: Error) => (e ? fail(e) : ok())) as never));
   };
-  // platform members and users with a second factor need a session at level mfa or above, except for their own session and step-up
+  // platform members, members of an org that demands it and users with a second factor need a session at level mfa or above, except for their own session and step-up
+  const staffIps = env.STAFF_ALLOWED_IPS ? ipList(env.STAFF_ALLOWED_IPS) : null;
+  /** STAFF_ALLOWED_IPS: the address it refuses, or null. Only platform members: the owners of client orgs come from anywhere. */
+  const refusedIp = async (userId: string, ip: string) => (staffIps && !staffIps(ip) && (await orgs.isPlatformMember(userId)) ? ip : null);
   const mfaGate: Hook = async (req) => {
     const a = req.actor!;
-    if (!atLeast(a.amr, "mfa") && ((await orgs.isPlatformMember(a.userId)) || (await hasSecondFactor(a.userId)))) throw mfaRequired();
+    const refused = await refusedIp(a.userId, req.ip);
+    if (refused) throw ipNotAllowed(refused);
+    if (!atLeast(a.amr, "mfa") && ((await orgs.needsSecondFactor(a.userId)) || (await hasSecondFactor(a.userId)))) throw mfaRequired();
   };
   // adding or removing a factor needs the strongest factor the user already has: a leaked password (or code) cannot plant the attacker's own
   const factorGate: Hook = async (req) => {
@@ -226,11 +280,21 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     account: [requireAuth, csrfHook],
     factors: [requireAuth, csrfHook, factorGate],
     session: [requireAuth, csrfHook, mfaGate],
-    staff: [requireAuth, csrfHook, mfaGate, requirePermission("platform_staff", (a) => orgs.isStaff(a.userId))],
+    // the Aegis permissions, read from the database on every request (never cached)
+    can: (p) => [requireAuth, csrfHook, mfaGate, requirePermission(p, async (a) => (await aegisPerms.scope(a.userId, null)).has(p))],
+    canInOrg: (p) => [
+      requireAuth,
+      csrfHook,
+      mfaGate,
+      requirePermission(p, async (a, req) => {
+        const orgId = (req.query as { orgId?: unknown } | undefined)?.orgId; // validated by the route schema before this hook
+        return (await aegisPerms.scope(a.userId, typeof orgId === "string" ? orgId : null)).has(p);
+      }),
+    ],
   };
   const mfaState = async (userId: string, amr: readonly string[]) => {
     const f = await factors(userId);
-    const required = hasFactor(f) || (await orgs.isPlatformMember(userId));
+    const required = hasFactor(f) || (await orgs.needsSecondFactor(userId));
     return { required, satisfied: atLeast(amr, "mfa"), ...f, recoveryCodes: await recovery.remaining(userId) };
   };
   // a session still waiting for its second factor is not "signed in" for invitations
@@ -240,28 +304,134 @@ export async function buildApp(env: Env, opts: { logStream?: { write(line: strin
     const m = await mfaState(s.userId, s.amr);
     return !m.required || m.satisfied ? s.userId : null;
   };
-  const mailer = opts.mailer !== undefined ? opts.mailer : env.SMTP_URL ? smtpMailer(env.SMTP_URL, env.MAIL_FROM!) : null;
+  const smtp = env.SMTP_HOST
+    ? smtpMailer({
+        host: env.SMTP_HOST,
+        port: env.SMTP_PORT,
+        user: env.SMTP_USER,
+        password: env.SMTP_PASSWORD,
+        from: env.MAIL_FROM!,
+        requireTls: env.NODE_ENV === "production",
+      })
+    : null;
+  const mailer = opts.mailer !== undefined ? opts.mailer : smtp;
 
   // ---- modules
-  await app.register(authPlugin(auth, users, audit, guards, env, mfaState));
-  await app.register(passkeysPlugin(passkeys, auth, users, audit, metrics, guards, env, factors, (id) => orgs.isPlatformMember(id)));
-  await app.register(totpPlugin(totp, auth, users, audit, guards, env, factors, (id) => orgs.isPlatformMember(id)));
+  /** the app named in an /authorize return_to (null = Aegis itself): its name and icon on the sign-in page */
+  const brandOf = async (clientId: string | null | undefined): Promise<Brand | null> => {
+    const a = clientId ? await apps.getByClientId(clientId) : null;
+    if (a?.status !== "ACTIVE") return null;
+    const { name, brandColor: color, redirectUris, googleLogin } = a;
+    const home = redirectUris[0] ? new URL(redirectUris[0]).origin : null;
+    return { name, clientId: a.clientId, iconUrl: toAppDto(a).iconUrl, color, ink: inkOn(color ?? "#000000"), home, googleLogin };
+  };
+  const appNameFor = (returnTo: string) => brandOf(clientIdOf(returnTo));
+  // every page rendered on the way to an application knows it (`it.brand`): the layout shows its look when it has one
+  app.addHook("preHandler", async (req, reply) => {
+    if (!BRANDED.has(req.routeOptions.url ?? "")) return;
+    const posted = (req.body as { return_to?: unknown } | undefined)?.return_to;
+    const brand = await brandOf(clientIdOf(req.method === "POST" && typeof posted === "string" ? posted : req.url));
+    reply.locals = { ...reply.locals, brand };
+  });
+  await app.register(
+    authPlugin(
+      auth,
+      users,
+      audit,
+      guards,
+      env,
+      mfaState,
+      appNameFor,
+      mailer !== null,
+      {
+        enabled: federation.enabled,
+        cookie: GOOGLE_COOKIE,
+        pending: (v) => federation.pending(v),
+        confirm: (v, userId) => federation.confirm(v, userId),
+      },
+      refusedIp,
+    ),
+  );
+  await app.register(
+    federationPlugin({ federation, auth, credentials, audit, brandOf, mfaState, passkeys: (id) => passkeys.count(id) }, guards, env),
+  );
+  await app.register(
+    credentialsPlugin(
+      credentials,
+      audit,
+      guards,
+      env,
+      mailer,
+      async (userId) => {
+        await Promise.all([auth.revokeUserSessions(userId), oidc.revoke({ userId }), webhooks.signedOut(userId)]);
+      },
+      async (userId) => {
+        // a platform member's factors go only by hand (POST /admin/users/:id/reset-factors): a mailbox is not enough
+        if (!(await orgs.isPlatformMember(userId))) await clearFactors(userId, ["passkeys", "totp", "recovery", "google"]);
+      },
+      brandOf,
+    ),
+  );
+  await app.register(passkeysPlugin(passkeys, auth, users, audit, metrics, guards, env, factors, (id) => orgs.needsSecondFactor(id)));
+  await app.register(totpPlugin(totp, auth, users, audit, guards, env, factors, (id) => orgs.needsSecondFactor(id)));
   await app.register(recoveryPlugin(recovery, auth, audit, guards, env, factors));
   await app.register(oidcPlugin(oidc, apps, auth, audit, env));
-  await app.register(usersPlugin(users, guards));
-  await app.register(applicationsPlugin(apps, audit, guards));
+  await app.register(usersPlugin(users, aegisPerms, guards));
+  await app.register(applicationsPlugin(apps, audit, guards, (applicationId) => oidc.revoke({ applicationId })));
   await app.register(organizationsPlugin(orgs, audit, guards));
+  await app.register(overviewPlugin(new PrismaOverviewService(db, aegisPerms), orgs, guards));
   await app.register(authorizationPlugin(authz, audit, guards));
   await app.register(invitationsPlugin(invitations, audit, guards, sessionUser, env, mailer));
-  await app.register(auditPlugin(audit, users, guards));
-  await app.register(managementPlugin({ policy, users, orgs, auth, oidc, audit, clearFactors }, guards));
+  await app.register(
+    provisioningPlugin({ prov: provisioning, oidc, audit, credentials, invitations, mailer, issuer: env.ISSUER, brandOf }),
+  );
+  await app.register(webhooksPlugin(webhooks, audit, guards));
+  await app.register(auditPlugin(audit, users, apps, guards));
+  const factorSummary = async (userId: string) => ({
+    passkeys: await passkeys.count(userId),
+    totp: await totp.enabled(userId),
+    recoveryCodes: await recovery.remaining(userId),
+    google: (await federation.of(userId))?.email ?? null,
+  });
+  await app.register(
+    managementPlugin(
+      {
+        policy,
+        aegisPerms,
+        users,
+        orgs,
+        invitations,
+        authz,
+        auth,
+        oidc,
+        audit,
+        credentials,
+        mailer,
+        issuer: env.ISSUER,
+        webhooks,
+        clearFactors,
+        factorSummary,
+        health: () => runChecks(checks),
+      },
+      guards,
+    ),
+  );
 
-  app.addHook("onClose", close);
-  return { app, services };
+  app.addHook("onClose", async () => {
+    await maintenance.stop();
+    await webhooks.stop(); // what is on its way finishes before the database closes
+    await close();
+  });
+  return { app, services, mailer };
 }
 /** Everything the composition root builds, typed by contract: callers (bootstrap, tests) never see an implementation. */
 export type Services = {
   db: Db;
+  webhooks: WebhooksService;
+  maintenance: MaintenanceService;
+  federation: FederationService;
+  provisioning: ProvisioningService;
+  aegisPerms: AegisPermissionsService;
   metrics: Metrics;
   policy: PolicyService;
   users: UsersService;

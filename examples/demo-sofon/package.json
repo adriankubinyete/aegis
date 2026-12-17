@@ -1,0 +1,11 @@
+{
+  "name": "demo-sofon",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun server.ts"
+  },
+  "dependencies": {
+    "@aegis/sdk": "workspace:*"
+  }
+}

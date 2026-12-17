@@ -4,20 +4,71 @@ Running Aegis in production: deploy, observability and known limits. Back to the
 
 ## Deploy (Dokploy)
 
-`docker-compose.yml` has `aegis-db` and `aegis-idp` (unique service names, all config from env, required vars fail fast; no DB port published; dev Postgres lives in `docker-compose.dev.yml`). Set `ISSUER`, `KEY_ENCRYPTION_KEY`, `METRICS_TOKEN`, `AEGIS_DB_PASSWORD`, `SEED_OWNER_*` (first boot), `TRUST_PROXY=1` (hops) is preset; the compose file publishes no ports, so route the domain to `aegis-idp:3000`. The container runs `prisma migrate deploy` then the TS source. Back up `KEY_ENCRYPTION_KEY` with the database: without it the stored signing keys are unreadable.
+`docker-compose.yml` has `aegis-db` and `aegis-idp` (unique service names, all config from env, required vars fail fast; no DB port published; dev Postgres lives in `docker-compose.dev.yml`). The database is either the bundled one (`AEGIS_DB_PASSWORD`, letters and digits only: it goes in a URL) or your own (`DATABASE_URL`, e.g. `postgresql://user:pass@host:5432/aegis?sslmode=require`; then `aegis-db` does not start). Set one of them, and `ISSUER`, `KEY_ENCRYPTION_KEY`, `METRICS_TOKEN`, `SEED_OWNER_*` (first boot), `TRUST_PROXY=1` (hops) is preset; the compose file publishes no ports, so route the domain to `aegis-idp:3000`. The container runs `prisma migrate deploy` then the TS source. Back up `KEY_ENCRYPTION_KEY` with the database: without it the stored signing keys are unreadable.
+
+The container runs as the user `bun`, not root. A log volume made by an older image belongs to root: remove it, or run `chown` on it once. Until then Aegis logs to the console only, and says so at the start.
+
+## Releases
+
+`main` is what runs in production, and only a tag deploys it. The version is one for the whole system (root `package.json`, mirrored in every package).
+
+1. Merge `dev` into `main` (pull request).
+2. On `main`: `bun run release` (preview: `bun run release:dry`). It bumps the version from the commits since the last tag, writes `CHANGELOG.md`, commits and tags `vX.Y.Z-alpha.N`.
+3. `git push --follow-tags origin main`.
+4. Bring `dev` up to `main`: `git checkout dev && git merge --ff-only main && git push`.
+
+The tag starts two things:
+
+- **Dokploy** deploys it: in the compose service, General, GitHub provider, set the trigger type to the tag ("On Tag"), not to a push. If the compose service has no such option, turn Autodeploy off and deploy by hand or through `POST /api/compose.deploy`.
+- **GitHub** makes a Release (`.github/workflows/release.yml`) with that version's section of `CHANGELOG.md`, marked pre-release while the version has a `-` (alpha).
+
+Where the version shows: the console sidebar (under the user menu, for everyone), `GET /healthz` (`version`) and the OpenAPI document.
+
+## Before the first deploy
+
+Aegis has not been deployed yet. The image was tested on its own (healthy, not root, migrations, both database modes, the `root` owner, the real IP behind one proxy), but not behind the real Traefik with HTTPS.
+
+Decide first, because it is hard to change later:
+
+- **The domain** (`ISSUER`, `WEBAUTHN_RP_ID`). Passkeys are tied to it forever. `docker-compose.yml` presets `auth.aegis.falevox.com.br`; browsers show the domain when a passkey is used, so white label needs a neutral one.
+- **The migrations.** There are two (`init` and `user_last_seen`). They can still become one; after the first deploy every change is a new migration.
+
+Then, in this order:
+
+1. Set the variables (above) and back up `KEY_ENCRYPTION_KEY` outside the server.
+2. Deploy with `STAFF_ALLOWED_IPS` empty. Sign in as `root`, enroll a second factor and keep the recovery codes.
+3. Open your own user page, Activity tab, and check that the IP is yours. If it is a private one (`10.x`, `172.x`), fix `TRUST_PROXY`. Only then set `STAFF_ALLOWED_IPS`, if you want it.
+4. Make a second platform owner with a real email: `root` has none, so "forgot my password" does not work for it.
+5. Send an invitation to check the email, and enroll a passkey on the final domain.
+6. Google, if used: publish the consent screen and add the production redirect URI.
+
+## Sign-in with Google (optional)
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project. On the consent screen ("Google Auth Platform", then "Branding") set the name people will see when they sign in, choose the audience "External", and publish it: while it is in testing only the listed test users get in. The scopes are only `openid` and `email`.
+2. Under "Clients", create an OAuth client of type "Web application" with the authorized redirect URI `<ISSUER>/login/google/callback` (development: `http://localhost:3000/login/google/callback`).
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then restart. Without them there is no button.
+
+Google never creates an account. A person is found by the Google id; the first time, by email. The connection is automatic only when Google answers for the address (Gmail or Workspace) and the Aegis account proved it too, or has no password yet. Otherwise the password is asked once. A second factor is still asked, and Google does not count for `prompt=login`/`max_age`. Each application can hide the button. In development the browser comes back on `:3000`, not on the console's `:5173`.
 
 ## Observability
 
-- One JSON access-log line per request (pino): request id, method, route **template**, status, duration, actor id, org id. Incoming `x-request-id` is kept only if it is short and clean. Authorization/cookies/passwords/tokens/codes/secrets are redacted; no request bodies or query strings are logged.
+- Logs (pino, `src/common/logger.ts`) go to two places, each with its own level:
+  - **Console (stdout, what Dokploy shows)**: one readable, colored line per event: `14:02:11 info  [http]   req=3f9a12bc GET /authorize 302 12ms  actorId=...`. Time, the first 8 characters of the request id, and extra fields are gray; `[ns]` is the area (`http`, `audit`, `boot`, `mail`, `oidc`, `google`, `webhooks`, `maintenance`, `readyz`, `redis`, `cache`, `passkeys`); errors print their stack (with `caused by`) on the next lines. `CONSOLE_LOG_LEVEL` (default `info`); `NO_COLOR` turns colors off.
+  - **File**: pino JSON lines in `logs/aegis.<yyyy-MM-dd>.<n>.log` (under the IdP dir; in Docker the named volume `aegis-idp-logs`), rotated daily and, with `LOG_MAX_SIZE` (e.g. `20m`), by size. `LOG_LEVEL` (default `debug`), `LOG_RETENTION_DAYS` (default 14: the number of files kept, so fewer days when size rotation is on), `LOG_FILE=false` turns it off. Example: `grep '"level":50' logs/*.log` for errors, `grep <request id>` for one request.
+- One access line per request: request id, method, route **template**, status, duration, actor id, org id and, when it was refused, `error` (a code) and `reason` (the error message with emails masked, the paths of the invalid fields, or for an unknown route its path, with emails and long values masked). Its level says how bad it is: `error` for 5xx, `warn` for a refused request (also an `/authorize` that goes back to the application with an error), `info` for the rest, with `debug` for page assets and probes that worked (`/static`, `/console`, `/healthz`, `/readyz`, `/metrics`), so only the file has those. The full request id is in the file, in the `x-request-id` response header and in every error body (`requestId`): its first 8 characters find the console lines in the Dokploy search. Incoming `x-request-id` is kept only if it is short and clean. Authorization/cookies/passwords/tokens/codes/secrets are redacted on both outputs; no request bodies or query strings are logged.
+- Each audit event also writes one `[audit]` line (`auth.login`, `org.create`...), with ids, and the IP of a sign-in: emails, names and user agents stay in the table. `*_failed` events are `warn`. At start, `[mail]` says `smtp ready`, why the SMTP sign-in failed, or that email is off; later it says when an email was sent or failed, and why a "forgot my password" request sent nothing.
 - `GET /metrics` (bearer `METRICS_TOKEN`, or private network when unset; required in production): `http_request_duration_seconds` (5 ms to 5 s buckets), `http_requests_total{status_class,status}`, `aegis_logins_total{method,result}`, `aegis_tokens_issued_total`, `aegis_refresh_token_reuse_total`, `aegis_rate_limit_hits_total`, `aegis_passkey_ceremonies_total` (Phase 2), `aegis_authz_denied_total{rule}`, `aegis_db_query_duration_seconds`, `aegis_db_pool_connections`, `aegis_readiness{check}`, default process metrics. Percentiles come from `histogram_quantile`.
 - `GET /healthz` (liveness, no deps) and `GET /readyz` (database, migrations applied, active signing key; per-check status and latency). The image HEALTHCHECK uses `/readyz`.
-- Business audit log is a DB table (`AuditEvent`), separate from logs. Staff read it in the console (Audit page) or with `GET /admin/audit`: filters by organization, actor email, action prefix and dates; cursor pages of up to 200 (`{ items, nextCursor }`).
-- Optional stack: `docker compose -f docker-compose.observability.yml up -d` (Prometheus :9090, Grafana :3001, dashboard "Aegis Overview" provisioned, 3 alert rules in `observability/alerts.yml`: down/not-ready, 5xx rate, refresh-token reuse).
+- Business audit log is a DB table (`AuditEvent`), separate from logs. Staff read it in the console (Audit page) or with `GET /admin/audit`: every sign-in and failed one keeps its IP and user agent (the IP is right only with the right `TRUST_PROXY`), also shown in the Activity tab of the user page. Filters by organization, actor email, action prefix and dates; cursor pages of up to 200 (`{ items, nextCursor }`).
+- Optional stack: `AEGIS_GRAFANA_PASSWORD=... docker compose -f docker-compose.observability.yml up -d` (Prometheus :9090, Grafana :3001, dashboard "Aegis Overview" provisioned, 3 alert rules in `observability/alerts.yml`: down/not-ready, 5xx rate, refresh-token reuse).
 
 ## Known limits
 
 - Rate limiting is per instance (in memory) unless `REDIS_URL` is set: then the counters are shared by every replica. If Redis goes down, requests are let through (rate limiting off) and a warning is logged.
-- Expired codes, sessions and refresh tokens are not purged yet (planned maintenance job). Expired WebAuthn challenges are purged when new ones are created.
+- Expired or ended sessions, codes, refresh tokens, password links and invitation links are deleted 30 days later, at start and every hour (`maintenance` in the log says how many). Expired WebAuthn challenges go when new ones are created. The audit and the invitations themselves are never deleted: the audit grows, so watch its size.
+- `bun audit` reports 6 alerts (1 high, 5 moderate, on 2026-12-16) in indirect dependencies that wait for a fix upstream. Look again before the deploy.
+- On a narrow screen (400 px) the tab bar of the detail pages is wider than the screen.
+- dependency-cruiser does not support TypeScript 7.0 yet: `bun run lint:deps` says so at the end.
 - A user who lost every factor and every recovery code needs the staff reset. If no platform staff can sign in at all, the escape hatch is SQL (then sign in with the password and enroll again): `DELETE FROM "PasskeyCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "TotpCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "RecoveryCode" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>');`
 
 ## Local development notes

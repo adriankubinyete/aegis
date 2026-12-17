@@ -8,12 +8,18 @@ import { forbidden, unauthorized } from "./errors";
 export type Actor = { userId: string; sid: string; amr: string[]; orgId?: string };
 
 declare module "fastify" {
+  interface FastifyReply {
+    /** data every page rendered by this reply gets (@fastify/view) */
+    locals?: object;
+  }
   interface FastifyRequest {
     actor: Actor | null;
     /** org id the request acted on, for the access log */
     logOrgId?: string;
     /** actor id for requests that have no session actor (OAuth endpoints) */
     logActorId?: string;
+    /** why the request failed, for the access log: a code, plus a fixed text or field paths. Never what the user typed. */
+    logError?: { error: string; reason?: string };
   }
 }
 

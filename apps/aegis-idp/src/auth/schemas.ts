@@ -3,11 +3,16 @@ import { returnTo, uuid } from "../common/schemas";
 
 /** `level`: what /authorize needs (phr = passkey only). */
 export const stepupQuery = z.object({ return_to: returnTo.optional(), level: z.enum(["mfa", "phr"]).default("mfa") });
-export const loginQuery = z.object({ return_to: returnTo.optional() });
+export const loginQuery = z.object({
+  return_to: returnTo.optional(),
+  /** how the trip to Google ended */
+  google: z.enum(["failed", "canceled", "unknown", "taken", "confirm"]).optional().catch(undefined),
+});
 export const loginForm = z.object({
   email: z.string().max(254),
   password: z.string().min(1).max(256),
   return_to: returnTo.optional(),
+  google: z.literal("confirm").optional().describe("connect the Google account waiting in the cookie"),
   _csrf: z.string().max(200).optional(),
 });
 export const sessionBody = z.object({ email: z.string().max(254), password: z.string().min(1).max(256) });
@@ -15,7 +20,13 @@ export const sessionDto = z.object({
   userId: uuid,
   email: z.string(),
   name: z.string(),
+  avatarUpdatedAt: z.date().nullable().describe("the user's picture: /users/{userId}/avatar?v=<epoch ms>, null = none"),
   csrfToken: z.string(),
+  mailEnabled: z.boolean().describe("the server can send email (SMTP_HOST is set)"),
+  refusedIp: z
+    .string()
+    .nullable()
+    .describe("not null: a platform member outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed`"),
   mfa: z.object({
     required: z.boolean().describe("a password-only session is restricted: the user is a platform member or has enrolled a second factor"),
     satisfied: z.boolean().describe("this session proved a second factor (level mfa or phr: amr contains otp or hwk)"),

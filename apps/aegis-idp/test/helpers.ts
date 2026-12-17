@@ -1,3 +1,5 @@
+import "../src/common/root-env"; // first: the rest reads the environment
+
 import { createHash, randomBytes } from "node:crypto";
 import { Pool } from "pg";
 import { buildApp } from "../src/app";
@@ -5,6 +7,7 @@ import { bootstrap } from "../src/bootstrap";
 import { memoryCache } from "../src/common/cache";
 import type { Mailer } from "../src/common/mailer";
 import { loadEnv } from "../src/env";
+import type { GoogleClient } from "../src/federation";
 import { SoftAuthenticator } from "./soft-authenticator";
 
 export const ORIGIN = "https://auth.test";
@@ -21,7 +24,7 @@ let n = 0;
 export async function setup(
   overrides: Record<string, string> = {},
   logStream?: { write(line: string): void },
-  extra: { mailer?: Mailer | null } = {},
+  extra: { mailer?: Mailer | null; google?: GoogleClient } = {},
 ) {
   const dbName = n++ === 0 ? "aegis_test" : `aegis_test_${n}`,
     url = urlFor(dbName);
@@ -29,7 +32,7 @@ export async function setup(
   await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
   await admin.query(`CREATE DATABASE ${dbName}`);
   await admin.end();
-  const m = Bun.spawnSync(["bunx", "prisma", "migrate", "deploy"], {
+  const m = Bun.spawnSync([process.execPath, "x", "prisma", "migrate", "deploy"], {
     env: { ...process.env, DATABASE_URL: url },
     stderr: "pipe",
     stdout: "pipe",
@@ -40,16 +43,18 @@ export async function setup(
     DATABASE_URL: url,
     ISSUER: "https://auth.test",
     LOG_LEVEL: process.env.TEST_LOG ?? "silent",
+    CONSOLE_LOG_LEVEL: process.env.TEST_LOG ?? "silent", // TEST_LOG=debug shows logs on the console
+    LOG_FILE: "false", // tests never write log files
     RATE_LIMIT_MAX: "1000",
     KEY_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
     METRICS_TOKEN: "test-metrics-token-1234",
-    SEED_OWNER_EMAIL: "owner@falevox.com.br",
+    SEED_OWNER_LOGIN: "owner@falevox.com.br",
     SEED_OWNER_PASSWORD: "owner-password-123",
     ...overrides,
   });
   // every suite runs through a JSON-serializing cache (like Redis): a missed invalidation or a lost Date fails the tests
   const cache = memoryCache();
-  const { app, services } = await buildApp(env, { logStream, cache, mailer: extra.mailer });
+  const { app, services } = await buildApp(env, { google: extra.google, logStream, cache, mailer: extra.mailer });
   await bootstrap(services, env, app.log);
   await app.ready();
   return { app, services, env, cache };

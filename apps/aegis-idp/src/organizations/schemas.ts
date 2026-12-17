@@ -12,6 +12,7 @@ export const orgDto = z.object({
   status,
   requireMfa: z.boolean(),
   createdAt: z.date(),
+  iconUpdatedAt: z.date().nullable().describe("when the icon last changed, null = none; the icon is at /orgs/{id}/icon?v=<epoch ms>"),
 });
 export const createOrgBody = ex(z.object({ slug: segment, name: z.string().min(1).max(120) }), { slug: "acme", name: "Acme Ltda" });
 export const updateOrgBody = ex(
@@ -27,8 +28,10 @@ export const memberDto = z.object({
   userId: uuid,
   email: z.string(),
   name: z.string(),
+  avatarUpdatedAt: z.date().nullable().describe("the user's picture: /users/{userId}/avatar?v=<epoch ms>, null = none"),
   orgRole: role,
   status,
+  customAccess: z.boolean().optional().describe("has direct permission grants in some app (exceptions to the roles)"),
 });
 export const memberParams = z.object({ id: uuid, memberId: uuid });
 export const changeRoleBody = ex(z.object({ orgRole: role }), { orgRole: "ADMIN" });

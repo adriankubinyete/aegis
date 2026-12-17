@@ -17,6 +17,8 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const rand = (prefix: string) => `${prefix}${randomBytes(32).toString("base64url")}`;
 const VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
 
+const PROVISIONING = "provisioning";
+
 type App = Application;
 
 export class PrismaOidcService implements OidcService {
@@ -66,13 +68,14 @@ export class PrismaOidcService implements OidcService {
       end_session_endpoint: `${i}/logout`,
       response_types_supported: ["code"],
       response_modes_supported: ["query"],
-      grant_types_supported: ["authorization_code", "refresh_token"],
+      grant_types_supported: ["authorization_code", "refresh_token", "client_credentials"],
       subject_types_supported: ["public"],
       id_token_signing_alg_values_supported: ["RS256"],
       scopes_supported: [...SCOPES],
       token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
       code_challenge_methods_supported: ["S256"],
       authorization_response_iss_parameter_supported: true,
+      prompt_values_supported: ["none", "login"],
       acr_values_supported: Object.values(ACR),
       claims_supported: [
         "sub",
@@ -107,7 +110,8 @@ export class PrismaOidcService implements OidcService {
   // ---- /authorize helpers
   async clientForAuthorize(clientId: string | undefined, redirectUri: string | undefined) {
     const app = clientId ? await this.d.apps.getByClientId(clientId) : null;
-    if (!app || !redirectUri || !app.redirectUris.includes(redirectUri)) return null; // exact match only
+    // exact match only; a suspended app is not a client at all (the browser is never sent back to it)
+    if (app?.status !== "ACTIVE" || !redirectUri || !app.redirectUris.includes(redirectUri)) return null;
     return app;
   }
   /** Orgs the user may sign in to for this app: active membership + AppAccess. */
@@ -142,7 +146,7 @@ export class PrismaOidcService implements OidcService {
     if (basic && body.client_secret) throw new OAuthError("invalid_request", "Multiple client authentication methods");
     const clientId = basic?.id ?? body.client_id;
     const app = clientId ? await this.d.apps.getByClientId(clientId) : null;
-    if (!app || !this.d.apps.checkSecret(app, basic?.secret ?? body.client_secret))
+    if (app?.status !== "ACTIVE" || !this.d.apps.checkSecret(app, basic?.secret ?? body.client_secret))
       throw new OAuthError("invalid_client", "Client authentication failed", 401);
     return app;
   }
@@ -168,6 +172,8 @@ export class PrismaOidcService implements OidcService {
     if (!VERIFIER.test(p.code_verifier) || a.length !== b.length || !timingSafeEqual(a, b))
       throw new OAuthError("invalid_grant", "PKCE verification failed");
 
+    // signed out everywhere (or a new password) in the minute a code lives: the code goes too
+    if (!(await this.d.auth.isLive(c.sid))) throw new OAuthError("invalid_grant", "The session has ended");
     const grant: Grant = { userId: c.userId, orgId: c.orgId, sid: c.sid, scope: c.scope, amr: c.amr, authTime: c.authTime };
     const ctx = await this.currentAccess(grant, app);
     const family = await this.db.refreshFamily.create({
@@ -186,6 +192,35 @@ export class PrismaOidcService implements OidcService {
     return { body: await this.respond(app, grant, ctx, family.id, c.nonce ?? undefined), orgId: grant.orgId, userId: grant.userId };
   }
 
+  // ---- client credentials: an application's server, for /v1 only (the audience keeps it out of everything else)
+  private mayProvision = (a: App | null): a is App => a?.status === "ACTIVE" && a.provisioning && !a.system && a.clientSecretHash !== null;
+  async clientCredentials(app: App) {
+    if (!this.mayProvision(app)) throw new OAuthError("unauthorized_client", "Provisioning is not enabled for this application");
+    const now = Math.floor(Date.now() / 1000);
+    const ttl = this.d.env.ACCESS_TOKEN_TTL;
+    const access_token = await this.sign(
+      {
+        iss: this.issuer,
+        sub: app.clientId,
+        aud: `${this.issuer}/v1`,
+        iat: now,
+        exp: now + ttl,
+        jti: crypto.randomUUID(),
+        client_id: app.clientId,
+        scope: PROVISIONING,
+      },
+      "at+jwt",
+    );
+    this.d.metrics.tokensIssued.inc({ grant_type: "client_credentials" });
+    return { access_token, token_type: "Bearer" as const, expires_in: ttl, scope: PROVISIONING };
+  }
+  async provisioningClient(token: string) {
+    const p = await this.verify(token, { typ: "at+jwt" }).catch(() => null);
+    if (p?.aud !== `${this.issuer}/v1` || p.scope !== PROVISIONING || typeof p.client_id !== "string") return null;
+    const app = await this.d.apps.getByClientId(p.client_id);
+    return this.mayProvision(app) ? app : null;
+  }
+
   async refresh(app: App, p: { refresh_token?: string }) {
     if (!p.refresh_token) throw new OAuthError("invalid_request", "refresh_token is required");
     const hash = sha(p.refresh_token),
@@ -195,7 +230,7 @@ export class PrismaOidcService implements OidcService {
     const reuse = async () => {
       await this.revoke({ familyId: tok.familyId });
       this.d.metrics.refreshReuse.inc();
-      throw new OAuthError("invalid_grant", "Refresh token reuse detected; session revoked");
+      throw new OAuthError("invalid_grant", "Refresh token reuse detected; session revoked", 400, tok.family.userId);
     };
     if (tok.usedAt) return reuse();
     if (tok.family.revokedAt || tok.expiresAt <= now) throw new OAuthError("invalid_grant", "Invalid refresh token");
@@ -222,6 +257,7 @@ export class PrismaOidcService implements OidcService {
     // a policy switched on after sign-in applies at the next refresh
     if (!atLeast(g.amr, "mfa") && (await this.mfaPolicy(g.userId, app, g.orgId, ms)))
       throw new OAuthError("invalid_grant", "Multi-factor authentication is now required; sign in again");
+    await this.d.users.markSeen(user.id); // a person may stay in an application for months without the sign-in page
     return { user, m, claims };
   }
 
@@ -247,6 +283,7 @@ export class PrismaOidcService implements OidcService {
       org_role: ctx.m.orgRole,
       amr: g.amr,
       acr: acrOf(g.amr),
+      auth_time: Math.floor(g.authTime.getTime() / 1000), // both tokens: applications compare it with user.signed_out
     };
     const access = await this.sign(
       {
@@ -264,10 +301,9 @@ export class PrismaOidcService implements OidcService {
       out.id_token = await this.sign(
         {
           ...base,
-          auth_time: Math.floor(g.authTime.getTime() / 1000),
           ...(nonce ? { nonce } : {}),
           ...(scopes.includes("profile") ? { name: ctx.user.name } : {}),
-          ...(scopes.includes("email") ? { email: ctx.user.email, email_verified: false } : {}),
+          ...(scopes.includes("email") ? { email: ctx.user.email, email_verified: ctx.user.emailVerifiedAt !== null } : {}),
         },
         "JWT",
       );
@@ -304,6 +340,8 @@ export class PrismaOidcService implements OidcService {
     } catch {
       throw new OAuthError("invalid_token", "Invalid access token", 401);
     }
+    // an application's own token names no person
+    if (typeof p.org_id !== "string") throw new OAuthError("invalid_token", "Invalid access token", 401);
     const user = await this.d.users.byId(p.sub!);
     const m = (await this.d.orgs.activeMemberships(p.sub!)).find((x) => x.orgId === p.org_id);
     if (user?.status !== "ACTIVE" || !m) throw new OAuthError("invalid_token", "Access revoked", 401);
@@ -314,12 +352,12 @@ export class PrismaOidcService implements OidcService {
       org_slug: m.orgSlug,
       org_role: m.orgRole,
       ...(scopes.includes("profile") ? { name: user.name } : {}),
-      ...(scopes.includes("email") ? { email: user.email, email_verified: false } : {}),
+      ...(scopes.includes("email") ? { email: user.email, email_verified: user.emailVerifiedAt !== null } : {}),
     };
   }
 
   /** Revokes refresh-token families. Access tokens die by TTL (<= ACCESS_TOKEN_TTL). */
-  async revoke(w: { familyId?: string; userId?: string; orgId?: string; sid?: string }) {
+  async revoke(w: { familyId?: string; userId?: string; orgId?: string; sid?: string; applicationId?: string }) {
     const { familyId, ...rest } = w;
     await this.db.refreshFamily.updateMany({
       where: { revokedAt: null, ...rest, ...(familyId ? { id: familyId } : {}) },

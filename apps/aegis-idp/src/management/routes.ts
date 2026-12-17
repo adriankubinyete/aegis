@@ -1,28 +1,46 @@
+import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
 import type { AuthService } from "../auth";
-import type { PolicyService } from "../authorization";
+import type { AegisPermissionsService, PolicyService } from "../authorization";
 import { actorOf } from "../common/auth";
 import { AppError } from "../common/errors";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import { idParam, okSchema, uuid } from "../common/schemas";
+import type { InvitationsService } from "../invitations";
 import type { OidcService } from "../oidc";
 import type { OrganizationsService } from "../organizations";
 import type { UsersService } from "../users";
+import type { WebhooksService } from "../webhooks";
+import { type AccountDeps, accountRoutes } from "./accounts";
+import { imageRoutes } from "./images";
+import { meRoutes } from "./me";
+import { type UserPageDeps, userPageRoutes } from "./user-page";
 
-type Deps = {
-  policy: PolicyService;
-  users: UsersService;
-  orgs: OrganizationsService;
-  auth: AuthService;
-  oidc: OidcService;
-  audit: AuditService;
-  /** removes every passkey, authenticator app and recovery code of the user */
-  clearFactors: (userId: string) => Promise<void>;
-};
+type Deps = UserPageDeps &
+  AccountDeps & {
+    policy: PolicyService;
+    aegisPerms: AegisPermissionsService;
+    users: UsersService;
+    orgs: OrganizationsService;
+    invitations: InvitationsService;
+    auth: AuthService;
+    oidc: OidcService;
+    audit: AuditService;
+    webhooks: WebhooksService;
+    /** removes the chosen factors of the user (every passkey, the authenticator app, the recovery codes) */
+    clearFactors: (userId: string, which: readonly Factor[]) => Promise<void>;
+    /** readiness checks with their error text (staff only: it can name hosts and users) */
+    health: () => Promise<{ ok: boolean; checks: Record<string, { ok: boolean; ms: number; error?: string }> }>;
+  };
 const memberParams = z.object({ id: uuid, memberId: uuid });
+const FACTORS = ["passkeys", "totp", "recovery", "google"] as const;
+type Factor = (typeof FACTORS)[number];
+const resetBody = z
+  .object({ factors: z.array(z.enum(FACTORS)).min(1).max(4).optional().describe("which factors to clear; all of them when omitted") })
+  .nullish(); // no body (or null): every factor
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
 const SUSPENSIONS = [
@@ -39,7 +57,7 @@ function userSuspension(app: App, d: Deps, g: Guards, path: Path, status: Status
   app.post(
     `/admin/users/:id/${path}`,
     {
-      preHandler: g.staff,
+      preHandler: g.can("users:suspend"),
       schema: op(
         {
           tag: "Users",
@@ -74,19 +92,19 @@ function factorReset(app: App, d: Deps, g: Guards) {
   app.post(
     "/admin/users/:id/reset-factors",
     {
-      preHandler: g.staff,
+      preHandler: g.can("users.factors:reset"),
       schema: op(
         {
           tag: "Users",
           summary: "Reset a user's second factors",
           description:
-            "Deletes the user's passkeys, authenticator app and recovery codes. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.",
+            "Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`, `google`), or all of them when the body is empty: the user's passkeys, authenticator app, recovery codes and the connection to a Google account. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.",
           who: "Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be reset by a platform OWNER. Not yourself: use the Security page.",
           effects: "Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.",
-          audit: "user.factors_reset",
+          audit: "user.factors_reset (which factors)",
           errors: [404, 409],
         },
-        { params: idParam, response: { 200: okSchema } },
+        { params: idParam, body: resetBody, response: { 200: okSchema } },
       ),
     },
     async (req) => {
@@ -94,10 +112,106 @@ function factorReset(app: App, d: Deps, g: Guards) {
       if (req.params.id === actor.userId) throw new AppError(409, "conflict", "You cannot reset your own factors");
       await users.mustGet(req.params.id);
       policy.assert(policy.resetFactors(await orgs.platformFacts(actor.userId), (await orgs.platformFacts(req.params.id)).platformRole));
-      await clearFactors(req.params.id);
-      await Promise.all([auth.revokeUserSessions(req.params.id), oidc.revoke({ userId: req.params.id })]);
-      await audit.recordFrom(req, { action: "user.factors_reset", targetType: "user", targetId: req.params.id });
+      const which = [...new Set(req.body?.factors ?? FACTORS)];
+      await clearFactors(req.params.id, which);
+      await Promise.all([
+        auth.revokeUserSessions(req.params.id),
+        oidc.revoke({ userId: req.params.id }),
+        d.webhooks.signedOut(req.params.id),
+      ]);
+      await audit.recordFrom(req, {
+        action: "user.factors_reset",
+        targetType: "user",
+        targetId: req.params.id,
+        metadata: { factors: which },
+      });
       return { ok: true as const };
+    },
+  );
+}
+
+/** Delete an account for good. The audit keeps its id, email and name, and what the person did. */
+function userDeletion(app: App, d: Deps, g: Guards) {
+  const { policy, users, orgs, invitations, oidc, audit } = d;
+  const remove = async (req: FastifyRequest, id: string) => {
+    const actor = actorOf(req);
+    if (id === actor.userId) throw new AppError(409, "conflict", "You cannot delete yourself");
+    const user = await users.mustGet(id);
+    policy.assert(policy.deleteUser(await orgs.platformFacts(actor.userId), (await orgs.platformFacts(id)).platformRole));
+    await orgs.assertNotOnlyOwner(id);
+    await invitations.cancelAllTo(user.email);
+    await users.remove(id);
+    await Promise.all([orgs.forgetPerson(id), oidc.revoke({ userId: id })]);
+    await audit.recordFrom(req, {
+      action: "user.delete",
+      targetType: "user",
+      targetId: id,
+      metadata: { email: user.email, name: user.name },
+    });
+  };
+  app.delete(
+    "/admin/users/:id",
+    {
+      preHandler: g.can("users:delete"),
+      schema: op(
+        {
+          tag: "Users",
+          summary: "Delete a user",
+          description:
+            "Deletes the account with its password, second factors, Google connection, picture, sessions, memberships and application access, and withdraws the open invitations to its email. There is no way back: the same email can have a new account, with another id. To stop someone for a while, suspend instead. `409` while the person is the only active OWNER of an organization.",
+          who: "Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be deleted by a platform OWNER. Not yourself.",
+          effects:
+            "Ends every session and revokes every refresh-token family; access tokens die by TTL. Applications the person could use get `member.updated` (`access: false`) and `user.deleted`.",
+          audit: "user.delete (metadata: email, name)",
+          errors: [404, 409],
+        },
+        { params: idParam, response: { 200: okSchema } },
+      ),
+    },
+    async (req) => {
+      await remove(req, req.params.id);
+      return { ok: true as const };
+    },
+  );
+  app.post(
+    "/admin/users/delete",
+    {
+      preHandler: g.can("users:delete"),
+      schema: op(
+        {
+          tag: "Users",
+          summary: "Delete users in bulk",
+          description:
+            "Deletes each listed account as `DELETE /admin/users/{id}` does, with the same rules. One that cannot be deleted does not stop the others: it comes back in `refused` with the reason. There is no way back.",
+          who: "As for one user: platform OWNER or ADMIN; platform OWNER/ADMIN accounts only by a platform OWNER; not yourself.",
+          effects: "The same as deleting each one.",
+          audit: "user.delete, one per account",
+        },
+        {
+          body: z.object({ userIds: z.array(uuid).min(1).max(100) }),
+          response: {
+            200: z.object({
+              deleted: z.array(uuid),
+              refused: z.array(z.object({ id: uuid, status: z.number().int(), code: z.string(), message: z.string() })),
+            }),
+          },
+        },
+      ),
+    },
+    async (req) => {
+      const deleted: string[] = [];
+      const refused: { id: string; status: number; code: string; message: string }[] = [];
+      // one after the other: of two owners of the same organization, the second must be refused
+      for (const id of new Set(req.body.userIds)) {
+        try {
+          await remove(req, id);
+          deleted.push(id);
+        } catch (e) {
+          if (!(e instanceof AppError)) throw e;
+          refused.push({ id, status: e.status, code: e.code, message: e.message });
+        }
+      }
+      return { deleted, refused };
     },
   );
 }
@@ -131,6 +245,42 @@ function orgSuspension(app: App, d: Deps, g: Guards, path: Path, status: Status)
       await orgs.setStatus(actorOf(req).userId, req.params.id, status);
       if (sus) await oidc.revoke({ orgId: req.params.id });
       await audit.recordFrom(req, { action: `org.${path}`, orgId: req.params.id, targetType: "organization", targetId: req.params.id });
+      return { ok: true as const };
+    },
+  );
+}
+
+/** Delete an organization: also revokes its refresh families. The audit keeps its id, slug and name. */
+function orgDeletion(app: App, d: Deps, g: Guards) {
+  const { orgs, oidc, audit } = d;
+  app.delete(
+    "/admin/orgs/:id",
+    {
+      preHandler: g.session,
+      schema: op(
+        {
+          tag: "Organizations",
+          summary: "Delete an organization",
+          description:
+            "Deletes a client organization with its memberships, invitations, entitlements and app access. The people keep their accounts (and their other organizations). The PLATFORM org cannot be deleted.",
+          who: "Platform OWNER or ADMIN only.",
+          effects: "Revokes every refresh-token family of the org.",
+          audit: "org.delete (metadata: slug, name)",
+          errors: [403, 404, 409],
+        },
+        { params: idParam, response: { 200: okSchema } },
+      ),
+    },
+    async (req) => {
+      const gone = await orgs.remove(actorOf(req).userId, req.params.id);
+      await oidc.revoke({ orgId: req.params.id });
+      await audit.recordFrom(req, {
+        action: "org.delete",
+        orgId: req.params.id,
+        targetType: "organization",
+        targetId: req.params.id,
+        metadata: gone,
+      });
       return { ok: true as const };
     },
   );
@@ -179,7 +329,63 @@ export const managementRoutes =
 
     for (const [path, status] of SUSPENSIONS)
       for (const register of [userSuspension, orgSuspension, memberSuspension]) register(app, d, g, path, status);
+    orgDeletion(app, d, g);
     factorReset(app, d, g);
+    userDeletion(app, d, g);
+    accountRoutes(app, d, g);
+    userPageRoutes(app, d, g);
+    app.get(
+      "/admin/me/permissions",
+      {
+        preHandler: g.session,
+        schema: op(
+          {
+            tag: "Session",
+            summary: "My Aegis permissions",
+            description:
+              "The `aegis:*` permissions the signed-in person holds in `orgId`, or at platform scope without it. The console shows only what they allow; the API checks them again on every call.",
+            who: "Signed in. With `orgId`: platform staff or a member of that org (others get `404`).",
+            errors: [404],
+          },
+          {
+            querystring: z.object({ orgId: uuid.optional() }),
+            response: { 200: z.object({ permissions: z.array(z.string()) }) },
+          },
+        ),
+      },
+      async (req) => {
+        const { userId } = actorOf(req);
+        if (req.query.orgId) await d.orgs.assertCanRead(userId, req.query.orgId); // 404 for an org they cannot see
+        const held = await d.aegisPerms.scope(userId, req.query.orgId ?? null);
+        return { permissions: [...held].map((p) => `aegis:${p}`).sort() };
+      },
+    );
+    app.get(
+      "/admin/health",
+      {
+        preHandler: g.can("health:read"),
+        schema: op(
+          {
+            tag: "Observability",
+            summary: "Readiness checks with their errors",
+            description:
+              "The same checks as `/readyz`, with the error text (which can name hosts and users). The public `/readyz` hides it.",
+            who: "Platform OWNER or ADMIN.",
+          },
+          {
+            response: {
+              200: z.object({
+                ok: z.boolean(),
+                checks: z.record(z.string(), z.object({ ok: z.boolean(), ms: z.number(), error: z.string().optional() })),
+              }),
+            },
+          },
+        ),
+      },
+      () => d.health(),
+    );
+    imageRoutes(app, d, g);
+    meRoutes(app, d, g);
 
     app.delete(
       "/admin/orgs/:id/members/:memberId",
@@ -209,7 +415,7 @@ export const managementRoutes =
     app.post(
       "/admin/signing-keys/rotate",
       {
-        preHandler: g.staff,
+        preHandler: g.can("catalog:manage"),
         schema: op(
           {
             tag: "Signing keys",

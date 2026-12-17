@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { docSpecs } from "../src/common/docs";
-import { type Ctx, setup } from "./helpers";
+import { Client, type Ctx, setup } from "./helpers";
 
 let c: Ctx;
 beforeAll(async () => {
@@ -75,4 +75,11 @@ test("integration docs describe claims, error codes and what is NOT supported", 
   const d = docSpecs(c.app).integration.info.description as string;
   for (const s of ["permissions", "auth_time", "amr", "acr", "invalid_grant", "NOT supported", "prompt=login", "max_age"])
     expect(d).toContain(s);
+});
+
+test("production serves no documentation pages", async () => {
+  const prod = await setup({ NODE_ENV: "production" });
+  for (const path of ["/docs", "/docs/", "/docs/admin/", "/docs/openapi.json"])
+    expect((await new Client(prod.app).req("GET", path)).statusCode, path).toBe(404);
+  await prod.app.close();
 });

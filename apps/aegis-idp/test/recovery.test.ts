@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { Secret, TOTP } from "otpauth";
 import { Client, type Ctx, newAuthenticator, pkce, setup } from "./helpers";
 
@@ -99,12 +100,16 @@ describe("recovery codes", () => {
     ok(page);
     expect(page.body).toContain("/static/recovery.js");
     expect(page.body).toContain('href="/x"');
+    // design A: copy all, download, and "Continuar" locked until "Salvei estes códigos" is ticked
+    for (const t of ["Códigos de recuperação", "Copiar tudo", "Baixar", "Salvei estes códigos"]) expect(page.body).toContain(t);
+    expect(page.body).toMatch(/data-recovery-continue aria-disabled="true">Continuar/);
 
     const g1 = await cl.req("POST", "/me/recovery-codes");
     ok(g1);
     const codes: string[] = g1.json().codes;
     expect(codes).toHaveLength(10);
-    for (const code of codes) expect(code).toMatch(/^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/);
+    // Crockford base32 (no I, L, O, U): 12 characters, 60 random bits
+    for (const code of codes) expect(code).toMatch(/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
     expect(new Set(codes).size).toBe(10);
     expect((await cl.req("GET", "/me/recovery-codes")).json()).toEqual({ remaining: 10 });
     const rows = await c.services.db.recoveryCode.findMany({ where: { codeHash: { in: codes } } });
@@ -132,8 +137,17 @@ describe("recovery codes", () => {
     const cl = await pwSession("lost@rec.test");
     const page = await cl.req("GET", "/login/stepup");
     expect(page.body).toContain("data-recovery-form");
-    expect(errCode(await useCode(cl, "0000-0000-0000-0000"))).toBe("recovery_failed");
-    const r = await useCode(cl, codes[3]!.toUpperCase().replaceAll("-", " "));
+    // a second form in the same card, hidden until the discreet link asks for it (the flow stays on this page)
+    expect(page.body).toContain('data-view="recovery" hidden');
+    expect(page.body).toContain('data-show-view="recovery"');
+    expect(page.body).not.toContain("<details");
+    // passkey and app are main choices (the app code in its own view); one "ou", before the recovery code only
+    expect(page.body).toContain('data-view="totp" hidden');
+    expect(page.body.match(/<p class="or">ou<\/p>/g)).toHaveLength(1);
+    expect(errCode(await useCode(cl, "0000-0000-0000"))).toBe("recovery_failed");
+    // typed carelessly: lower case, spaces, and the look-alike letters O / I / L for 0 / 1
+    const typed = codes[3]!.toLowerCase().replaceAll("-", " ").replaceAll("0", "o").replaceAll("1", "l");
+    const r = await useCode(cl, typed);
     ok(r);
     cl.csrf = r.json().csrfToken;
     expect((await cl.req("GET", "/admin/session")).json().mfa).toMatchObject({ satisfied: true, recoveryCodes: 9 });
@@ -142,7 +156,7 @@ describe("recovery codes", () => {
 
     // replace: register a new passkey at step-up (mode register although a passkey exists), drop the old app
     const after = (await cl.req("GET", "/login/stepup")).body;
-    expect(after).toContain("Create passkey");
+    expect(after).toContain("Criar chave de acesso");
     expect(after).not.toContain("data-recovery-form");
     const o2 = await cl.req("POST", "/auth/stepup/options");
     expect(o2.json().mode).toBe("register");
@@ -152,11 +166,33 @@ describe("recovery codes", () => {
     expect((await cl.req("GET", "/me/passkeys")).json()).toHaveLength(2);
 
     const actions = (await c.services.db.auditEvent.findMany({ where: { action: "recovery.used" } })).map((e) => e.metadata);
-    expect(actions).toContainEqual({ remaining: 9 });
+    expect(actions).toContainEqual(expect.objectContaining({ remaining: 9, ip: "127.0.0.1" }));
+  });
+
+  test("a code saved in the old hex format still works", async () => {
+    const userId = await mkUser("hex@rec.test");
+    await enrollTotp("hex@rec.test");
+    const old = "3f9a-0c1e-b27d-84e0";
+    const codeHash = createHash("sha256").update(old.replaceAll("-", "")).digest("hex");
+    await c.services.db.recoveryCode.create({ data: { userId, codeHash } });
+    ok(await useCode(await pwSession("hex@rec.test"), old.toUpperCase()));
   });
 });
 
 describe("staff factor reset", () => {
+  test("one factor at a time: only the chosen ones go, and the audit says which", async () => {
+    const userId = await mkUser("partial@rec.test");
+    const { cl } = await enrollTotp("partial@rec.test");
+    await cl.req("POST", "/me/recovery-codes");
+    ok(await owner.req("POST", `/admin/users/${userId}/reset-factors`, { json: { factors: ["recovery"] } }));
+    expect(await c.services.recovery.remaining(userId)).toBe(0);
+    expect(await c.services.totp.enabled(userId)).toBe(true);
+    ok(await owner.req("POST", `/admin/users/${userId}/reset-factors`, { json: { factors: ["totp"] } }));
+    expect(await c.services.totp.enabled(userId)).toBe(false);
+    expect((await owner.req("POST", `/admin/users/${userId}/reset-factors`, { json: { factors: ["nope"] } })).statusCode).toBe(400);
+    const ev = (await owner.req("GET", "/admin/audit?action=user.factors_reset")).json().items[0];
+    expect(ev.metadata).toEqual({ factors: ["totp"] });
+  });
   test("clears passkeys, app and codes, revokes sessions and refresh tokens; respects the policy", async () => {
     const userId = await mkUser("reset@rec.test");
     const { cl } = await enrollTotp("reset@rec.test");

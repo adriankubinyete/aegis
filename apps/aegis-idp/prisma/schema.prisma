@@ -33,6 +33,10 @@ model User {
   status      Status        @default(ACTIVE)
   createdAt   DateTime      @default(now())
   emailVerifiedAt DateTime?
+  lastSeenAt  DateTime? // last sign-in or token for an application, to the hour; null = never
+  createdByAppId String? @db.Uuid // the application that made the account; null = a person did
+  avatarUpdatedAt DateTime? // null = no picture
+  avatar      UserAvatar?
   password    PasswordCredential?
   memberships OrgMember[]
   sessions    Session[]
@@ -58,10 +62,13 @@ model Organization {
   status    Status   @default(ACTIVE)
   requireMfa Boolean  @default(false)
   createdAt DateTime @default(now())
+  iconUpdatedAt DateTime? // null = no icon
+  icon      OrgIcon?
+  createdByAppId String? @db.Uuid // the application that made it (no FK: the fact outlives the app)
   members   OrgMember[]
   apps      OrgApplication[]
   invitations Invitation[]
-  // partial unique index (one PLATFORM org) is added in the migration SQL
+  // partial unique index (one PLATFORM org) is in the migration SQL
 }
 
 model OrgMember {
@@ -71,6 +78,7 @@ model OrgMember {
   orgRole   OrgRole  @default(MEMBER)
   status    Status   @default(ACTIVE)
   createdAt DateTime @default(now())
+  createdByAppId String? @db.Uuid // the application that added them; null = a person did
   org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   access    AppAccess[]
@@ -88,21 +96,57 @@ model Application {
   redirectUris     String[]
   postLogoutRedirectUris String[]
   requireMfa       Boolean  @default(false)
+  provisioning     Boolean  @default(false) // its server may manage orgs and members through /v1 (client credentials)
+  system           Boolean  @default(false) // the aegis app itself: no delete, no slug or permission changes
+  brandColor       String? // #rrggbb: the sign-in pages and emails take the app's icon, name and this color; null = Aegis look
+  googleLogin      Boolean  @default(true) // false: its sign-in page has no Google button
+  status           Status   @default(ACTIVE) // SUSPENDED: no sign-in, no token (a compromised client)
   createdAt        DateTime @default(now())
+  iconUpdatedAt    DateTime? // null = no icon; also the cache-busting version of its URL
+  icon             AppIcon?
   orgs             OrgApplication[]
+  webhook          WebhookEndpoint?
+  webhookDeliveries WebhookDelivery[]
   roles            Role[]
   permissions      Permission[]
+}
+
+/// The application icon (PNG, JPEG or WebP, at most 256 KiB), apart from the cached application row.
+model AppIcon {
+  applicationId String      @id @db.Uuid
+  type          String // image/png, image/jpeg or image/webp: from the bytes, never from the client
+  data          Bytes
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+/// Organization icon and user picture: PNG, JPEG or WebP, at most 256 KiB, type read from the bytes.
+model OrgIcon {
+  orgId String       @id @db.Uuid
+  type  String
+  data  Bytes
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+model UserAvatar {
+  userId String @id @db.Uuid
+  type   String
+  data   Bytes
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model OrgApplication {
   orgId         String   @db.Uuid
   applicationId String   @db.Uuid
   createdAt     DateTime @default(now())
+  managed       Boolean  @default(false) // the application may manage this org through /v1
+  externalRef   String? // the application's own id for the org
+  suspendedAt   DateTime? // the application closed the org for itself: no token for this app here
   org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   application   Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
   access        AppAccess[]
 
   @@id([orgId, applicationId])
+  @@unique([applicationId, externalRef])
 }
 
 model Role {
@@ -110,11 +154,13 @@ model Role {
   applicationId String  @db.Uuid
   name          String
   delegable     Boolean @default(false)
+  systemKey     String? // OWNER, ADMIN, MEMBER, STAFF in the aegis app: the code maps org roles to them
   application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   permissions   RolePermission[]
   grants        AppAccessRole[]
 
   @@unique([applicationId, name])
+  @@unique([applicationId, systemKey])
   @@unique([id, applicationId])
 }
 
@@ -125,6 +171,7 @@ model Permission {
   action        String
   application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   roles         RolePermission[]
+  grants        AppAccessPermission[]
 
   @@unique([applicationId, resource, action])
   @@unique([id, applicationId])
@@ -148,9 +195,11 @@ model AppAccess {
   orgMemberId   String @db.Uuid
   orgId         String @db.Uuid
   applicationId String @db.Uuid
+  suspendedAt   DateTime? // the application stopped this person for itself: no token for this app
   member        OrgMember      @relation(fields: [orgMemberId, orgId], references: [id, orgId], onDelete: Cascade)
   entitlement   OrgApplication @relation(fields: [orgId, applicationId], references: [orgId, applicationId], onDelete: Cascade)
   roles         AppAccessRole[]
+  permissions   AppAccessPermission[]
 
   @@unique([orgMemberId, applicationId])
   @@unique([id, applicationId])
@@ -166,20 +215,78 @@ model AppAccessRole {
   @@id([appAccessId, roleId])
 }
 
+// a permission given to one member directly (an exception to the roles); applicationId keeps it inside the same app
+model AppAccessPermission {
+  appAccessId   String     @db.Uuid
+  permissionId  String     @db.Uuid
+  applicationId String     @db.Uuid
+  createdAt     DateTime   @default(now())
+  access        AppAccess  @relation(fields: [appAccessId, applicationId], references: [id, applicationId], onDelete: Cascade)
+  permission    Permission @relation(fields: [permissionId, applicationId], references: [id, applicationId], onDelete: Cascade)
+
+  @@id([appAccessId, permissionId])
+}
+
 model Invitation {
   id          String    @id @default(uuid()) @db.Uuid
   orgId       String    @db.Uuid
   email       String
   orgRole     OrgRole   @default(MEMBER)
   roleIds     String[]  @db.Uuid
-  tokenHash   String    @unique
-  invitedById String    @db.Uuid
+  invitedById String?   @db.Uuid // null: an application invited
+  applicationId String? @db.Uuid // the application that invited, through /v1
   expiresAt   DateTime
   acceptedAt  DateTime?
   revokedAt   DateTime?
   lastSentAt  DateTime?
   createdAt   DateTime  @default(now())
   org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  links       InvitationLink[]
+}
+
+/// One link of an invitation. `emailed`: only the inbox saw it, so using it proves the address.
+model InvitationLink {
+  id           String     @id @default(uuid()) @db.Uuid
+  invitationId String     @db.Uuid
+  tokenHash    String     @unique
+  emailed      Boolean    @default(false)
+  expiresAt    DateTime
+  createdAt    DateTime   @default(now())
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+
+  @@index([invitationId])
+}
+
+/// Where an application listens. Secrets are sealed with the env key.
+model WebhookEndpoint {
+  applicationId  String      @id @db.Uuid
+  url            String
+  secret         String
+  previousSecret String? // also signs until previousUntil (after a rotation)
+  previousUntil  DateTime?
+  createdAt      DateTime    @default(now())
+  application    Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+/// The outbox. Triggers insert (see the migration), with one waiting row per app, type, org and person.
+model WebhookDelivery {
+  id            String      @id @default(uuid()) @db.Uuid
+  applicationId String      @db.Uuid
+  type          String
+  orgId         String?     @db.Uuid
+  userId        String?     @db.Uuid
+  messageId     String      @default(uuid()) @db.Uuid
+  createdAt     DateTime    @default(now())
+  nextAt        DateTime    @default(now())
+  claimedAt     DateTime?
+  attempts      Int         @default(0)
+  deliveredAt   DateTime?
+  failedAt      DateTime?
+  lastStatus    Int?
+  lastError     String?
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
 }
 
 model AuditEvent {
@@ -192,9 +299,24 @@ model AuditEvent {
   targetId   String?
   metadata   Json     @default("{}")
   requestId  String?
+  /// the application the event is about (no FK: the history outlives a deleted app)
+  applicationId String? @db.Uuid
+  /// the application that acted, through /v1; actorId is then the person it says it acted for
+  actorAppId String? @db.Uuid
 
   @@index([at])
   @@index([orgId, at])
+  @@index([applicationId, at])
+}
+
+/// Wrong passwords per typed email (`key`: its SHA-256), with or without an account; a right one deletes the row.
+model LoginAttempt {
+  key      String   @id
+  failures Int
+  until    DateTime // no try counts before this moment
+  at       DateTime // the last try
+
+  @@index([at])
 }
 
 // browser SSO session (cookie __Host-aegis_sid); stores hash of the cookie value
@@ -210,6 +332,7 @@ model Session {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([expiresAt])
 }
 
 model SigningKey {
@@ -249,6 +372,7 @@ model RefreshToken {
   family    RefreshFamily @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
   @@index([familyId])
+  @@index([expiresAt])
 }
 
 model AuthCode {
@@ -266,6 +390,8 @@ model AuthCode {
   expiresAt     DateTime
   usedAt        DateTime?
   familyId      String?  @db.Uuid // set once exchanged, to revoke on code replay
+
+  @@index([expiresAt])
 }
 
 model PasskeyCredential {
@@ -351,7 +477,7 @@ model FederatedIdentity {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, subject])
-  @@index([userId])
+  @@unique([userId, provider])
 }
 
 model FederationFlow {
@@ -359,8 +485,10 @@ model FederationFlow {
   stateHash       String    @unique
   nonce           String
   verifier        String
-  purpose         String    // login | link
-  inviteTokenHash String?
+  purpose         String    // login | link | confirm (Google answered; the password still has to)
+  subject         String? // confirm: who Google said it was
+  email           String?
+  authoritative   Boolean   @default(false)
   linkUserId      String?   @db.Uuid
   returnTo        String
   expiresAt       DateTime

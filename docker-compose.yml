@@ -1,11 +1,14 @@
 # Production / Dokploy. No published ports: route your domain to aegis-idp:3000 (Traefik). Everything comes from env.
 # For local development use docker-compose.dev.yml.
 services:
+  # only without DATABASE_URL: setting it puts this service in a profile nobody turns on
   aegis-db:
+    profiles: ["${DATABASE_URL:+external}"]
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: aegis
-      POSTGRES_PASSWORD: ${AEGIS_DB_PASSWORD:?set AEGIS_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${AEGIS_DB_PASSWORD:-}
       POSTGRES_DB: aegis
     volumes: [aegis-db-data:/var/lib/postgresql/data]
     healthcheck:
@@ -16,23 +19,39 @@ services:
 
   aegis-idp:
     build: .
+    restart: unless-stopped
     depends_on:
-      aegis-db: { condition: service_healthy }
+      aegis-db: { condition: service_healthy, required: false }
     environment:
-      DATABASE_URL: postgresql://aegis:${AEGIS_DB_PASSWORD}@aegis-db:5432/aegis
+      DATABASE_URL: ${DATABASE_URL:-postgresql://aegis:${AEGIS_DB_PASSWORD:?set AEGIS_DB_PASSWORD (or DATABASE_URL, for a database of your own)}@aegis-db:5432/aegis}
       ISSUER: ${ISSUER:?set ISSUER, e.g. https://auth.aegis.falevox.com.br}
+      SERVICE_NAME: ${SERVICE_NAME:-} # optional: the name in authenticator apps and passkey prompts
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-auth.aegis.falevox.com.br}
       WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-}
       REDIS_URL: ${REDIS_URL:-} # optional: external Redis for rate limits shared by replicas
-      SMTP_URL: ${SMTP_URL:-} # optional: email invitations
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-} # optional: sign-in with Google
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-} # optional: invitation, activation and password emails
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
       KEY_ENCRYPTION_KEY: ${KEY_ENCRYPTION_KEY:?set KEY_ENCRYPTION_KEY (openssl rand -base64 32)}
       METRICS_TOKEN: ${METRICS_TOKEN:?set METRICS_TOKEN (>= 16 chars)}
       TRUST_PROXY: ${TRUST_PROXY:-1} # hops of trusted proxies in front (Traefik = 1)
-      SEED_OWNER_EMAIL: ${SEED_OWNER_EMAIL:-}
+      STAFF_ALLOWED_IPS: ${STAFF_ALLOWED_IPS:-} # optional: where platform members may use the console from
+      SEED_OWNER_LOGIN: ${SEED_OWNER_LOGIN:-}
       SEED_OWNER_PASSWORD: ${SEED_OWNER_PASSWORD:-}
+      # logs: readable lines on stdout (what Dokploy shows), JSON lines in /app/apps/aegis-idp/logs
+      CONSOLE_LOG_LEVEL: ${CONSOLE_LOG_LEVEL:-info}
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-14}
+      LOG_MAX_SIZE: ${LOG_MAX_SIZE:-}
+    # named volume, not a bind mount: Dokploy checks out the project dir fresh on every deploy and would wipe it
+    volumes: ["aegis-idp-logs:/app/apps/aegis-idp/logs"]
     expose: ["3000"]
     # HEALTHCHECK (/readyz) is baked into the image. /healthz is the cheap liveness endpoint for external probes.
 
 volumes:
   aegis-db-data:
+  aegis-idp-logs:
