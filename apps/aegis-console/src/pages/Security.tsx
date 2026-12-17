@@ -1,13 +1,16 @@
-import { Trash2Icon } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { LifeBuoyIcon, PlusIcon, SmartphoneIcon, Trash2Icon, UserRoundKeyIcon } from "lucide-react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { askConfirm } from "@/components/confirm-host";
+import { GoogleLogo } from "@/components/google-logo";
 import { RowActions } from "@/components/row-actions";
-import { Badge } from "@/components/ui/badge";
+import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cardClass, cardListClass, cardRowClass } from "@/components/ui/card";
 import { notify } from "@/components/ui/sonner";
-import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
-import { client, unwrap } from "../api";
-import { Empty, ErrorBanner, FormDialog, Loading, PageHeader, Section, TextField, useAct, useLoad, when } from "../ui";
+import { plural } from "@/lib/chart";
+import { cn } from "@/lib/utils";
+import { client, type Res, unwrap } from "../api";
+import { ErrorBanner, FormDialog, Loading, PageHeader, TextField, useAct, useLoad, when } from "../ui";
 
 /** Native WebAuthn JSON helpers (Chrome 129+, Safari 18.4+, Firefox 119+); no client library. */
 async function createPasskey(options: unknown) {
@@ -18,136 +21,274 @@ async function createPasskey(options: unknown) {
   return cred.toJSON();
 }
 
+type Mfa = Res<"/admin/session", "get">["mfa"];
+/** `mfa` is the account's; `reload` reads it again after a change */
+type MethodProps = { mfa: Mfa; reload: () => void };
+
+/** One way to sign in or to recover the account: its symbol, where it stands, the action, and details below. */
+function Method({
+  icon,
+  title,
+  status,
+  text,
+  action,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  status: { tone: Tone; label: string };
+  text: string;
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <section className={cardClass}>
+      <div className="grid gap-3 p-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-foreground/9 text-muted-foreground [&_svg]:size-5">
+            {icon}
+          </span>
+          <div className="flex min-w-40 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <h2 className="text-sm font-semibold">{title}</h2>
+            <Badge tone={status.tone}>{status.label}</Badge>
+          </div>
+          {action}
+        </div>
+        <p className="text-sm text-pretty text-muted-foreground">{text}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+/** what opens under a method: a form, the new codes */
+const Details = ({ children }: { children: ReactNode }) => <div className="animate-enter border-t p-4">{children}</div>;
+
+type Passkey = Res<"/me/passkeys", "get">[number];
+function PasskeyRow({ p, busy, onRemove }: { p: Passkey; busy: boolean; onRemove: () => void }) {
+  return (
+    <li className={cn("flex items-center gap-4", cardRowClass)}>
+      <span className="grid w-10 shrink-0 place-items-center text-muted-foreground">
+        <UserRoundKeyIcon className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="min-w-0 truncate font-medium">{p.label}</span>
+          <Badge dot={false}>{p.deviceType === "multiDevice" ? "Sincronizada" : "Só neste dispositivo"}</Badge>
+        </span>
+        <span className="mt-0.5 flex flex-wrap gap-x-4 text-xs text-muted-foreground tabular-nums">
+          <span>{p.lastUsedAt ? `Usada em ${when(p.lastUsedAt)}` : "Nunca usada"}</span>
+          <span>Adicionada em {when(p.createdAt)}</span>
+        </span>
+      </span>
+      <RowActions
+        label={`Ações da chave de acesso ${p.label}`}
+        disabled={busy}
+        actions={[{ label: "Remover", icon: <Trash2Icon />, danger: true, onSelect: onRemove }]}
+      />
+    </li>
+  );
+}
+
+function Passkeys({ mfa, reload }: MethodProps) {
+  const passkeys = useLoad(() => unwrap(client.GET("/me/passkeys")), []);
+  const act = useAct();
+  const [label, setLabel] = useState("");
+  const supported = typeof PublicKeyCredential !== "undefined" && "parseCreationOptionsFromJSON" in PublicKeyCredential;
+  const changed = () => (passkeys.reload(), reload());
+  const add = async () => {
+    const options = await unwrap(client.POST("/me/passkeys/options"));
+    const response = await createPasskey(options);
+    await unwrap(client.POST("/me/passkeys", { body: { response: response as never, label: label.trim() || "Chave de acesso" } }));
+    setLabel("");
+  };
+  const remove = async (p: Passkey) => {
+    if (!(await askConfirm(`Remover a chave de acesso "${p.label}"? Você não vai mais conseguir entrar com ela.`))) return;
+    act.run(() => unwrap(client.DELETE("/me/passkeys/{id}", { params: { path: { id: p.id } } })), changed);
+  };
+  const n = passkeys.data?.length ?? mfa.passkeys;
+  return (
+    <Method
+      icon={<UserRoundKeyIcon />}
+      title="Chaves de acesso"
+      status={n ? { tone: "success", label: plural(n, "cadastrada", "cadastradas") } : { tone: "neutral", label: "Nenhuma" }}
+      text={
+        supported
+          ? "Entre com o bloqueio de tela do dispositivo ou com uma chave de segurança. É a proteção mais forte, e alguns aplicativos pedem uma."
+          : "Este navegador não consegue criar chaves de acesso."
+      }
+      action={
+        supported && (
+          <FormDialog
+            trigger="Adicionar chave"
+            create
+            title="Adicionar uma chave de acesso"
+            submitLabel="Criar chave de acesso"
+            submit={add}
+            onDone={changed}
+          >
+            <TextField
+              label="Nome"
+              name="label"
+              value={label}
+              maxLength={64}
+              placeholder="ex.: Notebook do trabalho"
+              onChange={(e) => setLabel(e.target.value)}
+            />
+          </FormDialog>
+        )
+      }
+    >
+      <ErrorBanner error={passkeys.error} />
+      <ErrorBanner error={act.error} />
+      {!!passkeys.data?.length && (
+        <ul className={cn(cardListClass, "animate-enter border-t")}>
+          {passkeys.data.map((p) => (
+            <PasskeyRow key={p.id} p={p} busy={act.busy} onRemove={() => remove(p)} />
+          ))}
+        </ul>
+      )}
+    </Method>
+  );
+}
+
 /** Authenticator app (TOTP): set up with a QR code, confirmed by the first code; that code also upgrades this session. */
-function AuthenticatorApp() {
-  const session = useLoad(() => unwrap(client.GET("/admin/session")), []);
+function AuthenticatorApp({ mfa, reload }: MethodProps) {
   const act = useAct();
   const [setup, setSetup] = useState<{ qrSvg: string; secret: string } | null>(null);
   const [code, setCode] = useState("");
-
   const start = () => act.run(async () => setSetup(await unwrap(client.POST("/me/totp/setup"))));
   const confirmCode = (e: FormEvent) => {
     e.preventDefault();
     act.run(
       () => unwrap(client.POST("/auth/stepup/totp", { body: { code } })),
-      () => (setSetup(null), setCode(""), session.reload()),
+      () => (setSetup(null), setCode(""), notify("success", "App autenticador ligado."), reload()),
     );
   };
   const remove = async () => {
     if (!(await askConfirm("Remover o app autenticador? Os códigos dele deixam de funcionar nesta conta."))) return;
-    act.run(() => unwrap(client.DELETE("/me/totp")), session.reload);
+    act.run(() => unwrap(client.DELETE("/me/totp")), reload);
   };
-
+  const button = mfa.totp ? (
+    <Button variant="outline" disabled={act.busy} onClick={remove}>
+      Remover
+    </Button>
+  ) : (
+    <Button variant="outline" disabled={act.busy} onClick={start}>
+      <PlusIcon />
+      Configurar
+    </Button>
+  );
   return (
-    <Section
+    <Method
+      icon={<SmartphoneIcon />}
       title="App autenticador"
-      description="Códigos de 6 dígitos de um app como Google Authenticator ou Microsoft Authenticator. Depois da senha, o código confirma que é você. Uma chave de acesso é mais forte: alguns aplicativos pedem uma."
+      status={mfa.totp ? { tone: "success", label: "Ligado" } : { tone: "neutral", label: "Desligado" }}
+      text="Um código de 6 dígitos depois da senha, de um app como o Google Authenticator ou o Microsoft Authenticator."
+      action={!setup && button}
     >
-      <ErrorBanner error={session.error} />
       <ErrorBanner error={act.error} />
-      {session.loading ? (
-        <Loading what="app autenticador" shape="lines" />
-      ) : session.data?.mfa.totp ? (
-        <div className="flex items-center gap-3">
-          <Badge variant="outline">Ativado</Badge>
-          <Button size="sm" variant="ghost" disabled={act.busy} onClick={remove}>
-            Remover
-          </Button>
-        </div>
-      ) : setup ? (
-        <form className="grid max-w-sm gap-3" onSubmit={confirmCode}>
-          <p className="text-sm">Leia o QR code com o app ou digite a chave. Depois, informe o código que o app mostra.</p>
-          <img src={`data:image/svg+xml;base64,${btoa(setup.qrSvg)}`} alt="QR code para o app autenticador" className="size-48 border" />
-          <code className="text-sm break-all">{setup.secret.replace(/(.{4})/g, "$1 ").trim()}</code>
-          <TextField
-            label="Código"
-            value={code}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={7}
-            required
-            onChange={(e) => setCode(e.target.value)}
-          />
-          <div className="flex gap-2">
-            <Button type="submit" disabled={act.busy}>
-              Confirmar
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => setSetup(null)}>
-              Cancelar
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <Button disabled={act.busy} onClick={start}>
-          Configurar app autenticador
-        </Button>
+      {setup && (
+        <Details>
+          <form className="flex flex-wrap gap-6" onSubmit={confirmCode}>
+            <img
+              src={`data:image/svg+xml;base64,${btoa(setup.qrSvg)}`}
+              alt="QR code para o app autenticador"
+              className="size-48 rounded-lg border bg-white"
+            />
+            <div className="grid max-w-sm min-w-56 flex-1 content-start gap-3">
+              <p className="text-sm">Leia o QR code com o app ou digite a chave. Depois, informe o código que o app mostra.</p>
+              <code className="text-sm break-all">{setup.secret.replace(/(.{4})/g, "$1 ").trim()}</code>
+              <TextField
+                label="Código"
+                value={code}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={7}
+                required
+                onChange={(e) => setCode(e.target.value)}
+              />
+              <div className="flex gap-2">
+                <Button type="submit" variant="default" disabled={act.busy}>
+                  Confirmar
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setSetup(null)}>
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          </form>
+        </Details>
       )}
-    </Section>
+    </Method>
   );
 }
 
 /** A freshly generated set: the only time the codes are visible. */
 const NewCodes = ({ codes }: { codes: string[] }) => (
-  <>
-    <p role="status" className="text-sm font-medium">
-      Guarde estes códigos agora (num gerenciador de senhas ou impressos). Eles não aparecem de novo.
-    </p>
-    <ol className="list-decimal columns-2 pl-6 font-mono text-sm">
-      {codes.map((c) => (
-        <li key={c}>{c}</li>
-      ))}
-    </ol>
-    <Button variant="outline" onClick={() => navigator.clipboard.writeText(codes.join("\n"))}>
-      Copiar códigos
-    </Button>
-  </>
+  <Details>
+    <div className="grid max-w-md gap-3">
+      <p role="status" className="text-sm font-medium">
+        Guarde estes códigos agora (num gerenciador de senhas ou impressos). Eles não aparecem de novo.
+      </p>
+      <ol className="list-decimal columns-2 pl-6 font-mono text-sm">
+        {codes.map((c) => (
+          <li key={c}>{c}</li>
+        ))}
+      </ol>
+      <div>
+        <Button
+          variant="outline"
+          onClick={() =>
+            navigator.clipboard.writeText(codes.join("\n")).then(
+              () => notify("success", "Códigos copiados."),
+              () => notify("warning", "Não foi possível copiar.", { description: "Selecione os códigos e copie com Ctrl C." }),
+            )
+          }
+        >
+          Copiar códigos
+        </Button>
+      </div>
+    </div>
+  </Details>
 );
 
-const CodesLeft = ({ n }: { n: number }) =>
-  n ? (
-    <p role="status" className="text-sm">
-      {n} códigos restantes.
-    </p>
-  ) : (
-    <p role="status" className="text-sm font-medium text-destructive">
-      Você não tem códigos de recuperação. Gere agora.
-    </p>
-  );
-
+function codesStatus(mfa: Mfa, hasFactor: boolean): { tone: Tone; label: string } {
+  if (!hasFactor) return { tone: "neutral", label: "Indisponível" };
+  const n = mfa.recoveryCodes;
+  if (n === 0) return { tone: "error", label: "Nenhum" };
+  return { tone: n <= 3 ? "warning" : "success", label: plural(n, "restante", "restantes") };
+}
 /** Recovery codes: how many are left, and a new set shown once (the old set stops working). */
-function RecoveryCodes() {
-  const session = useLoad(() => unwrap(client.GET("/admin/session")), []);
+function RecoveryCodes({ mfa, reload }: MethodProps) {
   const act = useAct();
   const [codes, setCodes] = useState<string[] | null>(null);
-  const mfa = session.data?.mfa;
-  const hasFactor = !!mfa && (mfa.passkeys > 0 || mfa.totp);
-
+  const hasFactor = mfa.passkeys > 0 || mfa.totp;
   const generate = async () => {
-    if (mfa?.recoveryCodes && !(await askConfirm("Gerar novos códigos de recuperação? Os atuais deixam de funcionar.", { danger: true })))
+    if (mfa.recoveryCodes && !(await askConfirm("Gerar novos códigos de recuperação? Os atuais deixam de funcionar.", { danger: true })))
       return;
-    act.run(async () => setCodes((await unwrap(client.POST("/me/recovery-codes"))).codes), session.reload);
+    act.run(async () => setCodes((await unwrap(client.POST("/me/recovery-codes"))).codes), reload);
   };
-
   return (
-    <Section
+    <Method
+      icon={<LifeBuoyIcon />}
       title="Códigos de recuperação"
-      description="Códigos de uso único para quando você perder sua chave de acesso ou seu app autenticador. Cada um permite entrar uma vez e trocar o fator perdido aqui."
-    >
-      <ErrorBanner error={session.error} />
-      <ErrorBanner error={act.error} />
-      {session.loading ? (
-        <Loading what="códigos de recuperação" shape="lines" />
-      ) : !hasFactor ? (
-        <p className="text-sm">Configure primeiro uma chave de acesso ou um app autenticador.</p>
-      ) : (
-        <div className="grid max-w-md gap-3">
-          {codes ? <NewCodes codes={codes} /> : <CodesLeft n={mfa?.recoveryCodes ?? 0} />}
-          <Button disabled={act.busy} onClick={generate}>
+      status={codesStatus(mfa, hasFactor)}
+      text={
+        hasFactor
+          ? "Para quando você perder a chave de acesso ou o app autenticador. Cada código vale uma vez."
+          : "Configure antes uma chave de acesso ou um app autenticador."
+      }
+      action={
+        hasFactor && (
+          <Button variant="outline" disabled={act.busy} onClick={generate}>
             Gerar novos códigos
           </Button>
-        </div>
-      )}
-    </Section>
+        )
+      }
+    >
+      <ErrorBanner error={act.error} />
+      {codes && <NewCodes codes={codes} />}
+    </Method>
   );
 }
 
@@ -180,144 +321,55 @@ function Google() {
       () => (notify("success", "Google desconectado."), google.reload()),
     );
   };
-  const connected = google.data?.connected;
-  if (google.data && !google.data.enabled && !connected) return null;
+  if (!google.data) return <ErrorBanner error={google.error} />;
+  const { connected, enabled } = google.data;
+  if (!enabled && !connected) return null;
   return (
-    <Section
+    <Method
+      icon={<GoogleLogo />}
       title="Google"
-      description="Entre com a sua conta do Google no lugar da senha. Se você tem um segundo fator, ele continua sendo pedido."
+      status={connected ? { tone: "success", label: "Conectado" } : { tone: "neutral", label: "Desconectado" }}
+      text={
+        connected
+          ? `Você pode entrar com ${connected.email} no lugar da senha. O segundo fator continua sendo pedido.`
+          : "Entre com a sua conta do Google no lugar da senha. O segundo fator continua sendo pedido."
+      }
+      action={
+        <Button variant="outline" disabled={act.busy} onClick={connected ? disconnect : connect}>
+          {connected ? "Desconectar" : "Conectar"}
+        </Button>
+      }
     >
-      <ErrorBanner error={google.error} />
       <ErrorBanner error={act.error} />
-      {google.loading ? (
-        <Loading what="conta do Google" shape="lines" />
-      ) : connected ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Badge variant="outline">Conectado</Badge>
-          <span className="min-w-0 truncate text-sm">{connected.email}</span>
-          <Button size="sm" variant="ghost" disabled={act.busy} onClick={disconnect}>
-            Desconectar
-          </Button>
-        </div>
-      ) : (
-        google.data && (
-          <Button disabled={act.busy} onClick={connect}>
-            Conectar o Google
-          </Button>
-        )
-      )}
-    </Section>
+    </Method>
   );
 }
 
 export default function Security() {
-  const passkeys = useLoad(() => unwrap(client.GET("/me/passkeys")), []);
-  const act = useAct();
-  const paged = usePaged(passkeys.data);
-  const [label, setLabel] = useState("");
-  const supported = typeof PublicKeyCredential !== "undefined" && "parseCreationOptionsFromJSON" in PublicKeyCredential;
-
-  const add = async () => {
-    const options = await unwrap(client.POST("/me/passkeys/options"));
-    const response = await createPasskey(options);
-    await unwrap(client.POST("/me/passkeys", { body: { response: response as never, label: label.trim() || "Chave de acesso" } }));
-    setLabel("");
-  };
-  const remove = async (id: string, name: string) => {
-    if (!(await askConfirm(`Remover a chave de acesso "${name}"? Você não vai mais conseguir entrar com ela.`))) return;
-    act.run(() => unwrap(client.DELETE("/me/passkeys/{id}", { params: { path: { id } } })), passkeys.reload);
-  };
-
+  const session = useLoad(() => unwrap(client.GET("/admin/session")), []);
+  const mfa = session.data?.mfa;
   return (
     <>
-      <PageHeader
-        title="Segurança"
-        description="O que protege a sua conta: chaves de acesso, app autenticador e códigos de recuperação. A sua foto fica em Perfil."
-      />
-      <Section
-        title="Chaves de acesso"
-        description="Você entra usando o bloqueio de tela do dispositivo ou uma chave de segurança. A equipe da plataforma precisa de um segundo fator (uma chave de acesso ou um app autenticador). Para adicionar ou remover um fator, talvez peçamos para confirmar o seu fator mais forte."
-        action={
-          supported && (
-            <FormDialog
-              trigger="Adicionar chave de acesso"
-              create
-              title="Adicionar uma chave de acesso"
-              submitLabel="Criar chave de acesso"
-              submit={add}
-              onDone={passkeys.reload}
-            >
-              <TextField
-                label="Nome"
-                name="label"
-                value={label}
-                maxLength={64}
-                placeholder="ex.: Notebook do trabalho"
-                onChange={(e) => setLabel(e.target.value)}
-              />
-            </FormDialog>
-          )
-        }
-      >
-        <ErrorBanner error={passkeys.error} />
-        <ErrorBanner error={act.error} />
-        {!supported && (
-          <p role="status" className="mb-3 text-sm">
-            Este navegador não consegue criar chaves de acesso.
-          </p>
-        )}
-        {passkeys.loading ? (
-          <Loading what="chaves de acesso" />
-        ) : passkeys.data?.length === 0 ? (
-          <Empty>Nenhuma chave de acesso ainda.</Empty>
+      <PageHeader title="Segurança" description="Como você entra na sua conta e como a recupera se perder o acesso." />
+      {!mfa ? (
+        session.loading ? (
+          <Loading what="segurança" />
         ) : (
-          <>
-            <TableToolbar pager={<Pager paged={paged} noun="chaves de acesso" />} />
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Adicionada em</TableHead>
-                  <TableHead>Último uso</TableHead>
-                  <TableHead>
-                    <span className="sr-only">Ações</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {paged.items.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="max-w-48 truncate">{p.label}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{p.deviceType === "multiDevice" ? "Sincronizada" : "Este dispositivo"}</Badge>
-                    </TableCell>
-                    <TableCell>{when(p.createdAt)}</TableCell>
-                    <TableCell>{p.lastUsedAt ? when(p.lastUsedAt) : "Nunca"}</TableCell>
-                    <TableCell>
-                      <RowActions
-                        label={`Ações da chave de acesso ${p.label}`}
-                        disabled={act.busy}
-                        actions={[
-                          {
-                            label: "Remover",
-                            icon: <Trash2Icon />,
-                            danger: true,
-                            onSelect: () => remove(p.id, p.label),
-                          },
-                        ]}
-                      />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </>
-        )}
-      </Section>
-      <AuthenticatorApp />
-      <Google />
-      <RecoveryCodes />
+          <ErrorBanner error={session.error} onRetry={session.reload} />
+        )
+      ) : (
+        // two columns that grow on their own: a long list of keys or the QR code never leaves a hole beside it
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          <div className="grid gap-4">
+            <Passkeys mfa={mfa} reload={session.reload} />
+            <AuthenticatorApp mfa={mfa} reload={session.reload} />
+          </div>
+          <div className="grid gap-4">
+            <RecoveryCodes mfa={mfa} reload={session.reload} />
+            <Google />
+          </div>
+        </div>
+      )}
     </>
   );
 }
