@@ -2752,7 +2752,88 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a user
+         * @description Deletes the account with its password, second factors, Google connection, picture, sessions, memberships and application access, and withdraws the open invitations to its email. There is no way back: the same email can have a new account, with another id. To stop someone for a while, suspend instead. `409` while the person is the only active OWNER of an organization.
+         *
+         *     **Who may call:** Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be deleted by a platform OWNER. Not yourself.
+         *
+         *     **Side effects:** Ends every session and revokes every refresh-token family; access tokens die by TTL. Applications the person could use get `member.updated` (`access: false`) and `user.deleted`.
+         *
+         *     **Audit event:** `user.delete (metadata: email, name)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -10737,6 +10818,9 @@ export interface paths {
                                 action: string;
                                 /** Format: uuid */
                                 orgId: string | null;
+                                /** Format: uuid */
+                                actorId: string | null;
+                                /** @description null with an `actorId`: that account was deleted */
                                 actorEmail: string | null;
                                 /**
                                  * Format: uuid

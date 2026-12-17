@@ -6,6 +6,8 @@ export type WebhookEvent = { timestamp: string } & (
   | { type: "org.updated"; data: { org_id: string; name: string | null; access: boolean } }
   /** end the sessions whose `auth_time` (token claim) is before `before`; a newer sign-in stays */
   | { type: "user.signed_out"; data: { user_id: string; before: number } }
+  /** the account is gone for good: erase or anonymize what you keep about the person */
+  | { type: "user.deleted"; data: { user_id: string } }
   | { type: "ping"; data: Record<string, never> }
 );
 const TOLERANCE = 5 * 60;

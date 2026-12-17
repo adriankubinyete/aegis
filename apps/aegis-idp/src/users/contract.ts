@@ -28,4 +28,6 @@ export interface UsersService {
     total: number;
   }>;
   setStatus(id: string, status: UserStatus): Promise<User>;
+  /** deletes the account and what hangs from it (password, factors, sessions, memberships, picture). No way back. */
+  remove(id: string): Promise<void>;
 }

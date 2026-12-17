@@ -44,6 +44,9 @@ export class RulesPolicyService implements PolicyService {
   suspendUser(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision {
     return this.touchUser(a, targetPlatformRole, "users:suspend");
   }
+  deleteUser(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision {
+    return this.touchUser(a, targetPlatformRole, "users:delete");
+  }
   resetFactors(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision {
     return this.touchUser(a, targetPlatformRole, "users.factors:reset");
   }

@@ -17,6 +17,7 @@ const TYPE: Record<string, string> = {
   "member.updated": "Acesso de uma pessoa mudou",
   "org.updated": "Empresa mudou",
   "user.signed_out": "Encerrar as sessões de uma pessoa",
+  "user.deleted": "Conta excluída",
 };
 const STATE = {
   sent: { label: "Entregue", tone: "success" },

@@ -114,4 +114,7 @@ export class PrismaUsersService implements UsersService {
   setStatus(id: string, status: Status) {
     return this.db.user.update({ where: { id }, data: { status } });
   }
+  async remove(id: string) {
+    await this.db.user.delete({ where: { id } });
+  }
 }

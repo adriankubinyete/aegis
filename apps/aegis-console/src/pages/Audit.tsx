@@ -261,7 +261,7 @@ function Row({ e, onOpen }: { e: Event; onOpen: () => void }) {
             <span className="font-medium">{e.actorEmail}</span>
           </span>
         ) : (
-          <span className="text-muted-foreground">sistema</span>
+          <span className="text-muted-foreground">{actorText(e)}</span>
         )}
       </TableCell>
       <TableCell>

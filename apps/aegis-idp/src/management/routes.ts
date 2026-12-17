@@ -8,6 +8,7 @@ import { AppError } from "../common/errors";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import { idParam, okSchema, uuid } from "../common/schemas";
+import type { InvitationsService } from "../invitations";
 import type { OidcService } from "../oidc";
 import type { OrganizationsService } from "../organizations";
 import type { UsersService } from "../users";
@@ -22,6 +23,7 @@ type Deps = UserPageDeps &
     aegisPerms: AegisPermissionsService;
     users: UsersService;
     orgs: OrganizationsService;
+    invitations: InvitationsService;
     auth: AuthService;
     oidc: OidcService;
     audit: AuditService;
@@ -120,6 +122,49 @@ function factorReset(app: App, d: Deps, g: Guards) {
         targetType: "user",
         targetId: req.params.id,
         metadata: { factors: which },
+      });
+      return { ok: true as const };
+    },
+  );
+}
+
+/** Delete an account for good. The audit keeps its id, email and name, and what the person did. */
+function userDeletion(app: App, d: Deps, g: Guards) {
+  const { policy, users, orgs, invitations, oidc, audit } = d;
+  app.delete(
+    "/admin/users/:id",
+    {
+      preHandler: g.can("users:delete"),
+      schema: op(
+        {
+          tag: "Users",
+          summary: "Delete a user",
+          description:
+            "Deletes the account with its password, second factors, Google connection, picture, sessions, memberships and application access, and withdraws the open invitations to its email. There is no way back: the same email can have a new account, with another id. To stop someone for a while, suspend instead. `409` while the person is the only active OWNER of an organization.",
+          who: "Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be deleted by a platform OWNER. Not yourself.",
+          effects:
+            "Ends every session and revokes every refresh-token family; access tokens die by TTL. Applications the person could use get `member.updated` (`access: false`) and `user.deleted`.",
+          audit: "user.delete (metadata: email, name)",
+          errors: [404, 409],
+        },
+        { params: idParam, response: { 200: okSchema } },
+      ),
+    },
+    async (req) => {
+      const actor = actorOf(req);
+      const { id } = req.params;
+      if (id === actor.userId) throw new AppError(409, "conflict", "You cannot delete yourself");
+      const user = await users.mustGet(id);
+      policy.assert(policy.deleteUser(await orgs.platformFacts(actor.userId), (await orgs.platformFacts(id)).platformRole));
+      await orgs.assertNotOnlyOwner(id);
+      await invitations.cancelAllTo(user.email);
+      await users.remove(id);
+      await Promise.all([orgs.forgetPerson(id), oidc.revoke({ userId: id })]);
+      await audit.recordFrom(req, {
+        action: "user.delete",
+        targetType: "user",
+        targetId: id,
+        metadata: { email: user.email, name: user.name },
       });
       return { ok: true as const };
     },
@@ -241,6 +286,7 @@ export const managementRoutes =
       for (const register of [userSuspension, orgSuspension, memberSuspension]) register(app, d, g, path, status);
     orgDeletion(app, d, g);
     factorReset(app, d, g);
+    userDeletion(app, d, g);
     accountRoutes(app, d, g);
     userPageRoutes(app, d, g);
     app.get(

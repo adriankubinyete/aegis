@@ -125,6 +125,12 @@ export class PrismaInvitationsService implements InvitationsService {
     await this.standing(actorId, orgId, id);
     return this.revoke(id);
   }
+  async cancelAllTo(email: string) {
+    await this.db.invitation.updateMany({
+      where: { email: { equals: email, mode: "insensitive" }, acceptedAt: null, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
 
   async listAll(page: PageQuery & { orgId?: string; state?: InviteState }) {
     const where = {

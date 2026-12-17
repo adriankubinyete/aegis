@@ -94,6 +94,10 @@ export interface OrganizationsService {
   disableMember(userId: string, orgId: string, memberId: string, action: "SUSPENDED" | "ACTIVE" | "REMOVED"): Promise<MemberView>;
   /** Used by invitations and seeding after the policy was checked. */
   addMember(orgId: string, userId: string, orgRole: OrgRole, byAppId?: string | null): Promise<OrgMember>;
+  /** 409 when an organization has no other active OWNER: deleting this person would leave it with nobody in charge */
+  assertNotOnlyOwner(userId: string): Promise<void>;
+  /** After an account is deleted: its cached platform role must not back anything, such as an invitation it made. */
+  forgetPerson(userId: string): Promise<void>;
   getMember(orgId: string, userId: string): Promise<OrgMember | null>;
   getMemberById(orgId: string, memberId: string): Promise<OrgMember>;
   activeMemberships(userId: string): Promise<Membership[]>;

@@ -68,6 +68,19 @@ const access = (roleIds: string[]) => owner.req("PUT", `/admin/orgs/${f.org}/mem
 const on = { access: true, roles: ["agent"] };
 
 describe("what is told", () => {
+  test("a deleted account: no access, and gone for good; only to the applications the person could use", async () => {
+    const u = await c.services.users.create({ email: "bye@hook.test", name: "Bye" });
+    const m = await c.services.orgs.addMember(f.org, u.id, "MEMBER");
+    ok(await owner.req("DELETE", `/admin/users/${(await c.services.users.create({ email: "none@hook.test", name: "N" })).id}`));
+    expect(await sent()).toEqual([]);
+    ok(await owner.req("PUT", `/admin/orgs/${f.org}/members/${m.id}/apps/${f.app}`, { json: { roleIds: [f.agent] } }));
+    await sent();
+    ok(await owner.req("DELETE", `/admin/users/${u.id}`));
+    const es = await sent();
+    expect(about(es, "user.deleted")).toEqual([{ user_id: u.id }]);
+    expect(about(es, "member.updated")).toEqual([{ org_id: f.org, user_id: u.id, access: false, roles: [] }]);
+    expect(es).toHaveLength(2);
+  });
   test("a suspended account, then active again", async () => {
     ok(await owner.req("POST", `/admin/users/${f.user}/suspend`));
     expect(about(await sent(), "member.updated")).toEqual([{ org_id: f.org, user_id: f.user, access: false, roles: [] }]);

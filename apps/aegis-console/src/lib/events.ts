@@ -1,8 +1,15 @@
 // Audit actions for people: what happened, to which kind of thing, in Portuguese (the key stays visible for the curious).
 
+/** an actor with an id and no email: the account was deleted since */
+export const DELETED = "conta excluída";
 /** Who did it: a person, an application (for someone, when it said so), or the system. */
-export function actorText(e: { actorEmail: string | null; actorAppId: string | null; actorAppName: string | null }) {
-  if (!e.actorAppId) return e.actorEmail ?? "sistema";
+export function actorText(e: {
+  actorId: string | null;
+  actorEmail: string | null;
+  actorAppId: string | null;
+  actorAppName: string | null;
+}) {
+  if (!e.actorAppId) return e.actorEmail ?? (e.actorId ? DELETED : "sistema");
   const app = e.actorAppName ?? "aplicativo excluído";
   return e.actorEmail ? `${app}, a pedido de ${e.actorEmail}` : app;
 }
@@ -67,6 +74,7 @@ export const EVENT: Record<string, string> = {
   "user.password_reset": "Trocou a senha por um link",
   "user.suspend": "Conta suspensa",
   "user.unsuspend": "Conta reativada",
+  "user.delete": "Conta excluída",
   "user.factors_reset": "Fatores redefinidos",
   "user.avatar_update": "Foto trocada",
   "user.avatar_remove": "Foto removida",

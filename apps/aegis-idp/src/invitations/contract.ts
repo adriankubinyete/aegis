@@ -21,6 +21,8 @@ export interface InvitationsService {
   markEmailed(linkId: string): Promise<void>;
   /** Withdraws it: none of its links work any more. 409 once accepted. */
   cancel(actorId: string, orgId: string, id: string): Promise<Invitation>;
+  /** Withdraws every open invitation to this address (its account is being deleted: one of them would make it again). */
+  cancelAllTo(email: string): Promise<void>;
   /**
    * Every organization's invitations (platform staff only: the route guards it), newest first, keyset paged, with the
    * org's name. `state`: pending (not accepted, not expired), accepted, expired or canceled.

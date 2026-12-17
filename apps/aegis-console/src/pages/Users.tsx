@@ -1,4 +1,4 @@
-import { MailIcon, PauseCircleIcon, PlayCircleIcon, SearchXIcon, ShieldOffIcon, UserMinusIcon } from "lucide-react";
+import { MailIcon, PauseCircleIcon, PlayCircleIcon, SearchXIcon, ShieldOffIcon, Trash2Icon, UserMinusIcon } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
@@ -18,6 +18,7 @@ import { notify } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tip } from "@/components/ui/tooltip";
+import { UserDeleteDialog } from "@/components/user-delete";
 import { orgIcon, userAvatar } from "@/lib/avatar";
 import { useMail } from "@/lib/mail";
 import { usePagedList } from "@/lib/paged";
@@ -37,6 +38,8 @@ function userActions(
   toggle: (id: string, suspended: boolean) => void,
   resetFactors: (id: string, email: string) => void,
   onOrg: (u: User, mode: OrgMode) => void,
+  /** absent: this person may not delete accounts */
+  onDelete?: (u: User) => void,
 ): RowAction[] {
   const inOrgs = u.orgs.length > 0;
   return [
@@ -59,6 +62,7 @@ function userActions(
       danger: true,
       onSelect: () => resetFactors(u.id, u.email),
     },
+    ...(onDelete ? [{ label: "Excluir usuário…", icon: <Trash2Icon />, danger: true, onSelect: () => onDelete(u) }] : []),
   ];
 }
 
@@ -583,6 +587,7 @@ function UserList({ scope, tick, staff }: { scope: string | null; tick: number; 
   const links = usePasswordLinks();
   const { can } = usePermissions(null);
   const [orgAction, setOrgAction] = useState<{ u: User; mode: OrgMode } | null>(null);
+  const [deleting, setDeleting] = useState<User | null>(null);
   const resetFactors = async (id: string, email: string) => {
     if (
       !(await askConfirm(
@@ -619,11 +624,19 @@ function UserList({ scope, tick, staff }: { scope: string | null; tick: number; 
             busy={act.busy || links.act.busy}
             staff={staff}
             actions={(u) =>
-              userActions(u, can("users.password:reset") ? links.actions(u) : [], toggle, resetFactors, (user, mode) =>
-                setOrgAction({ u: user, mode }),
+              userActions(
+                u,
+                can("users.password:reset") ? links.actions(u) : [],
+                toggle,
+                resetFactors,
+                (user, mode) => setOrgAction({ u: user, mode }),
+                can("users:delete") ? setDeleting : undefined,
               )
             }
           />
+          {deleting && (
+            <UserDeleteDialog user={deleting} open onOpenChange={(o) => !o && setDeleting(null)} act={act} onDone={users.reload} />
+          )}
           {orgAction && (
             <OrgMembershipDialog u={orgAction.u} mode={orgAction.mode} onClose={() => setOrgAction(null)} onDone={users.reload} />
           )}

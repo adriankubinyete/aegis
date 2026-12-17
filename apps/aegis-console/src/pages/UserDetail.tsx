@@ -9,6 +9,7 @@ import {
   PlusIcon,
   ShieldOffIcon,
   SmartphoneIcon,
+  Trash2Icon,
   UserMinusIcon,
 } from "lucide-react";
 import type * as React from "react";
@@ -34,6 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { notify } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { UserDeleteDialog } from "@/components/user-delete";
 import { orgIcon, userAvatar } from "@/lib/avatar";
 import { actorText, EVENT } from "@/lib/events";
 import { originText } from "@/lib/origin";
@@ -269,6 +271,7 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
   const act = useAct();
   const links = usePasswordLinks();
   const { can } = usePermissions(null);
+  const [deleting, setDeleting] = useState(false);
   const linkItems = can("users.password:reset") ? links.actions(user) : [];
   const suspended = user.status === "SUSPENDED";
   const p = { params: { path: { id: user.id } } };
@@ -323,8 +326,15 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
             {suspended ? <PlayCircleIcon /> : <PauseCircleIcon />}
             {suspended ? "Reativar conta" : "Suspender conta"}
           </DropdownMenuItem>
+          {can("users:delete") && (
+            <DropdownMenuItem onSelect={() => setDeleting(true)} variant="destructive">
+              <Trash2Icon />
+              Excluir usuário…
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
+      <UserDeleteDialog user={user} open={deleting} onOpenChange={setDeleting} act={act} onDone={() => navigate(href("users"))} />
     </>
   );
 }

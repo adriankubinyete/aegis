@@ -138,6 +138,7 @@ export class PrismaWebhooksService implements WebhooksService {
   // ---- sending
   /** What is true now, not what changed: a late or repeated event cannot mislead. */
   private async data(r: Row): Promise<Record<string, unknown>> {
+    if (r.type === "user.deleted") return { user_id: r.userId };
     // in seconds, like auth_time: someone who signed in again since must stay in, however late this arrives
     if (r.type === "user.signed_out") return { user_id: r.userId, before: Math.floor(r.createdAt.getTime() / 1000) };
     const org = await this.d.orgs.getById(r.orgId!);

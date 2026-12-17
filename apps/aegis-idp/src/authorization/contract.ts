@@ -93,6 +93,7 @@ export interface PolicyService {
   updateOrg(a: PolicyActor): Decision;
   suspendUser(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision;
   /** Clearing a user's second factors: same reach as suspending them. */
+  deleteUser(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision;
   resetFactors(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision;
   /** platform OWNER/ADMIN accounts: a platform OWNER only */
   resetPassword(a: PolicyActor, targetPlatformRole: OrgRole | null): Decision;

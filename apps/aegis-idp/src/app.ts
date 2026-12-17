@@ -399,6 +399,7 @@ export async function buildApp(
         aegisPerms,
         users,
         orgs,
+        invitations,
         authz,
         auth,
         oidc,

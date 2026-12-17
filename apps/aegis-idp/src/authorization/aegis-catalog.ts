@@ -17,6 +17,7 @@ export const AEGIS_PERMISSIONS = {
   "catalog:manage": "platform",
   "users:create": "platform",
   "users:suspend": "platform",
+  "users:delete": "platform",
   "users.password:reset": "platform",
   "users.factors:reset": "platform",
   "users.avatar:manage": "platform",

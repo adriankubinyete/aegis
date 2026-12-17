@@ -320,6 +320,14 @@ export class PrismaOrganizationsService implements OrganizationsService {
       throw isUniqueViolation(e) ? conflict("Already a member") : e;
     }
   }
+  async assertNotOnlyOwner(userId: string) {
+    const other = { orgRole: "OWNER" as const, status: "ACTIVE" as const, userId: { not: userId }, user: { status: "ACTIVE" as const } };
+    const alone = await this.db.orgMember.count({ where: { userId, orgRole: "OWNER", org: { members: { none: other } } } });
+    if (alone) throw conflict("This person is the only owner of an organization; give it another owner or delete it first");
+  }
+  async forgetPerson(userId: string) {
+    await this.cache.del(platformKey(userId));
+  }
   getMember(orgId: string, userId: string) {
     return this.db.orgMember.findUnique({ where: { orgId_userId: { orgId, userId } } });
   }
