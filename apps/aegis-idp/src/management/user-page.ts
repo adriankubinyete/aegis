@@ -146,7 +146,7 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
       const user = await users.mustGet(req.params.id);
       const memberIds = (await orgs.membershipsOf(user.id)).map((m) => m.memberId);
       const page = await audit.list({ subjectIds: [user.id, ...memberIds], limit: req.query.limit });
-      const emails = await users.emailsOf(page.items.flatMap((e) => (e.actorId ? [e.actorId] : [])));
+      const actors = await users.actorsOf(page.items.flatMap((e) => (e.actorId ? [e.actorId] : [])));
       return {
         items: page.items.map((e) => ({
           id: e.id,
@@ -154,7 +154,7 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
           action: e.action,
           orgId: e.orgId,
           actorId: e.actorId,
-          actorEmail: e.actorId ? (emails[e.actorId] ?? null) : null,
+          actorEmail: e.actorId ? (actors[e.actorId]?.email ?? null) : null,
           actorAppId: e.actorAppId,
           actorAppName: e.actorAppName,
           metadata: e.metadata,

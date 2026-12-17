@@ -61,6 +61,10 @@ describe("user avatar", () => {
     expect(typeof (await owner.req("GET", `/admin/users/${me.id}`)).json().avatarUpdatedAt).toBe("string");
     const row = (await owner.req("GET", `/admin/orgs/${f.org}/members`)).json().items.find((m: { userId: string }) => m.userId === me.id);
     expect(typeof row.avatarUpdatedAt).toBe("string");
+    const ev = (await owner.req("GET", "/admin/audit?action=user.avatar_update"))
+      .json()
+      .items.find((e: { actorId: string }) => e.actorId === me.id);
+    expect(typeof ev.actorAvatarUpdatedAt).toBe("string"); // the audit shows who acted with their picture
     const got = await me.cl.req("GET", `/users/${me.id}/avatar`);
     ok(got);
     expect(Buffer.from(got.rawPayload).equals(PNG)).toBe(true);

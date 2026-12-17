@@ -23,7 +23,13 @@ export const auditQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 export const auditPage = z.object({
-  items: z.array(auditDto.extend({ actorEmail: z.string().nullable(), actorAppName: z.string().nullable() })),
+  items: z.array(
+    auditDto.extend({
+      actorEmail: z.string().nullable(),
+      actorAvatarUpdatedAt: z.date().nullable().describe("the actor's picture: /users/{actorId}/avatar; null = none"),
+      actorAppName: z.string().nullable(),
+    }),
+  ),
   nextCursor: z.string().nullable(),
   total: z.number().int().describe("events matching the filters, all pages"),
 });

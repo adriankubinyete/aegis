@@ -13,7 +13,7 @@ type AuditQuery = z.infer<typeof auditQuery>;
 export const auditRoutes =
   (audit: AuditService, users: UsersService, apps: ApplicationsService, g: Guards): FastifyPluginAsyncZod =>
   async (app) => {
-    /** the page of events, with the actor's email; `actor` (an email) becomes an id, an unknown one matches nothing */
+    /** the page of events, with the actor's email and picture date; `actor` (an email) becomes an id, an unknown one matches nothing */
     const page = async (q: AuditQuery, applicationId?: string) => {
       const { actor, ...rest } = q;
       let actorId: string | undefined;
@@ -23,8 +23,14 @@ export const auditRoutes =
         actorId = u.id;
       }
       const p = await audit.list({ ...rest, actorId, applicationId });
-      const emails = await users.emailsOf(p.items.flatMap((e) => (e.actorId ? [e.actorId] : [])));
-      return { ...p, items: p.items.map((e) => ({ ...e, actorEmail: e.actorId ? (emails[e.actorId] ?? null) : null })) };
+      const actors = await users.actorsOf(p.items.flatMap((e) => (e.actorId ? [e.actorId] : [])));
+      return {
+        ...p,
+        items: p.items.map((e) => {
+          const a = e.actorId ? actors[e.actorId] : undefined;
+          return { ...e, actorEmail: a?.email ?? null, actorAvatarUpdatedAt: a?.avatarUpdatedAt ?? null };
+        }),
+      };
     };
 
     app.get(
