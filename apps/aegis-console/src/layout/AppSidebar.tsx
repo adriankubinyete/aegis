@@ -10,6 +10,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { VERSION } from "@/version";
 import { NAV_ICONS } from "./icons";
 import { BrandMark, Wordmark } from "./Logo";
 import { GROUPS, href, visibleNav } from "./nav";
@@ -88,6 +89,7 @@ export function AppSidebar({
       </SidebarContent>
       <SidebarFooter className="border-t p-2">
         <UserMenu user={user} onSignOut={onSignOut} signingOut={signingOut} />
+        <p className="px-2 font-mono text-[10px] text-muted-foreground tabular-nums group-data-[collapsible=icon]:hidden">v{VERSION}</p>
       </SidebarFooter>
     </Sidebar>
   );

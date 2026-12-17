@@ -107,7 +107,7 @@ function ErrorToast({ error, title, down }: { error: unknown; title: string; dow
   useEffect(() => {
     const e = toErr(error);
     const id = `err:${down ? "down" : `${e.status}:${e.code}`}`;
-    if (down) notify("warning", title, { id, description: "O IdP pode estar reiniciando. Tente de novo em instantes." });
+    if (down) notify("warning", title, { id, description: "Servidor indisponível. Tente de novo em instantes." });
     else if (e.status !== 403)
       notifyError(error, title, id); // 403: NoAccess has its own toast
     else notify("error", "Você não tem permissão para isso.", { id: "no-access", description: NEXT.forbidden });
@@ -138,7 +138,7 @@ function ErrorAlert({ error, onRetry }: { error: unknown; onRetry?: () => void }
       {claimed.length === 0 && <ErrorToast error={error} title={title} down={down} />}
       <Alert tone={down ? "warning" : "error"} title={title} onClose={down ? undefined : () => setDismissed(error)}>
         {down ? (
-          <p className="mt-0.5">{e.status === 0 ? apiErrorText(e) : "O IdP pode estar reiniciando. Tente de novo em instantes."}</p>
+          <p className="mt-0.5">{e.status === 0 ? apiErrorText(e) : "Servidor indisponível. Tente de novo em instantes."}</p>
         ) : (
           NEXT[e.code] && <p className="mt-0.5">{NEXT[e.code]}</p>
         )}
