@@ -2,6 +2,14 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.2.0-alpha.3](https://github.com/adriankubinyete/aegis/compare/v0.2.0-alpha.2...v0.2.0-alpha.3) (2026-12-17)
+
+### Correções
+
+- confirma a copia dos codigos de recuperacao ([af5e213](https://github.com/adriankubinyete/aegis/commit/af5e213d497a2bab6b79ec8c5cf935d54b1785c6))
+- formata o changelog depois de cada release ([69a8f0d](https://github.com/adriankubinyete/aegis/commit/69a8f0dd073f83b99b18e9a062e4c37ac7e12021))
+- mostra a foto de quem agiu na auditoria ([e453a7a](https://github.com/adriankubinyete/aegis/commit/e453a7a646e209e719d9ebca2424841a596e3b12))
+
 ## [0.2.0-alpha.2](https://github.com/adriankubinyete/aegis/compare/v0.2.0-alpha.1...v0.2.0-alpha.2) (2026-12-17)
 
 ### Funcionalidades
