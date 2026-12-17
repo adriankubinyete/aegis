@@ -67,7 +67,7 @@ model Organization {
   members   OrgMember[]
   apps      OrgApplication[]
   invitations Invitation[]
-  // partial unique index (one PLATFORM org) is added in the migration SQL
+  // partial unique index (one PLATFORM org) is in the migration SQL
 }
 
 model OrgMember {
@@ -267,7 +267,7 @@ model WebhookEndpoint {
   application    Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 }
 
-/// The outbox. Triggers insert (migration 20261215190000_webhooks), with one waiting row per app, type, org and person.
+/// The outbox. Triggers insert (see the migration), with one waiting row per app, type, org and person.
 model WebhookDelivery {
   id            String      @id @default(uuid()) @db.Uuid
   applicationId String      @db.Uuid
