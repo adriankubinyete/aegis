@@ -46,4 +46,5 @@ export const previewResponse = z.object({
   hasAccount: z.boolean().describe("the invited email already has an Aegis account: sign in as it to accept"),
   needsActivation: z.boolean().describe("the account has no password yet: it must be activated with its own link first"),
   signedInAs: z.string().nullable().describe("email of this browser's session (with its second factor done), if any"),
+  fromApp: z.boolean().describe("an application sent it: the person goes on in that app, not in the console"),
 });

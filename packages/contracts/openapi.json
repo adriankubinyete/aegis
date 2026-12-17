@@ -12738,6 +12738,10 @@
                       "nullable": true,
                       "description": "email of this browser's session (with its second factor done), if any",
                       "type": "string"
+                    },
+                    "fromApp": {
+                      "type": "boolean",
+                      "description": "an application sent it: the person goes on in that app, not in the console"
                     }
                   },
                   "required": [
@@ -12746,7 +12750,8 @@
                     "orgRole",
                     "hasAccount",
                     "needsActivation",
-                    "signedInAs"
+                    "signedInAs",
+                    "fromApp"
                   ],
                   "additionalProperties": false
                 }

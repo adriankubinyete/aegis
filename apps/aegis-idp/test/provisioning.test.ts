@@ -308,7 +308,7 @@ describe("links", () => {
     ).json();
     ok(await v1(tv, "DELETE", `/orgs/${acme}/invitations/${byStaff.id}`), 404);
     const preview = () => new Client(c.app).req("POST", "/invitations/preview", { json: { token: tokenOf(second.json().link) } });
-    ok(await preview());
+    expect((await preview()).json().fromApp).toBe(true); // the invite page sends the person back to the app
     ok(await owner.req("PUT", `/admin/orgs/${acme}/apps/${tv.id}/management`, { json: { managed: false } }));
     ok(await preview(), 410);
     ok(await owner.req("PUT", `/admin/orgs/${acme}/apps/${tv.id}/management`, { json: { managed: true } }));

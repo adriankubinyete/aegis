@@ -7712,6 +7712,8 @@ export interface paths {
                             needsActivation: boolean;
                             /** @description email of this browser's session (with its second factor done), if any */
                             signedInAs: string | null;
+                            /** @description an application sent it: the person goes on in that app, not in the console */
+                            fromApp: boolean;
                         };
                     };
                 };

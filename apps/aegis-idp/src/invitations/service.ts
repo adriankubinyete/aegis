@@ -214,6 +214,7 @@ export class PrismaInvitationsService implements InvitationsService {
       // invited may hold) lets them in.
       needsActivation: user !== null && !(await this.d.credentials.activated(user.id)),
       signedInAs: me?.email ?? null,
+      fromApp: inv.applicationId !== null,
     };
   }
 

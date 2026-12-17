@@ -18,12 +18,19 @@ const fail = (msg) => {
   $("error").textContent = msg;
   $("error").hidden = false;
 };
-const done = (text) => {
+/** The end: says what happened and, with `next`, goes there by itself after a moment (the link is there too). */
+const done = (text, next) => {
   sessionStorage.removeItem(KEY);
   for (const s of ["new", "accept", "signin", "switch"]) $(s).hidden = true;
   $("title").textContent = "Pronto";
   status(text);
+  if (!next) return;
+  Object.assign($("next"), { href: next.href, textContent: next.label, hidden: false });
+  setTimeout(() => location.assign(next.href), 1500);
 };
+// an invitation from an application goes on in that app (Aegis does not know its address); the others, in the console
+const CONSOLE = { href: "/console/", label: "Abrir o console" };
+const SIGN_IN = { href: `/login?return_to=${encodeURIComponent("/console/")}`, label: "Entrar no console" };
 const accept = async (body, button) => {
   button.disabled = true;
   $("error").hidden = true;
@@ -60,7 +67,10 @@ async function main() {
       const f = new FormData(form);
       if (f.get("password") !== f.get("password2")) return fail("As senhas não são iguais.");
       const ok = await accept({ name: String(f.get("name")).trim(), password: f.get("password") }, form.querySelector("button"));
-      if (ok) done(`Conta criada para ${p.email}. Entre pelo aplicativo para o qual você foi convidado.`);
+      if (ok)
+        p.fromApp
+          ? done(`Conta criada para ${p.email}. Entre pelo aplicativo para o qual você foi convidado.`)
+          : done(`Conta criada para ${p.email}. Abrindo a entrada do console…`, SIGN_IN);
     });
   } else if (p.needsActivation) {
     status(
@@ -72,7 +82,10 @@ async function main() {
     const b = $("accept");
     b.hidden = false;
     b.addEventListener("click", async () => {
-      if (await accept({}, b)) done(`${p.email} agora faz parte de ${p.orgName}.`);
+      if (await accept({}, b))
+        p.fromApp
+          ? done(`${p.email} agora faz parte de ${p.orgName}. Continue pelo aplicativo.`)
+          : done(`${p.email} agora faz parte de ${p.orgName}. Abrindo o console…`, CONSOLE);
     });
   } else if (p.signedInAs) {
     status(`${as} Este navegador está conectado como ${p.signedInAs}. Saia e entre como ${p.email}.`);

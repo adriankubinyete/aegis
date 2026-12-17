@@ -56,5 +56,7 @@ export interface InvitationsService {
     hasAccount: boolean;
     needsActivation: boolean;
     signedInAs: string | null;
+    /** an application sent it */
+    fromApp: boolean;
   }>;
 }

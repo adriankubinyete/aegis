@@ -58,6 +58,7 @@ describe("invitations", () => {
       hasAccount: false,
       needsActivation: false,
       signedInAs: null,
+      fromApp: false, // from the console: the page then opens the console
     });
     ok(await anon.req("POST", "/invitations/accept", { json: { token: i.token, name: "Fresh", password: "fresh-password-123" } }));
     ok(await anon.req("POST", "/invitations/preview", { json: { token: i.token } }), 410);
