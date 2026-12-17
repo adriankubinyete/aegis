@@ -9724,6 +9724,11 @@ export interface paths {
                                 metadata: unknown;
                                 requestId: string | null;
                                 actorEmail: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description the actor's picture: /users/{actorId}/avatar; null = none
+                                 */
+                                actorAvatarUpdatedAt: string | null;
                                 actorAppName: string | null;
                             }[];
                             nextCursor: string | null;
@@ -9833,6 +9838,11 @@ export interface paths {
                                 metadata: unknown;
                                 requestId: string | null;
                                 actorEmail: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description the actor's picture: /users/{actorId}/avatar; null = none
+                                 */
+                                actorAvatarUpdatedAt: string | null;
                                 actorAppName: string | null;
                             }[];
                             nextCursor: string | null;

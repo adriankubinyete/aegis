@@ -11,6 +11,7 @@ import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
+import { userAvatar } from "@/lib/avatar";
 import { actionsOf, actorText, RESOURCES, resourceOf, verbOf } from "@/lib/events";
 import { deviceText } from "@/lib/origin";
 import { type PagedList, usePagedList } from "@/lib/paged";
@@ -257,7 +258,13 @@ function Row({ e, onOpen }: { e: Event; onOpen: () => void }) {
           </span>
         ) : e.actorEmail ? (
           <span className="flex items-center gap-2.5">
-            <Avatar url={null} name={e.actorEmail} seed={e.actorId ?? e.actorEmail} size={22} round />
+            <Avatar
+              url={e.actorId ? userAvatar(e.actorId, e.actorAvatarUpdatedAt) : null}
+              name={e.actorEmail}
+              seed={e.actorId ?? e.actorEmail}
+              size={22}
+              round
+            />
             <span className="font-medium">{e.actorEmail}</span>
           </span>
         ) : (

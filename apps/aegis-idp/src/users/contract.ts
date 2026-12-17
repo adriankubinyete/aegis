@@ -13,8 +13,8 @@ export interface UsersService {
   create(input: { email: string; name: string; kind?: PrincipalKind }): Promise<User>;
   byId(id: string): Promise<User | null>;
   byEmail(email: string): Promise<User | null>;
-  /** id -> email for a set of users (one query; unknown ids are absent). */
-  emailsOf(ids: string[]): Promise<Record<string, string>>;
+  /** id -> email and picture date for a set of users (one query; unknown ids are absent). */
+  actorsOf(ids: string[]): Promise<Record<string, { email: string; avatarUpdatedAt: Date | null }>>;
   /** the person used a link that only their inbox had; keeps the first date */
   markEmailVerified(id: string): Promise<void>;
   /** the person signed in, or an application got tokens for them; written at most once an hour */

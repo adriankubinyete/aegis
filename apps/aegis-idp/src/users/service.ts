@@ -53,9 +53,12 @@ export class PrismaUsersService implements UsersService {
   byEmail(email: string) {
     return this.db.user.findUnique({ where: { email: email.toLowerCase() } });
   }
-  async emailsOf(ids: string[]) {
-    const rows = await this.db.user.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, email: true } });
-    return Object.fromEntries(rows.map((u) => [u.id, u.email]));
+  async actorsOf(ids: string[]) {
+    const rows = await this.db.user.findMany({
+      where: { id: { in: [...new Set(ids)] } },
+      select: { id: true, email: true, avatarUpdatedAt: true },
+    });
+    return Object.fromEntries(rows.map((u) => [u.id, { email: u.email, avatarUpdatedAt: u.avatarUpdatedAt }]));
   }
   async markEmailVerified(id: string) {
     await this.db.user.updateMany({ where: { id, emailVerifiedAt: null }, data: { emailVerifiedAt: new Date() } });

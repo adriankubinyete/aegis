@@ -16080,6 +16080,12 @@
                             "nullable": true,
                             "type": "string"
                           },
+                          "actorAvatarUpdatedAt": {
+                            "nullable": true,
+                            "description": "the actor's picture: /users/{actorId}/avatar; null = none",
+                            "type": "string",
+                            "format": "date-time"
+                          },
                           "actorAppName": {
                             "nullable": true,
                             "type": "string"
@@ -16097,6 +16103,7 @@
                           "metadata",
                           "requestId",
                           "actorEmail",
+                          "actorAvatarUpdatedAt",
                           "actorAppName"
                         ],
                         "additionalProperties": false
@@ -16322,6 +16329,12 @@
                             "nullable": true,
                             "type": "string"
                           },
+                          "actorAvatarUpdatedAt": {
+                            "nullable": true,
+                            "description": "the actor's picture: /users/{actorId}/avatar; null = none",
+                            "type": "string",
+                            "format": "date-time"
+                          },
                           "actorAppName": {
                             "nullable": true,
                             "type": "string"
@@ -16339,6 +16352,7 @@
                           "metadata",
                           "requestId",
                           "actorEmail",
+                          "actorAvatarUpdatedAt",
                           "actorAppName"
                         ],
                         "additionalProperties": false
