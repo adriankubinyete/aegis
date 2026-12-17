@@ -104,6 +104,7 @@ export async function buildApp(
     cache,
     warn: (msg) => app.log.warn({ ns: "passkeys" }, msg),
     rpId: env.WEBAUTHN_RP_ID || issuer.hostname,
+    rpName: env.SERVICE_NAME,
     origins: env.WEBAUTHN_ORIGINS
       ? env.WEBAUTHN_ORIGINS.split(",")
           .map((o) => o.trim())
@@ -117,7 +118,7 @@ export async function buildApp(
     sessionTtl: env.SESSION_TTL,
     known: knownBrowser(env.KEY_ENCRYPTION_KEY),
   });
-  const totp: TotpService = new PrismaTotpService(db, { sealer: sealer(env.KEY_ENCRYPTION_KEY), issuer: "Falevox", metrics, cache });
+  const totp: TotpService = new PrismaTotpService(db, { sealer: sealer(env.KEY_ENCRYPTION_KEY), issuer: env.SERVICE_NAME, metrics, cache });
   const recovery: RecoveryCodesService = new PrismaRecoveryCodesService(db, { metrics, cache });
   const clearFactors = async (userId: string, which: readonly ("passkeys" | "totp" | "recovery" | "google")[]) => {
     await Promise.all([

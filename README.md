@@ -99,6 +99,7 @@ Há um arquivo só, o `.env` na raiz do repositório, para desenvolvimento. Em p
 | `KEY_ENCRYPTION_KEY`                       |      ✅      | Cifra as chaves de assinatura e os segredos dos apps autenticadores (32 bytes, base64)                         |
 | `ISSUER`                                   |              | URL pública do IdP. Padrão: `https://auth.aegis.falevox.com.br`                                                |
 | `METRICS_TOKEN`                            | em produção  | Bearer token do `/metrics`                                                                                     |
+| `SERVICE_NAME`                             |              | Nome no app autenticador e na chave de acesso. Padrão: `Aegis Identity Provider`                               |
 | `WEBAUTHN_RP_ID`                           |              | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                                       |
 | `WEBAUTHN_ORIGINS`                         |              | Origens que podem usar chaves de acesso, separadas por vírgula. Padrão: a do `ISSUER`                          |
 | `SEED_OWNER_LOGIN`, `SEED_OWNER_PASSWORD`  |              | Primeiro dono da plataforma (ex.: `root`), criado no primeiro boot. Em produção: 12+ caracteres                |

@@ -32,6 +32,17 @@ export const EnvSchema = z.object({
   ),
   DATABASE_URL: z.string().url(),
   ISSUER: z.string().url().default("https://auth.aegis.falevox.com.br"),
+  /** what authenticator apps and passkey prompts show for the account. Saved on the person's device when they enroll */
+  SERVICE_NAME: z.preprocess(
+    (v) => (typeof v === "string" && !v.trim() ? undefined : v),
+    // ":" separates the service from the account in an authenticator entry
+    z
+      .string()
+      .trim()
+      .max(64)
+      .regex(/^[^:]*$/, "must not contain ':'")
+      .default("Aegis Identity Provider"),
+  ),
   // WebAuthn rpID: passkeys are bound to it forever, changing it invalidates every passkey. Default: ISSUER's hostname.
   WEBAUTHN_RP_ID: z.string().optional(),
   WEBAUTHN_ORIGINS: z.string().optional(), // comma-separated exact origins allowed in ceremonies. Default: ISSUER's origin
