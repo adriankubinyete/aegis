@@ -282,6 +282,7 @@ export class PrismaOidcService implements OidcService {
       org_role: ctx.m.orgRole,
       amr: g.amr,
       acr: acrOf(g.amr),
+      auth_time: Math.floor(g.authTime.getTime() / 1000), // both tokens: applications compare it with user.signed_out
     };
     const access = await this.sign(
       {
@@ -299,7 +300,6 @@ export class PrismaOidcService implements OidcService {
       out.id_token = await this.sign(
         {
           ...base,
-          auth_time: Math.floor(g.authTime.getTime() / 1000),
           ...(nonce ? { nonce } : {}),
           ...(scopes.includes("profile") ? { name: ctx.user.name } : {}),
           ...(scopes.includes("email") ? { email: ctx.user.email, email_verified: ctx.user.emailVerifiedAt !== null } : {}),

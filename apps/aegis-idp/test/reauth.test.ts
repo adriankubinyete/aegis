@@ -69,6 +69,8 @@ describe("prompt=login", () => {
       },
     });
     expect(decodeJwt(t.json().id_token).auth_time as number).toBeGreaterThanOrEqual(before);
+    // also in the access token: applications compare it with `before` of user.signed_out
+    expect(decodeJwt(t.json().access_token).auth_time).toBe(decodeJwt(t.json().id_token).auth_time);
   });
   test("coming back without signing in again asks again", async () => {
     const b = await browser(0);
