@@ -22,7 +22,9 @@ const toErrOrNull = (e: unknown) => (e ? toErr(e) : null);
 
 export function toErr(e: unknown): ApiError {
   if (e instanceof ApiError) return e;
-  return new ApiError(browserErrorText(e) ?? (e instanceof Error ? e.message : String(e)), "client_error", 0);
+  // the browser's own words (e.g. "NotAllowedError: ...") go in details: the title is our translation, the cause is there
+  const raw = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+  return new ApiError(browserErrorText(e) ?? (e instanceof Error ? e.message : raw), "client_error", 0, undefined, raw);
 }
 
 /** What to do next, by error code (the title already says what went wrong). */
@@ -193,12 +195,20 @@ export function ErrorDetailsHost() {
           <DialogBody>
             <dl className="grid grid-cols-[auto_1fr_auto] items-start gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 px-3 py-2.5 text-[13px] leading-5 [&_dd:has(>button)]:-my-1">
               <TechRows e={e} down={noResponse(e)} />
-              {e.message && (
+              {e.code === "client_error" && typeof e.details === "string" ? (
                 <>
-                  <dt className="text-muted-foreground">Mensagem da API</dt>
-                  <dd className="font-mono text-foreground">{e.message}</dd>
+                  <dt className="text-muted-foreground">Mensagem do navegador</dt>
+                  <dd className="font-mono break-words text-foreground">{e.details}</dd>
                   <dd />
                 </>
+              ) : (
+                e.message && (
+                  <>
+                    <dt className="text-muted-foreground">Mensagem da API</dt>
+                    <dd className="font-mono text-foreground">{e.message}</dd>
+                    <dd />
+                  </>
+                )
               )}
             </dl>
           </DialogBody>
