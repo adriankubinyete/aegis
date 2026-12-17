@@ -2,6 +2,12 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.2.0-alpha.4](https://github.com/adriankubinyete/aegis/compare/v0.2.0-alpha.3...v0.2.0-alpha.4) (2026-12-17)
+
+### Funcionalidades
+
+- mostra o erro original do navegador nos detalhes ([565a87e](https://github.com/adriankubinyete/aegis/commit/565a87eb7fb84a7dfffc9091d034315d9458d0df))
+
 ## [0.2.0-alpha.3](https://github.com/adriankubinyete/aegis/compare/v0.2.0-alpha.2...v0.2.0-alpha.3) (2026-12-17)
 
 ### Correções
