@@ -147,12 +147,12 @@ DELETE /v1/orgs/{id}/members/{user_id}
 Your own session outlives a suspension in Aegis. Platform staff set an address on the application's page, and Aegis calls it
 within seconds of a change:
 
-| `type`            | `data`                                 | What to do                                                                                                                                                                                  |
-| ----------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `member.updated`  | `org_id`, `user_id`, `access`, `roles` | `access: false`: end this person's sessions in that organization. Otherwise store `roles`                                                                                                   |
-| `org.updated`     | `org_id`, `name`, `access`             | `access: false`: close the organization in your application                                                                                                                                 |
-| `user.signed_out` | `user_id`, `before`                    | the password or the factors were reset: end the person's sessions whose `auth_time` (token claim, in seconds) is before `before`. A newer sign-in stays                                     |
-| `user.deleted`    | `user_id`                              | the account was deleted for good (after a `member.updated` with `access: false`): erase or anonymize what you keep about the person. Sent to the applications they could use at that moment |
+| `type`            | `data`                                           | What to do                                                                                                                                                                                  |
+| ----------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `member.updated`  | `org_id`, `user_id`, `access`, `roles`, `reason` | `access: false`: end this person's sessions in that organization. Otherwise store `roles`                                                                                                   |
+| `org.updated`     | `org_id`, `name`, `access`, `reason`             | `access: false`: close the organization in your application                                                                                                                                 |
+| `user.signed_out` | `user_id`, `before`                              | the password or the factors were reset: end the person's sessions whose `auth_time` (token claim, in seconds) is before `before`. A newer sign-in stays                                     |
+| `user.deleted`    | `user_id`                                        | the account was deleted for good (after a `member.updated` with `access: false`): erase or anonymize what you keep about the person. Sent to the applications they could use at that moment |
 
 ```ts
 import { verifyWebhook } from "@aegis/sdk";
@@ -160,6 +160,10 @@ import { verifyWebhook } from "@aegis/sdk";
 const event = verifyWebhook(process.env.AEGIS_WEBHOOK_SECRET!, req.headers, await req.text()); // throws if it is not from Aegis
 ```
 
+- `reason` comes only with `access: false`. `not_authorized`: the person is active in the organization (or the organization is active),
+  only the use of your application was taken away. `inactive`: the account, the membership or the organization is suspended or
+  gone. It is about that organization only: the same person may be active in another. In `/v1` terms, `inactive` is `blocked: true`
+  on the member or on the org (or a `404`: no longer there), and `not_authorized` is everything else, `active: false` included.
 - Each event carries the state of now, not the change, so handling one twice is harmless. If two cross, keep the newer `timestamp`.
 - Answer `2xx` within 10 seconds and do slow work after. Anything else, a redirect included, is tried again for about two days
   with the same `webhook-id`.

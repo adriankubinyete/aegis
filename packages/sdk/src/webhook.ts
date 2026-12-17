@@ -1,9 +1,14 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+/**
+ * Why there is no access. `not_authorized`: the person (or the organization) is fine in Aegis, only the use of your
+ * application was taken away. `inactive`: the account, the membership or the organization is suspended or gone.
+ */
+export type NoAccessReason = "not_authorized" | "inactive";
 /** What Aegis sends. `access: false`: end this person's (or this organization's) sessions in your application. */
 export type WebhookEvent = { timestamp: string } & (
-  | { type: "member.updated"; data: { org_id: string; user_id: string; access: boolean; roles: string[] } }
-  | { type: "org.updated"; data: { org_id: string; name: string | null; access: boolean } }
+  | { type: "member.updated"; data: { org_id: string; user_id: string; access: boolean; reason?: NoAccessReason; roles: string[] } }
+  | { type: "org.updated"; data: { org_id: string; name: string | null; access: boolean; reason?: NoAccessReason } }
   /** end the sessions whose `auth_time` (token claim) is before `before`; a newer sign-in stays */
   | { type: "user.signed_out"; data: { user_id: string; before: number } }
   /** the account is gone for good: erase or anonymize what you keep about the person */

@@ -412,30 +412,55 @@ export function sessoesParaEncerrar(corpo: string, headers: Record<string, strin
 
 - Responda com `2xx` em até 10 segundos. Qualquer outra resposta faz o Aegis tentar de novo, por cerca de dois dias.
 - O mesmo aviso pode chegar duas vezes. Como ele traz o estado atual, e não a mudança, repetir não faz mal.
-- O aviso diz só se a pessoa ainda tem acesso, e não o motivo: suspensão, remoção da empresa e retirada do aplicativo chegam iguais. Na exclusão da conta chegam dois: `member.updated` com `access: false` e `user.deleted`.
+- Com `access: false` vem também o `reason`, que separa dois casos:
+  - **`not_authorized`**: a pessoa segue ativa na empresa, só perdeu o acesso ao **seu** aplicativo.
+  - **`inactive`**: a conta, a participação na empresa ou a própria empresa foi suspensa ou excluída.
+- Na exclusão da conta chegam dois avisos: `member.updated` com `inactive` e `user.deleted`.
 - Quando a empresa inteira perde o acesso, chega um `org.updated` só, e não um aviso por pessoa.
 - Mudança de nome ou e-mail não gera aviso. Você recebe os dados novos no próximo login.
 
 ### Tipo 2: desativar também o usuário local
 
-Encerrar as sessões do Aegis não impede a pessoa de entrar com a senha do **seu** sistema. Se quem sai da empresa no Aegis deve sair do seu sistema também, desative o usuário ao receber `access: false`, e guarde que foi por um aviso:
+Encerrar as sessões do Aegis não impede a pessoa de entrar com a senha do **seu** sistema. Se quem é desligado no Aegis deve sair do seu sistema também, desative o usuário quando o `reason` for `inactive`. Com `not_authorized`, só encerre as sessões: a pessoa continua na empresa.
 
-```sql
+O `inactive` vale para **uma** empresa, e a mesma pessoa pode estar ativa em outra. Por isso, guarde a situação por empresa e só desative o usuário quando não sobrar nenhuma ativa:
+
+```sql title=vinculos.sql
+CREATE TABLE vinculos_empresas (
+  provedor  text    NOT NULL,
+  sub       text    NOT NULL,
+  org_id    text    NOT NULL,
+  ativo     boolean NOT NULL,
+  PRIMARY KEY (provedor, sub, org_id),
+  FOREIGN KEY (provedor, sub) REFERENCES identidades_externas ON DELETE CASCADE
+);
 ALTER TABLE usuarios ADD COLUMN desativado_pelo_aegis boolean NOT NULL DEFAULT false;
-
--- member.updated com access: false
-UPDATE usuarios SET ativo = false, desativado_pelo_aegis = true
- WHERE ativo AND id = (SELECT usuario_id FROM identidades_externas WHERE provedor = $1 AND sub = $2);
-
--- member.updated com access: true. Só volta quem foi desativado por um aviso,
--- e não quem você mesmo bloqueou
-UPDATE usuarios SET ativo = true, desativado_pelo_aegis = false
- WHERE desativado_pelo_aegis AND id = (SELECT usuario_id FROM identidades_externas WHERE provedor = $1 AND sub = $2);
 ```
 
-Se a pessoa pode entrar por mais de uma empresa, confira também o `org_id`: perder o acesso em uma não significa perder em todas.
+A cada `member.updated`, e também quando a pessoa volta do login (com `ativo` verdadeiro, **antes** de chamar `aoVoltar`), rode os três comandos na mesma transação:
 
-Não apague o usuário com `access: false`, porque a suspensão pode ser temporária. Com `user.deleted`, sim, não há volta: se a pessoa for cadastrada de novo no Aegis, ela terá outro `sub`.
+```sql title=situacao.sql
+-- $1 issuer, $2 sub, $3 org_id, $4 ativo: falso só quando reason = 'inactive'
+INSERT INTO vinculos_empresas (provedor, sub, org_id, ativo)
+SELECT provedor, sub, $3, $4 FROM identidades_externas WHERE provedor = $1 AND sub = $2
+ON CONFLICT (provedor, sub, org_id) DO UPDATE SET ativo = EXCLUDED.ativo;
+
+-- $1 issuer, $2 sub: nenhuma empresa ativa, desativa
+UPDATE usuarios SET ativo = false, desativado_pelo_aegis = true
+ WHERE ativo
+   AND id = (SELECT usuario_id FROM identidades_externas WHERE provedor = $1 AND sub = $2)
+   AND NOT EXISTS (SELECT 1 FROM vinculos_empresas WHERE provedor = $1 AND sub = $2 AND ativo);
+
+-- $1 issuer, $2 sub: voltou a ter uma. Só reativa quem foi desativado por um aviso, e não quem você bloqueou
+UPDATE usuarios SET ativo = true, desativado_pelo_aegis = false
+ WHERE desativado_pelo_aegis
+   AND id = (SELECT usuario_id FROM identidades_externas WHERE provedor = $1 AND sub = $2)
+   AND EXISTS (SELECT 1 FROM vinculos_empresas WHERE provedor = $1 AND sub = $2 AND ativo);
+```
+
+No `org.updated`, bloqueie a empresa no seu cadastro, e não cada pessoa dela. Senão, ao reabrir a empresa, você reativaria também quem estava suspenso individualmente.
+
+Não apague o usuário com `access: false`, porque pode ser temporário. Com `user.deleted`, sim, não há volta: se a pessoa for cadastrada de novo no Aegis, ela terá outro `sub`. Antes de remover o vínculo, desative o usuário, ou ele volta a depender só da senha do seu sistema.
 
 ## Sair
 
@@ -483,6 +508,7 @@ Confira estes casos:
 - [ ] **Tipo 1:** entrar por outra organização não mostra dados da primeira.
 - [ ] **Tipo 2:** e-mail igual, mas sem vínculo: pede a senha do seu sistema.
 - [ ] **Tipo 2:** usuário desativado no seu sistema não entra, mesmo com o Aegis dizendo que sim.
+- [ ] **Tipo 2:** tirar só o acesso ao aplicativo (`not_authorized`) encerra a sessão e mantém o usuário ativo.
 - [ ] **Tipo 2:** conectar uma conta do Aegis que já é de outro usuário é recusado.
 
 ## Problemas comuns

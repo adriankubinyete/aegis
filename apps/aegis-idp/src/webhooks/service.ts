@@ -35,6 +35,8 @@ type Row = {
 type Endpoint = { url: string; secret: string; previousSecret: string | null; previousUntil: Date | null };
 const newSecret = () => `whsec_${randomBytes(24).toString("base64")}`;
 
+const refusal = (stands: boolean) => (stands ? "not_authorized" : "inactive");
+
 export class PrismaWebhooksService implements WebhooksService {
   private timer: ReturnType<typeof setInterval> | undefined;
   private running: Promise<void> | undefined;
@@ -136,7 +138,11 @@ export class PrismaWebhooksService implements WebhooksService {
   }
 
   // ---- sending
-  /** What is true now, not what changed: a late or repeated event cannot mislead. */
+  /**
+   * What is true now, not what changed: a late or repeated event cannot mislead. Without access, `reason` says which of
+   * the two it is: `inactive` (the account, the membership or the org is suspended or gone) or `not_authorized` (all of
+   * them stand; only the use of this application was taken away).
+   */
   private async data(r: Row): Promise<Record<string, unknown>> {
     if (r.type === "user.deleted") return { user_id: r.userId };
     // in seconds, like auth_time: someone who signed in again since must stay in, however late this arrives
@@ -147,15 +153,18 @@ export class PrismaWebhooksService implements WebhooksService {
       const link = await this.db.orgApplication.findUnique({
         where: { orgId_applicationId: { orgId: r.orgId!, applicationId: r.applicationId } },
       });
-      return { org_id: r.orgId, name: org?.name ?? null, access: orgOpen && !!link && link.suspendedAt === null };
+      const access = orgOpen && !!link && link.suspendedAt === null;
+      return { org_id: r.orgId, name: org?.name ?? null, access, ...(access ? {} : { reason: refusal(orgOpen) }) };
     }
     const [user, m, app] = await Promise.all([
       this.d.users.byId(r.userId!),
       this.d.orgs.getMember(r.orgId!, r.userId!),
       this.d.apps.mustGet(r.applicationId),
     ]);
-    const claims = orgOpen && user?.status === "ACTIVE" && m?.status === "ACTIVE" ? await this.d.authz.claimsFor(m.id, app) : null;
-    return { org_id: r.orgId, user_id: r.userId, access: claims !== null, roles: claims?.roles ?? [] };
+    const stands = orgOpen && user?.status === "ACTIVE" && m?.status === "ACTIVE";
+    const claims = stands ? await this.d.authz.claimsFor(m.id, app) : null;
+    const who = { org_id: r.orgId, user_id: r.userId };
+    return claims ? { ...who, access: true, roles: claims.roles } : { ...who, access: false, reason: refusal(stands), roles: [] };
   }
   private async signatures(e: Endpoint, content: string) {
     const previous = e.previousSecret && e.previousUntil && e.previousUntil > new Date() ? [e.previousSecret] : [];

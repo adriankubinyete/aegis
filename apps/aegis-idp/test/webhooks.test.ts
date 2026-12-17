@@ -78,18 +78,35 @@ describe("what is told", () => {
     ok(await owner.req("DELETE", `/admin/users/${u.id}`));
     const es = await sent();
     expect(about(es, "user.deleted")).toEqual([{ user_id: u.id }]);
-    expect(about(es, "member.updated")).toEqual([{ org_id: f.org, user_id: u.id, access: false, roles: [] }]);
+    expect(about(es, "member.updated")).toEqual([{ org_id: f.org, user_id: u.id, access: false, reason: "inactive", roles: [] }]);
     expect(es).toHaveLength(2);
   });
   test("a suspended account, then active again", async () => {
     ok(await owner.req("POST", `/admin/users/${f.user}/suspend`));
-    expect(about(await sent(), "member.updated")).toEqual([{ org_id: f.org, user_id: f.user, access: false, roles: [] }]);
+    expect(about(await sent(), "member.updated")).toEqual([
+      { org_id: f.org, user_id: f.user, access: false, reason: "inactive", roles: [] },
+    ]);
     ok(await owner.req("POST", `/admin/users/${f.user}/unsuspend`));
     expect(about(await sent(), "member.updated")).toEqual([{ org_id: f.org, user_id: f.user, ...on }]);
   });
+  test("only the use of this app taken away: not_authorized, until the account itself is suspended", async () => {
+    const path = `/admin/orgs/${f.org}/members/${f.member}/apps/${f.app}`;
+    const none = { org_id: f.org, user_id: f.user, access: false, roles: [] };
+    ok(await owner.req("DELETE", path));
+    expect(about(await sent(), "member.updated")).toEqual([{ ...none, reason: "not_authorized" }]);
+    ok(await access([f.agent]));
+    expect(about(await sent(), "member.updated")).toEqual([{ org_id: f.org, user_id: f.user, ...on }]); // no reason with access
+    // it says what is true when it is sent: taken away and then suspended is one event, inactive
+    ok(await owner.req("DELETE", path));
+    ok(await owner.req("POST", `/admin/users/${f.user}/suspend`));
+    expect(about(await sent(), "member.updated")).toEqual([{ ...none, reason: "inactive" }]);
+    ok(await owner.req("POST", `/admin/users/${f.user}/unsuspend`));
+    ok(await access([f.agent]));
+    await sent();
+  });
   test("a membership suspended", async () => {
     ok(await owner.req("POST", `/admin/orgs/${f.org}/members/${f.member}/suspend`));
-    expect(about(await sent(), "member.updated")[0]).toMatchObject({ user_id: f.user, access: false });
+    expect(about(await sent(), "member.updated")[0]).toMatchObject({ user_id: f.user, access: false, reason: "inactive" });
     ok(await owner.req("POST", `/admin/orgs/${f.org}/members/${f.member}/unsuspend`));
     expect(about(await sent(), "member.updated")[0]).toMatchObject(on);
   });
@@ -107,13 +124,13 @@ describe("what is told", () => {
     ok(await owner.req("PATCH", `/admin/orgs/${f.org}`, { json: { name: "Renamed" } }));
     expect(about(await sent(), "org.updated")).toEqual([{ org_id: f.org, name: "Renamed", access: true }]);
     ok(await owner.req("POST", `/admin/orgs/${f.org}/suspend`));
-    expect(about(await sent(), "org.updated")[0]).toMatchObject({ access: false });
+    expect(about(await sent(), "org.updated")[0]).toMatchObject({ access: false, reason: "inactive" });
     ok(await owner.req("POST", `/admin/orgs/${f.org}/unsuspend`));
     await sent();
     ok(await owner.req("DELETE", `/admin/orgs/${f.org}/apps/${f.app}`));
     const es = await sent();
     expect(es.map((e) => e.type)).toEqual(["org.updated"]); // one event, not one per person
-    expect(es[0]!.data).toMatchObject({ org_id: f.org, access: false });
+    expect(es[0]!.data).toMatchObject({ org_id: f.org, access: false, reason: "not_authorized" });
     ok(await owner.req("PUT", `/admin/orgs/${f.org}/apps/${f.app}`));
     ok(await access([f.agent]));
     await sent();
@@ -125,9 +142,11 @@ describe("what is told", () => {
     ok(await owner.req("PUT", `/admin/orgs/${org}/members/${m}/apps/${f.app}`, { json: { roleIds: [f.agent] } }));
     await sent();
     ok(await owner.req("DELETE", `/admin/orgs/${org}/members/${m}`));
-    expect(await sent()).toMatchObject([{ type: "member.updated", data: { org_id: org, user_id: f.user, access: false, roles: [] } }]);
+    expect(await sent()).toMatchObject([
+      { type: "member.updated", data: { org_id: org, user_id: f.user, access: false, reason: "inactive", roles: [] } },
+    ]);
     ok(await owner.req("DELETE", `/admin/orgs/${org}`));
-    expect(await sent()).toMatchObject([{ type: "org.updated", data: { org_id: org, name: null, access: false } }]);
+    expect(await sent()).toMatchObject([{ type: "org.updated", data: { org_id: org, name: null, access: false, reason: "inactive" } }]);
   });
   test("a reset password or factors: the app should end the sessions", async () => {
     const l = (await owner.req("POST", `/admin/users/${f.user}/password-link`, { json: { delivery: "link" } })).json().link;
