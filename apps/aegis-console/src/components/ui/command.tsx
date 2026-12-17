@@ -69,6 +69,8 @@ export const CommandItem = ({ className, ...p }: React.ComponentProps<typeof C.I
     data-slot="command-item"
     className={cn(
       itemClass,
+      // cmdk writes data-disabled="false" on every item, and itemClass takes the attribute alone as disabled
+      "data-[disabled=false]:pointer-events-auto! data-[disabled=false]:opacity-100!",
       "py-2 data-[selected=true]:bg-hover data-[selected=true]:text-hover-foreground [&_svg]:text-muted-foreground",
       className,
     )}
