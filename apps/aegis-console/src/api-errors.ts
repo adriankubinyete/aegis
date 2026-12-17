@@ -90,7 +90,7 @@ export function apiErrorText(e: { code: string; message: string; status: number 
 
 /** WebAuthn errors come from the browser in English. */
 const WEBAUTHN: Record<string, string> = {
-  NotAllowedError: "A chave de acesso foi cancelada ou o tempo acabou.",
+  NotAllowedError: "A chave de acesso foi cancelada, o tempo acabou ou outro pedido já estava aberto.",
   InvalidStateError: "Essa chave de acesso já está cadastrada neste dispositivo.",
   SecurityError: "Este endereço não pode usar chaves de acesso.",
   AbortError: "A chave de acesso foi cancelada.",

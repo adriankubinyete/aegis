@@ -25,7 +25,7 @@ const flows = {
 
 /** WebAuthn errors come from the browser in English; API errors are already pt-BR (http.js). */
 const browserError = {
-  NotAllowedError: "A chave de acesso foi cancelada ou o tempo acabou.",
+  NotAllowedError: "A chave de acesso foi cancelada, o tempo acabou ou outro pedido já estava aberto.",
   InvalidStateError: "Esta chave de acesso já está cadastrada neste dispositivo.",
   SecurityError: "Este endereço não pode usar chaves de acesso.",
 };
