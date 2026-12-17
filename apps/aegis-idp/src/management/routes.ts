@@ -1,3 +1,4 @@
+import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
@@ -131,6 +132,22 @@ function factorReset(app: App, d: Deps, g: Guards) {
 /** Delete an account for good. The audit keeps its id, email and name, and what the person did. */
 function userDeletion(app: App, d: Deps, g: Guards) {
   const { policy, users, orgs, invitations, oidc, audit } = d;
+  const remove = async (req: FastifyRequest, id: string) => {
+    const actor = actorOf(req);
+    if (id === actor.userId) throw new AppError(409, "conflict", "You cannot delete yourself");
+    const user = await users.mustGet(id);
+    policy.assert(policy.deleteUser(await orgs.platformFacts(actor.userId), (await orgs.platformFacts(id)).platformRole));
+    await orgs.assertNotOnlyOwner(id);
+    await invitations.cancelAllTo(user.email);
+    await users.remove(id);
+    await Promise.all([orgs.forgetPerson(id), oidc.revoke({ userId: id })]);
+    await audit.recordFrom(req, {
+      action: "user.delete",
+      targetType: "user",
+      targetId: id,
+      metadata: { email: user.email, name: user.name },
+    });
+  };
   app.delete(
     "/admin/users/:id",
     {
@@ -151,22 +168,49 @@ function userDeletion(app: App, d: Deps, g: Guards) {
       ),
     },
     async (req) => {
-      const actor = actorOf(req);
-      const { id } = req.params;
-      if (id === actor.userId) throw new AppError(409, "conflict", "You cannot delete yourself");
-      const user = await users.mustGet(id);
-      policy.assert(policy.deleteUser(await orgs.platformFacts(actor.userId), (await orgs.platformFacts(id)).platformRole));
-      await orgs.assertNotOnlyOwner(id);
-      await invitations.cancelAllTo(user.email);
-      await users.remove(id);
-      await Promise.all([orgs.forgetPerson(id), oidc.revoke({ userId: id })]);
-      await audit.recordFrom(req, {
-        action: "user.delete",
-        targetType: "user",
-        targetId: id,
-        metadata: { email: user.email, name: user.name },
-      });
+      await remove(req, req.params.id);
       return { ok: true as const };
+    },
+  );
+  app.post(
+    "/admin/users/delete",
+    {
+      preHandler: g.can("users:delete"),
+      schema: op(
+        {
+          tag: "Users",
+          summary: "Delete users in bulk",
+          description:
+            "Deletes each listed account as `DELETE /admin/users/{id}` does, with the same rules. One that cannot be deleted does not stop the others: it comes back in `refused` with the reason. There is no way back.",
+          who: "As for one user: platform OWNER or ADMIN; platform OWNER/ADMIN accounts only by a platform OWNER; not yourself.",
+          effects: "The same as deleting each one.",
+          audit: "user.delete, one per account",
+        },
+        {
+          body: z.object({ userIds: z.array(uuid).min(1).max(100) }),
+          response: {
+            200: z.object({
+              deleted: z.array(uuid),
+              refused: z.array(z.object({ id: uuid, status: z.number().int(), code: z.string(), message: z.string() })),
+            }),
+          },
+        },
+      ),
+    },
+    async (req) => {
+      const deleted: string[] = [];
+      const refused: { id: string; status: number; code: string; message: string }[] = [];
+      // one after the other: of two owners of the same organization, the second must be refused
+      for (const id of new Set(req.body.userIds)) {
+        try {
+          await remove(req, id);
+          deleted.push(id);
+        } catch (e) {
+          if (!(e instanceof AppError)) throw e;
+          refused.push({ id, status: e.status, code: e.code, message: e.message });
+        }
+      }
+      return { deleted, refused };
     },
   );
 }

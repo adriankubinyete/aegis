@@ -2460,6 +2460,8 @@ export interface paths {
                     /** @description PENDING: active, but waits for activation (no password) */
                     status?: "ACTIVE" | "SUSPENDED" | "PENDING";
                     kind?: "HUMAN" | "SERVICE";
+                    /** @description accounts that may be left over, platform members never: `no_org` (in no organization), `no_app` (no application anywhere, and manages no organization), `unused` (no sign-in nor token for 90 days, and not newer than that). Needs users:read at platform scope */
+                    usage?: "no_org" | "no_app" | "unused";
                 };
                 header?: never;
                 path?: never;
@@ -2485,6 +2487,11 @@ export interface paths {
                                 status: "ACTIVE" | "SUSPENDED";
                                 /** Format: date-time */
                                 createdAt: string;
+                                /**
+                                 * Format: date-time
+                                 * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                                 */
+                                lastSeenAt: string | null;
                                 /**
                                  * Format: date-time
                                  * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
@@ -2704,6 +2711,11 @@ export interface paths {
                             status: "ACTIVE" | "SUSPENDED";
                             /** Format: date-time */
                             createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                             */
+                            lastSeenAt: string | null;
                             /**
                              * Format: date-time
                              * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
@@ -5301,7 +5313,7 @@ export interface paths {
         };
         /**
          * Numbers for the console's home
-         * @description Counts and daily sign-ins of one organization (`orgId`) or, without it, of the whole platform. Each part is null when the caller lacks its permission: `members:read` (members, apps), `members:invite` (invites), `members:manage` (factors, noApp), `audit:read` (access); at platform scope also `users:read` and `catalog:read`.
+         * @description Counts and daily sign-ins of one organization (`orgId`) or, without it, of the whole platform. Each part is null when the caller lacks its permission: `members:read` (members, apps), `members:invite` (invites), `members:manage` (factors, noApp), `audit:read` (access); at platform scope also `users:read` (users, noOrg) and `catalog:read`.
          *
          *     **Who may call:** Signed in. With `orgId`: platform staff or a member of that org (others get `404`).
          *
@@ -5329,6 +5341,8 @@ export interface paths {
                             members: number | null;
                             /** @description every account; null with `orgId` */
                             users: number | null;
+                            /** @description people in no organization; null with `orgId` */
+                            noOrg: number | null;
                             /** @description every organization; null with `orgId` */
                             orgs: number | null;
                             /** @description applications the org may use, or the whole catalog */
@@ -10537,6 +10551,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete users in bulk
+         * @description Deletes each listed account as `DELETE /admin/users/{id}` does, with the same rules. One that cannot be deleted does not stop the others: it comes back in `refused` with the reason. There is no way back.
+         *
+         *     **Who may call:** As for one user: platform OWNER or ADMIN; platform OWNER/ADMIN accounts only by a platform OWNER; not yourself.
+         *
+         *     **Side effects:** The same as deleting each one.
+         *
+         *     **Audit event:** `user.delete, one per account`
+         *
+         *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        userIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            deleted: string[];
+                            refused: {
+                                /** Format: uuid */
+                                id: string;
+                                status: number;
+                                code: string;
+                                message: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users/{id}/password-link": {
         parameters: {
             query?: never;
@@ -11351,6 +11454,11 @@ export interface paths {
                             createdAt: string;
                             /**
                              * Format: date-time
+                             * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                             */
+                            lastSeenAt: string | null;
+                            /**
+                             * Format: date-time
                              * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
                              */
                             avatarUpdatedAt: string | null;
@@ -11423,6 +11531,11 @@ export interface paths {
                             status: "ACTIVE" | "SUSPENDED";
                             /** Format: date-time */
                             createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                             */
+                            lastSeenAt: string | null;
                             /**
                              * Format: date-time
                              * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
@@ -11511,6 +11624,11 @@ export interface paths {
                             createdAt: string;
                             /**
                              * Format: date-time
+                             * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                             */
+                            lastSeenAt: string | null;
+                            /**
+                             * Format: date-time
                              * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
                              */
                             avatarUpdatedAt: string | null;
@@ -11594,6 +11712,11 @@ export interface paths {
                             status: "ACTIVE" | "SUSPENDED";
                             /** Format: date-time */
                             createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                             */
+                            lastSeenAt: string | null;
                             /**
                              * Format: date-time
                              * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>

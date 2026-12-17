@@ -257,6 +257,7 @@ export class PrismaOidcService implements OidcService {
     // a policy switched on after sign-in applies at the next refresh
     if (!atLeast(g.amr, "mfa") && (await this.mfaPolicy(g.userId, app, g.orgId, ms)))
       throw new OAuthError("invalid_grant", "Multi-factor authentication is now required; sign in again");
+    await this.d.users.markSeen(user.id); // a person may stay in an application for months without the sign-in page
     return { user, m, claims };
   }
 

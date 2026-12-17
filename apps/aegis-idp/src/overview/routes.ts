@@ -11,6 +11,7 @@ const n = z.number().int();
 const overviewDto = z.object({
   members: n.nullable().describe("members of `orgId`; null without it"),
   users: n.nullable().describe("every account; null with `orgId`"),
+  noOrg: n.nullable().describe("people in no organization; null with `orgId`"),
   orgs: n.nullable().describe("every organization; null with `orgId`"),
   apps: n.nullable().describe("applications the org may use, or the whole catalog"),
   invites: z
@@ -43,7 +44,7 @@ export const overviewRoutes =
             tag: "Organizations",
             summary: "Numbers for the console's home",
             description:
-              "Counts and daily sign-ins of one organization (`orgId`) or, without it, of the whole platform. Each part is null when the caller lacks its permission: `members:read` (members, apps), `members:invite` (invites), `members:manage` (factors, noApp), `audit:read` (access); at platform scope also `users:read` and `catalog:read`.",
+              "Counts and daily sign-ins of one organization (`orgId`) or, without it, of the whole platform. Each part is null when the caller lacks its permission: `members:read` (members, apps), `members:invite` (invites), `members:manage` (factors, noApp), `audit:read` (access); at platform scope also `users:read` (users, noOrg) and `catalog:read`.",
             who: "Signed in. With `orgId`: platform staff or a member of that org (others get `404`).",
             errors: [400, 404],
           },

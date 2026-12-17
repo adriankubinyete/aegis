@@ -1,7 +1,9 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AegisPermissionsService } from "../authorization";
+import { USAGES } from "../common/attention";
 import { actorOf } from "../common/auth";
+import { forbidden } from "../common/errors";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import { pageOf, pageQuery, sortQuery } from "../common/paging";
@@ -35,6 +37,12 @@ export const usersRoutes =
                 .optional()
                 .describe("PENDING: active, but waits for activation (no password)"),
               kind: z.enum(["HUMAN", "SERVICE"]).optional(),
+              usage: z
+                .enum(USAGES)
+                .optional()
+                .describe(
+                  "accounts that may be left over, platform members never: `no_org` (in no organization), `no_app` (no application anywhere, and manages no organization), `unused` (no sign-in nor token for 90 days, and not newer than that). Needs users:read at platform scope",
+                ),
             }),
             response: {
               200: pageOf(
@@ -58,11 +66,13 @@ export const usersRoutes =
         ),
       },
       async (req) => {
+        const { orgId, usage } = req.query;
+        const everyone = !orgId || (await aegisPerms.scope(actorOf(req).userId, null)).has("users:read");
+        if (usage && !everyone) throw forbidden(); // it would tell what the person has in other companies
         const page = await users.list(req.query);
-        const { orgId } = req.query;
-        if (!orgId || (await aegisPerms.scope(actorOf(req).userId, null)).has("users:read")) return page;
+        if (everyone) return page;
         // read through one org only: the other companies of each person are not theirs to see
-        return { ...page, items: page.items.map((u) => ({ ...u, orgs: u.orgs.filter((o) => o.id === orgId) })) };
+        return { ...page, items: page.items.map((u) => ({ ...u, lastSeenAt: null, orgs: u.orgs.filter((o) => o.id === orgId) })) };
       },
     );
 

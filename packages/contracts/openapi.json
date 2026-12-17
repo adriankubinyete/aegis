@@ -3701,6 +3701,20 @@
             "in": "query",
             "name": "kind",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "no_org",
+                "no_app",
+                "unused"
+              ]
+            },
+            "in": "query",
+            "name": "usage",
+            "required": false,
+            "description": "accounts that may be left over, platform members never: `no_org` (in no organization), `no_app` (no application anywhere, and manages no organization), `unused` (no sign-in nor token for 90 days, and not newer than that). Needs users:read at platform scope"
           }
         ],
         "security": [
@@ -3748,6 +3762,12 @@
                             ]
                           },
                           "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lastSeenAt": {
+                            "nullable": true,
+                            "description": "last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)",
                             "type": "string",
                             "format": "date-time"
                           },
@@ -3813,6 +3833,7 @@
                           "name",
                           "status",
                           "createdAt",
+                          "lastSeenAt",
                           "avatarUpdatedAt",
                           "activated",
                           "orgs"
@@ -4138,6 +4159,12 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "lastSeenAt": {
+                      "nullable": true,
+                      "description": "last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "avatarUpdatedAt": {
                       "nullable": true,
                       "description": "when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>",
@@ -4152,6 +4179,7 @@
                     "name",
                     "status",
                     "createdAt",
+                    "lastSeenAt",
                     "avatarUpdatedAt"
                   ],
                   "additionalProperties": false
@@ -8706,7 +8734,7 @@
         "tags": [
           "Organizations"
         ],
-        "description": "Counts and daily sign-ins of one organization (`orgId`) or, without it, of the whole platform. Each part is null when the caller lacks its permission: `members:read` (members, apps), `members:invite` (invites), `members:manage` (factors, noApp), `audit:read` (access); at platform scope also `users:read` and `catalog:read`.\n\n**Who may call:** Signed in. With `orgId`: platform staff or a member of that org (others get `404`).\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Counts and daily sign-ins of one organization (`orgId`) or, without it, of the whole platform. Each part is null when the caller lacks its permission: `members:read` (members, apps), `members:invite` (invites), `members:manage` (factors, noApp), `audit:read` (access); at platform scope also `users:read` (users, noOrg) and `catalog:read`.\n\n**Who may call:** Signed in. With `orgId`: platform staff or a member of that org (others get `404`).\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -8743,6 +8771,13 @@
                     "users": {
                       "nullable": true,
                       "description": "every account; null with `orgId`",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "noOrg": {
+                      "nullable": true,
+                      "description": "people in no organization; null with `orgId`",
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
@@ -8870,6 +8905,7 @@
                   "required": [
                     "members",
                     "users",
+                    "noOrg",
                     "orgs",
                     "apps",
                     "invites",
@@ -17292,6 +17328,149 @@
         }
       }
     },
+    "/admin/users/delete": {
+      "post": {
+        "summary": "Delete users in bulk",
+        "tags": [
+          "Users"
+        ],
+        "description": "Deletes each listed account as `DELETE /admin/users/{id}` does, with the same rules. One that cannot be deleted does not stop the others: it comes back in `refused` with the reason. There is no way back.\n\n**Who may call:** As for one user: platform OWNER or ADMIN; platform OWNER/ADMIN accounts only by a platform OWNER; not yourself.\n\n**Side effects:** The same as deleting each one.\n\n**Audit event:** `user.delete, one per account`\n\n**Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userIds": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "userIds"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "refused": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "status": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "status",
+                          "code",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "deleted",
+                    "refused"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/users/{id}/password-link": {
       "post": {
         "summary": "Make an activation or password link",
@@ -18605,6 +18784,12 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "lastSeenAt": {
+                      "nullable": true,
+                      "description": "last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "avatarUpdatedAt": {
                       "nullable": true,
                       "description": "when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>",
@@ -18619,6 +18804,7 @@
                     "name",
                     "status",
                     "createdAt",
+                    "lastSeenAt",
                     "avatarUpdatedAt"
                   ],
                   "additionalProperties": false
@@ -18722,6 +18908,12 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "lastSeenAt": {
+                      "nullable": true,
+                      "description": "last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "avatarUpdatedAt": {
                       "nullable": true,
                       "description": "when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>",
@@ -18736,6 +18928,7 @@
                     "name",
                     "status",
                     "createdAt",
+                    "lastSeenAt",
                     "avatarUpdatedAt"
                   ],
                   "additionalProperties": false
@@ -18859,6 +19052,12 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "lastSeenAt": {
+                      "nullable": true,
+                      "description": "last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "avatarUpdatedAt": {
                       "nullable": true,
                       "description": "when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>",
@@ -18873,6 +19072,7 @@
                     "name",
                     "status",
                     "createdAt",
+                    "lastSeenAt",
                     "avatarUpdatedAt"
                   ],
                   "additionalProperties": false
@@ -19003,6 +19203,12 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "lastSeenAt": {
+                      "nullable": true,
+                      "description": "last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "avatarUpdatedAt": {
                       "nullable": true,
                       "description": "when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>",
@@ -19017,6 +19223,7 @@
                     "name",
                     "status",
                     "createdAt",
+                    "lastSeenAt",
                     "avatarUpdatedAt"
                   ],
                   "additionalProperties": false

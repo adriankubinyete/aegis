@@ -8,6 +8,7 @@ import { announceLink } from "@/components/link-host";
 import { ListCount, LoadMore } from "@/components/load-more";
 import { bandTab, TabCount } from "@/components/page-tabs";
 import { type RowAction, RowActions } from "@/components/row-actions";
+import { SelectAllBox, SelectBox } from "@/components/selection-bar";
 import { SortHead, useSort } from "@/components/sort-head";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,10 +20,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToo
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tip } from "@/components/ui/tooltip";
 import { UserDeleteDialog } from "@/components/user-delete";
+import { UsersBulkDelete } from "@/components/users-bulk-delete";
 import { orgIcon, userAvatar } from "@/lib/avatar";
 import { useMail } from "@/lib/mail";
 import { usePagedList } from "@/lib/paged";
 import { usePermissions } from "@/lib/perms";
+import { type Selection, useSelection } from "@/lib/selection";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useOrgScope } from "../org-scope";
@@ -264,6 +267,20 @@ const USER_FILTERS: FilterField[] = [
   },
 ];
 
+/** accounts that may be left over; about the whole platform, so only its staff filter by it */
+const USAGE_FILTER: FilterField = {
+  key: "usage",
+  label: "Uso",
+  all: "Qualquer uso",
+  options: [
+    ["no_org", "Sem organização"],
+    ["no_app", "Sem aplicativo"],
+    ["unused", "Sem uso há 90 dias"],
+  ],
+};
+/** the overview links to the accounts with no organization */
+const landing = (): Filters => (window.location.hash === "#sem-organizacao" ? { usage: "no_org" } : {});
+
 /** The two tabs of the page: the accounts, and the invitations not accepted yet (every org's, or the chosen one's). */
 /** `staff`: the person's page and the account actions are platform-wide (other companies, every session) */
 export default function Users({ staff = true }: { staff?: boolean }) {
@@ -301,7 +318,7 @@ export default function Users({ staff = true }: { staff?: boolean }) {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="users">
-          <UserList scope={scope} tick={tick} staff={staff} />
+          <UserList scope={scope} tick={tick} staff={staff} onChanged={() => setTick((t) => t + 1)} />
         </TabsContent>
         <TabsContent value="invites">
           <InviteList scope={scope} tick={tick} onChanged={() => setTick((t) => t + 1)} />
@@ -466,6 +483,7 @@ function UserTable({
   busy,
   actions,
   staff,
+  sel,
 }: {
   users: User[];
   sort: ReturnType<typeof useSort<"createdAt" | "email" | "name">>;
@@ -473,11 +491,18 @@ function UserTable({
   actions: (u: User) => RowAction[];
   /** an org owner sees their company's people: no link to the person's page, no account actions */
   staff: boolean;
+  /** absent: this person may not delete accounts */
+  sel?: Selection;
 }) {
   return (
     <Table>
       <TableHeader>
         <TableRow>
+          {sel && (
+            <TableHead className="w-10">
+              <SelectAllBox sel={sel} label="Selecionar todos os usuários da lista" />
+            </TableHead>
+          )}
           <SortHead field="name" sort={sort}>
             Nome
           </SortHead>
@@ -487,6 +512,7 @@ function UserTable({
           <TableHead>Organizações</TableHead>
           <TableHead>Tipo</TableHead>
           <TableHead>Status</TableHead>
+          {staff && <TableHead>Último uso</TableHead>}
           <SortHead field="createdAt" sort={sort}>
             Criado em
           </SortHead>
@@ -498,6 +524,11 @@ function UserTable({
       <TableBody>
         {users.map((u) => (
           <TableRow key={u.id} href={staff ? href("users", u.id) : undefined}>
+            {sel && (
+              <TableCell>
+                <SelectBox sel={sel} id={u.id} label={`Selecionar ${u.email}`} />
+              </TableCell>
+            )}
             {/* the picture (or the initials made from the name) goes with the name */}
             <TableCell>
               <span className="flex items-center gap-2.5">
@@ -519,6 +550,7 @@ function UserTable({
             <TableCell>
               <AccountStatus u={u} />
             </TableCell>
+            {staff && <TableCell className="text-muted-foreground">{u.lastSeenAt ? when(u.lastSeenAt) : "nunca"}</TableCell>}
             <TableCell>{when(u.createdAt)}</TableCell>
             <TableCell>{staff && <RowActions label={`Ações de ${u.email}`} disabled={busy} actions={actions(u)} />}</TableCell>
           </TableRow>
@@ -528,21 +560,34 @@ function UserTable({
   );
 }
 
+/** The filters of the list: the organization only when none is chosen in the top bar, the usage only for platform staff. */
+function userFilters(staff: boolean, scope: string | null, orgs: { id: string; name: string }[] = []): FilterField[] {
+  const common = staff ? [...USER_FILTERS, USAGE_FILTER] : USER_FILTERS;
+  if (scope) return common;
+  return [{ key: "org", label: "Organização", all: "Todas as organizações", options: orgs.map((o) => [o.id, o.name] as const) }, ...common];
+}
+
 /** The accounts: sorted by a click on a column, filtered by status and kind, 50 at a time as the list scrolls. */
-function UserList({ scope, tick, staff }: { scope: string | null; tick: number; staff: boolean }) {
+function UserList({
+  scope,
+  tick,
+  staff,
+  onChanged,
+}: {
+  scope: string | null;
+  tick: number;
+  staff: boolean;
+  /** accounts were deleted: the list and the count on the tab load again */
+  onChanged: () => void;
+}) {
   const [q, setQ] = useState("");
   const sort = useSort<"createdAt" | "email" | "name">({ sort: "createdAt", dir: "desc" }, ["createdAt"]);
-  const [filters, setFilters] = useState<Filters>({});
+  const [filters, setFilters] = useState<Filters>(() => (staff ? landing() : {}));
   const orgs = useLoad(
     () => unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200, sort: "name", dir: "asc" } } })).then((p) => p.items),
     [],
   );
-  const fields: FilterField[] = scope
-    ? USER_FILTERS
-    : [
-        { key: "org", label: "Organização", all: "Todas as organizações", options: (orgs.data ?? []).map((o) => [o.id, o.name] as const) },
-        ...USER_FILTERS,
-      ];
+  const fields = userFilters(staff, scope, orgs.data);
   // scoped: only members of the chosen org
   const users = usePagedList(
     (a) =>
@@ -556,6 +601,7 @@ function UserList({ scope, tick, staff }: { scope: string | null; tick: number; 
               orgId: scope ?? filters.org,
               status: filters.status as "ACTIVE" | "SUSPENDED" | "PENDING" | undefined,
               kind: filters.kind as "HUMAN" | "SERVICE" | undefined,
+              usage: filters.usage as "no_org" | "no_app" | "unused" | undefined,
             },
           },
         }),
@@ -587,6 +633,8 @@ function UserList({ scope, tick, staff }: { scope: string | null; tick: number; 
   const links = usePasswordLinks();
   const { can } = usePermissions(null);
   const [orgAction, setOrgAction] = useState<{ u: User; mode: OrgMode } | null>(null);
+  const sel = useSelection(users.items.map((u) => u.id));
+  const mayDelete = staff && can("users:delete");
   const [deleting, setDeleting] = useState<User | null>(null);
   const resetFactors = async (id: string, email: string) => {
     if (
@@ -612,6 +660,9 @@ function UserList({ scope, tick, staff }: { scope: string | null; tick: number; 
         </div>
         <ListCount shown={users.items.length} total={users.total} noun="usuários" />
       </TableToolbar>
+      {mayDelete && (
+        <UsersBulkDelete sel={sel} emailOf={(id) => users.items.find((u) => u.id === id)?.email ?? id} act={act} onDone={onChanged} />
+      )}
       {users.loading ? (
         <Loading what="usuários" />
       ) : !shown?.length ? (
@@ -623,6 +674,7 @@ function UserList({ scope, tick, staff }: { scope: string | null; tick: number; 
             sort={sort}
             busy={act.busy || links.act.busy}
             staff={staff}
+            sel={mayDelete ? sel : undefined}
             actions={(u) =>
               userActions(
                 u,
@@ -630,13 +682,11 @@ function UserList({ scope, tick, staff }: { scope: string | null; tick: number; 
                 toggle,
                 resetFactors,
                 (user, mode) => setOrgAction({ u: user, mode }),
-                can("users:delete") ? setDeleting : undefined,
+                mayDelete ? setDeleting : undefined,
               )
             }
           />
-          {deleting && (
-            <UserDeleteDialog user={deleting} open onOpenChange={(o) => !o && setDeleting(null)} act={act} onDone={users.reload} />
-          )}
+          {deleting && <UserDeleteDialog user={deleting} open onOpenChange={(o) => !o && setDeleting(null)} act={act} onDone={onChanged} />}
           {orgAction && (
             <OrgMembershipDialog u={orgAction.u} mode={orgAction.mode} onClose={() => setOrgAction(null)} onDone={users.reload} />
           )}

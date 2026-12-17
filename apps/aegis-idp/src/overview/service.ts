@@ -1,5 +1,5 @@
 import type { AegisPermissionsService } from "../authorization";
-import { activePerson, noApp, noFactor } from "../common/attention";
+import { activePerson, noApp, noFactor, usageWhere } from "../common/attention";
 import type { Db } from "../database";
 import { Prisma } from "../database/generated/client";
 import type { AccessDay, OverviewService } from "./contract";
@@ -25,9 +25,10 @@ export class PrismaOverviewService implements OverviewService {
   async read(userId: string, orgId: string | null) {
     const held = await this.aegisPerms.scope(userId, orgId);
     const when = <T>(perm: string, run: () => Promise<T>): Promise<T | null> => (held.has(perm) ? run() : Promise.resolve(null));
-    const [members, users, orgs, apps, invites, factors, withoutApp, access] = await Promise.all([
+    const [members, users, noOrg, orgs, apps, invites, factors, withoutApp, access] = await Promise.all([
       orgId ? when("members:read", () => this.db.orgMember.count({ where: { orgId } })) : null,
       orgId ? null : when("users:read", () => this.db.user.count()),
+      orgId ? null : when("users:read", () => this.db.user.count({ where: usageWhere("no_org") })),
       orgId ? null : when("members:read", () => this.db.organization.count()),
       orgId
         ? when("members:read", () => this.db.orgApplication.count({ where: { orgId } }))
@@ -39,7 +40,7 @@ export class PrismaOverviewService implements OverviewService {
       ),
       when("audit:read", () => this.access(orgId)),
     ]);
-    return { members, users, orgs, apps, invites, factors, noApp: withoutApp, access };
+    return { members, users, noOrg, orgs, apps, invites, factors, noApp: withoutApp, access };
   }
 
   private async invites(orgId: string | null) {

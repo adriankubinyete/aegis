@@ -56,6 +56,7 @@ export class PrismaAuthService implements AuthService {
   async createSession(userId: string, amr: string[], current?: string) {
     const token = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + this.d.sessionTtl * 1000);
+    await this.d.users.markSeen(userId);
     const before = await this.resolve(current);
     if (before?.userId === userId) {
       // amr is what was proved now, not before: a second factor is asked again when it is required

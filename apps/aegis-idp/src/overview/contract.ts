@@ -5,6 +5,8 @@ export type OverviewData = {
   /** null without an org: memberships of every org are not a useful number */
   members: number | null;
   users: number | null;
+  /** accounts in no organization; null with an org */
+  noOrg: number | null;
   orgs: number | null;
   apps: number | null;
   invites: { pending: number; expired: number } | null;

@@ -9,6 +9,7 @@ import {
   ShieldAlertIcon,
   ShieldCheckIcon,
   UsersIcon,
+  UserXIcon,
 } from "lucide-react";
 import type * as React from "react";
 import { Avatar } from "@/components/avatar";
@@ -188,6 +189,7 @@ function Attention({ data, scope }: { data: Data | null | undefined; scope: stri
     expired: data.invites?.expired ?? 0,
     factor: data.factors?.without ?? 0,
     app: data.noApp ?? 0,
+    org: data.noOrg ?? 0,
   };
   const items = [
     {
@@ -210,6 +212,13 @@ function Attention({ data, scope }: { data: Data | null | undefined; scope: stri
       text: plural(n.app, "membro", "membros"),
       more: "sem acesso a nenhum aplicativo",
       to: org && `${org}#membros-sem-aplicativo`,
+    },
+    {
+      n: n.org,
+      icon: <UserXIcon />,
+      text: plural(n.org, "conta", "contas"),
+      more: "sem nenhuma organização",
+      to: `${href("users")}#sem-organizacao`,
     },
   ].filter((i) => i.n > 0);
   if (items.length === 0) return null;

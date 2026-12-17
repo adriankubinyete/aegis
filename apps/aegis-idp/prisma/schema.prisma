@@ -33,6 +33,7 @@ model User {
   status      Status        @default(ACTIVE)
   createdAt   DateTime      @default(now())
   emailVerifiedAt DateTime?
+  lastSeenAt  DateTime? // last sign-in or token for an application, to the hour; null = never
   createdByAppId String? @db.Uuid // the application that made the account; null = a person did
   avatarUpdatedAt DateTime? // null = no picture
   avatar      UserAvatar?

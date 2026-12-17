@@ -1,3 +1,4 @@
+import { type Usage, usageWhere } from "../common/attention";
 import { conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import { cursorOf, type PageQuery, type Sort, sorted, toPage } from "../common/paging";
@@ -56,6 +57,11 @@ export class PrismaUsersService implements UsersService {
   async markEmailVerified(id: string) {
     await this.db.user.updateMany({ where: { id, emailVerifiedAt: null }, data: { emailVerifiedAt: new Date() } });
   }
+  async markSeen(id: string) {
+    const now = new Date();
+    const old = { OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: new Date(now.getTime() - 3_600_000) } }] };
+    await this.db.user.updateMany({ where: { id, ...old }, data: { lastSeenAt: now } });
+  }
   async mustGet(id: string) {
     return (
       (await this.byId(id)) ??
@@ -65,7 +71,9 @@ export class PrismaUsersService implements UsersService {
     );
   }
   /** newest first, keyset paged; `q` searches email and name over every user; `orgId` keeps that org's members */
-  async list(page: PageQuery & Sort & { orgId?: string; status?: "ACTIVE" | "SUSPENDED" | "PENDING"; kind?: "HUMAN" | "SERVICE" }) {
+  async list(
+    page: PageQuery & Sort & { orgId?: string; status?: "ACTIVE" | "SUSPENDED" | "PENDING"; kind?: "HUMAN" | "SERVICE"; usage?: Usage },
+  ) {
     const where = {
       ...(page.q
         ? {
@@ -79,16 +87,17 @@ export class PrismaUsersService implements UsersService {
       ...statusWhere(page.status),
       ...(page.kind ? { kind: page.kind } : {}),
     };
+    const usage = page.usage ? usageWhere(page.usage) : {};
     const o = sorted(page, cursorOf(page));
     const [rows, total] = await Promise.all([
       this.db.user.findMany({
-        where: { AND: [where, o.after] },
+        where: { AND: [where, usage, o.after] },
         orderBy: o.orderBy,
         include: { password: { select: { userId: true } }, federated: { select: { id: true } } },
         skip: page.offset,
         take: page.limit + 1,
       }),
-      this.db.user.count({ where }),
+      this.db.user.count({ where: { AND: [where, usage] } }),
     ]);
     const p = toPage(rows, page.limit, o.key, total);
     // the orgs each person on this page belongs to (by name), for the list's chips
