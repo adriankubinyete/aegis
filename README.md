@@ -75,7 +75,7 @@ Entre no console com o usuário `root`. A senha é aleatória: o quickstart a mo
 2. **Libere** o app para uma organização e dê acesso aos membros, ou **convide** pessoas.
 3. No seu app, use qualquer biblioteca OIDC (ou o [`@aegis/sdk`](packages/sdk), ou `jose` puro) apontando para `https://auth.aegis.falevox.com.br`.
 
-Passo a passo, com código: [docs/integration-guide.md](docs/integration-guide.md) (em inglês). A referência da API é servida pelo IdP em `/docs` (integração) e `/docs/admin` (gestão), só fora de produção.
+Passo a passo, com código: [manual de integração](docs/manual-de-integracao.md). Ele cobre os sistemas que deixam o acesso com o Aegis e os que já têm usuários próprios e só querem o login. A referência completa é o [guia de integração](docs/integration-guide.md) (em inglês). A referência da API é servida pelo IdP em `/docs` (integração) e `/docs/admin` (gestão), só fora de produção.
 
 ## Estrutura do projeto
 
@@ -146,14 +146,15 @@ O Dokploy faz o deploy da `main` com o `docker-compose.yml` (IdP + PostgreSQL, s
 
 ## Documentação
 
-Os documentos técnicos estão em inglês.
+O manual de integração está em português. Os demais documentos técnicos, em inglês.
 
-| Documento                                       | Conteúdo                                                          |
-| ----------------------------------------------- | ----------------------------------------------------------------- |
-| [Guia de integração](docs/integration-guide.md) | Conectar um app, claims do token, o que não é suportado           |
-| [Arquitetura](docs/architecture.md)             | Módulos, modelo de dados, regras de delegação, cache, ferramentas |
-| [Segurança](docs/security.md)                   | Segundo fator, senhas, convites, recuperação, escolhas de OIDC    |
-| [Operação](docs/operations.md)                  | Deploy, métricas, logs, auditoria, limites conhecidos             |
+| Documento                                            | Conteúdo                                                                   |
+| ---------------------------------------------------- | -------------------------------------------------------------------------- |
+| [Manual de integração](docs/manual-de-integracao.md) | Por onde começar: sistema novo ou com usuários próprios, com exemplos      |
+| [Guia de integração](docs/integration-guide.md)      | Referência: claims do token, erros, `/v1`, webhooks, o que não é suportado |
+| [Arquitetura](docs/architecture.md)                  | Módulos, modelo de dados, regras de delegação, cache, ferramentas          |
+| [Segurança](docs/security.md)                        | Segundo fator, senhas, convites, recuperação, escolhas de OIDC             |
+| [Operação](docs/operations.md)                       | Deploy, métricas, logs, auditoria, limites conhecidos                      |
 
 ## Roadmap
 

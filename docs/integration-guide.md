@@ -1,5 +1,7 @@
 # Integrating an app with Aegis (no registry, plain `jose`)
 
+> New here, or your system already has its own users? Start with the [manual in Portuguese](manual-de-integracao.md): it covers both cases step by step. This page is the reference.
+
 For apps outside this monorepo. You need `jose` and nothing else. (Inside the monorepo you can use `@aegis/sdk` via `"workspace:*"`; it is this guide in ~80 lines.)
 
 Issuer: `https://auth.aegis.falevox.com.br` (`ISSUER` env). Discovery: `{issuer}/.well-known/openid-configuration`.
@@ -84,6 +86,7 @@ Always verify `aud` (= your `client_id`): tokens for other apps must not work on
 | `roles`                                   | role names the user holds **in your app**                                                                                                                                                                                                                           |
 | `permissions`                             | full keys `<app-slug>:<resource>:<action>` of **your app only**: the roles' permissions plus the member's direct grants. No wildcards, and a parent does not imply its sub-resources (`panel` does not grant `panel.alerts`). Aegis does not interpret them; you do |
 | `sid`                                     | Aegis SSO session id                                                                                                                                                                                                                                                |
+| `auth_time`                               | when the person signed in, in seconds. Keep it in your session: `user.signed_out` (section 8) is compared with it                                                                                                                                                   |
 | `amr`, `acr`                              | how the user authenticated: `pwd`, or `fed` (Google) → `urn:aegis:acr:password`; + `otp` (authenticator app) or `rec` (recovery code) → `urn:aegis:acr:mfa`; `hwk`,`user` (passkey) → `urn:aegis:acr:phr`                                                           |
 | `scope`, `client_id`, `jti`, `iat`, `exp` | usual                                                                                                                                                                                                                                                               |
 
@@ -144,11 +147,12 @@ DELETE /v1/orgs/{id}/members/{user_id}
 Your own session outlives a suspension in Aegis. Platform staff set an address on the application's page, and Aegis calls it
 within seconds of a change:
 
-| `type`            | `data`                                 | What to do                                                                                                                                              |
-| ----------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `member.updated`  | `org_id`, `user_id`, `access`, `roles` | `access: false`: end this person's sessions in that organization. Otherwise store `roles`                                                               |
-| `org.updated`     | `org_id`, `name`, `access`             | `access: false`: close the organization in your application                                                                                             |
-| `user.signed_out` | `user_id`, `before`                    | the password or the factors were reset: end the person's sessions whose `auth_time` (token claim, in seconds) is before `before`. A newer sign-in stays |
+| `type`            | `data`                                 | What to do                                                                                                                                                                                  |
+| ----------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `member.updated`  | `org_id`, `user_id`, `access`, `roles` | `access: false`: end this person's sessions in that organization. Otherwise store `roles`                                                                                                   |
+| `org.updated`     | `org_id`, `name`, `access`             | `access: false`: close the organization in your application                                                                                                                                 |
+| `user.signed_out` | `user_id`, `before`                    | the password or the factors were reset: end the person's sessions whose `auth_time` (token claim, in seconds) is before `before`. A newer sign-in stays                                     |
+| `user.deleted`    | `user_id`                              | the account was deleted for good (after a `member.updated` with `access: false`): erase or anonymize what you keep about the person. Sent to the applications they could use at that moment |
 
 ```ts
 import { verifyWebhook } from "@aegis/sdk";
