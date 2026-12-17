@@ -24,9 +24,10 @@
 - **Convites**: link de 1 hora, por e-mail (SMTP) ou enviado à mão, com uma página para criar a conta ou aceitar com uma conta existente. Dá para reenviar, copiar outro link ou cancelar.
 - **Contas sem organização**: a equipe cria a conta e envia o link de ativação na hora ou depois. A pessoa escolhe a própria senha, e também pode redefini-la pelo login.
 - **Proteção do login**: espera crescente após senhas erradas, e o histórico guarda o IP e o navegador de cada entrada e de cada falha.
+- **Ciclo de vida das contas**: a equipe da plataforma suspende ou exclui uma conta, encontra as que ninguém usa (sem organização, sem aplicativo ou sem uso há 90 dias) e as exclui em lote.
 - **Login com Google** (opcional), para quem já tem conta.
 - **Integração por servidor**: um app pode criar empresas e pessoas pela API `/v1` e receber avisos assinados (webhooks) quando um acesso muda.
-- **Console de administração** em `/console/`: visão geral, organizações, aplicativos, papéis, usuários, auditoria, saúde, dois visuais (`modern` e `cgit`) com cores personalizadas.
+- **Console de administração** em `/console/`: visão geral, organizações, aplicativos, papéis, usuários, auditoria, saúde, perfil e segurança de cada pessoa, dois visuais (`modern` e `cgit`) com cores personalizadas.
 - **Operação**: auditoria, métricas Prometheus, health checks, logs legíveis no console e em JSON num arquivo com rotação (segredos ocultos), Redis opcional para várias réplicas.
 
 ## Como um app faz login
@@ -178,8 +179,16 @@ O manual de integração está em português. Os demais documentos técnicos, em
 - [x] Marca por app na tela de login e nos e-mails (ícone, nome e cor)
 - [x] Visão geral com acessos por dia e pendências
 - [x] Auditoria de segurança: espera após senhas erradas, convites de 1 hora, IP e navegador no histórico
-- [ ] Marca por revenda e domínio próprio na tela de login
 - [x] Ícone por app: PNG, JPEG ou WebP (até 256 KB, guardado no Aegis), mostrado na tela de login e no console (o app vem do `return_to`, sem parâmetro novo)
+- [x] Um só `.env` na raiz, banco próprio ou do compose, e senha do `root` gerada no primeiro uso
+- [x] Restrição por IP do console para a equipe da plataforma
+- [x] Exclusão de usuário, filtro de contas sem uso e exclusão em lote
+- [x] Avisos com o motivo da falta de acesso (`not_authorized` ou `inactive`) e de conta excluída
+- [x] Manual de integração em português, para sistemas novos e para os que já têm usuários próprios
+- [x] Perfil com todos os acessos da pessoa e página de segurança em cartões
+- [ ] Primeiro deploy: veja a [lista do que conferir](docs/operations.md#before-the-first-deploy) (em inglês)
+- [ ] Botão do Google nas páginas de convite e de ativação
+- [ ] Marca por revenda e domínio próprio na tela de login
 
 ## Contribuindo
 

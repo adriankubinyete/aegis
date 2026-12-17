@@ -8,6 +8,24 @@ Running Aegis in production: deploy, observability and known limits. Back to the
 
 The container runs as the user `bun`, not root. A log volume made by an older image belongs to root: remove it, or run `chown` on it once. Until then Aegis logs to the console only, and says so at the start.
 
+## Before the first deploy
+
+Aegis has not been deployed yet. The image was tested on its own (healthy, not root, migrations, both database modes, the `root` owner, the real IP behind one proxy), but not behind the real Traefik with HTTPS.
+
+Decide first, because it is hard to change later:
+
+- **The domain** (`ISSUER`, `WEBAUTHN_RP_ID`). Passkeys are tied to it forever. `docker-compose.yml` presets `auth.aegis.falevox.com.br`; browsers show the domain when a passkey is used, so white label needs a neutral one.
+- **The migrations.** There are two (`init` and `user_last_seen`). They can still become one; after the first deploy every change is a new migration.
+
+Then, in this order:
+
+1. Set the variables (above) and back up `KEY_ENCRYPTION_KEY` outside the server.
+2. Deploy with `STAFF_ALLOWED_IPS` empty. Sign in as `root`, enroll a second factor and keep the recovery codes.
+3. Open your own user page, Activity tab, and check that the IP is yours. If it is a private one (`10.x`, `172.x`), fix `TRUST_PROXY`. Only then set `STAFF_ALLOWED_IPS`, if you want it.
+4. Make a second platform owner with a real email: `root` has none, so "forgot my password" does not work for it.
+5. Send an invitation to check the email, and enroll a passkey on the final domain.
+6. Google, if used: publish the consent screen and add the production redirect URI.
+
 ## Sign-in with Google (optional)
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project. On the consent screen ("Google Auth Platform", then "Branding") set the name people will see when they sign in, choose the audience "External", and publish it: while it is in testing only the listed test users get in. The scopes are only `openid` and `email`.
@@ -32,6 +50,9 @@ Google never creates an account. A person is found by the Google id; the first t
 
 - Rate limiting is per instance (in memory) unless `REDIS_URL` is set: then the counters are shared by every replica. If Redis goes down, requests are let through (rate limiting off) and a warning is logged.
 - Expired or ended sessions, codes, refresh tokens, password links and invitation links are deleted 30 days later, at start and every hour (`maintenance` in the log says how many). Expired WebAuthn challenges go when new ones are created. The audit and the invitations themselves are never deleted: the audit grows, so watch its size.
+- `bun audit` reports 6 alerts (1 high, 5 moderate, on 2026-12-16) in indirect dependencies that wait for a fix upstream. Look again before the deploy.
+- On a narrow screen (400 px) the tab bar of the detail pages is wider than the screen.
+- dependency-cruiser does not support TypeScript 7.0 yet: `bun run lint:deps` says so at the end.
 - A user who lost every factor and every recovery code needs the staff reset. If no platform staff can sign in at all, the escape hatch is SQL (then sign in with the password and enroll again): `DELETE FROM "PasskeyCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "TotpCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "RecoveryCode" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>');`
 
 ## Local development notes
