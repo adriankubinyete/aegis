@@ -2,6 +2,7 @@
   "tagPrefix": "v",
   "header": "# Changelog\n\nGerado por `bun run release` a partir dos commits (Conventional Commits).\n",
   "releaseCommitMessageFormat": "chore: lanca versao {{currentTag}}\n\n(generated with claude)",
+  "scripts": { "postchangelog": "biome format --write CHANGELOG.md" },
   "packageFiles": [{ "filename": "package.json", "type": "json" }],
   "bumpFiles": [
     { "filename": "package.json", "type": "json" },
