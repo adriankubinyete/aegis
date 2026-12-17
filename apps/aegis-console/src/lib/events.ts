@@ -69,6 +69,7 @@ export const EVENT: Record<string, string> = {
   "permission.delete": "Permissão excluída",
   "permission.delete_many": "Permissões excluídas",
   "user.create": "Conta criada",
+  "user.update": "Nome alterado",
   "user.activate": "Ativou a conta",
   "user.password_link": "Link de senha gerado",
   "user.password_reset": "Trocou a senha por um link",

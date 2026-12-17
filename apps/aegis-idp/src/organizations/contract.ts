@@ -33,6 +33,8 @@ export type MembershipRow = {
   platform: boolean;
   orgRole: OrgRole;
   status: string;
+  orgStatus: OrgStatus;
+  since: Date;
 };
 
 /** Organizations, memberships and entitlements (org <-> application). */

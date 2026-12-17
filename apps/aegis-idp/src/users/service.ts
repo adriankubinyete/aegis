@@ -33,6 +33,9 @@ export class PrismaUsersService implements UsersService {
     ]);
     return user;
   }
+  rename(userId: string, name: string) {
+    return this.db.user.update({ where: { id: userId }, data: { name } });
+  }
   avatar(userId: string) {
     return this.db.userAvatar.findUnique({ where: { userId }, select: { type: true, data: true } });
   }

@@ -53,6 +53,10 @@ export interface AuthorizationService {
   setMatrix(userId: string, appId: string, roles: { roleId: string; permissionIds: string[] }[]): Promise<MatrixChange[]>;
   /** Roles + full permission keys of ONE app, or null when the member has no access. */
   claimsFor(orgMemberId: string, app: { id: string; slug: string }): Promise<AppClaims | null>;
+  /** What these memberships open, by app name (never the aegis app). `open` false: suspended by the app, or the app itself is. */
+  appsOf(
+    memberIds: string[],
+  ): Promise<{ memberId: string; id: string; name: string; iconUrl: string | null; roles: string[]; open: boolean }[]>;
   listAccess(
     userId: string,
     orgId: string,

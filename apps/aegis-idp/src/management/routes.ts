@@ -16,6 +16,7 @@ import type { UsersService } from "../users";
 import type { WebhooksService } from "../webhooks";
 import { type AccountDeps, accountRoutes } from "./accounts";
 import { imageRoutes } from "./images";
+import { meRoutes } from "./me";
 import { type UserPageDeps, userPageRoutes } from "./user-page";
 
 type Deps = UserPageDeps &
@@ -384,6 +385,7 @@ export const managementRoutes =
       () => d.health(),
     );
     imageRoutes(app, d, g);
+    meRoutes(app, d, g);
 
     app.delete(
       "/admin/orgs/:id/members/:memberId",

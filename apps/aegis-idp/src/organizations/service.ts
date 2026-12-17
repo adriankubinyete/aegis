@@ -365,6 +365,8 @@ export class PrismaOrganizationsService implements OrganizationsService {
       platform: m.org.kind === "PLATFORM",
       orgRole: m.orgRole as OrgRole,
       status: m.status,
+      orgStatus: m.org.status,
+      since: m.createdAt,
     }));
   }
 

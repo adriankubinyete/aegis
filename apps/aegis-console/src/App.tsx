@@ -6,6 +6,7 @@ import { LinkHost } from "@/components/link-host";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { notify, Toaster } from "@/components/ui/sonner";
 import { MailContext } from "@/lib/mail";
+import { MeChanged } from "@/lib/me";
 import { usePermissions } from "@/lib/perms";
 import { ApiError, client, unwrap } from "./api";
 import { takeSignedIn } from "./flash";
@@ -69,6 +70,9 @@ async function probeStaff(): Promise<{ staff: boolean; apps: { id: string; name:
   }
 }
 
+/** nothing to show yet; reading again something already on screen keeps the page */
+const firstLoad = (l: { loading: boolean; data?: unknown }) => l.loading && !l.data;
+
 export default function App() {
   const path = usePath();
   const route = parseRoute(path);
@@ -126,7 +130,7 @@ export default function App() {
   // staff-only page: wait for the probe before answering "not found"
   // a page some people may open: wait for the probe and the permissions before answering "not found"
   const waiting =
-    session.loading ||
+    firstLoad(session) ||
     (!canOpen(route.section, staff, perms.can) && (probe.loading || !perms.loaded || (staff === undefined && !probe.error)));
 
   if (refusedIp) return <NetworkRefused ip={refusedIp} onSignOut={signOut} busy={out.busy} />;
@@ -151,9 +155,11 @@ export default function App() {
             <ErrorBanner error={session.error} onRetry={session.reload} />
           ) : (
             <div key={path} data-page className="contents">
-              <MailContext.Provider value={session.data?.mailEnabled === true}>
-                <Route route={route} staff={staff} can={perms.can} />
-              </MailContext.Provider>
+              <MeChanged.Provider value={session.reload}>
+                <MailContext.Provider value={session.data?.mailEnabled === true}>
+                  <Route route={route} staff={staff} can={perms.can} />
+                </MailContext.Provider>
+              </MeChanged.Provider>
             </div>
           )}
         </div>

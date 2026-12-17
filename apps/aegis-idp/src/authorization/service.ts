@@ -1,6 +1,7 @@
 import type { ApplicationsService } from "../applications";
 import { AppError, conflict, notFound, unprocessable } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
+import { appIconUrl } from "../common/images";
 import type { Db } from "../database";
 import type { OrganizationsService } from "../organizations";
 import { AEGIS_PERMISSIONS, ALL_PERMISSIONS, parsePermission, SYSTEM_ROLES } from "./aegis-catalog";
@@ -255,6 +256,31 @@ export class PrismaAuthorizationService implements AuthorizationService {
       roles: uniq(roles.map((r) => r.name)).sort(),
       permissions: uniq([...fromRoles, ...direct]).sort(),
     };
+  }
+  async appsOf(memberIds: string[]) {
+    const rows = await this.db.appAccess.findMany({
+      where: { orgMemberId: { in: memberIds }, entitlement: { application: { system: false } } },
+      select: {
+        orgMemberId: true,
+        suspendedAt: true,
+        entitlement: {
+          select: {
+            suspendedAt: true,
+            application: { select: { id: true, name: true, clientId: true, iconUpdatedAt: true, status: true } },
+          },
+        },
+        roles: { select: { role: { select: { name: true } } } },
+      },
+      orderBy: { entitlement: { application: { name: "asc" } } },
+    });
+    return rows.map(({ entitlement: { application: a, suspendedAt }, ...r }) => ({
+      memberId: r.orgMemberId,
+      id: a.id,
+      name: a.name,
+      iconUrl: appIconUrl(a),
+      roles: r.roles.map((x) => x.role.name).sort(),
+      open: !r.suspendedAt && !suspendedAt && a.status === "ACTIVE",
+    }));
   }
   async listAccess(userId: string, orgId: string, memberId: string) {
     const facts = await this.d.orgs.assertCanRead(userId, orgId);

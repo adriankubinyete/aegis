@@ -8,6 +8,7 @@ export type UserStatus = "ACTIVE" | "SUSPENDED";
 export interface UsersService {
   setAvatar(userId: string, img: { type: string; data: Uint8Array<ArrayBuffer> }): Promise<User>;
   removeAvatar(userId: string): Promise<User>;
+  rename(userId: string, name: string): Promise<User>;
   avatar(userId: string): Promise<{ type: string; data: Uint8Array } | null>;
   create(input: { email: string; name: string; kind?: PrincipalKind }): Promise<User>;
   byId(id: string): Promise<User | null>;
