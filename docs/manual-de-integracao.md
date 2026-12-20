@@ -483,6 +483,12 @@ Antes de excluir uma conta ou mudar dados de pagamento, mande a pessoa de novo p
 
 Se o seu sistema cria empresas e usuários, ele pode fazer isso no Aegis também, pela API `/v1`, sem ninguém abrir o console. A equipe do Aegis liga a opção "Gerenciar empresas e usuários" no seu aplicativo, que precisa ser confidencial. Os detalhes estão no [guia de integração](integration-guide.md#7-manage-organizations-and-people-from-your-server).
 
+A empresa também pode dar acesso por **grupos de acesso** (Suporte, Comercial). O token já traz a soma dos papéis, sem nada a mudar no login. Só muda para quem usa a `/v1`:
+
+- quem entra por um grupo aparece na lista de pessoas, com os papéis do grupo;
+- trocar os papéis deixando de fora um que o grupo dá, ou remover essa pessoa, responde `409`;
+- para parar a pessoa só no seu sistema, use `active: false`, que vale mesmo com o grupo.
+
 No tipo 2, isso exige **um** papel no Aegis, porque a API pede ao menos um por pessoa. Crie um chamado `usuario`, sem nenhuma permissão, e use-o para todos.
 
 ## Testar antes de publicar

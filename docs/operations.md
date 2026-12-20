@@ -69,6 +69,7 @@ Google never creates an account. A person is found by the Google id; the first t
 - `bun audit` reports 6 alerts (1 high, 5 moderate, on 2026-12-16) in indirect dependencies that wait for a fix upstream. Look again before the deploy.
 - On a narrow screen (400 px) the tab bar of the detail pages is wider than the screen.
 - dependency-cruiser does not support TypeScript 7.0 yet: `bun run lint:deps` says so at the end.
+- The migration `20261219120000_access_groups` removes the Aegis organization and application: back up the database before the release that brings it. It stops, with nothing changed, if no platform owner is active (`P3018`). Then make one active in the database, run `bunx prisma migrate resolve --rolled-back 20261219120000_access_groups` in `apps/aegis-idp`, and deploy again.
 - A user who lost every factor and every recovery code needs someone to reset them. If nobody with full access to Aegis can sign in, the escape hatch is SQL (then sign in with the password and enroll again): `DELETE FROM "PasskeyCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "TotpCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "RecoveryCode" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>');`
 
 ## Local development notes
