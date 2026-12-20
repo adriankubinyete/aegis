@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { Secret, TOTP } from "otpauth";
-import { Client, type Ctx, newAuthenticator, pkce, setup } from "./helpers";
+import { Client, type Ctx, giveAegis, newAuthenticator, pkce, setup } from "./helpers";
 
 let c: Ctx, owner: Client;
 const PW = "correct-horse-battery-1",
@@ -206,7 +206,7 @@ describe("authenticator app (TOTP)", () => {
     expect(row.lockedUntil!.getTime()).toBeGreaterThan(Date.now() + 14 * 60_000);
   });
 
-  test("level mfa satisfies requireMfa (app) and platform staff; acr_values=phr still asks for a passkey", async () => {
+  test("level mfa satisfies requireMfa (app) and access to Aegis; acr_values=phr still asks for a passkey", async () => {
     const strict = await owner.req("POST", "/admin/apps", {
       json: { slug: "otpstrict", name: "Strict", redirectUris: [CB], requireMfa: true },
     });
@@ -231,18 +231,17 @@ describe("authenticator app (TOTP)", () => {
     const silent = await authorize(cl, { acr_values: "urn:aegis:acr:phr", prompt: "none" });
     expect(silent.url!.searchParams.get("error")).toBe("interaction_required");
 
-    // platform staff with only an authenticator app
+    // someone with access to Aegis and only an authenticator app
     const staff = await c.services.users.create({ email: "staff@otp.test", name: "staff" });
     await c.services.credentials.setPassword(staff.id, PW);
-    const platform = (await c.services.db.organization.findFirst({ where: { kind: "PLATFORM" } }))!;
-    await c.services.orgs.addMember(platform.id, staff.id, "ADMIN");
+    await giveAegis(c, staff.id);
     const sc = await pwSession("staff@otp.test");
     expect(errCode(await sc.req("GET", "/admin/users"))).toBe("mfa_required");
     const page2 = await sc.req("GET", "/login/stepup");
     expect(page2.body).toContain("data-totp-setup"); // restricted staff session may enroll either factor
     const staffSecret = await enroll(sc);
     ok(await sc.req("GET", "/admin/users"));
-    // the only factor of a platform member cannot be removed
+    // the only factor of who has access to Aegis cannot be removed
     expect((await sc.req("DELETE", "/me/totp")).statusCode).toBe(409);
     void staffSecret;
   });

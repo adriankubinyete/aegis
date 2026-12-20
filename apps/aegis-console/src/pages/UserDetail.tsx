@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type * as React from "react";
 import { type FormEvent, useState } from "react";
+import { AegisAccess, useAegis } from "@/components/aegis-access";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
@@ -45,7 +46,7 @@ import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { navigate } from "../router";
 import { Empty, ErrorBanner, Field, isForbidden, Loading, NoAccess, useAct, useLoad, when } from "../ui";
-import { findAegisApp, MemberAccess, type RolesByApp } from "./OrgDetail";
+import { MemberAccess, type RolesByApp } from "./OrgDetail";
 
 type Overview = Res<"/admin/users/{id}/overview", "get">;
 type Membership = Overview["memberships"][number];
@@ -60,12 +61,13 @@ const secondFactor = (f: Overview["factors"]) =>
 /** Tabs on the header's bottom line: the active one gets a 2px bar in the brand color (like a GitHub repo header). */
 
 /**
- * One person across every organization (staff only): the account, its organizations with app access, factors and
+ * One person across every organization (users:read in Aegis): the account, its organizations with app access, factors and
  * activity. Org owners and admins keep using the organization's members table.
  */
 export default function UserDetail({ id }: { id: string }) {
   const o = useLoad(() => unwrap(client.GET("/admin/users/{id}/overview", { params: { path: { id } } })), [id]);
   const [tab, setTab] = useState("overview");
+  const { can } = usePermissions(null);
   if (o.loading) return <Loading what="usuário" shape="page" />;
   if (isForbidden(o.error)) return <NoAccess what="este usuário" />;
   if (o.error || !o.data) return <ErrorBanner error={o.error} onRetry={o.reload} />;
@@ -76,15 +78,7 @@ export default function UserDetail({ id }: { id: string }) {
         header={
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <AvatarEditor
-                round
-                url={userAvatar(d.user.id, d.user.avatarUpdatedAt)}
-                name={d.user.name || d.user.email}
-                seed={d.user.id}
-                upload={(image) => unwrap(client.PUT("/admin/users/{id}/avatar", { params: { path: { id: d.user.id } }, body: { image } }))}
-                remove={() => unwrap(client.DELETE("/admin/users/{id}/avatar", { params: { path: { id: d.user.id } } }))}
-                onDone={o.reload}
-              />
+              <UserPicture user={d.user} canChange={can("users.avatar:manage")} onDone={o.reload} />
               <div className="min-w-0">
                 {/* the status next to the name; the email alone on the line below */}
                 <div className="flex min-w-0 items-center gap-2">
@@ -113,6 +107,11 @@ export default function UserDetail({ id }: { id: string }) {
         <TabsTrigger value="access" className={bandTab}>
           Acessos
         </TabsTrigger>
+        {can("permissions:manage") && (
+          <TabsTrigger value="aegis" className={bandTab}>
+            Aegis
+          </TabsTrigger>
+        )}
         <TabsTrigger value="security" className={bandTab}>
           Segurança
         </TabsTrigger>
@@ -130,6 +129,11 @@ export default function UserDetail({ id }: { id: string }) {
       <TabsContent value="access">
         <AccessTab d={d} />
       </TabsContent>
+      {can("permissions:manage") && (
+        <TabsContent value="aegis">
+          <AegisTab user={d.user} />
+        </TabsContent>
+      )}
       <TabsContent value="security">
         <SecurityTab d={d} onChanged={o.reload} />
       </TabsContent>
@@ -137,6 +141,36 @@ export default function UserDetail({ id }: { id: string }) {
         <ActivityTab id={id} />
       </TabsContent>
     </Tabs>
+  );
+}
+
+function UserPicture({ user: u, canChange, onDone }: { user: Overview["user"]; canChange: boolean; onDone: () => void }) {
+  const look = { url: userAvatar(u.id, u.avatarUpdatedAt), name: u.name || u.email, seed: u.id, round: true };
+  const p = { params: { path: { id: u.id } } };
+  if (!canChange) return <Avatar {...look} size={44} />;
+  return (
+    <AvatarEditor
+      {...look}
+      upload={(image) => unwrap(client.PUT("/admin/users/{id}/avatar", { ...p, body: { image } }))}
+      remove={() => unwrap(client.DELETE("/admin/users/{id}/avatar", p))}
+      onDone={onDone}
+    />
+  );
+}
+
+/** The same access as on the Aegis screen, from the person's side. */
+function AegisTab({ user }: { user: Overview["user"] }) {
+  const a = useAegis();
+  if (a.error) return <ErrorBanner error={a.error} onRetry={a.reload} />;
+  if (!a.data) return <Loading what="acesso ao Aegis" shape="lines" />;
+  return (
+    <AegisAccess
+      userId={user.id}
+      name={user.name || user.email}
+      person={a.data.people.find((p) => p.userId === user.id)}
+      groups={a.data.groups}
+      onSaved={a.reload}
+    />
   );
 }
 
@@ -212,15 +246,6 @@ function OrgAccess({ m }: { m: Membership }) {
   );
   const app = (id: string) => entitled.data?.find((a) => a.id === id);
   const has = new Set((access.data ?? []).map((a) => a.applicationId));
-  // Aegis: the powers come from the org role; an access record there only adds extra roles (never in the platform org)
-  const aegisId = findAegisApp(entitled.data);
-  const aegis = aegisId ? { appId: aegisId, orgRole: m.orgRole, platform: m.platform } : undefined;
-  const accessText = (a: string) =>
-    a === aegisId
-      ? `pelo papel ${ORG_ROLE_LABEL[m.orgRole]}${has.has(a) && !m.platform ? " + extras" : ""}`
-      : has.has(a)
-        ? "com acesso"
-        : "sem acesso";
   return (
     <>
       <DrillColumn title="Aplicativo">
@@ -235,8 +260,8 @@ function OrgAccess({ m }: { m: Membership }) {
               <AppIcon id={a} url={app(a)?.iconUrl ?? null} name={app(a)?.name ?? a} size={24} />
               <span className="min-w-0">
                 <span className="block truncate">{app(a)?.name ?? a}</span>
-                <span className={cn("block text-xs font-normal", has.has(a) || a === aegisId ? "text-ok" : "text-muted-foreground")}>
-                  {accessText(a)}
+                <span className={cn("block text-xs font-normal", has.has(a) ? "text-ok" : "text-muted-foreground")}>
+                  {has.has(a) ? "com acesso" : "sem acesso"}
                 </span>
               </span>
             </DrillRow>
@@ -263,7 +288,7 @@ function OrgAccess({ m }: { m: Membership }) {
                 appIds={[current]}
                 appName={(a) => app(a)?.name ?? a}
                 roles={roles.data ?? {}}
-                aegis={aegis}
+                pickGroups={false}
                 onChange={access.reload}
               />
             )}
@@ -283,6 +308,7 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
   const { can } = usePermissions(null);
   const [deleting, setDeleting] = useState(false);
   const linkItems = can("users.password:reset") ? links.actions(user) : [];
+  const heavy = ["users.factors:reset", "users:suspend", "users:delete"].some(can);
   const suspended = user.status === "SUSPENDED";
   const p = { params: { path: { id: user.id } } };
   const toggle = async () => {
@@ -310,6 +336,7 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
       () => (notify("success", "Fatores redefinidos."), onDone()),
     );
   };
+  if (!linkItems.length && !heavy) return null; // only looks
   return (
     <>
       {act.error || links.act.error ? <ErrorBanner error={act.error ?? links.act.error} /> : null}
@@ -326,16 +353,19 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
               <ActionLabel {...a} />
             </DropdownMenuItem>
           ))}
-          {linkItems.length > 0 && <DropdownMenuSeparator />}
-          <DropdownMenuItem onSelect={reset} variant="destructive">
-            <ShieldOffIcon />
-            Redefinir fatores
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={toggle} variant={suspended ? "default" : "destructive"}>
-            {suspended ? <PlayCircleIcon /> : <PauseCircleIcon />}
-            {suspended ? "Reativar conta" : "Suspender conta"}
-          </DropdownMenuItem>
+          {linkItems.length > 0 && heavy && <DropdownMenuSeparator />}
+          {can("users.factors:reset") && (
+            <DropdownMenuItem onSelect={reset} variant="destructive">
+              <ShieldOffIcon />
+              Redefinir fatores
+            </DropdownMenuItem>
+          )}
+          {can("users:suspend") && (
+            <DropdownMenuItem onSelect={toggle} variant={suspended ? "default" : "destructive"}>
+              {suspended ? <PlayCircleIcon /> : <PauseCircleIcon />}
+              {suspended ? "Reativar conta" : "Suspender conta"}
+            </DropdownMenuItem>
+          )}
           {can("users:delete") && (
             <DropdownMenuItem onSelect={() => setDeleting(true)} variant="destructive">
               <Trash2Icon />
@@ -405,11 +435,14 @@ function OverviewTab({ d, onOpenOrgs }: { d: Overview; onOpenOrgs: () => void })
 
 /** One card per organization: role and status in the header, the app access editor (draft + Aplicar) below. */
 function OrgsTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
+  const { can } = usePermissions(null);
   return (
     <div className="grid gap-4">
-      <div className="flex justify-end">
-        <AddToOrg userId={d.user.id} memberOf={d.memberships.map((m) => m.orgId)} onDone={onChanged} />
-      </div>
+      {can("members:invite") && (
+        <div className="flex justify-end">
+          <AddToOrg userId={d.user.id} memberOf={d.memberships.map((m) => m.orgId)} onDone={onChanged} />
+        </div>
+      )}
       {d.memberships.length === 0 && <Empty>Não está em nenhuma organização.</Empty>}
       {d.memberships.map((m) => (
         <OrgCard key={m.memberId} m={m} email={d.user.email} onChanged={onChanged} />
@@ -428,10 +461,6 @@ function OrgCard({ m, email, onChanged }: { m: Membership; email: string; onChan
     return Object.fromEntries(appIds.map((a, i) => [a, all[i] ?? []]));
   }, [appIds.join(",")]);
   const names = new Map(entitled.data?.map((a) => [a.id, a.name]));
-  const aegisOf = (apps: typeof entitled.data) => {
-    const appId = findAegisApp(apps);
-    return appId ? { appId, orgRole: m.orgRole, platform: m.platform } : undefined;
-  };
   const remove = async () =>
     (await askConfirm(`Remover ${email} de ${m.orgName}? A pessoa perde o acesso aos aplicativos desta organização.`)) &&
     act.run(
@@ -456,7 +485,7 @@ function OrgCard({ m, email, onChanged }: { m: Membership; email: string; onChan
           disabled={act.busy}
           actions={[
             { label: "Abrir organização", icon: <ExternalLinkIcon />, onSelect: () => navigate(href("orgs", m.orgId)) },
-            ...(m.platform ? [] : [{ label: "Remover da organização", icon: <UserMinusIcon />, danger: true, onSelect: remove }]),
+            { label: "Remover da organização", icon: <UserMinusIcon />, danger: true, onSelect: remove },
           ]}
         />
       </CardHeader>
@@ -471,7 +500,6 @@ function OrgCard({ m, email, onChanged }: { m: Membership; email: string; onChan
             appIds={appIds}
             appName={(a) => names.get(a) ?? a}
             roles={roles.data ?? {}}
-            aegis={aegisOf(entitled.data)}
           />
         )}
       </CardContent>
@@ -479,7 +507,7 @@ function OrgCard({ m, email, onChanged }: { m: Membership; email: string; onChan
   );
 }
 
-/** Staff add the person to another org directly (audited); never into the platform org, which takes invitations. */
+/** Adds the person to another org directly (audited), without an invitation. */
 function AddToOrg({ userId, memberOf, onDone }: { userId: string; memberOf: string[]; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [orgId, setOrgId] = useState("");
@@ -490,7 +518,7 @@ function AddToOrg({ userId, memberOf, onDone }: { userId: string; memberOf: stri
       open ? unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200 } } })).then((p) => p.items) : Promise.resolve(undefined),
     [open],
   );
-  const choices = (orgs.data ?? []).filter((o) => o.kind !== "PLATFORM" && !memberOf.includes(o.id));
+  const choices = (orgs.data ?? []).filter((o) => !memberOf.includes(o.id));
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!orgId) return;

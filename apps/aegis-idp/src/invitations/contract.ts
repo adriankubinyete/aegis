@@ -10,7 +10,7 @@ export interface InvitationsService {
   create(
     actorId: string,
     orgId: string,
-    i: { email: string; orgRole: OrgRole; roleIds: string[] },
+    i: { email: string; orgRole: OrgRole; roleIds: string[]; groupIds: string[] },
   ): Promise<{ inv: Invitation; link: InviteLink; orgName: string }>;
   /** One more link for an invitation that still stands (also revives an expired one). The actor needs what inviting needs. */
   newLink(actorId: string, orgId: string, id: string): Promise<{ inv: Invitation; link: InviteLink; orgName: string }>;
@@ -24,7 +24,7 @@ export interface InvitationsService {
   /** Withdraws every open invitation to this address (its account is being deleted: one of them would make it again). */
   cancelAllTo(email: string): Promise<void>;
   /**
-   * Every organization's invitations (platform staff only: the route guards it), newest first, keyset paged, with the
+   * Every organization's invitations (the route guards it), newest first, keyset paged, with the
    * org's name. `state`: pending (not accepted, not expired), accepted, expired or canceled.
    */
   listAll(page: PageQuery & { orgId?: string; state?: InviteState }): Promise<{

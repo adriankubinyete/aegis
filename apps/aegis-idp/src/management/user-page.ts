@@ -1,4 +1,4 @@
-// The console's user page (staff only): one person across every organization, and adding them to another org.
+// The console's user page (users:read): one person across every organization, and adding them to another org.
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
@@ -25,7 +25,13 @@ export type UserPageDeps = {
 };
 
 const role = z.enum(["OWNER", "ADMIN", "MEMBER"]);
-const access = z.object({ applicationId: uuid, roleIds: z.array(uuid), permissionIds: z.array(uuid) });
+const access = z.object({
+  applicationId: uuid,
+  direct: z.boolean().describe("false: only the access groups open it"),
+  roleIds: z.array(uuid),
+  permissionIds: z.array(uuid),
+  groups: z.array(z.object({ id: uuid, name: z.string(), roleIds: z.array(uuid) })),
+});
 const overview = z.object({
   user: z.object({
     id: uuid,
@@ -51,7 +57,6 @@ const overview = z.object({
       orgSlug: z.string(),
       orgName: z.string(),
       orgIconUpdatedAt: z.date().nullable(),
-      platform: z.boolean(),
       orgRole: role,
       status: z.string(),
       apps: z.array(access),
@@ -73,8 +78,8 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
           tag: "Users",
           summary: "A user across every organization",
           description:
-            "The person (name, email, status), their factor counts, the last sign-in, and every membership with its app access (roles and direct grants). For the console's user page.",
-          who: "Platform OWNER or ADMIN only. Org owners and admins use the organization's members.",
+            "The person (name, email, status), their factor counts, the last sign-in, and every membership with its app access (roles, direct grants and access groups). For the console's user page.",
+          who: "users:read in Aegis. Org owners and admins use the organization's members.",
           errors: [404],
         },
         { params: idParam, response: { 200: overview } },
@@ -116,7 +121,7 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
           tag: "Users",
           summary: "A user's recent activity",
           description: "Audit events where the user acted, or was the target (as a user or as a member of any organization), newest first.",
-          who: "Platform OWNER or ADMIN only.",
+          who: "users:read in Aegis.",
           errors: [404],
         },
         {
@@ -171,9 +176,8 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
         {
           tag: "Members",
           summary: "Add an existing user to an organization",
-          description:
-            "Adds the user directly, without an invitation. Never into the platform org (that would grant platform powers): use an invitation there. App access is set afterwards, like for any member.",
-          who: "Platform OWNER or ADMIN only. Org owners and admins invite instead.",
+          description: "Adds the user directly, without an invitation. App access is set afterwards, like for any member.",
+          who: "members:invite in Aegis. Org owners and admins invite instead.",
           audit: "org.member.add (member email and org role)",
           errors: [403, 404, 409],
         },

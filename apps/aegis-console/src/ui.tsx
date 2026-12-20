@@ -92,8 +92,8 @@ export const NetworkRefused = ({ ip, onSignOut, busy }: { ip: string; onSignOut:
       </EmptyMedia>
       <EmptyTitle className="text-lg">Rede não permitida</EmptyTitle>
       <EmptyDescription>
-        A equipe da plataforma só usa o console a partir de redes autorizadas, e o seu endereço, {ip}, não é uma delas. Conecte-se à rede ou
-        à VPN da empresa e recarregue a página.
+        Quem mexe no Aegis só usa o console a partir de redes autorizadas, e o seu endereço, {ip}, não é uma delas. Conecte-se à rede ou à
+        VPN da empresa e recarregue a página.
       </EmptyDescription>
     </EmptyHeader>
     <EmptyContent>

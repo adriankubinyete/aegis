@@ -1,24 +1,28 @@
 import { describe, expect, test } from "bun:test";
+import { ALL_PERMISSIONS, COMPANY_ROLES } from "../src/authorization/aegis-catalog";
 import { type OrgRole, type PolicyActor, RulesPolicyService } from "../src/authorization/policy";
 
 const p = new RulesPolicyService();
-const A = (orgRole: OrgRole | null, o: Partial<PolicyActor> = {}): PolicyActor => ({
-  platformRole: null,
+/** someone with this role in the target company, by the roles of day one */
+const A = (orgRole: OrgRole | null): PolicyActor => ({
+  admin: false,
+  everyOrg: false,
   orgRole,
-  targetIsPlatform: false,
-  ...o,
+  perms: new Set(orgRole ? COMPANY_ROLES[orgRole] : []),
 });
-const staff = (r: OrgRole = "ADMIN") => A(null, { platformRole: r });
+/** in a group of Aegis that gives every permission, but not full access */
+const staff = (): PolicyActor => ({ admin: false, everyOrg: true, orgRole: null, perms: new Set(ALL_PERMISSIONS) });
+/** "Administrador total" */
+const admin = (): PolicyActor => ({ ...staff(), admin: true });
 const deny = (d: { allow: boolean }) => expect(d.allow).toBe(false);
 const allow = (d: { allow: boolean }) => expect(d.allow).toBe(true);
 const rule = (d: any) => d.rule;
 
 describe("org-level catalog", () => {
-  test("only platform staff create/suspend orgs, entitlements, catalog", () => {
+  test("only through Aegis: create/suspend orgs, entitlements, catalog", () => {
     for (const f of [p.createOrg, p.suspendOrg, p.manageEntitlements, p.manageCatalog]) {
-      allow(f(staff("OWNER")));
-      allow(f(staff("ADMIN")));
-      deny(f(staff("MEMBER")));
+      allow(f(admin()));
+      allow(f(staff()));
       deny(f(A("OWNER")));
       deny(f(A(null)));
     }
@@ -38,10 +42,7 @@ describe("tenant isolation", () => {
     deny(p.assignAppRoles(A(null), { orgRole: "MEMBER" }, []));
   });
   test("owner of ANOTHER org has no rights here (facts say orgRole null)", () => {
-    deny(p.inviteMember(A(null, { platformRole: null }), "MEMBER"));
-  });
-  test("platform MEMBER is not staff", () => {
-    deny(p.inviteMember(staff("MEMBER"), "MEMBER"));
+    deny(p.inviteMember(A(null), "MEMBER"));
   });
 });
 
@@ -55,8 +56,8 @@ describe("invitations / no escalation", () => {
     deny(p.inviteMember(A("ADMIN"), "OWNER"));
   });
   test("MEMBER cannot invite", () => deny(p.inviteMember(A("MEMBER"), "MEMBER")));
-  test("platform staff act as OWNER in client orgs", () => {
-    allow(p.inviteMember(staff("ADMIN"), "OWNER"));
+  test("who holds it in Aegis may, in any org", () => {
+    allow(p.inviteMember(staff(), "OWNER"));
   });
 });
 
@@ -84,14 +85,25 @@ describe("suspend / remove", () => {
   test("MEMBER cannot", () => deny(p.disableMember(A("MEMBER"), t("MEMBER"))));
 });
 
-describe("platform org is special", () => {
-  const plat = (platformRole: OrgRole, orgRole = platformRole): PolicyActor => ({ platformRole, orgRole, targetIsPlatform: true });
-  test("platform ADMIN is NOT owner-level inside the platform org", () => {
-    deny(p.disableMember(plat("ADMIN"), { orgRole: "OWNER", activeOwners: 2 }));
-    deny(p.inviteMember(plat("ADMIN"), "ADMIN"));
-    allow(p.inviteMember(plat("ADMIN"), "MEMBER"));
+describe("access to Aegis", () => {
+  test("managing it needs permissions:manage, and every permission that moves", () => {
+    const support = { ...A(null), perms: new Set(["permissions:manage", "users:read"]) };
+    allow(p.manageAegis(support));
+    deny(p.manageAegis(A("OWNER")));
+    allow(p.giveAegis(support, ["users:read"]));
+    expect(rule(p.giveAegis(support, ["users:read", "users:delete"]))).toBe("aegis_escalation");
   });
-  test("platform OWNER manages platform org", () => allow(p.inviteMember(plat("OWNER"), "ADMIN")));
+  test("full access is given, taken and touched only by an admin, whatever the permissions", () => {
+    for (const ch of [
+      { was: false, next: true },
+      { was: true, next: false },
+      { was: true, next: true },
+    ]) {
+      deny(p.changeAegisAccess(staff(), ch));
+      allow(p.changeAegisAccess(admin(), ch));
+    }
+    allow(p.changeAegisAccess(staff(), { was: false, next: false }));
+  });
 });
 
 describe("app role assignment", () => {
@@ -112,17 +124,11 @@ describe("app role assignment", () => {
 });
 
 describe("global user suspension", () => {
-  test("platform ADMIN can suspend ordinary users but not platform staff", () => {
-    allow(p.suspendUser(staff("ADMIN"), null));
-    allow(p.suspendUser(staff("ADMIN"), "MEMBER"));
-    expect(rule(p.suspendUser(staff("ADMIN"), "OWNER"))).toBe("admin_cannot_touch_platform_staff");
-    deny(p.suspendUser(staff("ADMIN"), "ADMIN"));
-  });
-  test("platform OWNER can suspend anyone; non-staff nobody", () => {
-    allow(p.suspendUser(staff("OWNER"), "OWNER"));
-    allow(p.suspendUser(staff("OWNER"), "ADMIN"));
-    deny(p.suspendUser(A("OWNER"), null));
-    deny(p.suspendUser(staff("MEMBER"), null));
+  test("people with access to Aegis only by an admin; everyone else by who holds the permission", () => {
+    allow(p.suspendUser(staff(), false));
+    expect(rule(p.suspendUser(staff(), true))).toBe("only_admin_touches_aegis_people");
+    allow(p.suspendUser(admin(), true));
+    deny(p.suspendUser(A("OWNER"), false));
   });
 });
 
@@ -131,19 +137,17 @@ describe("assert()", () => {
     const seen: string[] = [];
     const q = new RulesPolicyService((r) => seen.push(r));
     expect(() => q.assert(q.createOrg(A("OWNER")))).toThrow("Forbidden");
-    expect(seen).toEqual(["not_platform_staff"]);
+    expect(seen).toEqual(["no_orgs_create"]);
     expect(() => q.assert(q.updateOrg(A("OWNER")))).not.toThrow();
   });
 });
 
 describe("per-member permission grants", () => {
-  test("only an org OWNER or platform staff grant permissions directly; never for a non-entitled app", () => {
+  test("only an org OWNER or who holds it in Aegis grants permissions directly; never for a non-entitled app", () => {
     allow(p.grantPermissions(A("OWNER"), true));
     allow(p.grantPermissions(staff(), true));
     expect(rule(p.grantPermissions(A("ADMIN"), true))).toBe("not_org_owner");
     deny(p.grantPermissions(A("MEMBER"), true));
     expect(rule(p.grantPermissions(A("OWNER"), false))).toBe("app_not_entitled");
-    // inside the platform org only the real role counts
-    deny(p.grantPermissions(A(null, { platformRole: "ADMIN", targetIsPlatform: true }), true));
   });
 });

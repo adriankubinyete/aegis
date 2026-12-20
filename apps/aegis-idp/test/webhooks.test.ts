@@ -291,11 +291,9 @@ describe("the endpoint", () => {
     answer = 404;
     expect((await owner.req("POST", `/admin/apps/${f.app}/webhook/test`)).json()).toMatchObject({ ok: false, status: 404 });
   });
-  test("bad addresses, the Aegis app and people without the permission are refused", async () => {
+  test("bad addresses and people without the permission are refused", async () => {
     for (const bad of ["ftp://x.test/a", "not a url", "http://user:pw@x.test/", `https://x.test/${"a".repeat(2000)}`])
       ok(await owner.req("PUT", `/admin/apps/${f.app}/webhook`, { json: { url: bad } }), 400);
-    const aegis = (await c.services.db.application.findFirstOrThrow({ where: { system: true } })).id;
-    ok(await owner.req("PUT", `/admin/apps/${aegis}/webhook`, { json: { url: url() } }), 409);
     const person = await new Client(c.app).login("p@hook.test", PASS);
     ok(await person.req("GET", `/admin/apps/${f.app}/webhook`), 403);
   });

@@ -20,7 +20,7 @@ const STD: Record<number, string> = {
   401: "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
   403: "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
   404: "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
-  409: "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar.",
+  409: "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar.",
   422: "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
   429: "Rate limit exceeded (per instance, per client IP).",
 };

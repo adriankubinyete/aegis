@@ -40,7 +40,7 @@ async function api(jar: Jar, csrf: string, method: string, path: string, body?: 
   return json;
 }
 
-// The owner is a platform member, so the console needs a passkey session. A software passkey stands in for the
+// The owner has access to Aegis, so the console needs a passkey session. A software passkey stands in for the
 // owner's device; it is saved locally (gitignored) because after the first run the password alone only gives a restricted session.
 const PASSKEY_FILE = new URL("./.e2e-owner-passkey.json", import.meta.url);
 const saved = await Bun.file(PASSKEY_FILE)

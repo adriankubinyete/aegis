@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import type { ApplicationsService } from "../applications";
 import type { AuthorizationService } from "../authorization";
-import { conflict, notFound, unprocessable } from "../common/errors";
+import { notFound, unprocessable } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import type { Sealer } from "../common/seal";
 import type { Db } from "../database";
@@ -86,7 +86,7 @@ export class PrismaWebhooksService implements WebhooksService {
     };
   }
   async setUrl(applicationId: string, url: string) {
-    if ((await this.d.apps.mustGet(applicationId)).system) throw conflict("The Aegis application has no webhook");
+    await this.d.apps.mustGet(applicationId);
     const refused = await checkTarget(url, this.d.production);
     if (refused) throw unprocessable(refused);
     const found = await this.db.webhookEndpoint.updateMany({ where: { applicationId }, data: { url } });
@@ -133,8 +133,7 @@ export class PrismaWebhooksService implements WebhooksService {
   async signedOut(userId: string) {
     await this.db.$executeRaw`
       SELECT aegis_webhook(x."applicationId", 'user.signed_out', NULL, ${userId}::uuid)
-      FROM (SELECT DISTINCT a."applicationId" FROM "AppAccess" a JOIN "OrgMember" m ON m."id" = a."orgMemberId"
-            WHERE m."userId" = ${userId}::uuid) x`;
+      FROM (SELECT DISTINCT a."applicationId" FROM "AppMember" a WHERE a."userId" = ${userId}::uuid) x`;
   }
 
   // ---- sending

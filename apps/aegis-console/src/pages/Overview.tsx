@@ -253,7 +253,7 @@ function Attention({ data, scope }: { data: Data | null | undefined; scope: stri
   );
 }
 
-export default function Overview({ staff }: { staff: boolean }) {
+export default function Overview() {
   const scope = useOrgScope();
   const perms = usePermissions(scope);
   const me = useLoad(() => unwrap(client.GET("/admin/session")), []);
@@ -282,8 +282,8 @@ export default function Overview({ staff }: { staff: boolean }) {
       <Stats data={now} scope={scope} />
       <div className="flex flex-wrap items-start gap-4">
         <div className="grid min-w-0 flex-[2_1_28rem] grid-cols-1 gap-4 empty:hidden">
-          <Access access={now?.access} loading={data.loading && (staff || perms.can("audit:read"))} />
-          {(staff || perms.can("audit:read")) && <Activity scope={scope} />}
+          <Access access={now?.access} loading={data.loading && perms.can("audit:read")} />
+          {perms.can("audit:read") && <Activity scope={scope} />}
         </div>
         <div className="grid max-w-xl min-w-0 flex-[1_1_20rem] grid-cols-1 gap-4">
           <Attention data={now} scope={scope} />

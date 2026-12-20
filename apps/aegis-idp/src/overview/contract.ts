@@ -18,6 +18,6 @@ export type OverviewData = {
 };
 
 export interface OverviewService {
-  /** `orgId`: that org's numbers; null: the whole platform. Each part needs its own Aegis permission there. */
+  /** `orgId`: that org's numbers; null: the whole of Aegis. Each part needs its own Aegis permission there. */
   read(userId: string, orgId: string | null): Promise<OverviewData>;
 }

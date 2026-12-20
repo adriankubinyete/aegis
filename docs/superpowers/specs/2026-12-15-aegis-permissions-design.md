@@ -1,5 +1,7 @@
 # Aegis permissions: Aegis as an application of itself
 
+> Replaced by `2026-12-19-access-groups-design.md`: Aegis is no longer an organization nor an application.
+
 Status: proposed (2026-12-15). Decision taken: option 1 (organization roles become editable Aegis roles).
 
 ## Why

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { AuthorizationService, OrgRole, PolicyService } from "../authorization";
+import type { AuthorizationService, OrgGroupsService, OrgRole, PolicyService } from "../authorization";
 import { AppError, badRequest, conflict, forbidden, notFound } from "../common/errors";
 import { INVITE_TTL_MS } from "../common/invite-ttl";
 import { afterCursor, cursorOf, orderOf, type PageQuery, toPage } from "../common/paging";
@@ -30,13 +30,14 @@ export class PrismaInvitationsService implements InvitationsService {
     private d: {
       orgs: OrganizationsService;
       authz: AuthorizationService;
+      groups: OrgGroupsService;
       users: UsersService;
       credentials: CredentialsService;
       policy: PolicyService;
     },
   ) {}
 
-  async create(actorId: string, orgId: string, i: { email: string; orgRole: OrgRole; roleIds: string[] }) {
+  async create(actorId: string, orgId: string, i: { email: string; orgRole: OrgRole; roleIds: string[]; groupIds: string[] }) {
     const { orgs, authz, policy } = this.d;
     const org = await orgs.mustGet(orgId);
     if (org.status !== "ACTIVE") throw new AppError(409, "conflict", "Organization is suspended");
@@ -44,12 +45,14 @@ export class PrismaInvitationsService implements InvitationsService {
     policy.assert(policy.inviteMember(facts, i.orgRole));
     await orgs.assertGivesRoles(facts, [i.orgRole]);
     if (i.roleIds.length) await authz.checkInviteRoles(actorId, orgId, i.orgRole, i.roleIds);
+    await this.d.groups.checkInvite(actorId, orgId, i.orgRole, i.groupIds);
     const inv = await this.db.invitation.create({
       data: {
         orgId,
         email: i.email,
         orgRole: i.orgRole,
         roleIds: i.roleIds,
+        groupIds: i.groupIds,
         invitedById: actorId,
         expiresAt: new Date(Date.now() + INVITE_TTL_MS),
       },
@@ -113,8 +116,9 @@ export class PrismaInvitationsService implements InvitationsService {
   async newLink(actorId: string, orgId: string, id: string) {
     const org = await this.d.orgs.mustGet(orgId);
     const old = await this.standing(actorId, orgId, id);
-    // holding the link is holding its roles: the same check as making the invitation
+    // holding the link is holding its roles and groups: the same check as making the invitation
     if (old.roleIds.length) await this.d.authz.checkInviteRoles(actorId, orgId, old.orgRole as OrgRole, old.roleIds, true);
+    await this.d.groups.checkInvite(actorId, orgId, old.orgRole as OrgRole, old.groupIds, true);
     return this.renew(id, org, old.applicationId ? undefined : actorId); // an application's invitation stays its own
   }
   async markEmailed(linkId: string) {
@@ -194,6 +198,7 @@ export class PrismaInvitationsService implements InvitationsService {
       policy.assert(policy.inviteMember(facts, role));
       await orgs.assertGivesRoles(facts, [role]);
       if (inv.roleIds.length) await authz.checkInviteRoles(inv.invitedById, inv.orgId, role, inv.roleIds, true);
+      await this.d.groups.checkInvite(inv.invitedById, inv.orgId, role, inv.groupIds, true);
       return true;
     } catch (e) {
       if (e instanceof AppError) return false;
@@ -244,6 +249,7 @@ export class PrismaInvitationsService implements InvitationsService {
     const member =
       (await orgs.getMember(inv.orgId, user.id)) ?? (await orgs.addMember(inv.orgId, user.id, inv.orgRole as OrgRole, inv.applicationId));
     await authz.grantApproved(inv.orgId, member.id, inv.roleIds);
+    await this.d.groups.joinApproved(inv.orgId, member.id, inv.groupIds);
     return { orgId: inv.orgId, userId: user.id, inviteId: inv.id };
   }
   async mustGet(id: string) {

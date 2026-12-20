@@ -3,6 +3,7 @@ import "../src/common/root-env"; // first: the rest reads the environment
 import { createHash, randomBytes } from "node:crypto";
 import { Pool } from "pg";
 import { buildApp } from "../src/app";
+import { ALL_PERMISSIONS } from "../src/authorization";
 import { bootstrap } from "../src/bootstrap";
 import { memoryCache } from "../src/common/cache";
 import type { Mailer } from "../src/common/mailer";
@@ -61,6 +62,17 @@ export async function setup(
 }
 export type Ctx = Awaited<ReturnType<typeof setup>>;
 
+let groups = 0;
+/** Access to Aegis: full ("admin"), or a group of their own with these permissions (every one: the old "staff"). */
+export async function giveAegis(c: Ctx, userId: string, what: "admin" | readonly string[] = ALL_PERMISSIONS) {
+  const { db } = c.services;
+  await db.aegisMember.create({ data: { userId, admin: what === "admin" } });
+  if (what === "admin") return null;
+  const g = await db.aegisGroup.create({ data: { name: `group ${++groups}`, permissions: [...what] } });
+  await db.aegisGroupMember.create({ data: { groupId: g.id, userId } });
+  return g.id;
+}
+
 /** Tiny cookie-jar client over fastify.inject. */
 export class Client {
   jar = new Map<string, string>();
@@ -83,7 +95,7 @@ export class Client {
     }
     return res;
   }
-  /** Password sign-in. A restricted session (platform member, or a user with a passkey) steps up like a browser would:
+  /** Password sign-in. A restricted session (access to Aegis, or a user with a passkey) steps up like a browser would:
    *  with the user's software passkey, enrolled on first use. */
   async login(email: string, password: string) {
     const r = await this.req("POST", "/admin/session", { json: { email, password } });

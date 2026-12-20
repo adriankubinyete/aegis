@@ -17,7 +17,14 @@ import { cn } from "@/lib/utils";
 
 export type OrgRole = "OWNER" | "ADMIN" | "MEMBER";
 export type Attention = "no_factor" | "no_app";
-export type MemberFilter = { orgRole?: OrgRole; status?: "ACTIVE" | "SUSPENDED"; appId?: string; custom?: boolean; attention?: Attention };
+export type MemberFilter = {
+  orgRole?: OrgRole;
+  status?: "ACTIVE" | "SUSPENDED";
+  appId?: string;
+  groupId?: string;
+  custom?: boolean;
+  attention?: Attention;
+};
 
 const ANY = "any";
 const ROLES: [OrgRole, string][] = [
@@ -35,22 +42,24 @@ const STATUSES: ["ACTIVE" | "SUSPENDED", string][] = [
 ];
 
 /** how many filters are on (shown on the button) */
-export const activeFilters = (f: MemberFilter) => [f.orgRole, f.status, f.appId, f.custom, f.attention].filter(Boolean).length;
+export const activeFilters = (f: MemberFilter) => [f.orgRole, f.status, f.appId, f.groupId, f.custom, f.attention].filter(Boolean).length;
 
 /**
- * The small filter button next to the members search: role, status, access to an app, only with exceptions. The
+ * The small filter button next to the members search: role, status, access to an app, access group, only with exceptions. The
  * menu stays open while choosing, so several filters go in one go; the list reloads from the server on each change.
  */
 export function MemberFilters({
   value,
   onChange,
   apps,
+  groups,
   customCount,
   canManage,
 }: {
   value: MemberFilter;
   onChange: (f: MemberFilter) => void;
   apps: { id: string; name: string }[];
+  groups: { id: string; name: string }[];
   customCount: number;
   /** may see who has no second factor or no application (members:manage) */
   canManage: boolean;
@@ -122,6 +131,18 @@ export function MemberFilters({
             <DropdownMenuRadioGroup value={value.appId ?? ANY} onValueChange={(v) => set({ appId: v === ANY ? undefined : v })}>
               <DropdownMenuRadioItem value={ANY}>Qualquer um</DropdownMenuRadioItem>
               {apps.map((x) => (
+                <DropdownMenuRadioItem key={x.id} value={x.id}>
+                  <span className="truncate">{x.name}</span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </Drawer>
+        )}
+        {groups.length > 0 && (
+          <Drawer label="Grupo" current={groups.find((x) => x.id === value.groupId)?.name} wide>
+            <DropdownMenuRadioGroup value={value.groupId ?? ANY} onValueChange={(v) => set({ groupId: v === ANY ? undefined : v })}>
+              <DropdownMenuRadioItem value={ANY}>Qualquer um</DropdownMenuRadioItem>
+              {groups.map((x) => (
                 <DropdownMenuRadioItem key={x.id} value={x.id}>
                   <span className="truncate">{x.name}</span>
                 </DropdownMenuRadioItem>

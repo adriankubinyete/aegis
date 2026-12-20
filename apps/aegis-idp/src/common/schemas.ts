@@ -18,6 +18,8 @@ export const email = z
   .max(254)
   .transform((v) => v.toLowerCase());
 export const page = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) });
+/** the name of an access group (Suporte, Comercial) */
+export const groupName = z.string().trim().min(1).max(60);
 export const okSchema = z.object({ ok: z.literal(true) });
 export const errorSchema = z.object({ error: z.object({ code: z.string(), message: z.string(), requestId: z.string().optional() }) });
 /** A browser step finished: where to go next, and a fresh CSRF token. */

@@ -46,7 +46,7 @@ export function imageRoutes(app: App, d: ImageDeps, g: Guards) {
 }
 
 function orgIcon(app: App, { orgs, audit }: ImageDeps, g: Guards) {
-  const who = "The organization's OWNER, or platform OWNER/ADMIN (the same rule as updating the org).";
+  const who = "orgs:update there (the same rule as updating the org).";
   app.put(
     "/admin/orgs/:id/icon",
     {
@@ -99,7 +99,7 @@ function orgIcon(app: App, { orgs, audit }: ImageDeps, g: Guards) {
         {
           tag: "Organizations",
           summary: "Get an organization icon",
-          description: "Platform staff or a member of the org.",
+          description: "Who sees every organization in Aegis, or a member of the org.",
           who: "Signed in, with read access to the org.",
           errors: [403, 404],
         },
@@ -162,7 +162,7 @@ function ownAvatar(app: App, { users, audit }: ImageDeps, g: Guards) {
 }
 
 function staffAvatar(app: App, { users, audit }: ImageDeps, g: Guards) {
-  const who = "Platform OWNER or ADMIN.";
+  const who = "users.avatar:manage.";
   app.put(
     "/admin/users/:id/avatar",
     {

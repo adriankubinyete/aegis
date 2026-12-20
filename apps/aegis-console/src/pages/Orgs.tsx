@@ -13,17 +13,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToo
 import { HelpTip } from "@/components/ui/tooltip";
 import { orgIcon } from "@/lib/avatar";
 import { usePagedList } from "@/lib/paged";
+import { usePermissions } from "@/lib/perms";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { navigate } from "../router";
 import { Empty, ErrorBanner, FormDialog, isForbidden, Loading, NoAccess, PageHeader, TextField, useAct } from "../ui";
 
 const STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativa", SUSPENDED: "Suspensa" };
-const KIND_LABEL: Record<string, string> = { PLATFORM: "Plataforma", CLIENT: "Cliente" };
 
-/** `staff`: only platform staff create orgs (the API refuses everyone else), so only they see the button */
 type Org = Res<"/admin/orgs", "get">["items"][number];
-/** A client org's ⋯ menu (staff): open it, suspend or reactivate it (suspending asks first), delete it (typed slug). */
+/** An org's ⋯ menu (orgs:suspend): open it, suspend or reactivate it (suspending asks first), delete it (typed slug). */
 function orgRowActions(o: Org, act: ReturnType<typeof useAct>, reload: () => void, onDelete: () => void): RowAction[] {
   const p = { params: { path: { id: o.id } } };
   const suspended = o.status === "SUSPENDED";
@@ -51,17 +50,17 @@ function orgRowActions(o: Org, act: ReturnType<typeof useAct>, reload: () => voi
   ];
 }
 
-/** The organizations table: sortable name and slug, kind, status, 2FA, and the staff's ⋯ menu. */
+/** The organizations table: sortable name and slug, status, 2FA, and the ⋯ menu of who may suspend. */
 function OrgTable({
   rows,
   sort,
-  staff,
+  manage,
   busy,
   actions,
 }: {
   rows: Org[];
   sort: ReturnType<typeof useSort<"slug" | "name" | "createdAt">>;
-  staff: boolean;
+  manage: boolean;
   busy: boolean;
   actions: (o: Org) => RowAction[];
 }) {
@@ -75,7 +74,6 @@ function OrgTable({
           <SortHead field="slug" sort={sort}>
             Slug
           </SortHead>
-          <TableHead>Tipo</TableHead>
           <TableHead>Status</TableHead>
           <TableHead className="w-28">
             2º fator{" "}
@@ -85,7 +83,7 @@ function OrgTable({
               label="Ajuda: 2º fator"
             />
           </TableHead>
-          {staff && (
+          {manage && (
             <TableHead>
               <span className="sr-only">Ações</span>
             </TableHead>
@@ -104,7 +102,6 @@ function OrgTable({
               </span>
             </TableCell>
             <TableCell className="font-mono text-xs text-muted-foreground">{o.slug}</TableCell>
-            <TableCell>{KIND_LABEL[o.kind] ?? o.kind}</TableCell>
             <TableCell>
               <Badge variant={o.status === "ACTIVE" ? "outline" : "destructive"}>{STATUS_LABEL[o.status] ?? o.status}</Badge>
             </TableCell>
@@ -117,9 +114,9 @@ function OrgTable({
                 <span className="text-muted-foreground">—</span>
               )}
             </TableCell>
-            {staff && (
+            {manage && (
               <TableCell>
-                {o.kind === "CLIENT" && <RowActions label={`Ações de ${o.name}`} disabled={busy} actions={actions(o)} />}
+                <RowActions label={`Ações de ${o.name}`} disabled={busy} actions={actions(o)} />
               </TableCell>
             )}
           </TableRow>
@@ -129,7 +126,8 @@ function OrgTable({
   );
 }
 
-export default function Orgs({ staff }: { staff: boolean }) {
+export default function Orgs() {
+  const { can } = usePermissions(null);
   const act = useAct();
   const [deleting, setDeleting] = useState<Org | null>(null);
   const [q, setQ] = useState("");
@@ -147,7 +145,6 @@ export default function Orgs({ staff }: { staff: boolean }) {
               sort: sort.sort,
               dir: sort.dir,
               status: filters.status as "ACTIVE" | "SUSPENDED" | undefined,
-              kind: filters.kind as "PLATFORM" | "CLIENT" | undefined,
             },
           },
         }),
@@ -166,11 +163,11 @@ export default function Orgs({ staff }: { staff: boolean }) {
         title="Organizações"
         description="As empresas que usam o Aegis: os membros, os convites e os aplicativos liberados para cada uma."
       >
-        {staff && (
+        {can("orgs:create") && (
           <FormDialog
             trigger="Nova organização"
             create
-            title="Criar organização (somente equipe da plataforma)"
+            title="Criar organização"
             submitLabel="Criar"
             submit={() => unwrap(client.POST("/admin/orgs", { body: { slug, name } }))}
             onDone={() => (setSlug(""), setName(""), orgs.reload())}
@@ -205,15 +202,6 @@ export default function Orgs({ staff }: { staff: boolean }) {
                   ["SUSPENDED", "Suspenso"],
                 ],
               },
-              {
-                key: "kind",
-                label: "Tipo",
-                all: "Todos os tipos",
-                options: [
-                  ["CLIENT", "Cliente"],
-                  ["PLATFORM", "Plataforma"],
-                ],
-              },
             ]}
             value={filters}
             onChange={setFilters}
@@ -232,7 +220,7 @@ export default function Orgs({ staff }: { staff: boolean }) {
           <OrgTable
             rows={shown ?? []}
             sort={sort}
-            staff={staff}
+            manage={can("orgs:suspend")}
             busy={act.busy}
             actions={(o) => orgRowActions(o, act, orgs.reload, () => setDeleting(o))}
           />

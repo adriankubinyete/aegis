@@ -63,12 +63,12 @@ export const EnvSchema = z.object({
   REFRESH_TOKEN_TTL: z.coerce.number().default(60 * 60 * 24 * 30),
   SESSION_TTL: z.coerce.number().default(60 * 60 * 8),
   RATE_LIMIT_MAX: z.coerce.number().default(10), // per minute on login/token routes
-  /** optional: addresses and ranges, comma separated, from where platform members may use the console and its API */
+  /** optional: addresses and ranges, comma separated, from where people with access to Aegis may use the console and its API */
   STAFF_ALLOWED_IPS: z.preprocess(
     (v) => (typeof v === "string" && !v.trim() ? undefined : v),
     z.string().max(4000).refine(ips, "must be IP addresses or ranges separated by commas, e.g. 203.0.113.7,10.8.0.0/24").optional(),
   ),
-  // first platform owner, created at the first boot. The login is any name (root) or an email; with a name, nobody can ask
+  // first account, with full access to Aegis, created at the first boot. The login is any name (root) or an email; with a name, nobody can ask
   // for a new password by email. Production requires 12+ characters. Empty = unset: compose passes them empty.
   SEED_OWNER_LOGIN: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).max(254).toLowerCase().optional()),
   SEED_OWNER_PASSWORD: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).max(256).optional()),

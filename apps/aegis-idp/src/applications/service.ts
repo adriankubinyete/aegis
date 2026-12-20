@@ -23,6 +23,8 @@ export class PrismaApplicationsService implements ApplicationsService {
   private forget = (a: Application) => this.cache.del(`apps:id:${a.id}`, `apps:client:${a.clientId}`);
 
   async create(i: NewApplication) {
+    // the slug starts every permission key, and "aegis:..." are the permissions of Aegis itself
+    if (i.slug === "aegis") throw conflict("This slug is reserved");
     const clientSecret = i.confidential ? `aegis_cs_${randomBytes(32).toString("base64url")}` : null;
     try {
       const app = await this.db.application.create({
@@ -42,30 +44,17 @@ export class PrismaApplicationsService implements ApplicationsService {
     }
   }
   async setStatus(id: string, status: "ACTIVE" | "SUSPENDED") {
-    const app = await this.mustGet(id);
-    if (app.system) throw conflict("The system app cannot be suspended");
+    await this.mustGet(id);
     const updated = await this.db.application.update({ where: { id }, data: { status } });
     await this.forget(updated); // /authorize and /token read the cached row: they must see it at once
     return updated;
   }
   async remove(id: string) {
     const app = await this.mustGet(id);
-    if (app.system) throw conflict("The system app cannot be deleted");
     const orgs = await this.db.orgApplication.findMany({ where: { applicationId: id }, include: { org: { select: { slug: true } } } });
     if (orgs.length)
       throw conflict(`Organizations still use this app: ${orgs.map((o) => o.org.slug).join(", ")}. Remove their access first.`);
     await this.db.application.delete({ where: { id } });
-    await this.forget(app);
-    return app;
-  }
-  async ensureSystem(i: { slug: string; name: string }) {
-    const found = await this.db.application.findUnique({ where: { slug: i.slug } });
-    if (found?.system) return found;
-    const app = found
-      ? await this.db.application.update({ where: { id: found.id }, data: { system: true } })
-      : await this.db.application.create({
-          data: { ...i, system: true, clientId: `app_${randomBytes(12).toString("hex")}`, redirectUris: [], postLogoutRedirectUris: [] },
-        });
     await this.forget(app);
     return app;
   }
@@ -109,7 +98,7 @@ export class PrismaApplicationsService implements ApplicationsService {
 
   async update(id: string, data: ApplicationChanges) {
     const app = await this.mustGet(id);
-    if (data.provisioning && (app.system || app.clientSecretHash === null))
+    if (data.provisioning && app.clientSecretHash === null)
       throw conflict("Only an application with a client secret can manage organizations");
     const updated = await this.db.application.update({ where: { id: app.id }, data });
     await this.forget(updated);
@@ -132,10 +121,6 @@ export class PrismaApplicationsService implements ApplicationsService {
     ]);
     await this.forget(updated);
     return updated;
-  }
-  async ensureIcon(id: string, data: Buffer) {
-    if ((await this.mustGet(id)).iconUpdatedAt) return;
-    await this.setIcon(id, data);
   }
   async removeIcon(id: string) {
     const applicationId = (await this.mustGet(id)).id;

@@ -56,8 +56,19 @@ test("a role can only hold permissions and be granted within its own app", async
   await fails(db.appAccessRole.create({ data: { appAccessId: acc.id, roleId: role2.id, applicationId: app.id } }), /foreign key/i);
 });
 
-test("only one PLATFORM organization can exist", async () => {
-  await fails(c.services.db.organization.create({ data: { slug: "second-platform", name: "P2", kind: "PLATFORM" } }), /unique|Unique/i);
+test("a group opens only released applications, with their own roles, for people of its own organization", async () => {
+  const { db, org, app, member } = await fixture();
+  const other = await fixture();
+  const g = await db.orgGroup.create({ data: { orgId: org.id, name: "Suporte" } });
+  const open = (applicationId: string) => db.orgGroupApp.create({ data: { groupId: g.id, orgId: org.id, applicationId } });
+  await fails(open(app.id), /foreign key/i); // not released
+  await db.orgApplication.create({ data: { orgId: org.id, applicationId: app.id } });
+  await open(app.id);
+  const foreign = await db.role.create({ data: { applicationId: other.app.id, name: "boss" } });
+  await fails(db.orgGroupRole.create({ data: { groupId: g.id, roleId: foreign.id, applicationId: app.id } }), /foreign key/i);
+  const join = (orgMemberId: string) => db.orgGroupMember.create({ data: { groupId: g.id, orgMemberId, orgId: org.id } });
+  await fails(join(other.member.id), /foreign key/i);
+  await join(member.id);
 });
 
 test("Application.slug is immutable (DB trigger)", async () => {

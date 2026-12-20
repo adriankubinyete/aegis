@@ -33,6 +33,8 @@ export class PrismaOidcService implements OidcService {
       authz: AuthorizationService;
       auth: AuthService;
       metrics: Metrics;
+      /** the user has access to Aegis itself: a password alone never signs them in */
+      hasAegisAccess: (userId: string) => Promise<boolean>;
       /** the user has enrolled a second factor (passkey or TOTP) */
       hasSecondFactor: (userId: string) => Promise<boolean>;
     },
@@ -103,7 +105,7 @@ export class PrismaOidcService implements OidcService {
     return this.mfaPolicy(userId, app, orgId, await this.d.orgs.activeMemberships(userId));
   }
   private async mfaPolicy(userId: string, app: App, orgId: string, ms: Membership[]) {
-    const policy = app.requireMfa || !!ms.find((m) => m.orgId === orgId)?.requireMfa || ms.some((m) => m.platform);
+    const policy = app.requireMfa || !!ms.find((m) => m.orgId === orgId)?.requireMfa || (await this.d.hasAegisAccess(userId));
     return policy || (await this.d.hasSecondFactor(userId));
   }
 
@@ -114,7 +116,7 @@ export class PrismaOidcService implements OidcService {
     if (app?.status !== "ACTIVE" || !redirectUri || !app.redirectUris.includes(redirectUri)) return null;
     return app;
   }
-  /** Orgs the user may sign in to for this app: active membership + AppAccess. */
+  /** Orgs the user may sign in to for this app: active membership + access to it (directly or by a group). */
   async eligibleOrgs(userId: string, app: App) {
     const out = [];
     for (const m of await this.d.orgs.activeMemberships(userId)) if (await this.d.authz.claimsFor(m.memberId, app)) out.push(m);
@@ -193,7 +195,7 @@ export class PrismaOidcService implements OidcService {
   }
 
   // ---- client credentials: an application's server, for /v1 only (the audience keeps it out of everything else)
-  private mayProvision = (a: App | null): a is App => a?.status === "ACTIVE" && a.provisioning && !a.system && a.clientSecretHash !== null;
+  private mayProvision = (a: App | null): a is App => a?.status === "ACTIVE" && a.provisioning && a.clientSecretHash !== null;
   async clientCredentials(app: App) {
     if (!this.mayProvision(app)) throw new OAuthError("unauthorized_client", "Provisioning is not enabled for this application");
     const now = Math.floor(Date.now() / 1000);

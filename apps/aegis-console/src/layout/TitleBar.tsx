@@ -31,7 +31,7 @@ export interface OrgOption {
 }
 
 /**
- * The org every table is filtered to: what a member of it would see. Platform staff can also pick "Todas"; a member
+ * The org every table is filtered to: what a member of it would see. Who has access to Aegis can also pick "Todas"; a member
  * always has one chosen. Picking one only filters: it never changes the page being viewed.
  */
 function OrgSwitcher({ orgs, current, staff }: { orgs?: OrgOption[]; current?: OrgOption; staff: boolean }) {

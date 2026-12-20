@@ -1,4 +1,4 @@
-// Gallery of every primitive, live, in the current style (modern or cgit). Platform staff only (see layout/nav.ts).
+// Gallery of every primitive, live, in the current style (modern or cgit). Only with access to Aegis (see layout/nav.ts).
 // Sample data is fictional.
 import {
   CheckIcon,
@@ -455,7 +455,7 @@ function Modals() {
           </DialogTrigger>
           <DialogContent
             title="Como funcionam os papéis delegáveis"
-            description="Um papel delegável pode ser dado por administradores da organização, sem a equipe da plataforma. Papéis não delegáveis só a equipe da plataforma atribui."
+            description="Um papel delegável pode ser dado por administradores da organização, sem depender do dono. Papéis não delegáveis só a equipe da plataforma atribui."
             icon={<InfoIcon />}
             tone="info"
           >

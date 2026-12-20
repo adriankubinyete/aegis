@@ -7,6 +7,7 @@ import {
   LayoutGridIcon,
   type LucideIcon,
   PaletteIcon,
+  ShieldCheckIcon,
   ShieldIcon,
   UserRoundIcon,
   UsersIcon,
@@ -14,6 +15,7 @@ import {
 import type { Icon } from "./nav";
 
 export const NAV_ICONS: Record<Icon, LucideIcon> = {
+  aegis: ShieldCheckIcon,
   overview: LayoutDashboardIcon,
   orgs: BriefcaseIcon,
   apps: LayoutGridIcon,

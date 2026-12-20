@@ -48,7 +48,7 @@ export const invitationsRoutes =
             summary: "Invite a member",
             description:
               "Creates an invitation and emails the link (`emailed`). With `delivery: link`, without SMTP, or when the send fails, deliver `link` yourself: it is shown once. It works for 1 hour, and only while whoever made it may still invite.",
-            who: "Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.",
+            who: "members:invite there. An org ADMIN: the MEMBER role, and delegable app roles only, also through the groups.",
             audit: "invitation.create",
             errors: [404, 422],
           },
@@ -63,7 +63,7 @@ export const invitationsRoutes =
           orgId: i.orgId,
           targetType: "invitation",
           targetId: i.id,
-          metadata: { orgRole: i.orgRole, emailed: sent.emailed },
+          metadata: { orgRole: i.orgRole, groups: i.groupIds.length, emailed: sent.emailed },
         });
         return reply.status(201).send({ ...view(i), ...sent });
       },
@@ -79,7 +79,7 @@ export const invitationsRoutes =
             summary: "Send or copy an invitation again",
             description:
               "Makes one more link for an invitation that was not accepted or canceled, valid for 1 hour from now (an expired invitation is open again). Whoever sends it again answers for it from then on, and links made by someone else stop working. Your own earlier links work until they expire or one is used; at most 10.",
-            who: "Whoever could create the same invitation now (its org role and app roles).",
+            who: "Whoever could create the same invitation now (its org role, app roles and groups).",
             audit: "invitation.link",
             errors: [404, 409, 429],
           },
@@ -137,7 +137,7 @@ export const invitationsRoutes =
             summary: "List every organization's invitations",
             description:
               "Every organization's invitations with the org's name, newest first, keyset paged (`limit`, `cursor`). `q` searches the email; `orgId` keeps one org; `state` is pending (not accepted, not expired), accepted or expired.",
-            who: "Platform staff.",
+            who: "members:invite in Aegis; with `orgId`, in that org.",
             errors: [400],
           },
           {

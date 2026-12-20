@@ -5,7 +5,7 @@ import { client, unwrap } from "../api";
 import { ErrorBanner, Loading, PageHeader, useLoad } from "../ui";
 
 export default function Health() {
-  // staff only: the checks with their error text (the public /readyz hides it)
+  // health:read: the checks with their error text (the public /readyz hides it)
   const h = useLoad(() => unwrap(client.GET("/admin/health")), []);
   const { reload } = h;
   const paged = usePaged(h.data ? Object.entries(h.data.checks ?? {}) : undefined);

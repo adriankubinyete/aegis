@@ -27,7 +27,6 @@ type RoleRow = {
   applicationId: string;
   name: string;
   delegable: boolean;
-  systemKey: string | null;
   permissions: { permissionId: string }[];
 };
 const roleView = (r: RoleRow) => ({
@@ -35,11 +34,10 @@ const roleView = (r: RoleRow) => ({
   applicationId: r.applicationId,
   name: r.name,
   delegable: r.delegable,
-  systemKey: r.systemKey,
   permissionIds: r.permissions.map((p) => p.permissionId),
 });
-const staff = "Platform OWNER or ADMIN.";
-const catalogRead = "Platform staff, or an org OWNER/ADMIN (they need the catalog to assign roles).";
+const writer = "catalog:manage in Aegis.";
+const catalogRead = "Who works with applications or with access in Aegis, or an org OWNER/ADMIN (they need the catalog to assign roles).";
 
 export const authorizationRoutes =
   (az: AuthorizationService, audit: AuditService, g: Guards): FastifyPluginAsyncZod =>
@@ -56,8 +54,8 @@ export const authorizationRoutes =
             tag: "Roles",
             summary: "Create a role",
             description:
-              "Roles are defined per application (global to the app, not per org). `delegable=true` lets org ADMINs assign the role; otherwise only org OWNERs and platform staff can.",
-            who: staff,
+              "Roles are defined per application (global to the app, not per org). `delegable=true` lets org ADMINs assign the role; otherwise only org OWNERs can.",
+            who: writer,
             audit: "role.create",
             errors: [404, 409],
           },
@@ -102,7 +100,7 @@ export const authorizationRoutes =
             tag: "Roles",
             summary: "Update a role",
             description: "Renames a role or changes its `delegable` flag.",
-            who: staff,
+            who: writer,
             effects: "Takes effect for new tokens; existing tokens keep their claims until refresh.",
             audit: "role.update",
             errors: [404, 409],
@@ -131,7 +129,7 @@ export const authorizationRoutes =
             tag: "Roles",
             summary: "Delete a role",
             description: "Deletes the role and removes it from every member that held it.",
-            who: staff,
+            who: writer,
             effects: "Cascades to role-permission and member-role links.",
             audit: "role.delete",
             errors: [404],
@@ -160,7 +158,7 @@ export const authorizationRoutes =
               description: on
                 ? "Idempotent. The permission must belong to the same application as the role (`422` otherwise; the database also enforces it)."
                 : "Idempotent.",
-              who: staff,
+              who: writer,
               effects: "Applies to tokens issued or refreshed afterwards.",
               audit: on ? "role.permission.add" : "role.permission.remove",
               errors: [404, ...(on ? [422] : [])],
@@ -191,7 +189,7 @@ export const authorizationRoutes =
             summary: "Save the role x permission matrix",
             description:
               "Sets the exact permission set of every listed role of this application, all or nothing, in one transaction. Roles not listed are untouched. A role or permission of another application is `422` and nothing is written.",
-            who: staff,
+            who: writer,
             effects: "Applies to tokens issued or refreshed afterwards.",
             audit: "role.permissions.set (one event per save, with what each role gained and lost; none when nothing changed)",
             errors: [404, 422],
@@ -222,7 +220,7 @@ export const authorizationRoutes =
             summary: "Create a permission",
             description:
               "Permission key is `<app-slug>:<resource>:<action>`, derived from the immutable application slug. `resource` and `action` match `^[a-z][a-z0-9_-]*$`. No wildcards. Aegis never interprets what a permission means.",
-            who: staff,
+            who: writer,
             audit: "permission.create",
             errors: [404, 409],
           },
@@ -267,7 +265,7 @@ export const authorizationRoutes =
             tag: "Permissions",
             summary: "Delete a permission",
             description: "Removes the permission from every role that included it.",
-            who: staff,
+            who: writer,
             audit: "permission.delete",
             errors: [404],
           },
@@ -290,10 +288,10 @@ export const authorizationRoutes =
             tag: "Permissions",
             summary: "Delete permissions in bulk",
             description:
-              "Deletes the listed permissions, or a whole resource branch: `resource: panel` takes `panel` and `panel.alerts` (not `panelx`). In one transaction; roles lose them too. The aegis app's permissions are fixed (`409`).",
-            who: staff,
+              "Deletes the listed permissions, or a whole resource branch: `resource: panel` takes `panel` and `panel.alerts` (not `panelx`). In one transaction; roles lose them too.",
+            who: writer,
             audit: "permission.delete_many (the keys)",
-            errors: [400, 404, 409, 422],
+            errors: [400, 404, 422],
           },
           {
             params: idParam,
@@ -323,10 +321,10 @@ export const authorizationRoutes =
           {
             tag: "Roles",
             summary: "Delete roles in bulk",
-            description: "Deletes the listed roles of the app; members lose them. System roles cannot be deleted (`409`).",
-            who: staff,
+            description: "Deletes the listed roles of the app; members and access groups lose them.",
+            who: writer,
             audit: "role.delete_many (the names)",
-            errors: [404, 409, 422],
+            errors: [404, 422],
           },
           {
             params: idParam,
@@ -356,8 +354,9 @@ export const authorizationRoutes =
           {
             tag: "Members",
             summary: "List a member's application access",
-            description: "Returns, per application, the role ids the member holds and their direct permission grants.",
-            who: "Platform staff, or an active member of that organization.",
+            description:
+              "Per application the member may use: the roles and permissions given to them, and the access groups that open it. The access is the sum.",
+            who: "Who sees every organization in Aegis, or an active member of that organization.",
             errors: [404],
           },
           { params: memberApps, response: { 200: z.array(accessDto) } },
@@ -374,8 +373,8 @@ export const authorizationRoutes =
             tag: "Members",
             summary: "Set a member's roles in an application",
             description:
-              "Replaces the member's role set for one application and creates the access record if needed (an empty list grants access without roles). Delegation is evaluated on the **difference**: an org ADMIN may only add or remove `delegable` roles, and may not touch an OWNER's access. The organization must be entitled to the application (`403` otherwise); a role of another application is `422`. Platform admins get no automatic access inside client apps.",
-            who: "Org OWNER, org ADMIN (delegable roles, not OWNERs' access), platform staff.",
+              "Replaces the member's role set for one application and creates the access record if needed (an empty list grants access without roles). Delegation is evaluated on the **difference**: an org ADMIN may only add or remove `delegable` roles, and may not touch an OWNER's access. The organization must be entitled to the application (`403` otherwise); a role of another application is `422`. Access to Aegis gives no access to applications.",
+            who: "Org OWNER, org ADMIN (delegable roles, not OWNERs' access), whoever holds the permission in Aegis.",
             effects: "Changes apply to tokens at the next refresh.",
             audit: "app_access.set (app slug, member email, roles added and removed by name)",
             errors: [404, 422],
@@ -412,8 +411,8 @@ export const authorizationRoutes =
             tag: "Members",
             summary: "Set a member's direct permission grants in an application",
             description:
-              "Replaces the member's direct grants for one application: permissions on top of their roles (grants only, never removals). Creates the access record if needed. Only an org OWNER or platform staff: a single permission has no `delegable` flag. The organization must be entitled to the application (`403` otherwise); a permission of another application is `422`.",
-            who: "Org OWNER, platform staff.",
+              "Replaces the member's direct grants for one application: permissions on top of their roles (grants only, never removals). Creates the access record if needed. Only an org OWNER or whoever holds the permission in Aegis: a single permission has no `delegable` flag. The organization must be entitled to the application (`403` otherwise); a permission of another application is `422`.",
+            who: "Org OWNER, whoever holds the permission in Aegis.",
             effects: "Changes apply to tokens at the next refresh.",
             audit:
               "app_access.grants.set (app slug, member email, permission keys added and removed, and the resulting set); none when nothing changed",
@@ -452,8 +451,8 @@ export const authorizationRoutes =
             tag: "Members",
             summary: "Remove a member's access to an application",
             description:
-              "Removes all roles, the direct grants and the access record. Same delegation rules as setting roles; dropping direct grants also needs an org OWNER or platform staff.",
-            who: "Org OWNER, org ADMIN (delegable roles only), platform staff.",
+              "Removes all roles, the direct grants and the access record. Same delegation rules as setting roles; dropping direct grants also needs an org OWNER or whoever holds the permission in Aegis.",
+            who: "Org OWNER, org ADMIN (delegable roles only), whoever holds the permission in Aegis.",
             audit: "app_access.remove (app slug, member email, roles and direct grants lost)",
             errors: [404],
           },

@@ -9,7 +9,7 @@ export const orgView = z.object({
   name: z.string(),
   external_ref: z.string().nullable(),
   active: z.boolean().describe("false: your application closed this org for itself; other applications are not affected"),
-  blocked: z.boolean().describe("Aegis staff suspended the org: nobody signs in"),
+  blocked: z.boolean().describe("suspended in Aegis: nobody signs in"),
   created_by_app: z.boolean(),
 });
 export const memberView = z.object({

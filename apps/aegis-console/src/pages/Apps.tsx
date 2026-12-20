@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToo
 import { HelpTip } from "@/components/ui/tooltip";
 import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
 import { usePagedList } from "@/lib/paged";
+import { usePermissions } from "@/lib/perms";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useOrgScope } from "../org-scope";
@@ -31,6 +32,7 @@ import {
 } from "../ui";
 
 export default function Apps() {
+  const { can } = usePermissions(null);
   const scope = useOrgScope();
   // scoped: only the apps the chosen org is entitled to
   const [q, setQ] = useState("");
@@ -71,93 +73,95 @@ export default function Apps() {
         title="Aplicativos"
         description="Os sistemas que usam o Aegis para entrar: credenciais OIDC, papéis e permissões de cada um."
       >
-        <FormDialog
-          trigger="Novo aplicativo"
-          create
-          title="Criar aplicativo"
-          submitLabel="Criar"
-          submit={async () => {
-            const a = await unwrap(
-              client.POST("/admin/apps", {
-                body: { slug, name, confidential, redirectUris: redirects, postLogoutRedirectUris: logout, requireMfa: mfa },
-              }),
-            );
-            setSecret(a.clientSecret ?? undefined);
-          }}
-          onDone={() => (setSlug(""), setName(""), setRedirects([]), setLogout([]), apps.reload())}
-        >
-          <TextField
-            label="Slug"
-            name="slug"
-            help="Identificador curto e fixo: letras minúsculas, números, - e _, começando por uma letra. Não muda depois."
-            required
-            maxLength={64}
-            pattern="[a-z][a-z0-9_\-]*"
-            value={slug}
-            onChange={(e) => setSlug(e.target.value)}
-          />
-          <TextField label="Nome" name="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
-          <Field
-            label="URIs de redirecionamento"
-            name="redirectUris"
-            help="Para onde o Aegis devolve a pessoa depois do login. Tem que ser idêntica à que o app envia, com http:// ou https://. Enter ou vírgula adiciona; dá para colar várias."
+        {can("catalog:manage") && (
+          <FormDialog
+            trigger="Novo aplicativo"
+            create
+            title="Criar aplicativo"
+            submitLabel="Criar"
+            submit={async () => {
+              const a = await unwrap(
+                client.POST("/admin/apps", {
+                  body: { slug, name, confidential, redirectUris: redirects, postLogoutRedirectUris: logout, requireMfa: mfa },
+                }),
+              );
+              setSecret(a.clientSecret ?? undefined);
+            }}
+            onDone={() => (setSlug(""), setName(""), setRedirects([]), setLogout([]), apps.reload())}
           >
-            {(id, s) => (
-              <ChipInput
-                id={id}
-                maxLength={URI_MAX}
-                value={redirects}
-                onChange={(v) => {
-                  s.onEdit();
-                  setRedirects(v);
-                }}
-                max={URI_LIST_ITEMS}
-                validate={isRedirectUri}
-                problem={redirectUriProblem}
-                invalid={s.invalid}
-                describedBy={s.describedBy}
-                noun="URIs"
-                placeholder="https://app.exemplo.com.br/callback"
-              />
-            )}
-          </Field>
-          <Field
-            label="URIs pós-logout"
-            name="postLogoutRedirectUris"
-            help="Para onde o Aegis pode mandar a pessoa depois de sair. Mesmas regras das URIs de redirecionamento."
-          >
-            {(id, s) => (
-              <ChipInput
-                id={id}
-                maxLength={URI_MAX}
-                value={logout}
-                onChange={(v) => {
-                  s.onEdit();
-                  setLogout(v);
-                }}
-                max={URI_LIST_ITEMS}
-                validate={isRedirectUri}
-                problem={redirectUriProblem}
-                invalid={s.invalid}
-                describedBy={s.describedBy}
-                noun="URIs"
-                placeholder="opcional"
-              />
-            )}
-          </Field>
-          <SwitchRow
-            label="Cliente confidencial"
-            help="Para apps com servidor, que guardam um secret com segurança. Desmarque para apps no navegador ou no celular (cliente público, só PKCE)."
-            checked={confidential}
-            onChange={setConfidential}
-          />
-          <SwitchRow
-            label="Exigir segundo fator"
-            help="Toda entrada neste aplicativo pede uma chave de acesso, além da senha."
-            checked={mfa}
-            onChange={setMfa}
-          />
-        </FormDialog>
+            <TextField
+              label="Slug"
+              name="slug"
+              help="Identificador curto e fixo: letras minúsculas, números, - e _, começando por uma letra. Não muda depois."
+              required
+              maxLength={64}
+              pattern="[a-z][a-z0-9_\-]*"
+              value={slug}
+              onChange={(e) => setSlug(e.target.value)}
+            />
+            <TextField label="Nome" name="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+            <Field
+              label="URIs de redirecionamento"
+              name="redirectUris"
+              help="Para onde o Aegis devolve a pessoa depois do login. Tem que ser idêntica à que o app envia, com http:// ou https://. Enter ou vírgula adiciona; dá para colar várias."
+            >
+              {(id, s) => (
+                <ChipInput
+                  id={id}
+                  maxLength={URI_MAX}
+                  value={redirects}
+                  onChange={(v) => {
+                    s.onEdit();
+                    setRedirects(v);
+                  }}
+                  max={URI_LIST_ITEMS}
+                  validate={isRedirectUri}
+                  problem={redirectUriProblem}
+                  invalid={s.invalid}
+                  describedBy={s.describedBy}
+                  noun="URIs"
+                  placeholder="https://app.exemplo.com.br/callback"
+                />
+              )}
+            </Field>
+            <Field
+              label="URIs pós-logout"
+              name="postLogoutRedirectUris"
+              help="Para onde o Aegis pode mandar a pessoa depois de sair. Mesmas regras das URIs de redirecionamento."
+            >
+              {(id, s) => (
+                <ChipInput
+                  id={id}
+                  maxLength={URI_MAX}
+                  value={logout}
+                  onChange={(v) => {
+                    s.onEdit();
+                    setLogout(v);
+                  }}
+                  max={URI_LIST_ITEMS}
+                  validate={isRedirectUri}
+                  problem={redirectUriProblem}
+                  invalid={s.invalid}
+                  describedBy={s.describedBy}
+                  noun="URIs"
+                  placeholder="opcional"
+                />
+              )}
+            </Field>
+            <SwitchRow
+              label="Cliente confidencial"
+              help="Para apps com servidor, que guardam um secret com segurança. Desmarque para apps no navegador ou no celular (cliente público, só PKCE)."
+              checked={confidential}
+              onChange={setConfidential}
+            />
+            <SwitchRow
+              label="Exigir segundo fator"
+              help="Toda entrada neste aplicativo pede uma chave de acesso, além da senha."
+              checked={mfa}
+              onChange={setMfa}
+            />
+          </FormDialog>
+        )}{" "}
       </PageHeader>
       {secret && <Secret label="Client secret." value={secret} onDismiss={() => setSecret(undefined)} />}
       <ErrorBanner error={apps.error} />

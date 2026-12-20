@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { Secret, TOTP } from "otpauth";
-import { Client, type Ctx, newAuthenticator, pkce, setup } from "./helpers";
+import { Client, type Ctx, giveAegis, newAuthenticator, pkce, setup } from "./helpers";
 
 let c: Ctx, owner: Client;
 const PW = "correct-horse-battery-1",
@@ -218,11 +218,10 @@ describe("staff factor reset", () => {
     // the user signs in with the password again (no factor: not restricted)
     ok(await (await pwSession("reset@rec.test")).req("GET", "/admin/orgs"));
 
-    // a platform ADMIN cannot reset a platform OWNER
+    // only an admin resets an admin
     const admin = await c.services.users.create({ email: "padmin@rec.test", name: "padmin" });
     await c.services.credentials.setPassword(admin.id, PW);
-    const platform = (await c.services.db.organization.findFirst({ where: { kind: "PLATFORM" } }))!;
-    await c.services.orgs.addMember(platform.id, admin.id, "ADMIN");
+    await giveAegis(c, admin.id);
     const ac = await newClient().login("padmin@rec.test", PW);
     expect((await ac.req("POST", `/admin/users/${me}/reset-factors`)).statusCode).toBe(403);
     ok(await ac.req("POST", `/admin/users/${userId}/reset-factors`));

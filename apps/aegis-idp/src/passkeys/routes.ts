@@ -258,7 +258,7 @@ export const passkeyRoutes =
             tag,
             summary: "Remove a passkey",
             description: "Deletes one of the user's passkeys. Requires a session authenticated with a passkey.",
-            who: "The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members, and members of an org that requires it, cannot remove their last second factor (`409`).",
+            who: "The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). People with access to Aegis, and members of an org that requires it, cannot remove their last second factor (`409`).",
             audit: "passkey.delete",
             errors: [404, 409],
           },

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { opensApp } from "../common/app-access";
 import { conflict, forbidden, notFound, unprocessable } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import { INVITE_TTL_MS } from "../common/invite-ttl";
@@ -31,7 +32,7 @@ export class PrismaProvisioningService implements ProvisioningService {
   // ---- the boundary: an org this application manages, or a 404
   private async managed(app: Application, orgId: string) {
     const link = await this.db.orgApplication.findFirst({
-      where: { applicationId: app.id, orgId, managed: true, org: { kind: "CLIENT" } },
+      where: { applicationId: app.id, orgId, managed: true },
       include: { org: true },
     });
     if (!link) throw notFound("Organization");
@@ -46,7 +47,7 @@ export class PrismaProvisioningService implements ProvisioningService {
     blocked: l.org.status !== "ACTIVE",
     created_by_app: l.org.createdByAppId === app.id,
   });
-  /** Role names of this application to ids; another application's role (Aegis's too) is unknown. */
+  /** Role names of this application to ids; another application's role is unknown. */
   private async roleIds(app: Application, names: string[]) {
     const wanted = [...new Set(names)];
     const rows = await this.db.role.findMany({ where: { applicationId: app.id, name: { in: wanted } } });
@@ -66,14 +67,13 @@ export class PrismaProvisioningService implements ProvisioningService {
     }));
   }
   async assertOnBehalf(app: Application, userId: string) {
-    const n = await this.db.appAccess.count({ where: { applicationId: app.id, member: { userId } } });
+    const n = await this.db.orgMember.count({ where: { userId, ...opensApp(app.id) } });
     if (!n) throw unprocessable("The person acted for has no access to this application");
   }
 
   // ---- organizations
   async listOrgs(app: Application, page: PageArgs & { external_ref?: string }) {
     const where = {
-      kind: "CLIENT" as const,
       apps: { some: { applicationId: app.id, managed: true, ...(page.external_ref ? { externalRef: page.external_ref } : {}) } },
       ...(page.q ? { OR: [{ name: contains(page.q) }, { slug: contains(page.q) }] } : {}),
     };
@@ -108,20 +108,13 @@ export class PrismaProvisioningService implements ProvisioningService {
   async createOrg(app: Application, i: { name: string; slug?: string; external_ref: string }) {
     const found = await this.byRef(app, i.external_ref);
     if (found) return found;
-    const system = await this.db.application.findFirst({ where: { system: true }, select: { id: true } });
     try {
       const org = await this.db.organization.create({
         data: {
           name: i.name,
           slug: i.slug ?? slugFor(i.name),
-          kind: "CLIENT",
           createdByAppId: app.id,
-          apps: {
-            create: [
-              { applicationId: app.id, managed: true, externalRef: i.external_ref },
-              ...(system ? [{ applicationId: system.id }] : []), // every org has Aegis itself
-            ],
-          },
+          apps: { create: { applicationId: app.id, managed: true, externalRef: i.external_ref } },
         },
       });
       return { org: await this.getOrg(app, org.id), created: true };
@@ -146,24 +139,37 @@ export class PrismaProvisioningService implements ProvisioningService {
     return this.getOrg(app, orgId);
   }
 
-  // ---- members: only people with access to this application
+  // ---- members: only people with access to this application, given to them or by an access group of the company
   private members(app: Application, orgId: string, where: object, page: { skip?: number; take?: number } = {}) {
     return this.db.orgMember.findMany({
-      where: { AND: [{ orgId, access: { some: { applicationId: app.id } } }, where] },
+      where: { AND: [{ orgId, ...opensApp(app.id) }, where] },
       include: {
         user: { include: { password: { select: { userId: true } }, federated: { select: { id: true } } } },
-        access: { where: { applicationId: app.id }, include: { roles: { include: { role: { select: { name: true } } } } } },
+        access: { where: { applicationId: app.id }, include: { roles: { include: { role: { select: { id: true, name: true } } } } } },
+        suspensions: { where: { applicationId: app.id } },
+        groups: {
+          where: { group: { apps: { some: { applicationId: app.id } } } },
+          include: {
+            group: {
+              include: {
+                apps: { where: { applicationId: app.id }, include: { roles: { include: { role: { select: { id: true, name: true } } } } } },
+              },
+            },
+          },
+        },
       },
       orderBy: orderOf("createdAt", "asc"),
       ...page,
     });
   }
+  private groupRoles = (m: Awaited<ReturnType<PrismaProvisioningService["members"]>>[number]) =>
+    m.groups.flatMap((g) => g.group.apps.flatMap((a) => a.roles.map((r) => r.role)));
   private memberView = (m: Awaited<ReturnType<PrismaProvisioningService["members"]>>[number]): AppMember => ({
     user_id: m.userId,
     email: m.user.email,
     name: m.user.name,
-    roles: (m.access[0]?.roles ?? []).map((r) => r.role.name).sort(),
-    active: m.access[0]?.suspendedAt === null,
+    roles: [...new Set([...(m.access[0]?.roles ?? []).map((r) => r.role), ...this.groupRoles(m)].map((r) => r.name))].sort(),
+    active: !m.suspensions.length,
     blocked: m.status !== "ACTIVE" || m.user.status !== "ACTIVE",
     activated: m.user.password !== null || m.user.federated.length > 0 || m.user.kind === "SERVICE",
   });
@@ -185,7 +191,7 @@ export class PrismaProvisioningService implements ProvisioningService {
           take: page.limit + 1,
         },
       ),
-      this.db.orgMember.count({ where: { AND: [{ orgId, access: { some: { applicationId: app.id } } }, where] } }),
+      this.db.orgMember.count({ where: { AND: [{ orgId, ...opensApp(app.id) }, where] } }),
     ]);
     const p = toPage(rows, page.limit, (m) => m.createdAt.toISOString(), total);
     return { items: p.items.map(this.memberView), next_cursor: p.nextCursor, total: p.total };
@@ -213,11 +219,12 @@ export class PrismaProvisioningService implements ProvisioningService {
         }
         const m = await tx.orgMember.findUnique({
           where: { orgId_userId: { orgId, userId: user.id } },
-          include: { access: { where: { applicationId: app.id } } },
         });
         if (!m) return { status: "invited" as const, ...(await this.invite(tx, app, orgId, i.email, roleIds)) };
-        if (!m.access.length) await this.giveAccess(tx, app, orgId, m.id, roleIds);
-        return { status: "member" as const, userId: user.id, changed: !m.access.length };
+        // already in, also through a group of the company: nothing changes
+        const inside = (await tx.orgMember.count({ where: { id: m.id, ...opensApp(app.id) } })) > 0;
+        if (!inside) await this.giveAccess(tx, app, orgId, m.id, roleIds);
+        return { status: "member" as const, userId: user.id, changed: !inside };
       });
     const r = await run().catch((e) => {
       if (isUniqueViolation(e)) return run(); // staff made the same account at that moment: now it is there
@@ -246,22 +253,29 @@ export class PrismaProvisioningService implements ProvisioningService {
 
   async updateMember(app: Application, orgId: string, userId: string, i: { roles?: string[]; active?: boolean }) {
     await this.managed(app, orgId);
-    const before = this.memberView(await this.member(app, orgId, userId));
+    const old = await this.member(app, orgId, userId);
+    const before = this.memberView(old);
     const roleIds = i.roles && (await this.roleIds(app, i.roles));
-    const access = (await this.member(app, orgId, userId)).access[0]!;
+    const access = old.access[0];
+    const fromGroups = new Set(this.groupRoles(old).map((r) => r.id));
+    if (roleIds && [...fromGroups].some((r) => !roleIds.includes(r)))
+      throw conflict("An access group of the organization gives a role the application tried to take away");
     await this.db.$transaction(async (tx) => {
       if (roleIds) {
-        await tx.appAccessRole.deleteMany({ where: { appAccessId: access.id, roleId: { notIn: roleIds } } });
-        await tx.appAccessRole.createMany({
-          data: roleIds.map((roleId) => ({ appAccessId: access.id, roleId, applicationId: app.id })),
-          skipDuplicates: true,
-        });
+        // what a group already gives is not written on the person: it must go when they leave the group
+        const own = roleIds.filter((id) => !fromGroups.has(id) || access?.roles.some((r) => r.roleId === id));
+        if (!access && own.length) await this.giveAccess(tx, app, orgId, old.id, own);
+        if (access) {
+          await tx.appAccessRole.deleteMany({ where: { appAccessId: access.id, roleId: { notIn: own } } });
+          await tx.appAccessRole.createMany({
+            data: own.map((roleId) => ({ appAccessId: access.id, roleId, applicationId: app.id })),
+            skipDuplicates: true,
+          });
+        }
       }
-      if (i.active !== undefined)
-        await tx.appAccess.update({
-          where: { id: access.id },
-          data: { suspendedAt: i.active ? null : (access.suspendedAt ?? new Date()) },
-        });
+      const key = { orgMemberId: old.id, applicationId: app.id };
+      if (i.active === false) await tx.appSuspension.createMany({ data: [{ ...key, orgId }], skipDuplicates: true });
+      if (i.active === true) await tx.appSuspension.deleteMany({ where: key });
     });
     const m = await this.member(app, orgId, userId);
     const member = this.memberView(m);
@@ -275,11 +289,13 @@ export class PrismaProvisioningService implements ProvisioningService {
   async removeMember(app: Application, orgId: string, userId: string) {
     await this.managed(app, orgId);
     const m = await this.member(app, orgId, userId);
+    if (m.groups.length) throw conflict("The access comes from an access group of the organization; suspend the person instead");
     const leftOrg = await this.db.$transaction(async (tx) => {
       await tx.appAccess.deleteMany({ where: { orgMemberId: m.id, applicationId: app.id } });
+      await tx.appSuspension.deleteMany({ where: { orgMemberId: m.id, applicationId: app.id } });
       // only a plain membership this application made, that no other application uses
       const gone = await tx.orgMember.deleteMany({
-        where: { id: m.id, createdByAppId: app.id, orgRole: "MEMBER", access: { none: {} } },
+        where: { id: m.id, createdByAppId: app.id, orgRole: "MEMBER", access: { none: {} }, groups: { none: {} } },
       });
       return gone.count === 1;
     });

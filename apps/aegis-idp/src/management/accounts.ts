@@ -1,11 +1,11 @@
-// Accounts made by platform staff (with or without an organization), and the links that let the person set a password.
+// Accounts made from the console (with or without an organization), and the links that let the person set a password.
 import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
-import type { OrgRole, PolicyService } from "../authorization";
+import type { AegisPermissionsService, OrgRole, PolicyService } from "../authorization";
 import { actorOf } from "../common/auth";
-import { AppError, conflict } from "../common/errors";
+import { conflict } from "../common/errors";
 import type { Guards } from "../common/guards";
 import type { Mailer } from "../common/mailer";
 import { op } from "../common/openapi";
@@ -18,6 +18,7 @@ type App = Parameters<FastifyPluginAsyncZod>[0];
 export type AccountDeps = {
   users: UsersService;
   orgs: OrganizationsService;
+  aegisPerms: AegisPermissionsService;
   policy: PolicyService;
   audit: AuditService;
   credentials: CredentialsService;
@@ -31,7 +32,7 @@ const createBody = z.object({
   org: z
     .object({ id: uuid, role: z.enum(["OWNER", "ADMIN", "MEMBER"]).default("MEMBER") })
     .optional()
-    .describe("join this organization at once; never the platform org"),
+    .describe("join this organization at once"),
   delivery: z
     .enum([...delivery.options, "none"])
     .default("none")
@@ -42,10 +43,9 @@ const linkFields = {
   link: z.string().nullable().describe("shown once, to hand over; null when it was emailed or none was made"),
 };
 
-/** Adding someone straight to an org: never the platform org, and only a role whose powers the actor holds. */
+/** Adding someone straight to an org: only a role whose powers the actor holds. */
 export async function assertCanAdd(d: Pick<AccountDeps, "orgs" | "policy">, actorId: string, orgId: string, role: OrgRole) {
   const org = await d.orgs.mustGet(orgId);
-  if (org.kind === "PLATFORM") throw new AppError(403, "forbidden", "The platform org takes invitations only");
   const facts = await d.orgs.actorFacts(actorId, orgId);
   d.policy.assert(d.policy.inviteMember(facts, role));
   await d.orgs.assertGivesRoles(facts, [role]);
@@ -76,7 +76,7 @@ export function accountRoutes(app: App, d: AccountDeps, g: Guards) {
           summary: "Create an account",
           description:
             "Creates the account without a password: it waits for activation until the person opens an activation link and chooses one. An organization is optional. With `delivery: email` and no SMTP (or a failed send), the link comes back instead.",
-          who: "users:create at platform scope; with `org`, also members:invite there and every power of the role.",
+          who: "users:create; with `org`, also members:invite there and every power of the role.",
           audit: "user.create, org.member.add, user.password_link",
           errors: [403, 404, 409],
         },
@@ -116,7 +116,7 @@ export function accountRoutes(app: App, d: AccountDeps, g: Guards) {
           summary: "Make an activation or password link",
           description:
             "For an account that waits for activation (7 days), or to reset the password of an active one (24 hours). Emailed, or returned to hand over: whoever opens it sets the password, so confirm who is asking. Earlier links keep working until one is used; at most 10 live ones.",
-          who: "users.password:reset at platform scope. Platform OWNER/ADMIN accounts: a platform OWNER only. Not yourself.",
+          who: "users.password:reset. People with access to Aegis: only by someone with full access. Not yourself.",
           audit: "user.password_link (kind and delivery, never the link)",
           errors: [403, 404, 409],
         },
@@ -131,7 +131,7 @@ export function accountRoutes(app: App, d: AccountDeps, g: Guards) {
       const actor = actorOf(req);
       if (req.params.id === actor.userId) throw conflict("You cannot make a password link for yourself");
       const user = await users.mustGet(req.params.id);
-      policy.assert(policy.resetPassword(await orgs.platformFacts(actor.userId), (await orgs.platformFacts(user.id)).platformRole));
+      policy.assert(policy.resetPassword(await orgs.platformFacts(actor.userId), await d.aegisPerms.hasAccess(user.id)));
       return sendLink(req, user, req.body.delivery);
     },
   );

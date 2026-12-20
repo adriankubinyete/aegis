@@ -1,5 +1,5 @@
 // The organization chosen in the top bar: every table but Organizações shows what a member of that org would see.
-// null = all organizations (the platform staff view). Kept in localStorage, validated on read.
+// null = all organizations (for who has access to Aegis). Kept in localStorage, validated on read.
 import { useSyncExternalStore } from "react";
 
 const KEY = "aegis.org";

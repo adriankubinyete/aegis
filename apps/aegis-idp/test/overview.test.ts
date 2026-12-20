@@ -91,9 +91,9 @@ test("no org, no platform permission: everything is null; another org is a 404",
   expect((await boss.req("GET", "/admin/overview?orgId=nope")).statusCode).toBe(400);
 });
 
-test("platform staff without an org: the whole platform", async () => {
+test("who has access to Aegis, without an org: everything", async () => {
   const o = await overview(owner);
-  expect(o).toMatchObject({ members: null, orgs: 3, access: { total: 5 } });
+  expect(o).toMatchObject({ members: null, orgs: 2, access: { total: 5 } });
   expect(o.users).toBe(await c.services.db.user.count());
 });
 

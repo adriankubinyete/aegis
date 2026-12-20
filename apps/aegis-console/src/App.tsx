@@ -8,13 +8,14 @@ import { notify, Toaster } from "@/components/ui/sonner";
 import { MailContext } from "@/lib/mail";
 import { MeChanged } from "@/lib/me";
 import { usePermissions } from "@/lib/perms";
-import { ApiError, client, unwrap } from "./api";
+import { client, unwrap } from "./api";
 import { takeSignedIn } from "./flash";
 import { AppSidebar } from "./layout/AppSidebar";
 import { CommandPalette, useCommandShortcut } from "./layout/CommandPalette";
 import { canOpen, crumbs, parseRoute, type Route as R } from "./layout/nav";
 import { type OrgOption, TitleBar } from "./layout/TitleBar";
 import { setOrgScope, useOrgScope } from "./org-scope";
+import Aegis from "./pages/Aegis";
 import AppDetail from "./pages/AppDetail";
 import Appearance from "./pages/Appearance";
 import Apps from "./pages/Apps";
@@ -30,16 +31,17 @@ import Users from "./pages/Users";
 import { usePath } from "./router";
 import { ErrorBanner, ErrorDetailsHost, Loading, NetworkRefused, NotFound, useAct, useLoad } from "./ui";
 
-// staff-only gallery: kept out of the main bundle
+// gallery for who works on Aegis: kept out of the main bundle
 const Components = lazy(() => import("./pages/Components"));
 
 /** One page per section; detail pages take the id. */
-const PAGES: Record<string, (id: string | undefined, staff: boolean) => React.ReactNode> = {
-  overview: (_id, staff) => <Overview staff={staff} />,
-  orgs: (id, staff) => (id ? <OrgDetail id={id} /> : <Orgs staff={staff} />),
+const PAGES: Record<string, (id: string | undefined) => React.ReactNode> = {
+  overview: () => <Overview />,
+  orgs: (id) => (id ? <OrgDetail id={id} /> : <Orgs />),
   apps: (id) => (id ? <AppDetail id={id} /> : <Apps />),
-  users: (id, staff) => (id ? <UserDetail id={id} /> : <Users staff={staff} />),
+  users: (id) => (id ? <UserDetail id={id} /> : <Users />),
   audit: () => <Audit />,
+  aegis: () => <Aegis />,
   health: () => <Health />,
   profile: () => <Profile />,
   security: () => <Security />,
@@ -54,20 +56,7 @@ const PAGES: Record<string, (id: string | undefined, staff: boolean) => React.Re
 function Route({ route, staff, can }: { route: R; staff: boolean | undefined; can: (p: string) => boolean }) {
   const page = PAGES[route.section];
   if (!page || !canOpen(route.section, staff, can)) return <NotFound />;
-  return page(route.id, staff === true);
-}
-
-/**
- * Platform staff: the session has no flag for it, so ask a staff-only endpoint. 200 = staff (and the app list
- * feeds the breadcrumb), 403 = not staff. Any other failure leaves it unknown: staff-only pages stay hidden.
- */
-async function probeStaff(): Promise<{ staff: boolean; apps: { id: string; name: string }[] }> {
-  try {
-    return { staff: true, apps: (await unwrap(client.GET("/admin/apps", { params: { query: { limit: 200 } } }))).items };
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 403) return { staff: false, apps: [] };
-    throw e;
-  }
+  return page(route.id);
 }
 
 /** nothing to show yet; reading again something already on screen keeps the page */
@@ -79,14 +68,22 @@ export default function App() {
   const session = useLoad(() => unwrap(client.GET("/admin/session")), []);
   const refusedIp = session.data?.refusedIp;
   const userId = refusedIp ? undefined : session.data?.userId; // refused here: nothing else is asked
-  const probe = useLoad(() => (userId ? probeStaff() : Promise.resolve(undefined)), [userId]);
+  // access to Aegis = holding any permission outside a company; a group may give only part of them
+  const inAegis = usePermissions(null, !!userId);
+  const appNames = useLoad(
+    () =>
+      userId && inAegis.can("catalog:read")
+        ? unwrap(client.GET("/admin/apps", { params: { query: { limit: 200 } } })).then((p) => p.items)
+        : Promise.resolve(undefined),
+    [userId, inAegis.can("catalog:read")],
+  );
   // the "Ver como" choices: the first 200 orgs (by slug)
   const orgs = useLoad(
     () =>
       userId ? unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200 } } })).then((p) => p.items) : Promise.resolve(undefined),
     [userId],
   );
-  const staff = probe.data?.staff;
+  const staff = inAegis.any;
   // just signed in on the IdP pages: greet once (the note is read and removed)
   useEffect(() => {
     if (!userId) return;
@@ -107,9 +104,9 @@ export default function App() {
   useCommandShortcut(useCallback(() => setPalette(true), []));
 
   const orgList: OrgOption[] | undefined = orgs.data?.map((o) => ({ id: o.id, name: o.name, iconUpdatedAt: o.iconUpdatedAt }));
-  // the org chosen in the top bar filters every table (null = all, the staff view)
+  // the org chosen in the top bar filters every table (null = all, for who has access to Aegis)
   const scope = useOrgScope();
-  const perms = usePermissions(scope);
+  const perms = usePermissions(scope, !!userId);
   const scopedOrg = orgList?.find((o) => o.id === scope);
   const viewedOrg = route.section === "orgs" && route.id ? orgList?.find((o) => o.id === route.id) : undefined;
   useEffect(() => {
@@ -119,19 +116,16 @@ export default function App() {
     if (scope && !orgList.some((o) => o.id === scope)) setOrgScope(null);
     else if (!scope && staff === false && orgList[0]) setOrgScope(orgList[0].id);
   }, [orgList, staff, scope]);
-  const app = route.section === "apps" && route.id ? probe.data?.apps.find((a) => a.id === route.id) : undefined;
-  const viewedUserId = route.section === "users" && route.id && staff ? route.id : undefined;
+  const app = route.section === "apps" && route.id ? appNames.data?.find((a) => a.id === route.id) : undefined;
+  const viewedUserId = route.section === "users" && route.id && inAegis.can("users:read") ? route.id : undefined;
   const viewedUser = useLoad(
     () => (viewedUserId ? unwrap(client.GET("/admin/users/{id}", { params: { path: { id: viewedUserId } } })) : Promise.resolve(undefined)),
     [viewedUserId],
   );
   const trail = crumbs(route, { org: viewedOrg?.name, app: app?.name, user: viewedUser.data?.name });
 
-  // staff-only page: wait for the probe before answering "not found"
-  // a page some people may open: wait for the probe and the permissions before answering "not found"
-  const waiting =
-    firstLoad(session) ||
-    (!canOpen(route.section, staff, perms.can) && (probe.loading || !perms.loaded || (staff === undefined && !probe.error)));
+  // a page some people may open: wait for the permissions before answering "not found"
+  const waiting = firstLoad(session) || (!canOpen(route.section, staff, perms.can) && (!inAegis.loaded || !perms.loaded));
 
   if (refusedIp) return <NetworkRefused ip={refusedIp} onSignOut={signOut} busy={out.busy} />;
   return (

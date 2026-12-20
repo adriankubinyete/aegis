@@ -8,7 +8,7 @@ export type AppOrg = {
   external_ref: string | null;
   /** false: the application closed the org for itself */
   active: boolean;
-  /** Aegis staff suspended the org: nobody signs in, whatever the application says */
+  /** suspended in Aegis: nobody signs in, whatever the application says */
   blocked: boolean;
   created_by_app: boolean;
 };
