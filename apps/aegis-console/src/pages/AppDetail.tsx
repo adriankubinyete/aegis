@@ -44,6 +44,7 @@ import { matches } from "@/lib/search";
 import { useSelection } from "@/lib/selection";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
+import { authUrl } from "../config";
 import { href } from "../layout/nav";
 import { navigate, useLeaveGuard } from "../router";
 import {
@@ -74,7 +75,7 @@ type App = Res<"/admin/apps/{id}", "get">;
 /** a starting color when the brand is switched on */
 const BRAND_START = "#2563eb";
 /** the sign-in page as a person coming from this app sees it */
-const previewUrl = (a: App) => `/login?return_to=${encodeURIComponent(`/authorize?client_id=${a.clientId}`)}`;
+const previewUrl = (a: App) => authUrl(`/login?return_to=${encodeURIComponent(`/authorize?client_id=${a.clientId}`)}`);
 
 function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
   const [name, setName] = useState(app.name);

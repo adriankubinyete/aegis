@@ -6,14 +6,14 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import view from "@fastify/view";
 import { Eta } from "eta";
-import Fastify, { type FastifyBaseLogger, LogController } from "fastify";
+import Fastify, { type FastifyBaseLogger, type FastifyRequest, LogController } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import Redis from "ioredis";
 import { type ApplicationsService, applicationsPlugin } from "./applications";
 import { PrismaApplicationsService, toDto as toAppDto } from "./applications/service";
 import { type AuditService, auditPlugin } from "./audit";
 import { PrismaAuditService } from "./audit/service";
-import { type AuthService, authPlugin, SID_COOKIE } from "./auth";
+import { type AuthService, authPlugin, CONSOLE_COOKIE, SID_COOKIE } from "./auth";
 import { PrismaAuthService } from "./auth/service";
 import {
   type AegisPermissionsService,
@@ -42,6 +42,7 @@ import { type Mailer, smtpMailer } from "./common/mailer";
 import { trustHops } from "./common/origin";
 import { genReqId } from "./common/request-id";
 import { sealer } from "./common/seal";
+import { registerSites, rewriteFor, sitesOf } from "./common/sites";
 import { registerStatic } from "./common/static";
 import { type CredentialsService, credentialsPlugin } from "./credentials";
 import { PrismaCredentialsService } from "./credentials/service";
@@ -117,6 +118,7 @@ export async function buildApp(
   const groups: OrgGroupsService = new PrismaOrgGroupsService(db, { orgs, policy });
   const authz: AuthorizationService = new PrismaAuthorizationService(db, { orgs, apps, policy });
   const issuer = new URL(env.ISSUER);
+  const sites = sitesOf(env);
   const passkeys: PasskeysService = new PrismaPasskeysService(db, {
     metrics,
     cache,
@@ -213,6 +215,7 @@ export async function buildApp(
     genReqId,
     logController: new LogController({ disableRequestLogging: true }), // we write one access line ourselves
     trustProxy: env.TRUST_PROXY > 0 ? trustHops(env.TRUST_PROXY) : false,
+    rewriteUrl: rewriteFor(sites),
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -224,10 +227,12 @@ export async function buildApp(
       directives: {
         "form-action": null as never,
         "style-src": ["'self'", "'unsafe-inline'"],
-        "upgrade-insecure-requests": env.NODE_ENV === "production" ? [] : null,
+        ...sites.csp,
       },
     },
+    crossOriginResourcePolicy: { policy: sites.resources },
   });
+  await registerSites(app, sites);
   await app.register(cookie);
   await app.register(formbody);
   await app.register(csrf, {
@@ -235,7 +240,7 @@ export async function buildApp(
     cookieOpts: { path: "/", secure: true, httpOnly: true, sameSite: "strict" },
     getToken: (req) => (req.headers["x-csrf-token"] as string | undefined) ?? (req.body as { _csrf?: string } | undefined)?._csrf,
   });
-  await registerStatic(app, env.NODE_ENV === "development");
+  await registerStatic(app, sites, env.NODE_ENV === "development");
   if (redis) {
     redis.on("error", (e) =>
       app.log.warn({ ns: "redis", err: e.message }, "redis unavailable: rate limiting and cache are off until it is back"),
@@ -271,8 +276,11 @@ export async function buildApp(
   await app.register(observabilityPlugin({ metrics, metricsToken: env.METRICS_TOKEN, checks }));
 
   // ---- guards
+  /** the API on its own address takes only the console's cookie */
+  const sessionOf = (req: FastifyRequest) =>
+    sites.of(req.headers.host) === "api" ? auth.resolveConsole(req.cookies[CONSOLE_COOKIE]) : auth.resolve(req.cookies[SID_COOKIE]);
   const requireAuth = makeRequireAuth(async (req) => {
-    const s = await auth.resolve(req.cookies[SID_COOKIE]);
+    const s = await sessionOf(req);
     return s ? { userId: s.userId, sid: s.sid, amr: s.amr } : null;
   });
   const requirePermission = makeRequirePermission((rule) => metrics.authzDenied.inc({ rule }));
@@ -370,6 +378,7 @@ export async function buildApp(
         confirm: (v, userId) => federation.confirm(v, userId),
       },
       refusedIp,
+      sites,
     ),
   );
   await app.register(

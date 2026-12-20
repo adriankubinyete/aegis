@@ -34,7 +34,7 @@ Gerado por `bun run release` a partir dos commits (Conventional Commits).
 - gera codigos de recuperacao em base32 legivel ([da977d7](https://github.com/adriankubinyete/aegis/commit/da977d73cc76f21628301ac151c8d7a91290ec2a))
 - limita o tamanho de todo campo de entrada ([ac7ebc6](https://github.com/adriankubinyete/aegis/commit/ac7ebc61ec8a69eb37b51fc6c250145be442395a))
 - lista todas as organizações da pessoa na aba organizações ([7309412](https://github.com/adriankubinyete/aegis/commit/7309412330b2f7201c2d53b5eecb4f01bda37a9b))
-- mostra a marca do aplicativo no login e adiciona o demo sofon ([785f745](https://github.com/adriankubinyete/aegis/commit/785f745d26142718cec076a324b7c4935edf6a0d))
+- mostra a marca do aplicativo no login e adiciona o demo ramal ([785f745](https://github.com/adriankubinyete/aegis/commit/785f745d26142718cec076a324b7c4935edf6a0d))
 - mostra a saida do bun dev com rotulo por processo ([a85c8c6](https://github.com/adriankubinyete/aegis/commit/a85c8c6dd6bde085eb29f7d405342021df8bd79f))
 - mostra a versao no console e cria release no github pela tag ([dd67771](https://github.com/adriankubinyete/aegis/commit/dd67771068a0957ccf7604dabd78fe3ddb0fd9a4))
 - mostra acessos por dia e pendências na visão geral ([c51d80c](https://github.com/adriankubinyete/aegis/commit/c51d80ceeda26bc3f233a69da863b5c8e252694e))

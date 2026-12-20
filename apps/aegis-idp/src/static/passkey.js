@@ -11,6 +11,13 @@ const get = async (options) =>
   (await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) })).toJSON();
 
 const flows = {
+  // one more passkey, from the Security page of the console
+  async add(b) {
+    const response = await create(await post("/me/passkeys/options", b.dataset.csrf));
+    const label = document.getElementById(b.dataset.labelInput).value.trim() || "Chave de acesso";
+    await post("/me/passkeys", b.dataset.csrf, { response, label });
+    return { redirect: b.dataset.return };
+  },
   async login(b) {
     const response = await get(await post("/auth/passkey/options", b.dataset.csrf));
     return post("/auth/passkey/verify", b.dataset.csrf, { response, return_to: b.dataset.return });
@@ -40,8 +47,9 @@ for (const b of document.querySelectorAll("[data-passkey]")) {
     const id = toast("loading", "Aguardando a chave de acesso...", { description: "Siga o que o navegador pedir." });
     try {
       const { redirect } = await flows[b.dataset.passkey](b);
-      toast("success", b.dataset.passkey === "login" ? "Login feito." : "Confirmado.", { id });
-      flashSignedIn("passkey");
+      const done = { login: "Login feito.", add: "Chave de acesso criada." };
+      toast("success", done[b.dataset.passkey] ?? "Confirmado.", { id });
+      if (b.dataset.passkey !== "add") flashSignedIn("passkey");
       location.assign(redirect);
     } catch (e) {
       toast("error", browserError[e.name] ?? (e instanceof DOMException ? "Não foi possível usar a chave de acesso." : e.message), { id });

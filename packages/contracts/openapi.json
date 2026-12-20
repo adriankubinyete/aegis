@@ -245,6 +245,129 @@
     }
   },
   "paths": {
+    "/admin/session/exchange": {
+      "post": {
+        "summary": "Open the console session",
+        "tags": [
+          "Session"
+        ],
+        "description": "For the console on its own address (`CONSOLE_URL`): exchanges the one-time code from `/login/console` for the console's own cookie, `__Host-aegis_console`. It is the same session as on the sign-in address: it has the same level and ends with it. `401` when the code is wrong, used or more than 60 seconds old. JSON only (`415`).\n\n**Who may call:** The console. Rate limited.\n\n**Errors:** `400`, `401`, `404`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "verifier": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  }
+                },
+                "required": [
+                  "code",
+                  "verifier"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "signedInWith": {
+                      "nullable": true,
+                      "description": "how the person signed in, when it was just now; null when they were already signed in",
+                      "type": "string",
+                      "enum": [
+                        "password",
+                        "passkey",
+                        "totp",
+                        "recovery",
+                        "google"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "signedInWith"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per instance, per client IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per instance, per client IP).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/session": {
       "post": {
         "summary": "Sign in (email + password)",
@@ -553,7 +676,7 @@
         "tags": [
           "Session"
         ],
-        "description": "Revokes the current session and clears the cookie.\n\n**Who may call:** Any authenticated user.\n\n**Side effects:** The session is revoked server-side; refresh tokens are unaffected.\n\n**Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Revokes the current session and clears the cookie. On the console's own address it ends the sign-in session too.\n\n**Who may call:** Any authenticated user.\n\n**Side effects:** The session is revoked server-side; refresh tokens are unaffected.\n\n**Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).",
         "security": [
           {
             "cookieAuth": [],

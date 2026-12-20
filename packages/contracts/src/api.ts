@@ -5,6 +5,98 @@
  */
 
 export interface paths {
+    "/admin/session/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the console session
+         * @description For the console on its own address (`CONSOLE_URL`): exchanges the one-time code from `/login/console` for the console's own cookie, `__Host-aegis_console`. It is the same session as on the sign-in address: it has the same level and ends with it. `401` when the code is wrong, used or more than 60 seconds old. JSON only (`415`).
+         *
+         *     **Who may call:** The console. Rate limited.
+         *
+         *     **Errors:** `400`, `401`, `404`, `429`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: string;
+                        verifier: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * @description how the person signed in, when it was just now; null when they were already signed in
+                             * @enum {string|null}
+                             */
+                            signedInWith: "password" | "passkey" | "totp" | "recovery" | "google" | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/session": {
         parameters: {
             query?: never;
@@ -179,7 +271,7 @@ export interface paths {
         };
         /**
          * Sign out
-         * @description Revokes the current session and clears the cookie.
+         * @description Revokes the current session and clears the cookie. On the console's own address it ends the sign-in session too.
          *
          *     **Who may call:** Any authenticated user.
          *

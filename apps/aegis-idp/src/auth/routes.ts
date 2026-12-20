@@ -2,17 +2,29 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
-import { AMR, atLeast, canManageFactors, hasFactor, onlyGoogle, usedRecovery } from "../common/acr";
+import { AMR, atLeast, canManageFactors, hasFactor, onlyGoogle, recoveryCodesPage, usedRecovery } from "../common/acr";
 import { actorOf } from "../common/auth";
-import { AppError, unauthorized } from "../common/errors";
+import { AppError, notFound, unauthorized } from "../common/errors";
 import type { Guards, Hook } from "../common/guards";
 import { KNOWN_COOKIE, KNOWN_MS } from "../common/known-browser";
 import { op } from "../common/openapi";
 import { originOf } from "../common/origin";
+import type { Sites } from "../common/sites";
 import type { Env } from "../env";
 import type { UsersService } from "../users";
-import { type AuthService, type PasswordLogin, SID_COOKIE } from "./contract";
-import { loginForm, loginQuery, sessionBody, sessionDto, stepupQuery } from "./schemas";
+import { type AuthService, CONSOLE_COOKIE, type PasswordLogin, SID_COOKIE } from "./contract";
+import {
+  addFactorParams,
+  addFactorQuery,
+  consoleQuery,
+  exchangeBody,
+  exchangeDto,
+  loginForm,
+  loginQuery,
+  sessionBody,
+  sessionDto,
+  stepupQuery,
+} from "./schemas";
 
 /** `required`: the user may not use a password-only session (has access to Aegis, or has a factor); `satisfied`: this session is at level mfa or above. */
 export type MfaState = { required: boolean; satisfied: boolean; passkeys: number; totp: boolean; recoveryCodes: number };
@@ -37,6 +49,27 @@ const GOOGLE_ERROR: Record<string, string> = {
 
 export const cookieOpts = (expires?: Date) => ({ httpOnly: true, secure: true, sameSite: "lax" as const, path: "/", expires });
 
+/** What the "add a way to sign in" page shows; null when there is nothing to add. */
+const addFactorPage = (factor: "passkey" | "totp" | "google", back: string, m: MfaState) => {
+  if (factor === "totp" && m.totp) return null;
+  const done = `${back}${back.includes("?") ? "&" : "?"}done=${factor}`;
+  // the authenticator's own answer says where to go next (the recovery codes, after a first factor)
+  return { factor, back, returnTo: factor === "passkey" && !hasFactor(m) ? recoveryCodesPage(done) : done };
+};
+
+/** for the greeting in the console: how the person just signed in */
+const methodOf = (amr: readonly string[]) =>
+  amr.includes("hwk")
+    ? ("passkey" as const)
+    : amr.includes("rec")
+      ? ("recovery" as const)
+      : amr.includes("otp")
+        ? ("totp" as const)
+        : onlyGoogle(amr)
+          ? ("google" as const)
+          : ("password" as const);
+const JUST_NOW = 2 * 60_000;
+
 export const authRoutes =
   (
     auth: AuthService,
@@ -56,6 +89,7 @@ export const authRoutes =
     },
     /** the address this person may not use the console from, or null */
     refusedIp: (userId: string, ip: string) => Promise<string | null>,
+    sites: Sites,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
@@ -165,6 +199,59 @@ export const authRoutes =
       return reply.view("stepup.eta", { csrf: await reply.generateCsrf(), returnTo, ...options });
     });
 
+    const toStepup = (url: string) => `/login/stepup?return_to=${encodeURIComponent(url)}`;
+
+    // ---- add a way to sign in. Here and not in the console: a passkey belongs to this address, and a new factor changes
+    // the cookie of this address. `done` tells the Security page what to say.
+    app.get("/login/add/:factor", { schema: { hide: true, params: addFactorParams, querystring: addFactorQuery } }, async (req, reply) => {
+      const s = await auth.resolve(req.cookies[SID_COOKIE]);
+      if (!s) return reply.redirect(`/login?return_to=${encodeURIComponent(req.url)}`, 303);
+      const m = await mfaState(s.userId, s.amr);
+      if ((m.required && !m.satisfied) || !canManageFactors(s.amr, m)) return reply.redirect(toStepup(req.url), 303);
+      const page = addFactorPage(req.params.factor, req.query.return_to, m);
+      if (!page) return reply.redirect(req.query.return_to, 303);
+      return reply.view("add-factor.eta", { csrf: await reply.generateCsrf(), ...page });
+    });
+
+    // ---- the console on its own address: it has no cookie of this one, so it gets a one-time code for this session
+    const often = { rateLimit: { max: env.RATE_LIMIT_MAX * 6, timeWindow: "1 minute" } };
+    app.get("/login/console", { schema: { hide: true, querystring: consoleQuery }, config: often }, async (req, reply) => {
+      const to = new URL(`${sites.console}${sites.consoleBase.slice(0, -1)}${req.query.to}`);
+      if (!sites.split) return reply.redirect(to.href, 303);
+      const s = await auth.resolve(req.cookies[SID_COOKIE]);
+      if (!s) return reply.redirect(`/login?return_to=${encodeURIComponent(req.url)}`, 303);
+      const m = await mfaState(s.userId, s.amr);
+      if (m.required && !m.satisfied) return reply.redirect(toStepup(req.url), 303);
+      to.hash = `signin=${await auth.grantConsole(s.sid, req.query.challenge)}`; // a fragment: it never reaches a server log
+      return reply.header("cache-control", "no-store").redirect(to.href, 303);
+    });
+    app.post(
+      "/admin/session/exchange",
+      {
+        schema: op(
+          {
+            tag: "Session",
+            summary: "Open the console session",
+            description:
+              "For the console on its own address (`CONSOLE_URL`): exchanges the one-time code from `/login/console` for the console's own cookie, `__Host-aegis_console`. It is the same session as on the sign-in address: it has the same level and ends with it. `401` when the code is wrong, used or more than 60 seconds old. JSON only (`415`).",
+            who: "The console. Rate limited.",
+            auth: "none",
+            errors: [401, 404, 429],
+          },
+          { body: exchangeBody, response: { 200: exchangeDto } },
+        ),
+        config: often,
+        preHandler: jsonOnly,
+      },
+      async (req, reply) => {
+        if (!sites.split) throw notFound("Route");
+        const s = await auth.openConsole(req.body.code, req.body.verifier);
+        if (!s) throw unauthorized("This sign-in code is wrong, used or expired");
+        reply.setCookie(CONSOLE_COOKIE, s.token, { ...cookieOpts(s.expiresAt), sameSite: "strict" });
+        return { signedInWith: Date.now() - s.authTime.getTime() < JUST_NOW ? methodOf(s.amr) : null };
+      },
+    );
+
     // ---- JSON session for the Management API (console / scripts)
     app.post(
       "/admin/session",
@@ -243,7 +330,7 @@ export const authRoutes =
           {
             tag: "Session",
             summary: "Sign out",
-            description: "Revokes the current session and clears the cookie.",
+            description: "Revokes the current session and clears the cookie. On the console's own address it ends the sign-in session too.",
             who: "Any authenticated user.",
             effects: "The session is revoked server-side; refresh tokens are unaffected.",
           },
@@ -252,7 +339,10 @@ export const authRoutes =
       },
       async (req, reply) => {
         await auth.revokeSession(actorOf(req).sid);
-        return reply.clearCookie(SID_COOKIE, { path: "/" }).status(204).send(null);
+        return reply
+          .clearCookie(sites.of(req.headers.host) === "api" ? CONSOLE_COOKIE : SID_COOKIE, { path: "/" })
+          .status(204)
+          .send(null);
       },
     );
   };

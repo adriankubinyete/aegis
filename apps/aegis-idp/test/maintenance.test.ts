@@ -84,6 +84,7 @@ test("codes, password links and invitation links go; the invitation and the audi
   const counts = await maintenance.purge();
   expect(counts).toEqual({
     sessions: 0,
+    consoleCodes: 0,
     codes: 1,
     refreshTokens: 0,
     refreshFamilies: 0,

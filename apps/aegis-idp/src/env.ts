@@ -10,6 +10,18 @@ const ips = (v: string) => {
     return false;
   }
 };
+/** an address with nothing after the host; empty = unset */
+const origin = z.preprocess(
+  (v) => (v === "" ? undefined : v),
+  z
+    .string()
+    .url()
+    .refine(
+      (v) => /^https?:$/.test(new URL(v).protocol) && `${new URL(v).origin}/` === new URL(v).href,
+      "must be like https://aegis.example.com",
+    )
+    .optional(),
+);
 const b64Key = z.string().refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64");
 
 export const EnvSchema = z.object({
@@ -32,6 +44,10 @@ export const EnvSchema = z.object({
   ),
   DATABASE_URL: z.string().url(),
   ISSUER: z.string().url(), // no default: it goes in every token and fixes the passkey domain (WEBAUTHN_RP_ID)
+  /** optional, both or none: the console and the API on their own addresses. The ISSUER keeps the sign-in pages and OIDC.
+   *  All three under one domain (aegis.x.com, api.aegis.x.com, auth.aegis.x.com): the console sends its cookie to the API */
+  CONSOLE_URL: origin,
+  API_URL: origin,
   /** what authenticator apps and passkey prompts show for the account. Saved on the person's device when they enroll */
   SERVICE_NAME: z.preprocess(
     (v) => (typeof v === "string" && !v.trim() ? undefined : v),
@@ -81,12 +97,22 @@ function checkSmtp(env: Env) {
   if (env.SMTP_USER && !env.SMTP_HOST) throw new Error("SMTP_HOST is required with SMTP_USER");
 }
 
+function checkSites(env: Env) {
+  if (!env.CONSOLE_URL !== !env.API_URL) throw new Error("CONSOLE_URL and API_URL go together");
+  if (!env.CONSOLE_URL || !env.API_URL) return;
+  const all = [env.ISSUER, env.CONSOLE_URL, env.API_URL].map((u) => new URL(u));
+  if (new Set(all.map((u) => u.host)).size !== 3) throw new Error("ISSUER, CONSOLE_URL and API_URL must be three different addresses");
+  if (env.NODE_ENV === "production" && all.some((u) => u.protocol !== "https:"))
+    throw new Error("ISSUER, CONSOLE_URL and API_URL must be https in production");
+}
+
 export function loadEnv(src: Record<string, string | undefined> = process.env): Env {
   const r = EnvSchema.safeParse(src);
   if (!r.success) throw new Error(`Invalid environment:\n${r.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n")}`);
   if (r.data.NODE_ENV === "production" && !r.data.METRICS_TOKEN) throw new Error("METRICS_TOKEN is required in production");
   if (!r.data.GOOGLE_CLIENT_ID !== !r.data.GOOGLE_CLIENT_SECRET) throw new Error("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together");
   checkSmtp(r.data);
+  checkSites(r.data);
   if (r.data.NODE_ENV === "production") {
     if (r.data.SEED_OWNER_PASSWORD && r.data.SEED_OWNER_PASSWORD.length < 12)
       throw new Error("SEED_OWNER_PASSWORD must have at least 12 characters in production");

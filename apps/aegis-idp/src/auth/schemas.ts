@@ -15,6 +15,22 @@ export const loginForm = z.object({
   google: z.literal("confirm").optional().describe("connect the Google account waiting in the cookie"),
   _csrf: z.string().max(200).optional(),
 });
+/** base64url of 32 bytes: a SHA-256, or a random secret */
+const b64url32 = z.string().regex(/^[\w-]{43}$/);
+export const consoleQuery = z.object({
+  to: returnTo.default("/").describe("the page of the console to go back to"),
+  challenge: b64url32.describe("PKCE S256: only the tab that asked can use the code"),
+});
+export const exchangeBody = z.object({ code: b64url32, verifier: b64url32 });
+export const exchangeDto = z.object({
+  signedInWith: z
+    .enum(["password", "passkey", "totp", "recovery", "google"])
+    .nullable()
+    .describe("how the person signed in, when it was just now; null when they were already signed in"),
+});
+export const addFactorParams = z.object({ factor: z.enum(["passkey", "totp", "google"]) });
+export const addFactorQuery = z.object({ return_to: returnTo.default("/console/security") });
+
 export const sessionBody = z.object({ email: z.string().max(254), password: z.string().min(1).max(256) });
 export const sessionDto = z.object({
   userId: uuid,

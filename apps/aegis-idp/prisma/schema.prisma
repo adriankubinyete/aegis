@@ -424,9 +424,24 @@ model Session {
   expiresAt DateTime
   revokedAt DateTime?
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consoles  ConsoleSession[]
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+/// The console on its own address: a second cookie for the same Session, so what ends or raises one does it for both.
+/// It starts as a one-time code (`challenge` and `expiresAt` set); the exchange turns it into the cookie's token.
+model ConsoleSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  sessionId String    @db.Uuid
+  tokenHash String    @unique
+  challenge String? // PKCE S256, only while it is a code
+  expiresAt DateTime? // of the code; afterwards the Session says when it ends
+  createdAt DateTime  @default(now())
+  session   Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
 }
 
 model SigningKey {

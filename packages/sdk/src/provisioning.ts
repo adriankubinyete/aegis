@@ -45,8 +45,10 @@ export class AegisApiError extends Error {
   }
 }
 
-export function createProvisioning(cfg: { issuer: string; clientId: string; clientSecret: string }) {
+/** `apiUrl`: the address of the API when it is not the issuer's (`https://api.aegis.example.com`) */
+export function createProvisioning(cfg: { issuer: string; apiUrl?: string; clientId: string; clientSecret: string }) {
   const issuer = cfg.issuer.replace(/\/$/, "");
+  const api = (cfg.apiUrl ?? cfg.issuer).replace(/\/$/, "");
   const basic = Buffer.from(`${encodeURIComponent(cfg.clientId)}:${encodeURIComponent(cfg.clientSecret)}`).toString("base64");
   let token: { value: string; until: number } | null = null;
 
@@ -63,7 +65,7 @@ export function createProvisioning(cfg: { issuer: string; clientId: string; clie
     return token.value;
   }
   async function call<T>(method: string, path: string, body?: unknown, as?: string): Promise<T> {
-    const res = await fetch(`${issuer}/v1${path}`, {
+    const res = await fetch(`${api}/v1${path}`, {
       method,
       headers: {
         authorization: `Bearer ${await bearer()}`,

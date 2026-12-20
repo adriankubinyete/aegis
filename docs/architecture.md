@@ -10,6 +10,8 @@ Each module in `apps/aegis-idp/src/<module>`: `contract.ts` (the service interfa
 
 Two deliberate details: `authorization/policy.ts` (`RulesPolicyService`) is pure and has no DB access, so `organizations` can use it without a module cycle; `management` holds the actions that cross modules: suspensions (they revoke sessions and refresh families), deleting accounts, and the person's own profile (`/me`, `/me/orgs`).
 
+**Addresses** (`src/common/sites.ts`): the sign-in (`ISSUER`), the API and the console may each have one (`API_URL`, `CONSOLE_URL`); each answers only its own routes, by the `Host` header. Keycloak (`hostname-admin`) and Zitadel (its login app) split the same way. The console has no cookie of the sign-in address, so `/login/console` gives it a one-time code (60 s, PKCE, in the URL fragment) and `POST /admin/session/exchange` turns it into its own cookie (`ConsoleSession`). That is a second key to the same `Session`: level, end and suspension are shared, and the guards, CSRF and second-factor rules stay the same, which is why the console is not an OIDC client with tokens in the browser. What changes the sign-in cookie or belongs to its address (adding a passkey, an authenticator app or Google) is a page there, `/login/add/<factor>`.
+
 ## Data model and rules
 
 - DB enforces: `Application.slug` immutable (trigger); AppAccess only for entitled apps, only for a member of the same org (composite FKs); a role holds only permissions of its own app, and AppAccess only roles and direct grants (`AppAccessPermission`) of its own app; an access group opens only applications released to its org, with their own roles, for its own members. All covered by `test/db.test.ts`.

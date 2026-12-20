@@ -1,4 +1,5 @@
 // Avatars for apps, organizations and people: the image when there is one, else initials on a fixed color.
+import { apiUrl } from "../config";
 
 /** The first letter of each word, at most 3, upper case: "Batata Frita Telecom" -> "BFT". Symbols are skipped. */
 export function initials(name: string) {
@@ -37,7 +38,7 @@ export function avatarColor(id: string) {
 
 /** The image URL, versioned by when it changed (a new image is a new URL); null without an image. */
 export function imageUrl(kind: "orgs" | "users", id: string, updatedAt: string | null | undefined, file: "icon" | "avatar") {
-  return updatedAt ? `/${kind}/${id}/${file}?v=${Date.parse(updatedAt)}` : null;
+  return updatedAt ? apiUrl(`/${kind}/${id}/${file}?v=${Date.parse(updatedAt)}`) : null;
 }
 export const orgIcon = (o: { id: string; iconUpdatedAt?: string | null }) => imageUrl("orgs", o.id, o.iconUpdatedAt, "icon");
 export const userAvatar = (id: string, avatarUpdatedAt?: string | null) => imageUrl("users", id, avatarUpdatedAt, "avatar");

@@ -1,5 +1,7 @@
 import type { paths } from "@aegis/contracts";
 import createClient, { type Middleware } from "openapi-fetch";
+import { CONFIG } from "./config";
+import { sessionWorks, toLogin } from "./session";
 
 export class ApiError extends Error {
   constructor(
@@ -24,10 +26,6 @@ export type Res<P extends keyof paths, M extends keyof paths[P]> = Body<paths[P]
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 let csrf: string | null = null;
 
-function toLogin(path: string) {
-  window.location.assign(`${path}?return_to=${encodeURIComponent(location.pathname + location.search)}`);
-}
-
 const mw: Middleware = {
   async onRequest({ request }) {
     if (UNSAFE.has(request.method)) {
@@ -40,13 +38,14 @@ const mw: Middleware = {
     return request;
   },
   async onResponse({ request, response }) {
+    if (response.ok) sessionWorks();
     if (response.status === 401) {
       const body: unknown = await response
         .clone()
         .json()
         .catch(() => null);
       const code = (body as { error?: { code?: string } } | null)?.error?.code;
-      toLogin(code === "mfa_required" ? "/login/stepup" : "/login");
+      void toLogin(code === "mfa_required");
     } else if (response.status === 403 && UNSAFE.has(request.method)) {
       csrf = null; // refetched lazily on the next unsafe call (may just be a stale token)
     }
@@ -54,7 +53,7 @@ const mw: Middleware = {
   },
 };
 
-export const client = createClient<paths>({ baseUrl: "" });
+export const client = createClient<paths>({ baseUrl: CONFIG.api, credentials: "include" });
 client.use(mw);
 
 /** Unwraps an openapi-fetch result; throws ApiError for error responses. */

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { CONFIG } from "./config";
 
-/** Where the console is served (vite.config.ts `base`; the IdP serves index.html for every /console/* path). */
-export const BASE = "/console/";
+/** Where the console is served: the root of its own address, or /console/ (the IdP serves index.html for every path under it). */
+export const BASE = CONFIG.base;
 const NAV = "aegis:navigate";
 
 /** The route: the path after BASE, e.g. "/apps/123"; the overview (home) when empty. */

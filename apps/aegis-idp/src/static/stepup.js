@@ -25,6 +25,17 @@ setup?.addEventListener("click", async () => {
   }
 });
 
+const google = document.querySelector("[data-google-connect]");
+google?.addEventListener("click", async () => {
+  google.disabled = true;
+  try {
+    location.assign((await post("/me/google", google.dataset.csrf)).redirect);
+  } catch (e) {
+    show(e.message);
+    google.disabled = false;
+  }
+});
+
 /** A form whose `code` field is posted to `url`; on success the browser follows the returned redirect. */
 function codeForm(selector, url, method) {
   const form = document.querySelector(selector);
@@ -36,7 +47,7 @@ function codeForm(selector, url, method) {
     try {
       const r = await post(url, form.dataset.csrf, { code: form.code.value, return_to: form.dataset.return });
       toast("success", "Confirmado.", { id });
-      flashSignedIn(method);
+      if (!("add" in form.dataset)) flashSignedIn(method); // adding one is not signing in
       location.assign(r.redirect);
     } catch (e) {
       toast("error", e.message, { id });

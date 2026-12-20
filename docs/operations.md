@@ -42,6 +42,23 @@ Then, in this order:
 5. Send an invitation to check the email, and enroll a passkey on the final domain.
 6. Google, if used: publish the consent screen and add the production redirect URI.
 
+## Three addresses (optional)
+
+| Address                  | Variable      | What it answers                                 |
+| ------------------------ | ------------- | ----------------------------------------------- |
+| `aegis.example.com`      | `CONSOLE_URL` | the console                                     |
+| `auth.aegis.example.com` | `ISSUER`      | the sign-in pages, invitations, passwords, OIDC |
+| `api.aegis.example.com`  | `API_URL`     | the console's API and `/v1`                     |
+
+It is one container. Without the two variables everything stays on `ISSUER`. To switch:
+
+1. DNS: point `aegis` and `api.aegis` to the same server as `auth.aegis`.
+2. Dokploy, the same compose service, Domains: add both, to `aegis-idp`, port 3000, with HTTPS. Wait for the certificates.
+3. Set `CONSOLE_URL=https://aegis.example.com` and `API_URL=https://api.aegis.example.com`, then deploy. Do not touch `ISSUER`, `WEBAUTHN_RP_ID` or `WEBAUTHN_ORIGINS`: the applications and the passkeys keep working.
+4. Open the console at the new address. The old one (`auth.../console/...`) goes there by itself. The Google redirect URI does not change.
+
+To go back, empty both variables and deploy. `/v1` also answers on `ISSUER`, so applications can change the address when it suits them; the token still comes from `ISSUER/token`. With three addresses, `POST /admin/session` (signing in with a password through the API) does not exist: people sign in on the sign-in pages, and servers use `/v1`. The three must be under one domain (`example.com`), because the browser sends the console's cookie to the API only then.
+
 ## Sign-in with Google (optional)
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project. On the consent screen ("Google Auth Platform", then "Branding") set the name people will see when they sign in, choose the audience "External", and publish it: while it is in testing only the listed test users get in. The scopes are only `openid` and `email`.

@@ -1,0 +1,31 @@
+<% layout("./layout", it) %>
+<% const TEXT = {
+  passkey: ["Adicionar uma chave de acesso", "Entre com o bloqueio de tela do dispositivo ou com uma chave de segurança."],
+  totp: ["Configurar o app autenticador", "Um código de 6 dígitos depois da senha, de um app como o Google Authenticator ou o Microsoft Authenticator."],
+  google: ["Conectar o Google", "Você vai escolher a conta no Google e depois voltar para cá."],
+}[it.factor] %>
+<div class="head">
+  <h1><%= TEXT[0] %></h1>
+  <p class="sub"><%= TEXT[1] %></p>
+</div>
+<% if (it.factor === "passkey") { %>
+<label for="label">Nome da chave de acesso</label><input id="label" maxlength="64" placeholder="ex.: Notebook do trabalho">
+<div class="choices"><button type="button" data-passkey="add" data-label-input="label" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Criar chave de acesso</button></div>
+<% } else if (it.factor === "totp") { %>
+<div class="choices"><button type="button" data-totp-setup data-csrf="<%= it.csrf %>">Mostrar o QR code</button></div>
+<div data-totp-enroll hidden>
+  <p class="muted">Escaneie o código com o app autenticador ou digite a chave.</p>
+  <img class="qr" alt="QR code para o app autenticador" data-totp-qr>
+  <code class="secret" data-totp-secret></code>
+</div>
+<form data-totp-form data-add data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>" hidden>
+  <label for="code">Código do app autenticador</label>
+  <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>
+  <button type="submit">Confirmar</button>
+</form>
+<% } else { %>
+<div class="choices"><button type="button" data-google-connect data-csrf="<%= it.csrf %>">Continuar com o Google</button></div>
+<% } %>
+<p class="foot"><a href="<%= it.back %>">Cancelar</a></p>
+<% if (it.factor === "passkey") { %><script type="module" src="/static/passkey.js?v=<%= it.v %>"></script>
+<% } else { %><script type="module" src="/static/stepup.js?v=<%= it.v %>"></script><% } %>

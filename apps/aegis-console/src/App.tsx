@@ -9,6 +9,7 @@ import { MailContext } from "@/lib/mail";
 import { MeChanged } from "@/lib/me";
 import { usePermissions } from "@/lib/perms";
 import { client, unwrap } from "./api";
+import { authUrl } from "./config";
 import { takeSignedIn } from "./flash";
 import { AppSidebar } from "./layout/AppSidebar";
 import { CommandPalette, useCommandShortcut } from "./layout/CommandPalette";
@@ -96,7 +97,7 @@ export default function App() {
     () =>
       out.run(
         () => unwrap(client.DELETE("/admin/session")),
-        () => window.location.assign("/login"),
+        () => window.location.assign(authUrl("/login")),
       ),
     [out.run],
   );

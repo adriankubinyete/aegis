@@ -14,6 +14,7 @@ const BATCH = 1000;
  */
 const RULES: [keyof Purged, table: string, where: string][] = [
   ["sessions", "Session", `"expiresAt" < $1::timestamp OR "revokedAt" < $1::timestamp`],
+  ["consoleCodes", "ConsoleSession", `"expiresAt" < $1::timestamp`],
   ["codes", "AuthCode", `"expiresAt" < $1::timestamp`],
   ["refreshTokens", "RefreshToken", `"expiresAt" < $1::timestamp`],
   [

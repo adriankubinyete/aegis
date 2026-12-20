@@ -1,6 +1,6 @@
 # Aegis Console
 
-O console de administração do Aegis: React, Vite, Tailwind e componentes shadcn/ui. Em produção, o IdP serve o build em `/console/`.
+O console de administração do Aegis: React, Vite, Tailwind e componentes shadcn/ui. Em produção, o IdP serve o build em `/console/`, ou na raiz de um endereço próprio (`CONSOLE_URL`).
 
 ```bash
 bun run dev:console   # da raiz do repositório: http://localhost:5173/console/ (precisa do IdP na porta 3000)

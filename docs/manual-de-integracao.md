@@ -481,7 +481,7 @@ Antes de excluir uma conta ou mudar dados de pagamento, mande a pessoa de novo p
 
 ## Gerenciar pessoas pelo seu sistema (opcional)
 
-Se o seu sistema cria empresas e usuários, ele pode fazer isso no Aegis também, pela API `/v1`, sem ninguém abrir o console. A equipe do Aegis liga a opção "Gerenciar empresas e usuários" no seu aplicativo, que precisa ser confidencial. Os detalhes estão no [guia de integração](integration-guide.md#7-manage-organizations-and-people-from-your-server).
+Se o seu sistema cria empresas e usuários, ele pode fazer isso no Aegis também, pela API `/v1`, sem ninguém abrir o console. A equipe do Aegis liga a opção "Gerenciar empresas e usuários" no seu aplicativo, que precisa ser confidencial. A API fica em `https://api.aegis.example.com/v1`, e o token dela sai do endereço de login (`/token`). O endereço antigo, `https://auth.aegis.example.com/v1`, continua funcionando. Os detalhes estão no [guia de integração](integration-guide.md#7-manage-organizations-and-people-from-your-server).
 
 A empresa também pode dar acesso por **grupos de acesso** (Suporte, Comercial). O token já traz a soma dos papéis, sem nada a mudar no login. Só muda para quem usa a `/v1`:
 

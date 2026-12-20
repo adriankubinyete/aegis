@@ -8,6 +8,9 @@ import type { UsersService } from "../users";
 import type { AuthService, ResolvedSession } from "./contract";
 import { LoginThrottle } from "./throttle";
 
+type Row = { id: string; userId: string; amr: string[]; authTime: Date; revokedAt: Date | null; expiresAt: Date };
+/** the trip from the sign-in page back to the console */
+const CODE_MS = 60_000;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** Browser SSO sessions (cookie holds a random token; only its hash is stored). */
@@ -69,11 +72,41 @@ export class PrismaAuthService implements AuthService {
   }
   async resolve(token: string | undefined): Promise<ResolvedSession | null> {
     if (!token) return null;
-    const s = await this.db.session.findUnique({ where: { tokenHash: sha(token) } });
+    return this.live(await this.db.session.findUnique({ where: { tokenHash: sha(token) } }));
+  }
+  private async live(s: Row | null): Promise<ResolvedSession | null> {
     if (!s || s.revokedAt || s.expiresAt <= new Date()) return null;
     const user = await this.d.users.byId(s.userId);
     if (user?.status !== "ACTIVE") return null;
     return { sid: s.id, userId: s.userId, amr: s.amr, authTime: s.authTime };
+  }
+  async grantConsole(sid: string, challenge: string) {
+    const code = randomBytes(32).toString("base64url");
+    const expiresAt = new Date(Date.now() + CODE_MS);
+    await this.db.consoleSession.create({ data: { sessionId: sid, tokenHash: sha(code), challenge, expiresAt } });
+    return code;
+  }
+  async openConsole(code: string, verifier: string) {
+    const c = await this.db.consoleSession.findUnique({ where: { tokenHash: sha(code) }, include: { session: true } });
+    if (!c?.challenge || !c.expiresAt) return null;
+    const proved = createHash("sha256").update(verifier).digest("base64url") === c.challenge;
+    const session = proved && c.expiresAt > new Date() ? await this.live(c.session) : null;
+    if (!session) {
+      await this.db.consoleSession.deleteMany({ where: { id: c.id, tokenHash: c.tokenHash } }); // one try
+      return null;
+    }
+    const token = randomBytes(32).toString("base64url");
+    // the hash in the condition: of two at once, one wins
+    const { count } = await this.db.consoleSession.updateMany({
+      where: { id: c.id, tokenHash: c.tokenHash },
+      data: { tokenHash: sha(token), challenge: null, expiresAt: null },
+    });
+    return count === 1 ? { ...session, token, expiresAt: c.session.expiresAt } : null;
+  }
+  async resolveConsole(token: string | undefined) {
+    if (!token) return null;
+    const c = await this.db.consoleSession.findUnique({ where: { tokenHash: sha(token) }, include: { session: true } });
+    return c && !c.challenge ? this.live(c.session) : null;
   }
   async isLive(sid: string) {
     return (await this.db.session.count({ where: { id: sid, revokedAt: null, expiresAt: { gt: new Date() } } })) > 0;

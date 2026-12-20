@@ -100,6 +100,7 @@ Há um arquivo só, o `.env` na raiz do repositório, para desenvolvimento. Em p
 | `AEGIS_DB_PASSWORD`                        | uma das duas | Só em produção: o compose sobe um PostgreSQL com esta senha (letras e números, fixa após criar)                |
 | `KEY_ENCRYPTION_KEY`                       |      ✅      | Cifra as chaves de assinatura e os segredos dos apps autenticadores (32 bytes, base64)                         |
 | `ISSUER`                                   |      ✅      | URL pública do IdP, por exemplo `https://auth.example.com`                                                     |
+| `CONSOLE_URL`, `API_URL`                   |              | Endereços próprios para o console e a API, os dois ou nenhum. Vazios: tudo no `ISSUER`                         |
 | `METRICS_TOKEN`                            | em produção  | Bearer token do `/metrics`                                                                                     |
 | `SERVICE_NAME`                             |              | Nome no app autenticador e na chave de acesso. Padrão: `Aegis Identity Provider`                               |
 | `WEBAUTHN_RP_ID`                           |              | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                                       |
@@ -141,7 +142,7 @@ Um hook de pre-commit roda lint, regras de arquitetura, typecheck e a checagem d
 
 ## Deploy
 
-O Dokploy faz o deploy da `main` com o `docker-compose.yml` (IdP + PostgreSQL, se você não usar um externo). Aponte o domínio para `aegis-idp:3000`. Obrigatórias ali: `AEGIS_DB_PASSWORD` (ou `DATABASE_URL`, para um banco seu), `ISSUER`, `KEY_ENCRYPTION_KEY` e `METRICS_TOKEN`. Os logs ficam legíveis na tela de logs do Dokploy e, em JSON, no volume `aegis-idp-logs`. Detalhes: [docs/operations.md](docs/operations.md) (em inglês).
+O Dokploy faz o deploy da `main` com o `docker-compose.yml` (IdP + PostgreSQL, se você não usar um externo). Aponte o domínio para `aegis-idp:3000`. O console e a API podem ter endereços próprios (`aegis.`, `api.aegis.` e `auth.aegis.`), no mesmo serviço: [como fazer](docs/operations.md#three-addresses-optional). Obrigatórias ali: `AEGIS_DB_PASSWORD` (ou `DATABASE_URL`, para um banco seu), `ISSUER`, `KEY_ENCRYPTION_KEY` e `METRICS_TOKEN`. Os logs ficam legíveis na tela de logs do Dokploy e, em JSON, no volume `aegis-idp-logs`. Detalhes: [docs/operations.md](docs/operations.md) (em inglês).
 
 > [!WARNING]
 > - Faça backup da `KEY_ENCRYPTION_KEY` junto com o banco. Sem ela, as chaves guardadas não podem ser lidas.

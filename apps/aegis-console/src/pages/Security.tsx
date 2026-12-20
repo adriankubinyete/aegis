@@ -1,5 +1,5 @@
 import { LifeBuoyIcon, PlusIcon, SmartphoneIcon, Trash2Icon, UserRoundKeyIcon } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { askConfirm } from "@/components/confirm-host";
 import { GoogleLogo } from "@/components/google-logo";
 import { RowActions } from "@/components/row-actions";
@@ -10,16 +10,13 @@ import { notify } from "@/components/ui/sonner";
 import { plural } from "@/lib/chart";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
-import { ActionError, ErrorBanner, FormDialog, Loading, PageHeader, TextField, useAct, useLoad, when } from "../ui";
+import { authUrl, returnPath } from "../config";
+import { href } from "../layout/nav";
+import { ActionError, ErrorBanner, Loading, PageHeader, useAct, useLoad, when } from "../ui";
 
-/** Native WebAuthn JSON helpers (Chrome 129+, Safari 18.4+, Firefox 119+); no client library. */
-async function createPasskey(options: unknown) {
-  const cred = (await navigator.credentials.create({
-    publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options as PublicKeyCredentialCreationOptionsJSON),
-  })) as PublicKeyCredential | null;
-  if (!cred) throw new Error("Nenhuma chave de acesso foi criada");
-  return cred.toJSON();
-}
+/** A new way to sign in is added on the sign-in address: a passkey belongs to it, and so does the cookie it changes. */
+const addUrl = (factor: "passkey" | "totp" | "google") =>
+  authUrl(`/login/add/${factor}?return_to=${encodeURIComponent(returnPath(href("security")))}`);
 
 type Mfa = Res<"/admin/session", "get">["mfa"];
 /** `mfa` is the account's; `reload` reads it again after a change */
@@ -92,15 +89,7 @@ function PasskeyRow({ p, busy, onRemove }: { p: Passkey; busy: boolean; onRemove
 function Passkeys({ mfa, reload }: MethodProps) {
   const passkeys = useLoad(() => unwrap(client.GET("/me/passkeys")), []);
   const act = useAct();
-  const [label, setLabel] = useState("");
-  const supported = typeof PublicKeyCredential !== "undefined" && "parseCreationOptionsFromJSON" in PublicKeyCredential;
   const changed = () => (passkeys.reload(), reload());
-  const add = async () => {
-    const options = await unwrap(client.POST("/me/passkeys/options"));
-    const response = await createPasskey(options);
-    await unwrap(client.POST("/me/passkeys", { body: { response: response as never, label: label.trim() || "Chave de acesso" } }));
-    setLabel("");
-  };
   const remove = async (p: Passkey) => {
     if (!(await askConfirm(`Remover a chave de acesso "${p.label}"? Você não vai mais conseguir entrar com ela.`))) return;
     act.run(() => unwrap(client.DELETE("/me/passkeys/{id}", { params: { path: { id: p.id } } })), changed);
@@ -111,31 +100,14 @@ function Passkeys({ mfa, reload }: MethodProps) {
       icon={<UserRoundKeyIcon />}
       title="Chaves de acesso"
       status={n ? { tone: "success", label: plural(n, "cadastrada", "cadastradas") } : { tone: "neutral", label: "Nenhuma" }}
-      text={
-        supported
-          ? "Entre com o bloqueio de tela do dispositivo ou com uma chave de segurança. É a proteção mais forte, e alguns aplicativos pedem uma."
-          : "Este navegador não consegue criar chaves de acesso."
-      }
+      text="Entre com o bloqueio de tela do dispositivo ou com uma chave de segurança. É a proteção mais forte, e alguns aplicativos pedem uma."
       action={
-        supported && (
-          <FormDialog
-            trigger="Adicionar chave"
-            create
-            title="Adicionar uma chave de acesso"
-            submitLabel="Criar chave de acesso"
-            submit={add}
-            onDone={changed}
-          >
-            <TextField
-              label="Nome"
-              name="label"
-              value={label}
-              maxLength={64}
-              placeholder="ex.: Notebook do trabalho"
-              onChange={(e) => setLabel(e.target.value)}
-            />
-          </FormDialog>
-        )
+        <Button variant="outline" asChild>
+          <a href={addUrl("passkey")}>
+            <PlusIcon />
+            Adicionar chave
+          </a>
+        </Button>
       }
     >
       <ErrorBanner error={passkeys.error} onRetry={passkeys.reload} />
@@ -151,19 +123,9 @@ function Passkeys({ mfa, reload }: MethodProps) {
   );
 }
 
-/** Authenticator app (TOTP): set up with a QR code, confirmed by the first code; that code also upgrades this session. */
+/** Authenticator app (TOTP). */
 function AuthenticatorApp({ mfa, reload }: MethodProps) {
   const act = useAct();
-  const [setup, setSetup] = useState<{ qrSvg: string; secret: string } | null>(null);
-  const [code, setCode] = useState("");
-  const start = () => act.run(async () => setSetup(await unwrap(client.POST("/me/totp/setup"))));
-  const confirmCode = (e: FormEvent) => {
-    e.preventDefault();
-    act.run(
-      () => unwrap(client.POST("/auth/stepup/totp", { body: { code } })),
-      () => (setSetup(null), setCode(""), notify("success", "App autenticador ligado."), reload()),
-    );
-  };
   const remove = async () => {
     if (!(await askConfirm("Remover o app autenticador? Os códigos dele deixam de funcionar nesta conta."))) return;
     act.run(() => unwrap(client.DELETE("/me/totp")), reload);
@@ -173,9 +135,11 @@ function AuthenticatorApp({ mfa, reload }: MethodProps) {
       Remover
     </Button>
   ) : (
-    <Button variant="outline" disabled={act.busy} onClick={start}>
-      <PlusIcon />
-      Configurar
+    <Button variant="outline" asChild>
+      <a href={addUrl("totp")}>
+        <PlusIcon />
+        Configurar
+      </a>
     </Button>
   );
   return (
@@ -184,41 +148,9 @@ function AuthenticatorApp({ mfa, reload }: MethodProps) {
       title="App autenticador"
       status={mfa.totp ? { tone: "success", label: "Ligado" } : { tone: "neutral", label: "Desligado" }}
       text="Um código de 6 dígitos depois da senha, de um app como o Google Authenticator ou o Microsoft Authenticator."
-      action={!setup && button}
+      action={button}
     >
       <ActionError error={act.error} />
-      {setup && (
-        <Details>
-          <form className="flex flex-wrap gap-6" onSubmit={confirmCode}>
-            <img
-              src={`data:image/svg+xml;base64,${btoa(setup.qrSvg)}`}
-              alt="QR code para o app autenticador"
-              className="size-48 rounded-lg border bg-white"
-            />
-            <div className="grid max-w-sm min-w-56 flex-1 content-start gap-3">
-              <p className="text-sm">Leia o QR code com o app ou digite a chave. Depois, informe o código que o app mostra.</p>
-              <code className="text-sm break-all">{setup.secret.replace(/(.{4})/g, "$1 ").trim()}</code>
-              <TextField
-                label="Código"
-                value={code}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={7}
-                required
-                onChange={(e) => setCode(e.target.value)}
-              />
-              <div className="flex gap-2">
-                <Button type="submit" variant="default" disabled={act.busy}>
-                  Confirmar
-                </Button>
-                <Button type="button" variant="ghost" onClick={() => setSetup(null)}>
-                  Cancelar
-                </Button>
-              </div>
-            </div>
-          </form>
-        </Details>
-      )}
     </Method>
   );
 }
@@ -292,28 +224,30 @@ function RecoveryCodes({ mfa, reload }: MethodProps) {
   );
 }
 
-const GOOGLE_RESULT: Record<string, ["success" | "error", string]> = {
-  linked: ["success", "Google conectado."],
-  taken: ["error", "Essa conta do Google já está conectada a outra pessoa."],
-  failed: ["error", "Não foi possível conectar o Google. Tente de novo."],
+/** how a trip to the sign-in address ended: `?done=` (a factor added) or `?google=` */
+const RESULT: Record<string, ["success" | "error", string]> = {
+  "done:passkey": ["success", "Chave de acesso criada."],
+  "done:totp": ["success", "App autenticador ligado."],
+  "google:linked": ["success", "Google conectado."],
+  "google:taken": ["error", "Essa conta do Google já está conectada a outra pessoa."],
+  "google:failed": ["error", "Não foi possível conectar o Google. Tente de novo."],
 };
-/** Back from Google: says how it ended, once (the address is cleaned, so a reload does not repeat it). */
-function useGoogleResult() {
+/** Says how it ended, once (the address is cleaned, so a reload does not repeat it). */
+function useResult() {
   useEffect(() => {
-    const result = new URLSearchParams(location.search).get("google");
-    if (result === null) return;
+    const [first] = new URLSearchParams(location.search);
+    if (!first) return;
     history.replaceState(history.state, "", location.pathname);
-    const known = Object.hasOwn(GOOGLE_RESULT, result) ? GOOGLE_RESULT[result] : undefined;
+    const key = first.join(":");
+    const known = Object.hasOwn(RESULT, key) ? RESULT[key] : undefined;
     if (known) notify(...known);
   }, []);
 }
 
 /** Sign-in with Google: connect or disconnect. Hidden when the server does not have it and nothing is connected. */
 function Google() {
-  useGoogleResult();
   const google = useLoad(() => unwrap(client.GET("/me/google")), []);
   const act = useAct();
-  const connect = () => act.run(async () => location.assign((await unwrap(client.POST("/me/google"))).redirect));
   const disconnect = async () => {
     if (!(await askConfirm("Desconectar o Google? Você não vai mais conseguir entrar com ele."))) return;
     act.run(
@@ -335,9 +269,15 @@ function Google() {
           : "Entre com a sua conta do Google no lugar da senha. O segundo fator continua sendo pedido."
       }
       action={
-        <Button variant="outline" disabled={act.busy} onClick={connected ? disconnect : connect}>
-          {connected ? "Desconectar" : "Conectar"}
-        </Button>
+        connected ? (
+          <Button variant="outline" disabled={act.busy} onClick={disconnect}>
+            Desconectar
+          </Button>
+        ) : (
+          <Button variant="outline" asChild>
+            <a href={addUrl("google")}>Conectar</a>
+          </Button>
+        )
       }
     >
       <ActionError error={act.error} />
@@ -346,6 +286,7 @@ function Google() {
 }
 
 export default function Security() {
+  useResult();
   const session = useLoad(() => unwrap(client.GET("/admin/session")), []);
   const mfa = session.data?.mfa;
   return (

@@ -1,12 +1,17 @@
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import fastifyStatic from "@fastify/static";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { Sites } from "./sites";
 
 const dir = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 
-/** Serves the built admin console under /console/ (same origin as the IdP, so the session cookie just works) and shared browser assets under /static/. */
-export async function registerStatic(app: FastifyInstance, dev = false) {
+/**
+ * Serves the built admin console (under /console/, or at the root of its own address: sites.ts) and shared browser
+ * assets under /static/. In development (`dev`) the console is Vite's instead.
+ */
+export async function registerStatic(app: FastifyInstance, sites: Sites, dev = false) {
   const assets = dir("../static");
   if (existsSync(assets)) await app.register(fastifyStatic, { root: assets, prefix: "/static/", decorateReply: false, maxAge: 0 }); // revalidate (etag, 304): a changed script must not wait an hour in the browser
   // browsers ask for /favicon.ico at the root of any page (the API docs too)
@@ -24,15 +29,30 @@ export async function registerStatic(app: FastifyInstance, dev = false) {
     return;
   }
   const consoleDist = dir("../../../aegis-console/dist");
-  if (existsSync(consoleDist)) {
-    await app.register(fastifyStatic, { root: consoleDist, prefix: "/console/", decorateReply: true, maxAge: "5m", wildcard: false });
-    // the plugin lists the files once, at start: this finds the scripts of a newer build, and a missing one is a 404
-    // (the fallback below would answer it with index.html, and the page would stay blank)
-    app.get<{ Params: { "*": string } }>("/console/assets/*", { schema: { hide: true } }, (req, reply) =>
-      reply.sendFile(`assets/${req.params["*"]}`),
-    );
-    // SPA fallback: hash routing means only /console/ itself is requested, but keep deep links working
-    app.get("/console", { schema: { hide: true } }, (_req, reply) => reply.redirect("/console/", 301));
-    app.get("/console/*", { schema: { hide: true } }, (_req, reply) => reply.sendFile("index.html"));
-  }
+  if (!existsSync(consoleDist)) return;
+  await app.register(fastifyStatic, {
+    root: consoleDist,
+    prefix: "/console/",
+    decorateReply: true,
+    maxAge: "5m",
+    wildcard: false,
+    index: false,
+  });
+  // the plugin lists the files once, at start: this finds the scripts of a newer build, and a missing one is a 404
+  // (the fallback below would answer it with index.html, and the page would stay blank)
+  app.get<{ Params: { "*": string } }>("/console/assets/*", { schema: { hide: true } }, (req, reply) =>
+    reply.sendFile(`assets/${req.params["*"]}`),
+  );
+  // the page is told where everything is when it is served, so one build works on any address
+  const config = JSON.stringify({ base: sites.consoleBase, ...(sites.split ? { api: sites.api, auth: sites.auth } : {}) });
+  const meta = `<meta name="aegis-config" content="${config.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;")}" />`;
+  const page = async (_req: unknown, reply: FastifyReply) =>
+    reply
+      .type("text/html; charset=utf-8")
+      .header("cache-control", "no-cache")
+      .send((await readFile(`${consoleDist}/index.html`, "utf8")).replace("</title>", () => `</title>\n    ${meta}`));
+  app.get("/console", { schema: { hide: true } }, (_req, reply) => reply.redirect("/console/", 301));
+  app.get("/console/", { schema: { hide: true } }, page);
+  // every page of the console is the same file: its router reads the address
+  app.get("/console/*", { schema: { hide: true } }, page);
 }

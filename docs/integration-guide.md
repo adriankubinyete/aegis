@@ -125,7 +125,7 @@ POST {issuer}/token
 -> { "access_token": "...", "expires_in": ..., "scope": "provisioning" }
 ```
 
-Use that token as `Authorization: Bearer` on `{issuer}/v1` (never in a browser). The full reference is in `/docs` of a development server, tag Provisioning.
+Use that token as `Authorization: Bearer` on `{api}/v1` (never in a browser). `{api}` is the address of the API, `https://api.aegis.example.com` (`apiUrl` in the SDK); `{issuer}/v1` also answers. The full reference is in `/docs` of a development server, tag Provisioning.
 
 ```
 POST /v1/orgs                  { "name": "ACME", "external_ref": "your-id" }
