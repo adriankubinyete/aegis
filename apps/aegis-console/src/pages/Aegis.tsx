@@ -437,7 +437,7 @@ function GroupDetail({ g, people, reload, onGone }: { g: AegisGroup; people: Aeg
               placeholder={adding ? "Buscar quem adicionar..." : "Buscar membro..."}
               className="flex-1"
             />
-            <Button variant={adding ? "outline" : "default"} onClick={() => (setAdding(!adding), setQ(""), page.reset())}>
+            <Button size="sm" variant={adding ? "outline" : "default"} onClick={() => (setAdding(!adding), setQ(""), page.reset())}>
               {adding ? (
                 "Ver membros"
               ) : (
