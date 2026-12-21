@@ -208,7 +208,7 @@ function NewGroup({ orgId, apps, onSaved }: { orgId: string; apps: AppChoice[]; 
     });
   return (
     <>
-      <Button size="sm" variant="default" onClick={start}>
+      <Button variant="default" onClick={start}>
         <PlusIcon />
         Novo grupo
       </Button>
@@ -272,6 +272,7 @@ export function OrgGroups({
   const can = useCan();
   const manages = can("access:assign");
   const [open, setOpen] = useState<string>();
+  const [q, setQ] = useState("");
   // ponytail: the faces come from the first 100 members; "e mais N" still counts everyone
   const people = useLoad(
     () => unwrap(client.GET("/admin/orgs/{id}/members", { params: { path: { id: orgId }, query: { limit: 100 } } })),
@@ -282,18 +283,20 @@ export function OrgGroups({
   if (!groups) return <Loading what="grupos de acesso" shape="lines" />;
   if (!manages && !groups.length) return <Empty>Esta organização ainda não tem grupos de acesso.</Empty>;
   const g = groups.find((x) => x.id === open);
+  const found = groups.filter((x) => x.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <div className="grid gap-3">
-      {manages && (
-        <div className="flex justify-end">
-          <NewGroup orgId={orgId} apps={apps} onSaved={(id) => (setOpen(id), reload())} />
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar" label="Buscar grupos" className="w-64 max-sm:flex-1" />
+        <span className="flex-1" />
+        {manages && <NewGroup orgId={orgId} apps={apps} onSaved={(id) => (setOpen(id), reload())} />}
+      </div>
       <ul className={cn(cardClass, "overflow-hidden")}>
         {groups.length === 0 && (
           <SettingsRow title="Nenhum grupo" hint="Crie um para cada time da organização, como Suporte, Comercial e Financeiro." />
         )}
-        {groups.map((x) => (
+        {groups.length > 0 && !found.length && <SettingsRow title={`Nenhum resultado para “${q}”.`} />}
+        {found.map((x) => (
           <SettingsRow
             key={x.id}
             icon={<UsersIcon />}
