@@ -18,7 +18,7 @@ import { ALL_KEYS, AREAS, changes, flip, MODELS, sumOf } from "@/lib/aegis-perms
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { useLeaveGuard } from "../router";
-import { ActionError, FormErrorLine, useAct, useLoad } from "../ui";
+import { ActionError, Empty, FormErrorLine, useAct, useLoad } from "../ui";
 
 export type AegisPerson = Res<"/admin/aegis/people", "get">[number];
 export type AegisGroup = Res<"/admin/aegis/groups", "get">[number];
@@ -181,7 +181,12 @@ export function PermTable({
 /** What the person ends up with, read only: one line per area with what it allows; the tooltip says which group gives it. */
 function Summary({ admin, groups }: { admin: boolean; groups: AegisGroup[] }) {
   const by = sumOf(groups);
-  if (admin) return <p className="text-sm text-muted-foreground">Pode tudo, em todas as organizações.</p>;
+  if (admin)
+    return (
+      <Empty icon={<ShieldCheckIcon />} hint="Inclusive dar acesso a outras pessoas.">
+        Pode tudo, em todas as organizações
+      </Empty>
+    );
   if (by.size === 0)
     return (
       <p className="rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground">
@@ -343,7 +348,9 @@ export function AegisAccess({
     </label>
   );
   const pills = admin ? (
-    <p className="text-sm text-muted-foreground">Administrador total já pode tudo e não precisa de grupo.</p>
+    <Empty icon={<ShieldCheckIcon />} hint="Já pode tudo, em todas as organizações.">
+      Administrador total não precisa de grupo
+    </Empty>
   ) : (
     <div className="flex flex-wrap items-center gap-1.5">
       {groups.map((g) => (
