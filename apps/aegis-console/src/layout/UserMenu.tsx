@@ -141,7 +141,7 @@ export function UserMenu({
               Mais opções de aparência
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={onSignOut} disabled={signingOut}>
+            <DropdownMenuItem variant="destructive" onSelect={onSignOut} disabled={signingOut}>
               <LogOutIcon />
               Deslogar
             </DropdownMenuItem>

@@ -182,7 +182,7 @@ export default function Profile() {
   const apps = new Set(mine.flatMap((o) => o.apps.map((x) => x.id))).size;
   return (
     <div className={cn(accountColumn, "grid items-start gap-x-6 gap-y-10 md:grid-cols-[minmax(0,1fr)_22rem]")}>
-      {/* the badge on the right of the settings, at the top; on a phone it comes first (its company picker filters the list) */}
+      {/* the badge on the right of your data; on a phone it comes first (its company picker filters the list) */}
       <div className="w-full sm:max-w-88 md:col-start-2 md:row-start-1">
         <PersonBadge
           id={me.userId}
@@ -206,7 +206,7 @@ export default function Profile() {
           }
         />
       </div>
-      <div className="md:col-start-1 md:row-start-1 md:row-span-2">
+      <div className="md:col-start-1 md:row-start-1">
         <SettingsGroup title="Seus dados">
           <SettingsRow title="Nome" action={<NameField name={name} onSaved={changed} />} />
           {/* the first owner may sign in with a plain name (root) */}
@@ -234,6 +234,9 @@ export default function Profile() {
             action={<span className="text-muted-foreground tabular-nums">{orgs.data ? apps : "..."}</span>}
           />
         </SettingsGroup>
+      </div>
+      {/* below the badge, the whole width */}
+      <div className="md:col-span-2">
         <SecurityGroups mfa={me.mfa} reload={session.reload} />
         {orgs.error ? <ErrorBanner error={orgs.error} onRetry={orgs.reload} /> : <Access orgs={mine} org={org} staff={staff} />}
       </div>
