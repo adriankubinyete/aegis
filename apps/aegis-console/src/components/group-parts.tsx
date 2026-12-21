@@ -75,7 +75,7 @@ export function GroupName({
         type="button"
         title="Renomear"
         onClick={() => (setV(name), setEditing(true))}
-        className="group/name -mx-1.5 flex max-w-full items-center gap-2 rounded-md px-1.5 text-left hover:bg-surface-2"
+        className="group/name flex max-w-full -translate-x-1.5 items-center gap-2 rounded-md px-1.5 text-left hover:bg-surface-2"
       >
         <span className="truncate">{name}</span>
         <PencilIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/name:opacity-100" />
