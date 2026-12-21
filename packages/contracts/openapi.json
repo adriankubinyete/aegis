@@ -425,6 +425,17 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "createdAt": {
+                      "description": "when the account was created",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "emailVerifiedAt": {
+                      "nullable": true,
+                      "description": "when the person proved the email is theirs; null = not yet, or a plain login name",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "csrfToken": {
                       "type": "string"
                     },
@@ -480,6 +491,8 @@
                     "email",
                     "name",
                     "avatarUpdatedAt",
+                    "createdAt",
+                    "emailVerifiedAt",
                     "csrfToken",
                     "mailEnabled",
                     "refusedIp",
@@ -574,6 +587,17 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "createdAt": {
+                      "description": "when the account was created",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "emailVerifiedAt": {
+                      "nullable": true,
+                      "description": "when the person proved the email is theirs; null = not yet, or a plain login name",
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "csrfToken": {
                       "type": "string"
                     },
@@ -629,6 +653,8 @@
                     "email",
                     "name",
                     "avatarUpdatedAt",
+                    "createdAt",
+                    "emailVerifiedAt",
                     "csrfToken",
                     "mailEnabled",
                     "refusedIp",

@@ -179,6 +179,7 @@ export default function Profile() {
   const org = mine.find((o) => o.id === picked);
   const changed = () => (session.reload(), meChanged());
   const name = me.name || me.email;
+  const apps = new Set(mine.flatMap((o) => o.apps.map((x) => x.id))).size;
   return (
     <div className={cn(accountColumn, "grid items-start gap-x-6 gap-y-10 md:grid-cols-[minmax(0,1fr)_22rem]")}>
       {/* the badge on the right of the settings, at the top; on a phone it comes first (its company picker filters the list) */}
@@ -209,9 +210,28 @@ export default function Profile() {
         <SettingsGroup title="Seus dados">
           <SettingsRow title="Nome" action={<NameField name={name} onSaved={changed} />} />
           {/* the first owner may sign in with a plain name (root) */}
+          {me.email.includes("@") ? (
+            <SettingsRow
+              title="E-mail"
+              tone={me.emailVerifiedAt ? "success" : "warning"}
+              hint={me.emailVerifiedAt ? `Verificado em ${new Date(me.emailVerifiedAt).toLocaleDateString("pt-BR")}` : "Não verificado"}
+              action={<CopyField className="mx-0" value={me.email} done="Copiado." />}
+            />
+          ) : (
+            <SettingsRow title="Usuário" action={<CopyField className="mx-0" value={me.email} done="Copiado." />} />
+          )}
           <SettingsRow
-            title={me.email.includes("@") ? "E-mail" : "Usuário"}
-            action={<CopyField className="mx-0" value={me.email} done="Copiado." />}
+            title="Conta criada em"
+            action={<span className="text-muted-foreground tabular-nums">{new Date(me.createdAt).toLocaleDateString("pt-BR")}</span>}
+          />
+          <SettingsRow
+            title="Organizações"
+            action={<span className="text-muted-foreground tabular-nums">{orgs.data ? mine.length : "..."}</span>}
+          />
+          <SettingsRow
+            title="Aplicativos"
+            hint="Os que você usa em alguma organização."
+            action={<span className="text-muted-foreground tabular-nums">{orgs.data ? apps : "..."}</span>}
           />
         </SettingsGroup>
         <SecurityGroups mfa={me.mfa} reload={session.reload} />

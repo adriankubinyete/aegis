@@ -40,6 +40,8 @@ export const sessionDto = z.object({
   email: z.string(),
   name: z.string(),
   avatarUpdatedAt: z.date().nullable().describe("the user's picture: /users/{userId}/avatar?v=<epoch ms>, null = none"),
+  createdAt: z.date().describe("when the account was created"),
+  emailVerifiedAt: z.date().nullable().describe("when the person proved the email is theirs; null = not yet, or a plain login name"),
   csrfToken: z.string(),
   mailEnabled: z.boolean().describe("the server can send email (SMTP_HOST is set)"),
   refusedIp: z

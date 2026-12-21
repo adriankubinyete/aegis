@@ -137,6 +137,16 @@ export interface paths {
                              * @description the user's picture: /users/{userId}/avatar?v=<epoch ms>, null = none
                              */
                             avatarUpdatedAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when the account was created
+                             */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description when the person proved the email is theirs; null = not yet, or a plain login name
+                             */
+                            emailVerifiedAt: string | null;
                             csrfToken: string;
                             /** @description the server can send email (SMTP_HOST is set) */
                             mailEnabled: boolean;
@@ -220,6 +230,16 @@ export interface paths {
                              * @description the user's picture: /users/{userId}/avatar?v=<epoch ms>, null = none
                              */
                             avatarUpdatedAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when the account was created
+                             */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description when the person proved the email is theirs; null = not yet, or a plain login name
+                             */
+                            emailVerifiedAt: string | null;
                             csrfToken: string;
                             /** @description the server can send email (SMTP_HOST is set) */
                             mailEnabled: boolean;
