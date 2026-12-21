@@ -14,14 +14,12 @@ const DOT: Record<Tone, string> = {
   error: "bg-destructive",
 };
 
-/** A page of settings only: one centered column. */
+/** A page of settings only: on the left like every page, the rows no wider than they need to be read. */
 export const SettingsPage = ({ title, description, children }: { title: string; description?: string; children: ReactNode }) => (
-  <div className="mx-auto w-full max-w-3xl">
-    <div className="px-4">
-      <PageHeader title={title} description={description} />
-    </div>
-    {children}
-  </div>
+  <>
+    <PageHeader title={title} description={description} />
+    <div className="max-w-3xl">{children}</div>
+  </>
 );
 
 export const SettingsGroup = ({ title, description, children }: { title: string; description?: string; children: ReactNode }) => (
