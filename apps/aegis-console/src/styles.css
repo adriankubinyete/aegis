@@ -243,6 +243,14 @@ body {
 [data-style="cgit"] tbody tr:nth-child(even) {
   background: var(--surface-2);
 }
+/* the row under the mouse, over the zebra (which would hide Tailwind's hover) */
+[data-style="cgit"] tbody tr:hover {
+  background: var(--hover);
+  color: var(--hover-foreground);
+}
+[data-style="cgit"] tbody tr:hover .text-muted-foreground {
+  color: color-mix(in oklab, var(--hover-foreground) 75%, transparent);
+}
 /* the header in a color of its own, also inside a card (whose ground is the first row's) */
 [data-style="cgit"] thead {
   border: 0;
