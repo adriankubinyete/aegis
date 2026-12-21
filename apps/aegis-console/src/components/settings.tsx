@@ -68,7 +68,6 @@ export function SettingsRow({
   sub,
   open = false,
   onToggle,
-  aside,
 }: {
   icon?: ReactNode;
   /** a picture of a person or org in place of the icon: no box behind it */
@@ -83,8 +82,6 @@ export function SettingsRow({
   sub?: boolean;
   open?: boolean;
   onToggle?: () => void;
-  /** with onToggle: a control beside the row's button, such as remove; shows on hover */
-  aside?: ReactNode;
 }) {
   const body = (
     <>
@@ -113,12 +110,7 @@ export function SettingsRow({
   );
   const box = "flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm";
   return (
-    <li className={cn("settings-row", aside && "group/li relative", sub && "animate-enter")} data-sub={sub || undefined}>
-      {aside && (
-        <span className="absolute top-1/2 right-11 z-10 -translate-y-1/2 sm:opacity-0 sm:group-focus-within/li:opacity-100 sm:group-hover/li:opacity-100">
-          {aside}
-        </span>
-      )}
+    <li className={cn("settings-row", sub && "animate-enter")} data-sub={sub || undefined}>
       {onToggle ? (
         <button
           type="button"

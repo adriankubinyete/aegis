@@ -295,7 +295,7 @@ export function AegisAccess({
   person,
   groups,
   onSaved,
-  account,
+  tabs,
 }: {
   userId: string;
   name: string;
@@ -303,8 +303,8 @@ export function AegisAccess({
   person?: AegisPerson;
   groups: AegisGroup[];
   onSaved: () => void;
-  /** with it, the editor is in tabs (Permissões, Grupos, Conta), for a modal */
-  account?: React.ReactNode;
+  /** the editor in tabs (Permissões, Grupos), for a modal */
+  tabs?: boolean;
 }) {
   const was = { admin: !!person?.admin, ids: person?.groupIds ?? [] };
   const [admin, setAdmin] = useState(was.admin);
@@ -370,18 +370,17 @@ export function AegisAccess({
   );
   const bar = <PendingBar count={pending} busy={act.busy} onApply={apply} onDiscard={() => (setSel(was.ids), setAdmin(was.admin))} />;
   const summary = <Summary admin={admin} groups={groups.filter((g) => sel.includes(g.id))} />;
-  if (account)
+  if (tabs)
     return (
       <div className="grid gap-4">
         <ActionError error={act.error} />
         {bar}
         <Tabs defaultValue="perms">
-          <TabsList>
+          <TabsList className="-mx-5 px-5">
             <TabsTrigger value="perms">Permissões</TabsTrigger>
             <TabsTrigger value="groups">
               Grupos {!admin && <span className="ml-1 text-muted-foreground tabular-nums">{sel.length}</span>}
             </TabsTrigger>
-            <TabsTrigger value="account">Conta</TabsTrigger>
           </TabsList>
           <TabsContent value="perms" className="grid gap-4">
             {adminSwitch}
@@ -389,7 +388,6 @@ export function AegisAccess({
             {!admin && <p className="text-xs text-muted-foreground">Vem dos grupos: para mudar, troque os grupos ou edite um grupo.</p>}
           </TabsContent>
           <TabsContent value="groups">{pills}</TabsContent>
-          <TabsContent value="account">{account}</TabsContent>
         </Tabs>
       </div>
     );

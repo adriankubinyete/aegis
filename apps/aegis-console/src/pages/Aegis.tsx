@@ -1,6 +1,6 @@
 // Who may act in Aegis itself: the people, the access groups, and what each role may do inside its own company.
 import type { paths } from "@aegis/contracts";
-import { CrownIcon, PencilIcon, PlusIcon, ShieldCheckIcon, UserIcon, UsersIcon, XIcon } from "lucide-react";
+import { CrownIcon, PencilIcon, PlusIcon, ShieldCheckIcon, UserIcon, UsersIcon } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { count, GROUP_NAME_MAX, RowText } from "@/components/access-parts";
 import {
@@ -19,9 +19,9 @@ import { usePage } from "@/components/list-pager";
 import { PendingBar } from "@/components/pending-bar";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { SystemEmail, SystemFeedback, SystemLinks, type SystemSettings } from "@/components/system-settings";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { cardClass } from "@/components/ui/card";
-import { Dialog, DialogBody, DialogClose, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
 import { notify } from "@/components/ui/sonner";
@@ -31,7 +31,6 @@ import { userAvatar } from "@/lib/avatar";
 import { useDebounced } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { client, unwrap } from "../api";
-import { href } from "../layout/nav";
 import { useLeaveGuard } from "../router";
 import { ActionError, ErrorBanner, FormErrorLine, isForbidden, Loading, NoAccess, PageError, useAct, useLoad } from "../ui";
 
@@ -226,17 +225,6 @@ function People({ d, reload }: { d: Data; reload: () => void }) {
               hint={pp ? levelOf(pp, d.groups) : "Ainda sem acesso"}
               tone={pp?.status === "SUSPENDED" ? "warning" : undefined}
               onToggle={() => setOpen(p.userId)}
-              aside={
-                !pp?.fixed && (
-                  <IconButton
-                    label={pp ? `Tirar o acesso de ${label(p)}` : `Cancelar ${label(p)}`}
-                    disabled={act.busy}
-                    onClick={() => leave(p)}
-                  >
-                    <XIcon />
-                  </IconButton>
-                )
-              }
             />
           );
         })}
@@ -245,29 +233,32 @@ function People({ d, reload }: { d: Data; reload: () => void }) {
       </SettingsGroup>
       <Dialog open={!!who} onOpenChange={(o) => !o && setOpen(undefined)}>
         {who && (
-          <DialogContent title={label(who)} description={who.email} className={wide}>
+          <DialogContent
+            icon={<Avatar url={userAvatar(who.userId, who.avatarUpdatedAt)} name={label(who)} seed={who.userId} size={36} round />}
+            title={label(who)}
+            description={who.email}
+            className={wide}
+          >
             <DialogBody>
-              <AegisAccess
-                key={who.userId}
-                userId={who.userId}
-                name={label(who)}
-                person={person}
-                groups={d.groups}
-                onSaved={reload}
-                account={
-                  <div className="grid justify-items-start gap-4 text-sm">
-                    <a href={href("users", who.userId)} className="text-link hover:underline">
-                      Abrir a página da conta
-                    </a>
-                    {!person?.fixed && (
-                      <Button variant="outline" disabled={act.busy} onClick={() => leave(who)}>
-                        {person ? "Tirar o acesso ao Aegis" : "Cancelar"}
-                      </Button>
-                    )}
-                  </div>
-                }
-              />
+              <AegisAccess key={who.userId} userId={who.userId} name={label(who)} person={person} groups={d.groups} onSaved={reload} tabs />
             </DialogBody>
+            <DialogFooter className="justify-between">
+              {person?.fixed ? (
+                <span />
+              ) : (
+                <Button
+                  variant="destructive"
+                  className="border border-destructive/30 hover:border-destructive/50"
+                  disabled={act.busy}
+                  onClick={() => leave(who)}
+                >
+                  {person ? "Tirar o acesso ao Aegis" : "Tirar da lista"}
+                </Button>
+              )}
+              <DialogClose asChild>
+                <Button variant="outline">Fechar</Button>
+              </DialogClose>
+            </DialogFooter>
           </DialogContent>
         )}
       </Dialog>
