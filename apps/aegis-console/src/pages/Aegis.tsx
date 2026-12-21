@@ -1,6 +1,6 @@
 // Who may act in Aegis itself: the people, the access groups, and what each role may do inside its own company.
 import type { paths } from "@aegis/contracts";
-import { CrownIcon, PencilIcon, PlusIcon, ShieldCheckIcon, UserIcon, UsersIcon } from "lucide-react";
+import { CrownIcon, PencilIcon, PlusIcon, ShieldCheckIcon, UserIcon, UsersIcon, XIcon } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { count, GROUP_NAME_MAX, RowText } from "@/components/access-parts";
 import {
@@ -19,7 +19,7 @@ import { usePage } from "@/components/list-pager";
 import { PendingBar } from "@/components/pending-bar";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { SystemEmail, SystemFeedback, SystemLinks, type SystemSettings } from "@/components/system-settings";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { cardClass } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -225,6 +225,17 @@ function People({ d, reload }: { d: Data; reload: () => void }) {
               hint={pp ? levelOf(pp, d.groups) : "Ainda sem acesso"}
               tone={pp?.status === "SUSPENDED" ? "warning" : undefined}
               onToggle={() => setOpen(p.userId)}
+              aside={
+                !pp?.fixed && (
+                  <IconButton
+                    label={pp ? `Tirar o acesso de ${label(p)}` : `Cancelar ${label(p)}`}
+                    disabled={act.busy}
+                    onClick={() => leave(p)}
+                  >
+                    <XIcon />
+                  </IconButton>
+                )
+              }
             />
           );
         })}
