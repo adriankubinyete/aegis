@@ -190,9 +190,46 @@ function EditPassword({ s, onDone }: { s: SystemSettings; onDone: Done }) {
   );
 }
 
+/** host and port together: a wrong one stops every email */
+function EditServer({ s, onDone }: { s: SystemSettings; onDone: Done }) {
+  const m = s.smtp!;
+  const [v, setV] = useState({ host: m.host, port: String(m.port) });
+  return (
+    <Edit
+      title="Servidor de e-mail"
+      value={<span className="min-w-0 truncate font-mono">{`${m.host}:${m.port}`}</span>}
+      onDone={onDone}
+      save={() =>
+        unwrap(
+          client.PUT("/admin/settings/smtp", { body: { host: v.host, port: Number(v.port), user: m.user || undefined, from: m.from } }),
+        )
+      }
+    >
+      <TextField
+        label="Servidor"
+        name="host"
+        required
+        maxLength={HOST_MAX}
+        value={v.host}
+        onChange={(e) => setV({ ...v, host: e.target.value })}
+      />
+      <TextField
+        label="Porta"
+        name="port"
+        type="number"
+        required
+        min={1}
+        max={65535}
+        value={v.port}
+        onChange={(e) => setV({ ...v, port: e.target.value })}
+      />
+    </Edit>
+  );
+}
+
 export function SystemEmail({ s, onChange }: { s: SystemSettings; onChange: Done }) {
   const m = s.smtp;
-  const ids = { host: useId(), port: useId(), user: useId(), from: useId() };
+  const ids = { user: useId(), from: useId() };
   if (!m)
     return (
       <Block k="smtp" custom={s.smtpSource === "console"} onDone={onChange}>
@@ -211,39 +248,7 @@ export function SystemEmail({ s, onChange }: { s: SystemSettings; onChange: Done
   const text = "w-64 sm:w-80";
   return (
     <Block k="smtp" custom={s.smtpSource === "console"} onDone={onChange} extra={<TestEmail />}>
-      <SettingsRow
-        title="Servidor"
-        labelFor={ids.host}
-        action={
-          <BlurField
-            id={ids.host}
-            className={`${text} font-mono`}
-            type="text"
-            required
-            maxLength={HOST_MAX}
-            saved={m.host}
-            onDone={onChange}
-            save={(host) => put({ host })}
-          />
-        }
-      />
-      <SettingsRow
-        title="Porta"
-        labelFor={ids.port}
-        action={
-          <BlurField
-            id={ids.port}
-            className="w-28 font-mono"
-            type="number"
-            required
-            min={1}
-            max={65535}
-            saved={String(m.port)}
-            onDone={onChange}
-            save={(port) => put({ port: Number(port) })}
-          />
-        }
-      />
+      <SettingsRow title="Servidor" action={<EditServer s={s} onDone={onChange} />} />
       <SettingsRow
         title="Usuário"
         labelFor={ids.user}
