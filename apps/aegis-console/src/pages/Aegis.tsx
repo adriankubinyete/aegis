@@ -488,7 +488,7 @@ function GroupDetail({ g, people, reload, onGone }: { g: AegisGroup; people: Aeg
         </TabsContent>
       </Tabs>
       <div className="-mx-5 -mb-4.5 flex border-t px-5 py-3">
-        <Button variant="ghost" className="text-destructive hover:text-destructive" disabled={act.busy} onClick={remove}>
+        <Button variant="destructive" disabled={act.busy} onClick={remove}>
           <Trash2Icon />
           Excluir o grupo
         </Button>
