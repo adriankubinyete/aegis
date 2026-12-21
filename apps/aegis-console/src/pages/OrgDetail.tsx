@@ -1,12 +1,16 @@
 import {
+  ActivityIcon,
+  CalendarIcon,
   CheckIcon,
   ChevronRightIcon,
+  HashIcon,
   LayoutGridIcon,
   LockIcon,
   MailIcon,
   PauseCircleIcon,
   PencilIcon,
   PlayCircleIcon,
+  ShieldCheckIcon,
   ShieldIcon,
   Trash2Icon,
   UsersIcon,
@@ -15,7 +19,6 @@ import type * as React from "react";
 import { useEffect, useId, useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
-import { Stat } from "@/components/cards";
 import { askConfirm } from "@/components/confirm-host";
 import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
 import { MODAL_TABS, WIDE_MODAL } from "@/components/group-parts";
@@ -25,7 +28,7 @@ import { usePage } from "@/components/list-pager";
 import { ListCount, LoadMore } from "@/components/load-more";
 import { type Attention, activeFilters, type MemberFilter, MemberFilters } from "@/components/member-filters";
 import { OrgDeleteDialog } from "@/components/org-delete";
-import { type AppChoice, GroupPills, InviteGroups, MemberGroups, type OrgGroup, OrgGroups } from "@/components/org-groups";
+import { type AppChoice, GroupPills, InviteGroups, type OrgGroup, OrgGroups } from "@/components/org-groups";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { PendingBar } from "@/components/pending-bar";
 import { AddToggle, PersonList } from "@/components/person-list";
@@ -71,7 +74,7 @@ import {
 } from "../ui";
 
 type Role = Res<"/admin/apps/{id}/roles", "get">[number];
-type Member = Res<"/admin/orgs/{id}/members", "get">["items"][number];
+export type Member = Res<"/admin/orgs/{id}/members", "get">["items"][number];
 type OrgRole = Member["orgRole"];
 const ORG_ROLES: OrgRole[] = ["OWNER", "ADMIN", "MEMBER"];
 const ORG_ROLE_LABEL: Record<OrgRole, string> = { OWNER: "Dono", ADMIN: "Administrador", MEMBER: "Membro" };
@@ -567,72 +570,6 @@ function MemberApps({
   );
 }
 
-export function MemberAccess({
-  orgId,
-  member,
-  appIds,
-  appName,
-  roles,
-  pickGroups = true,
-  onChange,
-}: {
-  orgId: string;
-  member: { id: string };
-  appIds: string[];
-  appName: (id: string) => string;
-  roles: RolesByApp;
-  /** false: one application on screen, so the groups are shown but not chosen */
-  pickGroups?: boolean;
-  /** after a save (e.g. a list of apps that shows who has access) */
-  onChange?: () => void;
-}) {
-  const cur = useLoad(
-    () => unwrap(client.GET("/admin/orgs/{id}/members/{memberId}/apps", { params: { path: { id: orgId, memberId: member.id } } })),
-    [orgId, member.id],
-  );
-  const saved = () => (cur.reload(), onChange?.());
-  if (cur.loading && !cur.data) return <Loading what="acesso" shape="lines" />;
-  if (cur.error || !cur.data) return <ErrorBanner error={cur.error} onRetry={cur.reload} />;
-  if (appIds.length === 0) return <Empty>A organização não tem acesso liberado a nenhum aplicativo.</Empty>;
-  return (
-    <div className="grid gap-2">
-      <MemberGroups
-        orgId={orgId}
-        memberId={member.id}
-        access={cur.data}
-        apps={appIds.map((a) => ({ id: a, name: appName(a), iconUrl: null, roles: roles[a] ?? [] }))}
-        pick={pickGroups}
-        onChange={saved}
-      />
-      {cur.data
-        .filter((x) => x.suspendedByApp)
-        .map((x) => (
-          <p key={x.applicationId} className="rounded-lg border bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
-            {appName(x.applicationId)} suspendeu esta pessoa: ela não entra nele até o próprio aplicativo reativar.
-          </p>
-        ))}
-      {appIds.map((a) => {
-        const mine = cur.data?.find((x) => x.applicationId === a);
-        return (
-          <AppRoles
-            key={a}
-            orgId={orgId}
-            member={member}
-            appId={a}
-            appName={appName(a)}
-            roles={roles[a] ?? []}
-            current={mine?.roleIds ?? []}
-            currentGrants={mine?.permissionIds ?? []}
-            hasAccess={!!mine?.direct}
-            viaGroups={mine?.groups ?? []}
-            onSaved={saved}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
 function AddExisting({ orgId, memberUserIds, onDone }: { orgId: string; memberUserIds: Set<string>; onDone: () => void }) {
   const [q, setQ] = useState("");
   const [userId, setUserId] = useState("");
@@ -841,20 +778,6 @@ function OrgHeader({ org: o, act, reload }: { org: Org; act: ReturnType<typeof u
   );
 }
 
-/** The overview tab: the numbers that matter (each opens its tab), the org's facts, and its sign-in policy. */
-/** A number on the overview that opens its tab. */
-function StatLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      className="rounded-xl text-left focus-visible:outline-2 focus-visible:outline-ring [&>div]:transition-colors [&>div]:duration-100 hover:[&>div]:bg-surface-2"
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
-
 function OrgSettings({
   org: o,
   act,
@@ -872,68 +795,65 @@ function OrgSettings({
   const canUpdate = can("orgs:update");
   const mfaId = useId();
   const p = { params: { path: { id: o.id } } };
-  const rows: [string, React.ReactNode][] = [
-    [
-      "Slug",
-      <code key="s" className="font-mono text-xs">
-        {o.slug}
-      </code>,
-    ],
-    [
-      "Status",
-      <Badge key="st" variant={o.status === "SUSPENDED" ? "destructive" : "outline"}>
-        {ORG_STATUS_LABEL[o.status] ?? o.status}
-      </Badge>,
-    ],
-    ["Criada em", when(o.createdAt)],
-  ];
   return (
-    <div className="grid gap-4">
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
-        <StatLink onClick={() => onOpen("members")}>
-          <Stat icon={<UsersIcon />} label="Membros" value={counts.members} />
-        </StatLink>
-        <StatLink onClick={() => onOpen("members")}>
-          <Stat icon={<ShieldIcon />} label="Administradores" value={counts.admins} />
-        </StatLink>
+    <div className="max-w-3xl">
+      <SettingsGroup title="Resumo">
+        <SettingsRow
+          icon={<UsersIcon />}
+          title="Membros"
+          hint={counts.admins === undefined ? undefined : `${counts.admins} ${counts.admins === 1 ? "administrador" : "administradores"}`}
+          action={<span className="text-muted-foreground tabular-nums">{counts.members ?? "…"}</span>}
+          onToggle={() => onOpen("members")}
+        />
         {can("members:invite") && (
-          <StatLink onClick={() => onOpen("invites")}>
-            <Stat icon={<MailIcon />} label="Convites pendentes" value={counts.invites} />
-          </StatLink>
+          <SettingsRow
+            icon={<MailIcon />}
+            title="Convites pendentes"
+            tone={counts.invites ? "warning" : undefined}
+            hint={counts.invites ? "Esperando a pessoa aceitar." : "Nenhum esperando resposta."}
+            action={<span className="text-muted-foreground tabular-nums">{counts.invites ?? "…"}</span>}
+            onToggle={() => onOpen("invites")}
+          />
         )}
         {can("catalog:read") && (
-          <StatLink onClick={() => onOpen("apps")}>
-            <Stat icon={<LayoutGridIcon />} label="Aplicativos liberados" value={counts.apps} />
-          </StatLink>
-        )}
-      </div>
-      <div className="mt-4 max-w-3xl">
-        <SettingsGroup title="Detalhes">
-          {rows.map(([k, v]) => (
-            <SettingsRow key={k} title={k} action={<span className="text-muted-foreground">{v}</span>} />
-          ))}
-        </SettingsGroup>
-        <SettingsGroup title="Entrada">
           <SettingsRow
-            title="Exigir segundo fator de todos os membros"
-            labelFor={mfaId}
-            hint="Vale para entrar em qualquer aplicativo desta organização."
-            action={
-              <span className="flex items-center gap-2">
-                {!canUpdate && <LockedTip reason="Você não tem a permissão de mudar a organização (orgs:update)." />}
-                <Switch
-                  id={mfaId}
-                  checked={o.requireMfa}
-                  disabled={act.busy || !canUpdate}
-                  onCheckedChange={(v) =>
-                    act.run(() => unwrap(client.PATCH("/admin/orgs/{id}", { ...p, body: { requireMfa: v } })), reload)
-                  }
-                />
-              </span>
-            }
+            icon={<LayoutGridIcon />}
+            title="Aplicativos liberados"
+            hint="Os membros só entram nos que estão liberados aqui."
+            action={<span className="text-muted-foreground tabular-nums">{counts.apps ?? "…"}</span>}
+            onToggle={() => onOpen("apps")}
           />
-        </SettingsGroup>
-      </div>
+        )}
+      </SettingsGroup>
+      <SettingsGroup title="Detalhes">
+        <SettingsRow icon={<HashIcon />} title="Slug" hint={<code className="font-mono text-xs">{o.slug}</code>} />
+        <SettingsRow
+          icon={<ActivityIcon />}
+          title="Status"
+          tone={o.status === "SUSPENDED" ? "error" : "success"}
+          hint={ORG_STATUS_LABEL[o.status] ?? o.status}
+        />
+        <SettingsRow icon={<CalendarIcon />} title="Criada em" hint={when(o.createdAt)} />
+      </SettingsGroup>
+      <SettingsGroup title="Entrada">
+        <SettingsRow
+          icon={<ShieldCheckIcon />}
+          title="Exigir segundo fator de todos os membros"
+          labelFor={mfaId}
+          hint="Vale para entrar em qualquer aplicativo desta organização."
+          action={
+            <span className="flex items-center gap-2">
+              {!canUpdate && <LockedTip reason="Você não tem a permissão de mudar a organização (orgs:update)." />}
+              <Switch
+                id={mfaId}
+                checked={o.requireMfa}
+                disabled={act.busy || !canUpdate}
+                onCheckedChange={(v) => act.run(() => unwrap(client.PATCH("/admin/orgs/{id}", { ...p, body: { requireMfa: v } })), reload)}
+              />
+            </span>
+          }
+        />
+      </SettingsGroup>
     </div>
   );
 }
@@ -1086,7 +1006,7 @@ function Invitations({
 
 /** See the person, suspend or reactivate, remove: one "⋯" in the member's header; the destructive ones ask first. */
 /** One member, in a modal: their role and suspension, their access to each app and their groups; remove at the bottom. */
-function MemberModal({
+export function MemberModal({
   orgId,
   m,
   reload,

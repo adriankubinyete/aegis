@@ -1,32 +1,35 @@
 import {
-  ChevronRightIcon,
-  ExternalLinkIcon,
+  Building2Icon,
+  CalendarIcon,
   KeyRoundIcon,
+  LayoutGridIcon,
   ListOrderedIcon,
+  LogInIcon,
   MailCheckIcon,
+  MailIcon,
   PauseCircleIcon,
   PencilIcon,
   PlayCircleIcon,
   PlusIcon,
+  ShieldCheckIcon,
   ShieldOffIcon,
   SmartphoneIcon,
   Trash2Icon,
-  UserMinusIcon,
 } from "lucide-react";
-import type * as React from "react";
 import { type FormEvent, useState } from "react";
 import { AegisAccess, useAegis } from "@/components/aegis-access";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
 import { GoogleLogo } from "@/components/google-logo";
+import { WIDE_MODAL } from "@/components/group-parts";
 import { usePasswordLinks } from "@/components/link-actions";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { type RowAction, RowActions } from "@/components/row-actions";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, cardClass, cardListClass, cardRowClass } from "@/components/ui/card";
+import { cardClass } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { notify } from "@/components/ui/sonner";
@@ -37,7 +40,7 @@ import { orgIcon, userAvatar } from "@/lib/avatar";
 import { plural } from "@/lib/chart";
 import { actorText, EVENT } from "@/lib/events";
 import { originText } from "@/lib/origin";
-import { usePermissions } from "@/lib/perms";
+import { CanContext, usePermissions } from "@/lib/perms";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
@@ -58,7 +61,7 @@ import {
   useLoad,
   when,
 } from "../ui";
-import { MemberAccess, type RolesByApp } from "./OrgDetail";
+import { type Member, MemberModal, type RolesByApp } from "./OrgDetail";
 
 type Overview = Res<"/admin/users/{id}/overview", "get">;
 type Membership = Overview["memberships"][number];
@@ -80,7 +83,8 @@ export default function UserDetail({ id }: { id: string }) {
   const o = useLoad(() => unwrap(client.GET("/admin/users/{id}/overview", { params: { path: { id } } })), [id]);
   const [tab, setTab] = useState("overview");
   const { can } = usePermissions(null);
-  if (o.loading) return <Loading what="usuário" shape="page" />;
+  // only the first load: a reload keeps the page (and an open modal) on screen
+  if (o.loading && !o.data) return <Loading what="usuário" shape="page" />;
   if (isForbidden(o.error)) return <NoAccess what="este usuário" />;
   if (o.error || !o.data) return <PageError error={o.error} onRetry={o.reload} />;
   const d = o.data;
@@ -116,9 +120,6 @@ export default function UserDetail({ id }: { id: string }) {
         <TabsTrigger value="orgs" className={bandTab}>
           Organizações <TabCount n={d.memberships.length} />
         </TabsTrigger>
-        <TabsTrigger value="access" className={bandTab}>
-          Acessos
-        </TabsTrigger>
         {can("permissions:manage") && (
           <TabsTrigger value="aegis" className={bandTab}>
             Aegis
@@ -137,9 +138,6 @@ export default function UserDetail({ id }: { id: string }) {
       </TabsContent>
       <TabsContent value="orgs">
         <OrgsTab d={d} onChanged={o.reload} />
-      </TabsContent>
-      <TabsContent value="access">
-        <AccessTab d={d} />
       </TabsContent>
       {can("permissions:manage") && (
         <TabsContent value="aegis">
@@ -183,133 +181,6 @@ function AegisTab({ user }: { user: Overview["user"] }) {
       groups={a.data.groups}
       onSaved={a.reload}
     />
-  );
-}
-
-/** One column of the drilldown: a small title, then its rows (scrolling inside when there are many). */
-function DrillColumn({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-0 min-w-0 flex-col border-b lg:border-r lg:border-b-0">
-      <div className="shrink-0 px-3 pt-3 pb-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{title}</div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 max-lg:max-h-72">{children}</div>
-    </div>
-  );
-}
-
-/** A row of a drilldown column: picked, it stays highlighted; the chevron says it opens the next column. */
-function DrillRow({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-current={on}
-      onClick={onClick}
-      className={cn(
-        "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors duration-100 hover:bg-surface-2",
-        on && "bg-surface-2 font-medium",
-      )}
-    >
-      {children}
-      <ChevronRightIcon className={cn("ml-auto size-3.5 shrink-0 text-muted-foreground", !on && "opacity-0")} />
-    </button>
-  );
-}
-
-/**
- * "Acessos": a drilldown to one app of one org. Pick the organization, then the application (each says whether the
- * person has access), then manage the roles and exceptions of that one app on the right.
- */
-function AccessTab({ d }: { d: Overview }) {
-  const [orgId, setOrgId] = useState(d.memberships[0]?.orgId);
-  const m = d.memberships.find((x) => x.orgId === orgId);
-  if (d.memberships.length === 0) return <Empty>Não está em nenhuma organização.</Empty>;
-  return (
-    <div className="grid overflow-hidden rounded-[12px] border lg:h-[calc(100dvh-15rem)] lg:min-h-[28rem] lg:grid-cols-[15rem_17rem_minmax(0,1fr)]">
-      <DrillColumn title="Organização">
-        {d.memberships.map((x) => (
-          <DrillRow key={x.orgId} on={x.orgId === orgId} onClick={() => setOrgId(x.orgId)}>
-            <Avatar url={orgIcon({ id: x.orgId, iconUpdatedAt: x.orgIconUpdatedAt })} name={x.orgName} seed={x.orgId} size={24} />
-            <span className="min-w-0">
-              <span className="block truncate">{x.orgName}</span>
-              <span className="block truncate text-xs font-normal text-muted-foreground">{ORG_ROLE_LABEL[x.orgRole]}</span>
-            </span>
-          </DrillRow>
-        ))}
-      </DrillColumn>
-      {m && <OrgAccess key={m.memberId} m={m} />}
-    </div>
-  );
-}
-
-/** The org's apps (with or without access for this person) and, for the one picked, its access editor. */
-function OrgAccess({ m }: { m: Membership }) {
-  const p = { params: { path: { id: m.orgId } } };
-  const entitled = useLoad(() => unwrap(client.GET("/admin/orgs/{id}/apps", p)), [m.orgId]);
-  const access = useLoad(
-    () => unwrap(client.GET("/admin/orgs/{id}/members/{memberId}/apps", { params: { path: { id: m.orgId, memberId: m.memberId } } })),
-    [m.memberId],
-  );
-  const appIds = (entitled.data ?? []).map((a) => a.id);
-  const [appId, setAppId] = useState<string>();
-  const current = appId && appIds.includes(appId) ? appId : appIds[0];
-  const roles = useLoad(
-    async (): Promise<RolesByApp> =>
-      current ? { [current]: await unwrap(client.GET("/admin/apps/{id}/roles", { params: { path: { id: current } } })) } : {},
-    [current],
-  );
-  const app = (id: string) => entitled.data?.find((a) => a.id === id);
-  const has = new Set((access.data ?? []).map((a) => a.applicationId));
-  return (
-    <>
-      <DrillColumn title="Aplicativo">
-        <ErrorBanner error={entitled.error ?? access.error} onRetry={() => (entitled.reload(), access.reload())} />
-        {entitled.loading || access.loading ? (
-          <Loading what="aplicativos" shape="lines" />
-        ) : appIds.length === 0 ? (
-          <p className="px-2.5 py-2 text-sm text-muted-foreground">Esta organização não tem aplicativos liberados.</p>
-        ) : (
-          appIds.map((a) => (
-            <DrillRow key={a} on={a === current} onClick={() => setAppId(a)}>
-              <AppIcon id={a} url={app(a)?.iconUrl ?? null} name={app(a)?.name ?? a} size={24} />
-              <span className="min-w-0">
-                <span className="block truncate">{app(a)?.name ?? a}</span>
-                <span className={cn("block text-xs font-normal", has.has(a) ? "text-ok" : "text-muted-foreground")}>
-                  {has.has(a) ? "com acesso" : "sem acesso"}
-                </span>
-              </span>
-            </DrillRow>
-          ))
-        )}
-      </DrillColumn>
-      <div className="min-h-0 min-w-0 overflow-y-auto p-4">
-        {current ? (
-          <>
-            {/* where we are: org › app */}
-            <div className="mb-3 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-              <span className="truncate">{m.orgName}</span>
-              <ChevronRightIcon className="size-3.5 shrink-0" />
-              <span className="truncate font-medium text-foreground">{app(current)?.name ?? current}</span>
-            </div>
-            <ErrorBanner error={roles.error} onRetry={roles.reload} />
-            {roles.loading ? (
-              <Loading what="papéis" shape="lines" />
-            ) : (
-              <MemberAccess
-                key={current}
-                orgId={m.orgId}
-                member={{ id: m.memberId }}
-                appIds={[current]}
-                appName={(a) => app(a)?.name ?? a}
-                roles={roles.data ?? {}}
-                pickGroups={false}
-                onChange={access.reload}
-              />
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">Escolha um aplicativo.</p>
-        )}
-      </div>
-    </>
   );
 }
 
@@ -406,132 +277,152 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className={cn("px-4 py-3", cardClass)}>
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 truncate text-base font-semibold">{value}</div>
-    </div>
-  );
-}
-
+/** The account at a glance, one line each, like the settings screens. */
 function OverviewTab({ d, onOpenOrgs }: { d: Overview; onOpenOrgs: () => void }) {
   const apps = new Set(d.memberships.flatMap((m) => m.apps.map((a) => a.applicationId)));
+  const verified = !!d.user.emailVerifiedAt;
+  const mfa = secondFactor(d.factors);
   return (
-    <div className="grid gap-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Organizações" value={String(d.memberships.length)} />
-        <Stat label="Apps com acesso" value={String(apps.size)} />
-        <Stat label="Segundo fator" value={secondFactor(d.factors)} />
-        <Stat label="Último login" value={d.lastLoginAt ? when(d.lastLoginAt) : "nunca"} />
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Organizações</CardTitle>
-          <Button variant="link" size="sm" onClick={onOpenOrgs}>
-            Ver acesso
-          </Button>
-        </CardHeader>
-        {d.memberships.length === 0 ? (
-          <CardContent>
-            <Empty>Não está em nenhuma organização.</Empty>
-          </CardContent>
-        ) : (
-          <div className={cardListClass}>
-            {d.memberships.map((m) => (
-              <div key={m.memberId} className={cn("flex items-center justify-between gap-3", cardRowClass)}>
-                <div className="flex min-w-0 items-center gap-3">
-                  <Avatar url={orgIcon({ id: m.orgId, iconUpdatedAt: m.orgIconUpdatedAt })} name={m.orgName} seed={m.orgId} size={28} />
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{m.orgName}</div>
-                    <div className="truncate text-xs text-muted-foreground">
-                      {ORG_ROLE_LABEL[m.orgRole]} · {m.apps.length} {m.apps.length === 1 ? "app" : "apps"}
-                      {m.apps.some((a) => a.permissionIds.length) && " · com exceções"}
-                    </div>
-                  </div>
-                </div>
-                <Badge tone={statusTone(m.status)}>{STATUS_LABEL[m.status] ?? m.status}</Badge>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+    <div className="max-w-3xl">
+      <SettingsGroup title="Conta">
+        <SettingsRow
+          icon={<MailIcon />}
+          title="E-mail"
+          hint={d.user.email}
+          action={<Badge tone={verified ? "success" : "warning"}>{verified ? "Verificado" : "Não verificado"}</Badge>}
+        />
+        <SettingsRow icon={<ShieldCheckIcon />} title="Segundo fator" hint={mfa} tone={mfa === "nenhum" ? "warning" : undefined} />
+        <SettingsRow icon={<LogInIcon />} title="Último login" hint={d.lastLoginAt ? when(d.lastLoginAt) : "Nunca entrou"} />
+        <SettingsRow icon={<CalendarIcon />} title="Conta criada" hint={when(d.user.createdAt)} />
+      </SettingsGroup>
+      <SettingsGroup title="Acesso">
+        <SettingsRow
+          icon={<Building2Icon />}
+          title="Organizações"
+          hint={d.memberships.map((m) => m.orgName).join(", ") || "Não está em nenhuma organização"}
+          action={<span className="text-muted-foreground tabular-nums">{d.memberships.length}</span>}
+          onToggle={onOpenOrgs}
+        />
+        <SettingsRow
+          icon={<LayoutGridIcon />}
+          title="Aplicativos com acesso"
+          hint="Somando todas as organizações."
+          action={<span className="text-muted-foreground tabular-nums">{apps.size}</span>}
+          onToggle={onOpenOrgs}
+        />
+      </SettingsGroup>
     </div>
   );
 }
 
-/** One card per organization: role and status in the header, the app access editor (draft + Aplicar) below. */
+/** The person's organizations, one line each; a line opens the same modal as the org's member list. */
 function OrgsTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
   const { can } = usePermissions(null);
+  const [openId, setOpenId] = useState<string>();
+  const open = d.memberships.find((m) => m.memberId === openId);
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-3">
       {can("members:invite") && (
         <div className="flex justify-end">
           <AddToOrg userId={d.user.id} memberOf={d.memberships.map((m) => m.orgId)} onDone={onChanged} />
         </div>
       )}
-      {d.memberships.length === 0 && <Empty>Não está em nenhuma organização.</Empty>}
-      {d.memberships.map((m) => (
-        <OrgCard key={m.memberId} m={m} email={d.user.email} onChanged={onChanged} />
-      ))}
+      {d.memberships.length === 0 ? (
+        <Empty icon={<Building2Icon />}>Não está em nenhuma organização</Empty>
+      ) : (
+        <ul className={cn(cardClass, "overflow-hidden")}>
+          {d.memberships.map((m) => (
+            <SettingsRow
+              key={m.memberId}
+              avatar={
+                <Avatar url={orgIcon({ id: m.orgId, iconUpdatedAt: m.orgIconUpdatedAt })} name={m.orgName} seed={m.orgId} size={32} />
+              }
+              title={m.orgName}
+              hint={`${ORG_ROLE_LABEL[m.orgRole]} · ${m.apps.length} ${m.apps.length === 1 ? "aplicativo" : "aplicativos"}`}
+              tone={m.status === "ACTIVE" ? undefined : "warning"}
+              action={
+                <span className="flex items-center gap-2">
+                  {m.apps.some((a) => a.permissionIds.length) && (
+                    <Badge tone="warning" dot={false}>
+                      exceções
+                    </Badge>
+                  )}
+                  {m.status !== "ACTIVE" && <Badge tone="error">{STATUS_LABEL[m.status] ?? m.status}</Badge>}
+                </span>
+              }
+              onToggle={() => setOpenId(m.memberId)}
+            />
+          ))}
+        </ul>
+      )}
+      <Dialog open={!!open} onOpenChange={(o) => !o && setOpenId(undefined)}>
+        {open && <OrgMemberDialog key={open.memberId} m={open} user={d.user} onChanged={onChanged} onGone={() => setOpenId(undefined)} />}
+      </Dialog>
     </div>
   );
 }
 
-function OrgCard({ m, email, onChanged }: { m: Membership; email: string; onChanged: () => void }) {
-  const act = useAct();
-  const p = { params: { path: { id: m.orgId } } };
-  const entitled = useLoad(() => unwrap(client.GET("/admin/orgs/{id}/apps", p)), [m.orgId]);
+/** One organization of this person, in the member modal of that org (its permissions, apps and roles). */
+function OrgMemberDialog({
+  m,
+  user,
+  onChanged,
+  onGone,
+}: {
+  m: Membership;
+  user: Overview["user"];
+  onChanged: () => void;
+  onGone: () => void;
+}) {
+  const { can } = usePermissions(m.orgId);
+  const entitled = useLoad(() => unwrap(client.GET("/admin/orgs/{id}/apps", { params: { path: { id: m.orgId } } })), [m.orgId]);
   const appIds = (entitled.data ?? []).map((a) => a.id);
   const roles = useLoad(async (): Promise<RolesByApp> => {
     const all = await Promise.all(appIds.map((a) => unwrap(client.GET("/admin/apps/{id}/roles", { params: { path: { id: a } } }))));
     return Object.fromEntries(appIds.map((a, i) => [a, all[i] ?? []]));
   }, [appIds.join(",")]);
   const names = new Map(entitled.data?.map((a) => [a.id, a.name]));
-  const remove = async () =>
-    (await askConfirm(`Remover ${email} de ${m.orgName}? A pessoa perde o acesso aos aplicativos desta organização.`)) &&
-    act.run(
-      () => unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}", { params: { path: { id: m.orgId, memberId: m.memberId } } })),
-      () => (notify("success", `Removido de ${m.orgName}.`), onChanged()),
-    );
+  const member: Member = {
+    id: m.memberId,
+    orgId: m.orgId,
+    userId: user.id,
+    email: user.email,
+    name: user.name,
+    avatarUpdatedAt: user.avatarUpdatedAt,
+    orgRole: m.orgRole,
+    status: m.status === "SUSPENDED" ? "SUSPENDED" : "ACTIVE",
+  };
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar url={orgIcon({ id: m.orgId, iconUpdatedAt: m.orgIconUpdatedAt })} name={m.orgName} seed={m.orgId} size={32} />
-          <div className="min-w-0">
-            <a href={href("orgs", m.orgId)} className="truncate font-semibold hover:underline">
-              {m.orgName}
-            </a>
-            <div className="text-xs text-muted-foreground">Papel na organização: {ORG_ROLE_LABEL[m.orgRole]}</div>
-          </div>
-          <Badge tone={statusTone(m.status)}>{STATUS_LABEL[m.status] ?? m.status}</Badge>
-        </div>
-        <RowActions
-          label={`Ações em ${m.orgName}`}
-          disabled={act.busy}
-          actions={[
-            { label: "Abrir organização", icon: <ExternalLinkIcon />, onSelect: () => navigate(href("orgs", m.orgId)) },
-            { label: "Remover da organização", icon: <UserMinusIcon />, danger: true, onSelect: remove },
-          ]}
-        />
-      </CardHeader>
-      <CardContent>
-        <ActionError error={act.error} />
-        <ErrorBanner error={entitled.error ?? roles.error} onRetry={() => (entitled.reload(), roles.reload())} />
-        {entitled.loading || roles.loading ? (
-          <Loading what="acesso" shape="lines" />
-        ) : (
-          <MemberAccess
-            orgId={m.orgId}
-            member={{ id: m.memberId }}
-            appIds={appIds}
-            appName={(a) => names.get(a) ?? a}
-            roles={roles.data ?? {}}
-          />
-        )}
-      </CardContent>
-    </Card>
+    <CanContext.Provider value={can}>
+      <DialogContent
+        icon={<Avatar url={orgIcon({ id: m.orgId, iconUpdatedAt: m.orgIconUpdatedAt })} name={m.orgName} seed={m.orgId} size={36} />}
+        title={
+          <a href={href("orgs", m.orgId)} className="hover:underline">
+            {m.orgName}
+          </a>
+        }
+        subtitle={`${user.name || user.email} nesta organização`}
+        className={WIDE_MODAL}
+      >
+        <DialogBody>
+          <ErrorBanner error={entitled.error ?? roles.error} onRetry={() => (entitled.reload(), roles.reload())} />
+          {(entitled.loading || roles.loading) && !roles.data ? (
+            <Loading what="acesso" shape="lines" />
+          ) : (
+            <MemberModal
+              orgId={m.orgId}
+              m={member}
+              reload={onChanged}
+              onAccess={onChanged}
+              onGone={onGone}
+              appIds={appIds}
+              appName={(a) => names.get(a) ?? a}
+              roles={roles.data ?? {}}
+            />
+          )}
+        </DialogBody>
+      </DialogContent>
+    </CanContext.Provider>
   );
 }
 

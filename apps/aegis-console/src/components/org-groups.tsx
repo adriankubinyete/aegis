@@ -1,5 +1,5 @@
 // The access groups of a company: each one opens its own applications, with the roles in each, for the people in it.
-import { CheckIcon, PlusIcon, UsersIcon } from "lucide-react";
+import { PlusIcon, UsersIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { count, GROUP_NAME_MAX, Pill, SmallTitle } from "@/components/access-parts";
 import { AppIcon } from "@/components/app-icon";
@@ -483,7 +483,6 @@ export function InviteGroups({
   );
 }
 
-type Access = Res<"/admin/orgs/{id}/members/{memberId}/apps", "get">;
 /** The groups of the company as pills: on = the person is in it; a click puts them in or takes them out. */
 export function GroupPills({ orgId, memberId, onChange }: { orgId: string; memberId: string; onChange: () => void }) {
   const act = useAct();
@@ -534,53 +533,6 @@ export function GroupPills({ orgId, memberId, onChange }: { orgId: string; membe
           );
         })}
       </ul>
-    </div>
-  );
-}
-
-/** In a person's access: their groups in this company and what each one gives. What is only theirs stays below. */
-export function MemberGroups({
-  orgId,
-  memberId,
-  access,
-  apps,
-  pick,
-  onChange,
-}: {
-  orgId: string;
-  memberId: string;
-  access: Access;
-  /** the applications on screen */
-  apps: AppChoice[];
-  /** false: only what the groups give, without choosing them (one application on screen) */
-  pick: boolean;
-  onChange: () => void;
-}) {
-  const gives = access.flatMap((a) => {
-    const app = apps.find((x) => x.id === a.applicationId);
-    return app ? a.groups.map((g) => ({ app, g })) : [];
-  });
-  return (
-    <div className="mb-1 grid gap-4">
-      {pick && (
-        <div className="grid gap-2">
-          <SmallTitle>Grupos de acesso</SmallTitle>
-          <GroupPills orgId={orgId} memberId={memberId} onChange={onChange} />
-        </div>
-      )}
-      {gives.length > 0 && (
-        <ul className="grid gap-1.5 rounded-lg border bg-surface-2/50 p-3 text-[13px]">
-          {gives.map(({ app, g }) => (
-            <li key={g.id + app.id} className="flex flex-wrap items-center gap-x-2">
-              <CheckIcon className="size-3.5 text-ok" />
-              <b className="font-semibold">{app.name}</b>
-              <span>{roleNames(app, g.roleIds)}</span>
-              <span className="text-muted-foreground">pelo grupo {g.name}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <SmallTitle>Acesso extra, só desta pessoa</SmallTitle>
     </div>
   );
 }
