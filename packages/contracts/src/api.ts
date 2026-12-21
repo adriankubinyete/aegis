@@ -12086,6 +12086,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users/{id}/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a user's email as verified
+         * @description Sets `emailVerifiedAt` without a link: applications then get `email_verified: true`. Nothing changes when it is verified already.
+         *
+         *     **Who may call:** users:update. People with access to Aegis can only be changed by someone with full access.
+         *
+         *     **Audit event:** `user.email_verified`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users/{id}/password-link": {
         parameters: {
             query?: never;

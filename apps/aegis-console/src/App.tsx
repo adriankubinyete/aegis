@@ -37,7 +37,7 @@ import { ActionError, ErrorDetailsHost, Loading, NetworkRefused, NotFound, PageE
 const Components = lazy(() => import("./pages/Components"));
 
 /** sections shown in the centered column (components/settings.tsx) */
-const CENTERED = new Set(["orgs", "users", "apps", "audit"]);
+const CENTERED = new Set(["orgs", "users", "apps", "audit", "aegis"]);
 const pageClass = (section: string) => (CENTERED.has(section) ? cn(accountColumn, "block") : "contents");
 
 /** One page per section; detail pages take the id. */

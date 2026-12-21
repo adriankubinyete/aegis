@@ -159,6 +159,38 @@ function userRename(app: App, d: Deps, g: Guards) {
   );
 }
 
+/** Staff vouch for an address they know is right (tests, accounts made by hand): no link has to reach it. */
+function emailVerify(app: App, d: Deps, g: Guards) {
+  const { policy, users, orgs, aegisPerms, audit } = d;
+  app.post(
+    "/admin/users/:id/verify-email",
+    {
+      preHandler: g.can("users:update"),
+      schema: op(
+        {
+          tag: "Users",
+          summary: "Mark a user's email as verified",
+          description:
+            "Sets `emailVerifiedAt` without a link: applications then get `email_verified: true`. Nothing changes when it is verified already.",
+          who: "users:update. People with access to Aegis can only be changed by someone with full access.",
+          audit: "user.email_verified",
+          errors: [404, 409],
+        },
+        { params: idParam, response: { 200: okSchema } },
+      ),
+    },
+    async (req) => {
+      const u = await users.mustGet(req.params.id);
+      if (!u.email.includes("@")) throw new AppError(409, "conflict", "This account has a login name, not an email");
+      policy.assert(policy.renameUser(await orgs.platformFacts(actorOf(req).userId), await aegisPerms.hasAccess(req.params.id)));
+      if (u.emailVerifiedAt) return { ok: true as const };
+      await users.markEmailVerified(u.id);
+      await audit.recordFrom(req, { action: "user.email_verified", targetType: "user", targetId: u.id });
+      return { ok: true as const };
+    },
+  );
+}
+
 /** Delete an account for good. The audit keeps its id, email and name, and what the person did. */
 function userDeletion(app: App, d: Deps, g: Guards) {
   const { policy, users, orgs, aegisPerms, invitations, oidc, audit } = d;
@@ -362,6 +394,7 @@ export const managementRoutes =
     factorReset(app, d, g);
     userDeletion(app, d, g);
     userRename(app, d, g);
+    emailVerify(app, d, g);
     accountRoutes(app, d, g);
     userPageRoutes(app, d, g);
     app.get(

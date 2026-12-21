@@ -3,6 +3,7 @@ import {
   ExternalLinkIcon,
   KeyRoundIcon,
   ListOrderedIcon,
+  MailCheckIcon,
   PauseCircleIcon,
   PencilIcon,
   PlayCircleIcon,
@@ -365,9 +366,24 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
       () => (notify("success", "Segundo fator redefinido."), onDone()),
     );
   };
+  const verify = async () => {
+    if (
+      !(await askConfirm(
+        `Marcar ${user.email} como verificado? Os aplicativos passam a confiar neste e-mail sem que a pessoa abra um link.`,
+      ))
+    )
+      return;
+    act.run(
+      () => unwrap(client.POST("/admin/users/{id}/verify-email", p)),
+      () => (notify("success", "E-mail verificado."), onDone()),
+    );
+  };
   // the safe ones first; the heavy ones after a separator, in red (reactivating is not heavy)
   const actions: RowAction[] = [
     ...(canRename ? [{ label: "Editar dados", icon: <PencilIcon />, onSelect: () => setRenaming(true) }] : []),
+    ...(canRename && !user.emailVerifiedAt && user.email.includes("@")
+      ? [{ label: "Marcar e-mail como verificado", icon: <MailCheckIcon />, onSelect: verify }]
+      : []),
     ...linkItems,
     ...(can("users.factors:reset") ? [{ label: "Redefinir segundo fator", icon: <ShieldOffIcon />, onSelect: reset, danger: true }] : []),
     ...(can("users:suspend")

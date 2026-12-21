@@ -180,6 +180,20 @@ describe("recovery codes", () => {
   });
 });
 
+describe("staff email verification", () => {
+  test("staff mark an address verified once; members cannot", async () => {
+    const userId = await mkUser("vouch@rec.test");
+    const cl = await pwSession("vouch@rec.test");
+    expect(errCode(await cl.req("POST", `/admin/users/${userId}/verify-email`))).toBe("forbidden");
+    ok(await owner.req("POST", `/admin/users/${userId}/verify-email`));
+    const at = (await c.services.users.mustGet(userId)).emailVerifiedAt;
+    expect(at).toBeTruthy();
+    ok(await owner.req("POST", `/admin/users/${userId}/verify-email`)); // again: no change, no second event
+    expect((await c.services.users.mustGet(userId)).emailVerifiedAt).toEqual(at);
+    expect(await c.services.db.auditEvent.count({ where: { action: "user.email_verified", targetId: userId } })).toBe(1);
+  });
+});
+
 describe("staff factor reset", () => {
   test("one factor at a time: only the chosen ones go, and the audit says which", async () => {
     const userId = await mkUser("partial@rec.test");
