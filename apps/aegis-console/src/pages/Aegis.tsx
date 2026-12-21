@@ -17,6 +17,7 @@ import { Avatar } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
 import { PendingBar } from "@/components/pending-bar";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
+import { SystemEmail, SystemFeedback, SystemLinks, type SystemSettings } from "@/components/system-settings";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
@@ -50,6 +51,9 @@ const label = (p: Someone) => p.name || p.email;
 export default function Aegis() {
   const data = useAegis();
   const [tab, setTab] = useState("people");
+  const sys = useLoad(() => unwrap(client.GET("/admin/settings")), []);
+  const [saved, setSaved] = useState<SystemSettings>();
+  const settings = saved ?? sys.data;
   if (isForbidden(data.error)) return <NoAccess what="o acesso ao Aegis" />;
   if (data.error && !data.loading) return <PageError error={data.error} onRetry={data.reload} />;
   if (!data.data) return <Loading what="acesso ao Aegis" shape="page" />;
@@ -58,6 +62,14 @@ export default function Aegis() {
     { id: "people", group: "Acesso", label: "Pessoas", n: d.people.length, hint: "Quem pode mexer no Aegis e com qual acesso." },
     { id: "groups", group: "Acesso", label: "Grupos de acesso", n: d.groups.length, hint: "Conjuntos de permissões para dar de uma vez." },
     { id: "company", group: "Acesso", label: "Papéis nas organizações", hint: "O que cada papel pode dentro da própria organização." },
+    // only full access reads the settings: for anyone else the group does not show
+    ...(sys.data
+      ? [
+          { id: "email", group: "Sistema", label: "E-mail", hint: "O servidor que envia os e-mails do Aegis." },
+          { id: "links", group: "Sistema", label: "Links do login", hint: "Os links de ajuda e privacidade embaixo da tela de login." },
+          { id: "feedback", group: "Sistema", label: "Feedback", hint: "Para onde vai o que as pessoas mandam pelo botão de feedback." },
+        ]
+      : []),
   ];
   const cur = sections.find((x) => x.id === tab) ?? sections[0]!;
   return (
@@ -94,6 +106,9 @@ export default function Aegis() {
         {cur.id === "people" && <People d={d} reload={data.reload} />}
         {cur.id === "groups" && <Groups d={d} reload={data.reload} />}
         {cur.id === "company" && <CompanyRoles />}
+        {settings && cur.id === "email" && <SystemEmail s={settings} onChange={setSaved} />}
+        {settings && cur.id === "links" && <SystemLinks s={settings} onChange={setSaved} />}
+        {settings && cur.id === "feedback" && <SystemFeedback s={settings} onChange={setSaved} />}
       </section>
     </div>
   );
