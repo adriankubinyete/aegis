@@ -492,9 +492,22 @@ export function ListState({
  * An empty area (no rows yet, no search result): the shadcn Empty in a dashed box, with an icon, the message and, when
  * there is one, the next step (`action`, e.g. the create button) and a `hint`.
  */
-export function Empty({ children, icon, hint, action }: { children: ReactNode; icon?: ReactNode; hint?: ReactNode; action?: ReactNode }) {
+export function Empty({
+  children,
+  icon,
+  hint,
+  action,
+  bare,
+}: {
+  children: ReactNode;
+  icon?: ReactNode;
+  hint?: ReactNode;
+  action?: ReactNode;
+  /** no dashed box: for a note inside a modal or panel that already frames it */
+  bare?: boolean;
+}) {
   return (
-    <EmptyBox className="border py-8 md:py-10">
+    <EmptyBox className={bare ? "py-8 md:py-10" : "border py-8 md:py-10"}>
       <EmptyHeader>
         <EmptyMedia variant="icon">{icon ?? <InboxIcon />}</EmptyMedia>
         <EmptyTitle className="text-sm font-medium">{children}</EmptyTitle>

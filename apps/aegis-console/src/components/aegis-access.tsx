@@ -183,7 +183,7 @@ function Summary({ admin, groups }: { admin: boolean; groups: AegisGroup[] }) {
   const by = sumOf(groups);
   if (admin)
     return (
-      <Empty icon={<ShieldCheckIcon />} hint="Inclusive dar acesso a outras pessoas.">
+      <Empty bare icon={<ShieldCheckIcon />} hint="Inclusive dar acesso a outras pessoas.">
         Pode tudo, em todas as organizações
       </Empty>
     );
@@ -348,7 +348,7 @@ export function AegisAccess({
     </label>
   );
   const pills = admin ? (
-    <Empty icon={<ShieldCheckIcon />} hint="Já pode tudo, em todas as organizações.">
+    <Empty bare icon={<ShieldCheckIcon />} hint="Já pode tudo, em todas as organizações.">
       Administrador total não precisa de grupo
     </Empty>
   ) : (
