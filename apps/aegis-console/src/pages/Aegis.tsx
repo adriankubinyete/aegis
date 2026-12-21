@@ -187,7 +187,8 @@ function People({ d, reload }: { d: Data; reload: () => void }) {
   const act = useAct();
   const close = () => (setOpen(undefined), setAdded(undefined));
   const leave = async (w: Someone) => {
-    if (!d.people.some((p) => p.userId === w.userId)) return close();
+    if (!d.people.some((p) => p.userId === w.userId))
+      return (await askConfirm(`Tirar ${label(w)} da lista? Ainda não tem acesso ao Aegis, então nada muda.`)) && close();
     if (!(await askConfirm(`Tirar o acesso de ${label(w)} ao Aegis? O acesso aos aplicativos das organizações não muda.`))) return;
     act.run(
       () => unwrap(client.PUT("/admin/aegis/people/{id}", { params: { path: { id: w.userId } }, body: { admin: false, groupIds: [] } })),
