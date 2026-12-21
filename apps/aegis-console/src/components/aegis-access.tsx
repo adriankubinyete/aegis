@@ -1,7 +1,7 @@
 // What one person may do in Aegis: full access, or the sum of their groups. The same editor on the Aegis screen and on
 // the person's page.
 import type { paths } from "@aegis/contracts";
-import { PlusIcon, ShieldCheckIcon } from "lucide-react";
+import { ChevronRightIcon, PlusIcon, ShieldCheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GROUP_NAME_MAX, Pill, SmallTitle } from "@/components/access-parts";
 import { PendingBar } from "@/components/pending-bar";
@@ -94,6 +94,86 @@ export function PermEditor({
         );
       })}
     </div>
+  );
+}
+
+/** The same choice as PermEditor, folded: one line per area with what it allows; a click opens that area's boxes. */
+export function PermTable({
+  value,
+  onChange,
+  only = ALL_KEYS,
+  disabled,
+}: {
+  value: string[];
+  onChange: (v: string[]) => void;
+  only?: string[];
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState<string>();
+  const areas = AREAS.map((a) => ({ ...a, perms: a.perms.filter((p) => only.includes(p.key)) })).filter((a) => a.perms.length > 0);
+  return (
+    <ul className="overflow-hidden rounded-lg border">
+      {areas.map((a) => {
+        const on = a.perms.filter((p) => value.includes(p.key));
+        const isOpen = open === a.name;
+        return (
+          <li key={a.name} className="border-t first:border-t-0">
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              onClick={() => setOpen(isOpen ? undefined : a.name)}
+              className="group/area grid w-full cursor-pointer grid-cols-[minmax(7rem,10rem)_1fr_auto] items-start gap-3 px-3 py-2.5 text-left text-[13px] hover:bg-surface-2"
+            >
+              <span className="pt-0.5 text-muted-foreground group-hover/area:text-foreground">{a.name}</span>
+              <span className="flex flex-wrap gap-1.5">
+                {isOpen ? (
+                  <span className="pt-0.5 text-muted-foreground tabular-nums">
+                    {on.length} de {a.perms.length}
+                  </span>
+                ) : on.length ? (
+                  on.map((p) => (
+                    <span key={p.key} className="rounded-md border px-2 py-0.5">
+                      {p.label}
+                    </span>
+                  ))
+                ) : (
+                  <span className="pt-0.5 text-muted-foreground">Nada</span>
+                )}
+              </span>
+              <ChevronRightIcon
+                aria-hidden
+                className={cn("mt-0.5 size-4 text-muted-foreground transition-transform", isOpen && "rotate-90")}
+              />
+            </button>
+            {isOpen && (
+              <ul className="animate-enter pb-2 sm:pl-[calc(min(10rem,30%)+0.75rem)]">
+                {a.perms.map((p) => (
+                  <li key={p.key}>
+                    {/* biome-ignore lint/a11y/noLabelWithoutControl: the Checkbox inside is the control */}
+                    <label className="group/perm flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-hover hover:text-hover-foreground">
+                      <Checkbox
+                        aria-label={p.label}
+                        disabled={disabled}
+                        checked={value.includes(p.key)}
+                        onCheckedChange={() => onChange(flip(value, p.key))}
+                      />
+                      <span className={cn(!value.includes(p.key) && "text-muted-foreground group-hover/perm:text-hover-foreground/75")}>
+                        {p.label}
+                      </span>
+                      {p.sensitive && (
+                        <Badge tone="warning" dot={false} className="ml-auto">
+                          sensível
+                        </Badge>
+                      )}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

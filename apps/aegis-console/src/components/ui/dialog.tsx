@@ -105,7 +105,7 @@ export function DialogContent({
   className,
   children,
   ...p
-}: Omit<React.ComponentProps<typeof D.Content>, "title"> & HeaderProps & { title: string; hideClose?: boolean }) {
+}: Omit<React.ComponentProps<typeof D.Content>, "title"> & HeaderProps & { title: React.ReactNode; hideClose?: boolean }) {
   const press = useBackdropPress();
   return (
     <D.Portal>

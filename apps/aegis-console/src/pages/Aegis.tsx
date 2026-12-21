@@ -1,6 +1,6 @@
 // Who may act in Aegis itself: the people, the access groups, and what each role may do inside its own company.
 import type { paths } from "@aegis/contracts";
-import { CrownIcon, PlusIcon, ShieldCheckIcon, Trash2Icon, UserIcon, UsersIcon } from "lucide-react";
+import { CrownIcon, PencilIcon, PlusIcon, ShieldCheckIcon, Trash2Icon, UserIcon, UsersIcon } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { count, GROUP_NAME_MAX, RowText } from "@/components/access-parts";
 import {
@@ -10,7 +10,7 @@ import {
   asKeys,
   levelOf,
   NewAegisGroup,
-  PermEditor,
+  PermTable,
   useAegis,
 } from "@/components/aegis-access";
 import { Avatar } from "@/components/avatar";
@@ -22,6 +22,7 @@ import { SystemEmail, SystemFeedback, SystemLinks, type SystemSettings } from "@
 import { Button } from "@/components/ui/button";
 import { cardClass } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
 import { notify } from "@/components/ui/sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -32,19 +33,7 @@ import { cn } from "@/lib/utils";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useLeaveGuard } from "../router";
-import {
-  ActionError,
-  ErrorBanner,
-  FormDialog,
-  FormErrorLine,
-  isForbidden,
-  Loading,
-  NoAccess,
-  PageError,
-  TextField,
-  useAct,
-  useLoad,
-} from "../ui";
+import { ActionError, ErrorBanner, FormErrorLine, isForbidden, Loading, NoAccess, PageError, useAct, useLoad } from "../ui";
 
 type Data = { people: AegisPerson[]; groups: AegisGroup[] };
 type Someone = { userId: string; name: string; email: string; avatarUpdatedAt: string | null };
@@ -335,7 +324,7 @@ function Groups({ d, reload }: { d: Data; reload: () => void }) {
       </SettingsGroup>
       <Dialog open={!!g} onOpenChange={(o) => !o && setOpen(undefined)}>
         {g && (
-          <DialogContent title={g.name} className={wide}>
+          <DialogContent title={<GroupName key={g.id} g={g} onDone={reload} />} className={wide}>
             <DialogBody>
               <GroupDetail key={g.id} g={g} people={d.people} reload={reload} onGone={() => setOpen(undefined)} />
             </DialogBody>
@@ -346,13 +335,49 @@ function Groups({ d, reload }: { d: Data; reload: () => void }) {
   );
 }
 
-/** a new name for a group, saved on its own */
-export function RenameGroup({ name, save, onDone }: { name: string; save: (name: string) => Promise<unknown>; onDone: () => void }) {
-  const [v, setV] = useState(name);
+/** the group's name in the modal's title: a click turns it into a field, Enter or leaving it saves, Esc keeps the old one */
+function GroupName({ g, onDone }: { g: AegisGroup; onDone: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [v, setV] = useState(g.name);
+  const act = useAct();
+  const save = () => {
+    const name = v.trim();
+    if (!name || name === g.name) return (setEditing(false), setV(g.name));
+    act.run(
+      () => unwrap(client.PATCH("/admin/aegis/groups/{id}", { params: { path: { id: g.id } }, body: { name } })),
+      () => (setEditing(false), notify("success", `Grupo renomeado para ${name}.`), onDone()),
+    );
+  };
+  if (!editing)
+    return (
+      <button
+        type="button"
+        title="Renomear"
+        onClick={() => (setV(g.name), setEditing(true))}
+        className="group/name -mx-1.5 flex max-w-full items-center gap-2 rounded-md px-1.5 text-left hover:bg-surface-2"
+      >
+        <span className="truncate">{g.name}</span>
+        <PencilIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/name:opacity-100" />
+      </button>
+    );
   return (
-    <FormDialog trigger="Renomear" title="Renomear o grupo" submit={() => save(v)} onDone={onDone}>
-      <TextField label="Nome" name="name" required maxLength={GROUP_NAME_MAX} value={v} onChange={(e) => setV(e.target.value)} />
-    </FormDialog>
+    <>
+      <Input
+        autoFocus
+        aria-label="Nome do grupo"
+        className="h-8 text-base font-semibold"
+        maxLength={GROUP_NAME_MAX}
+        value={v}
+        disabled={act.busy}
+        onChange={(e) => setV(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") e.preventDefault(), e.stopPropagation(), setV(g.name), setEditing(false);
+        }}
+      />
+      <ActionError error={act.error} />
+    </>
   );
 }
 
@@ -393,8 +418,8 @@ function GroupDetail({ g, people, reload, onGone }: { g: AegisGroup; people: Aeg
     <div className="grid gap-4">
       <ActionError error={act.error} />
       <Tabs defaultValue="members">
-        <div className="flex items-start justify-between gap-2">
-          <TabsList className="flex-1">
+        <div>
+          <TabsList>
             <TabsTrigger value="members">
               Membros <span className="ml-1 text-muted-foreground tabular-nums">{inside.length}</span>
             </TabsTrigger>
@@ -402,16 +427,6 @@ function GroupDetail({ g, people, reload, onGone }: { g: AegisGroup; people: Aeg
               Permissões <span className="ml-1 text-muted-foreground tabular-nums">{g.permissions.length}</span>
             </TabsTrigger>
           </TabsList>
-          <RenameGroup
-            key={g.name}
-            name={g.name}
-            save={(name) => unwrap(client.PATCH("/admin/aegis/groups/{id}", { ...path, body: { name } }))}
-            onDone={reload}
-          />
-          <Button variant="outline" disabled={act.busy} onClick={remove}>
-            <Trash2Icon />
-            Excluir
-          </Button>
         </div>
         <TabsContent value="members" className="grid gap-3">
           <div className="flex gap-2">
@@ -469,9 +484,15 @@ function GroupDetail({ g, people, reload, onGone }: { g: AegisGroup; people: Aeg
           {perms.length === 0 && (
             <p className="text-sm text-warn">Um grupo precisa de pelo menos uma permissão. Se não serve mais, exclua.</p>
           )}
-          <PermEditor value={perms} onChange={setPerms} disabled={act.busy} />
+          <PermTable value={perms} onChange={setPerms} disabled={act.busy} />
         </TabsContent>
       </Tabs>
+      <div className="-mx-5 -mb-4.5 flex border-t px-5 py-3">
+        <Button variant="ghost" className="text-destructive hover:text-destructive" disabled={act.busy} onClick={remove}>
+          <Trash2Icon />
+          Excluir o grupo
+        </Button>
+      </div>
     </div>
   );
 }
@@ -553,7 +574,7 @@ function RoleEditor({ role, name, cur, onSaved }: { role: Role; name: string; cu
           )
         }
       />
-      <PermEditor value={perms} onChange={setPerms} only={COMPANY_KEYS} disabled={act.busy} />
+      <PermTable value={perms} onChange={setPerms} only={COMPANY_KEYS} disabled={act.busy} />
     </div>
   );
 }
