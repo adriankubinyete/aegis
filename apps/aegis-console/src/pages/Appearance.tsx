@@ -142,7 +142,7 @@ export default function Appearance() {
         />
         {pickOpen && (
           <li className="settings-row animate-enter px-4 pt-3 pb-4">
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
               {PRESETS.map((p) => (
                 <Button
                   key={p.id}
