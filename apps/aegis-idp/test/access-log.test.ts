@@ -115,5 +115,5 @@ test("the start check says whether email works, and never throws", async () => {
   await checkMailer(null, log);
   await checkMailer(fakeMailer().mailer, log);
   await checkMailer(fakeMailer({ fail: true }).mailer, log);
-  expect(seen).toEqual(["info email is off: SMTP_HOST is not set", "info smtp ready", "warn smtp check failed: emails will not go out"]);
+  expect(seen).toEqual(["info email is off: no SMTP is set", "info smtp ready", "warn smtp check failed: emails will not go out"]);
 });
