@@ -389,13 +389,14 @@ export function AegisAccess({
             <TabsTrigger value="groups">
               Grupos {!admin && <span className="ml-1 text-muted-foreground tabular-nums">{sel.length}</span>}
             </TabsTrigger>
+            <TabsTrigger value="admin">Administrador</TabsTrigger>
           </TabsList>
           <TabsContent value="perms" className="grid gap-4">
-            {adminSwitch}
             {summary}
             {!admin && <p className="text-xs text-muted-foreground">Vem dos grupos: para mudar, troque os grupos ou edite um grupo.</p>}
           </TabsContent>
           <TabsContent value="groups">{pills}</TabsContent>
+          <TabsContent value="admin">{adminSwitch}</TabsContent>
         </Tabs>
       </div>
     );
