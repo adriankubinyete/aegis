@@ -15,7 +15,6 @@ export function refuseLight() {
   html.classList.remove("glitch");
   void html.offsetWidth; // restart the animation on a second try
   html.classList.add("glitch");
-  setTimeout(() => html.classList.remove("glitch"), 1800);
-  // the toasts land after the melt
-  for (const [i, t] of LINES.entries()) setTimeout(() => notify("error", t), 1500 + 150 * i);
+  setTimeout(() => html.classList.remove("glitch"), 450);
+  for (const [i, t] of LINES.entries()) setTimeout(() => notify("error", t), 300 + 150 * i);
 }
