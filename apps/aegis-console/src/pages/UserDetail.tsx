@@ -2,7 +2,6 @@ import {
   ChevronRightIcon,
   ExternalLinkIcon,
   KeyRoundIcon,
-  LinkIcon,
   ListOrderedIcon,
   PauseCircleIcon,
   PencilIcon,
@@ -19,9 +18,11 @@ import { AegisAccess, useAegis } from "@/components/aegis-access";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
+import { GoogleLogo } from "@/components/google-logo";
 import { usePasswordLinks } from "@/components/link-actions";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { type RowAction, RowActions } from "@/components/row-actions";
+import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, cardClass, cardListClass, cardRowClass } from "@/components/ui/card";
@@ -32,6 +33,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { UserDeleteDialog } from "@/components/user-delete";
 import { orgIcon, userAvatar } from "@/lib/avatar";
+import { plural } from "@/lib/chart";
 import { actorText, EVENT } from "@/lib/events";
 import { originText } from "@/lib/origin";
 import { usePermissions } from "@/lib/perms";
@@ -597,32 +599,6 @@ function AddToOrg({ userId, memberOf, onDone }: { userId: string; memberOf: stri
   );
 }
 
-function FactorRow({
-  icon,
-  title,
-  hint,
-  status,
-  action,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  hint: string;
-  status: React.ReactNode;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className={cn("flex items-center gap-3", cardRowClass)}>
-      <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-2 text-muted-foreground [&_svg]:size-4">{icon}</span>
-      <div className="min-w-0 flex-1">
-        <div className="font-medium">{title}</div>
-        <div className="text-xs text-muted-foreground">{hint}</div>
-      </div>
-      {status}
-      {action}
-    </div>
-  );
-}
-
 function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
   const act = useAct();
   const f = d.factors;
@@ -638,73 +614,68 @@ function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
     );
   };
   const reset = () => clear(undefined, "Redefinir o segundo fator?", "Segundo fator redefinido.");
-  const small = (label: string, onClick: () => void) => (
+  /** `what` completes the button's name, for who does not see the row */
+  const small = (label: string, what: string, onClick: () => void) => (
     <Button
       size="sm"
       variant="ghost"
       className="text-destructive hover:bg-destructive/10 hover:text-destructive"
       disabled={act.busy}
+      aria-label={`${label} ${what}`}
       onClick={onClick}
     >
       {label}
     </Button>
   );
   return (
-    <div className="grid gap-6">
+    <div className="max-w-3xl">
       <ActionError error={act.error} />
-      <section>
-        <h2 className="mb-2 text-sm font-semibold">Formas de entrar</h2>
-        <div className={cn(cardListClass, cardClass, "[&>:first-child]:rounded-t-[11px]")}>
-          <FactorRow
-            icon={<KeyRoundIcon />}
-            action={
-              f.passkeys > 0 && small("Remover", () => clear(["passkeys"], "Remover as chaves de acesso?", "Chaves de acesso removidas."))
-            }
-            title="Chaves de acesso"
-            hint="Bloqueio de tela do dispositivo ou chave de segurança."
-            status={
-              f.passkeys > 0 ? (
-                <Badge tone="success">
-                  {f.passkeys} cadastrada{f.passkeys > 1 ? "s" : ""}
-                </Badge>
-              ) : (
-                <Badge>Nenhuma</Badge>
-              )
-            }
-          />
-          <FactorRow
-            icon={<SmartphoneIcon />}
-            action={f.totp && small("Desativar", () => clear(["totp"], "Desativar o app autenticador?", "App autenticador desativado."))}
-            title="App autenticador"
-            hint="Código de 6 dígitos (Google Authenticator, 1Password...)."
-            status={f.totp ? <Badge tone="success">Ativado</Badge> : <Badge>Não configurado</Badge>}
-          />
-          <FactorRow
-            icon={<ListOrderedIcon />}
-            action={
-              f.recoveryCodes > 0 &&
-              small("Invalidar", () => clear(["recovery"], "Invalidar os códigos de recuperação?", "Códigos de recuperação invalidados."))
-            }
-            title="Códigos de recuperação"
-            hint="Para quando perder a chave e o app."
-            status={
-              <Badge tone={f.recoveryCodes === 0 ? "neutral" : f.recoveryCodes <= 3 ? "warning" : "success"}>
-                {f.recoveryCodes} restantes
-              </Badge>
-            }
-          />
-          <FactorRow
-            icon={<LinkIcon />}
-            action={f.google && small("Desconectar", () => clear(["google"], "Desconectar o Google?", "Google desconectado."))}
-            title="Google"
-            hint={f.google ?? "Entrar com uma conta do Google."}
-            status={f.google ? <Badge tone="success">Conectado</Badge> : <Badge>Não conectado</Badge>}
-          />
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">Conta criada em {when(d.user.createdAt)}.</p>
-      </section>
-      <section>
-        <h2 className="mb-2 text-sm font-semibold text-destructive">Zona de perigo</h2>
+      <SettingsGroup title="Formas de entrar" description="O que esta pessoa cadastrou para entrar na conta.">
+        <SettingsRow
+          icon={<KeyRoundIcon />}
+          title="Chaves de acesso"
+          tone={f.passkeys ? "success" : "neutral"}
+          hint={f.passkeys ? plural(f.passkeys, "cadastrada", "cadastradas") : "Nenhuma"}
+          action={
+            f.passkeys > 0 &&
+            small("Remover", "as chaves de acesso", () =>
+              clear(["passkeys"], "Remover as chaves de acesso?", "Chaves de acesso removidas."),
+            )
+          }
+        />
+        <SettingsRow
+          icon={<SmartphoneIcon />}
+          title="App autenticador"
+          tone={f.totp ? "success" : "neutral"}
+          hint={f.totp ? "Ligado" : "Desligado"}
+          action={
+            f.totp &&
+            small("Desativar", "o app autenticador", () => clear(["totp"], "Desativar o app autenticador?", "App autenticador desativado."))
+          }
+        />
+        <SettingsRow
+          icon={<ListOrderedIcon />}
+          title="Códigos de recuperação"
+          tone={f.recoveryCodes === 0 ? "neutral" : f.recoveryCodes <= 3 ? "warning" : "success"}
+          hint={f.recoveryCodes ? plural(f.recoveryCodes, "restante", "restantes") : "Nenhum"}
+          action={
+            f.recoveryCodes > 0 &&
+            small("Invalidar", "os códigos de recuperação", () =>
+              clear(["recovery"], "Invalidar os códigos de recuperação?", "Códigos de recuperação invalidados."),
+            )
+          }
+        />
+        <SettingsRow
+          icon={<GoogleLogo />}
+          title="Google"
+          tone={f.google ? "success" : "neutral"}
+          hint={f.google ? `Conectado: ${f.google}` : "Desconectado"}
+          action={f.google && small("Desconectar", "o Google", () => clear(["google"], "Desconectar o Google?", "Google desconectado."))}
+        />
+      </SettingsGroup>
+      <p className="mt-2 px-4 text-xs text-muted-foreground">Conta criada em {when(d.user.createdAt)}.</p>
+      <section className="mt-10">
+        <h2 className="mb-4 px-4 text-base font-semibold text-destructive">Zona de perigo</h2>
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive-bg/40 px-4 py-3">
           <div className="min-w-0">
             <div className="font-medium">Redefinir segundo fator</div>

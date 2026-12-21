@@ -2,7 +2,7 @@ import { LifeBuoyIcon, PlusIcon, SmartphoneIcon, UserRoundKeyIcon } from "lucide
 import { useEffect, useState } from "react";
 import { askConfirm } from "@/components/confirm-host";
 import { GoogleLogo } from "@/components/google-logo";
-import { SettingsGroup, SettingsRow } from "@/components/settings";
+import { SettingsGroup, SettingsPage, SettingsRow } from "@/components/settings";
 import type { Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { notify } from "@/components/ui/sonner";
@@ -10,7 +10,7 @@ import { plural } from "@/lib/chart";
 import { client, type Res, unwrap } from "../api";
 import { authUrl, returnPath } from "../config";
 import { href } from "../layout/nav";
-import { ActionError, ErrorBanner, Loading, PageHeader, useAct, useLoad, when } from "../ui";
+import { ActionError, ErrorBanner, Loading, useAct, useLoad, when } from "../ui";
 
 /** A new way to sign in is added on the sign-in address: a passkey belongs to it, and so does the cookie it changes. */
 const addUrl = (factor: "passkey" | "totp" | "google") =>
@@ -267,10 +267,7 @@ export default function Security() {
   const session = useLoad(() => unwrap(client.GET("/admin/session")), []);
   const mfa = session.data?.mfa;
   return (
-    <div className="mx-auto w-full max-w-3xl">
-      <div className="px-4">
-        <PageHeader title="Segurança" />
-      </div>
+    <SettingsPage title="Segurança">
       {!mfa ? (
         session.loading ? (
           <Loading what="segurança" />
@@ -292,6 +289,6 @@ export default function Security() {
           </SettingsGroup>
         </>
       )}
-    </div>
+    </SettingsPage>
   );
 }

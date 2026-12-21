@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { Tone } from "@/components/ui/badge";
 import { cardClass } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "../ui";
 
 const DOT: Record<Tone, string> = {
   neutral: "bg-muted-foreground",
@@ -12,6 +13,16 @@ const DOT: Record<Tone, string> = {
   warning: "bg-warn",
   error: "bg-destructive",
 };
+
+/** A page of settings only: one centered column. */
+export const SettingsPage = ({ title, description, children }: { title: string; description?: string; children: ReactNode }) => (
+  <div className="mx-auto w-full max-w-3xl">
+    <div className="px-4">
+      <PageHeader title={title} description={description} />
+    </div>
+    {children}
+  </div>
+);
 
 export const SettingsGroup = ({ title, description, children }: { title: string; description?: string; children: ReactNode }) => (
   <section className="mt-10 first:mt-0">
@@ -31,6 +42,7 @@ export const SettingsGroup = ({ title, description, children }: { title: string;
 export function SettingsRow({
   icon,
   title,
+  labelFor,
   hint,
   tone,
   action,
@@ -40,7 +52,9 @@ export function SettingsRow({
 }: {
   icon?: ReactNode;
   title: string;
-  hint: ReactNode;
+  /** the id of the control in `action`: the title is its label */
+  labelFor?: string;
+  hint?: ReactNode;
   /** the dot before the hint; without it, no dot */
   tone?: Tone;
   action?: ReactNode;
@@ -56,11 +70,19 @@ export function SettingsRow({
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block font-medium wrap-anywhere">{title}</span>
-        <span className="mt-0.5 flex items-baseline gap-2 text-[13px] text-muted-foreground">
-          {tone && <span aria-hidden className={cn("size-1.5 shrink-0 -translate-y-0.5 rounded-full", DOT[tone])} />}
-          <span className="min-w-0 wrap-anywhere">{hint}</span>
-        </span>
+        {labelFor ? (
+          <label htmlFor={labelFor} className="block font-medium wrap-anywhere">
+            {title}
+          </label>
+        ) : (
+          <span className="block font-medium wrap-anywhere">{title}</span>
+        )}
+        {hint && (
+          <span className="mt-0.5 flex items-baseline gap-2 text-[13px] text-muted-foreground">
+            {tone && <span aria-hidden className={cn("size-1.5 shrink-0 -translate-y-0.5 rounded-full", DOT[tone])} />}
+            <span className="min-w-0 wrap-anywhere">{hint}</span>
+          </span>
+        )}
       </span>
     </>
   );

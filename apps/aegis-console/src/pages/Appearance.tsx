@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import { SettingsGroup, SettingsPage, SettingsRow } from "@/components/settings";
 import { Button } from "@/components/ui/button";
 import { ColorPicker } from "@/components/ui/color-picker";
-import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { loadAppearance, saveAppearance } from "../appearance";
 import { type Appearance as A, type Base, DEFAULT_APPEARANCE, isDarkOnly, isHex, type Mode, PRESETS, type Style } from "../theme";
-import { PageHeader, Section } from "../ui";
 
 const STYLES: { id: Style; label: string; hint: string }[] = [
-  { id: "modern", label: "Modern", hint: "arredondado, sem serifa" },
-  { id: "cgit", label: "cgit", hint: "plano, monoespaçado, tabelas listradas" },
+  { id: "modern", label: "Modern", hint: "Arredondado, sem serifa." },
+  { id: "cgit", label: "cgit", hint: "Plano, monoespaçado, tabelas listradas." },
 ];
 const MODES: { id: Mode; label: string }[] = [
   { id: "system", label: "Sistema" },
@@ -16,44 +16,62 @@ const MODES: { id: Mode; label: string }[] = [
   { id: "light", label: "Claro" },
 ];
 const BASE_FIELDS: { key: keyof Base; label: string; hint: string }[] = [
-  { key: "bgDark", label: "Fundo escuro", hint: "fundo da página no modo escuro; superfícies e listras derivam dele" },
-  { key: "bgLight", label: "Fundo claro", hint: "fundo da página no modo claro" },
-  { key: "c30", label: "Secundária", hint: "blocos ao passar o mouse (cgit) e o tom das linhas (modern)" },
-  { key: "c10", label: "Destaque", hint: "botão principal, links, item ativo" },
+  { key: "bgDark", label: "Fundo escuro", hint: "A página no modo escuro. Superfícies e listras derivam dele." },
+  { key: "bgLight", label: "Fundo claro", hint: "A página no modo claro." },
+  { key: "c30", label: "Secundária", hint: "Blocos ao passar o mouse (cgit) e o tom das linhas (modern)." },
+  { key: "c10", label: "Destaque", hint: "Botão principal, links e item ativo." },
 ];
 
-function Choice<T extends string>({
-  label,
+/** One of a few known values, on the right of its row. */
+function ChoiceRow<T extends string>({
+  title,
+  hint,
   value,
   options,
   onChange,
 }: {
-  label: string;
+  title: string;
+  hint?: string;
   value: T;
-  options: { id: T; label: string; hint?: string }[];
+  options: { id: T; label: ReactNode }[];
   onChange: (v: T) => void;
 }) {
+  const id = useId();
   return (
-    <fieldset className="flex flex-wrap gap-1">
-      <legend className="sr-only">{label}</legend>
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          aria-pressed={value === o.id}
-          onClick={() => onChange(o.id)}
-          className={cn(
-            "rounded-md border px-3 py-1.5 text-left",
-            value === o.id ? "border-primary bg-primary text-primary-foreground" : "hover:bg-hover hover:text-hover-foreground",
-          )}
-        >
-          {o.label}
-          {o.hint && <span className="block text-xs opacity-80">{o.hint}</span>}
-        </button>
-      ))}
-    </fieldset>
+    <SettingsRow
+      title={title}
+      labelFor={id}
+      hint={hint}
+      action={
+        <Select value={value} onValueChange={(v) => onChange(v as T)}>
+          <SelectTrigger id={id}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            {options.map((o) => (
+              <SelectItem key={o.id} value={o.id}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      }
+    />
   );
 }
+
+/** a theme's name after its four colors */
+const ThemeName = ({ base, name }: { base: Base; name: string }) => (
+  <span className="flex items-center gap-2.5">
+    <span aria-hidden className="flex shrink-0 overflow-hidden rounded-sm outline outline-border">
+      {[base.bgDark, base.bgLight, base.c30, base.c10].map((c, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: four fixed places; two may hold the same color
+        <span key={i} className="size-3.5" style={{ background: c }} />
+      ))}
+    </span>
+    {name}
+  </span>
+);
 
 /** Color picker (popover) + hex field (#rrggbb only; the field applies on blur or Enter). */
 function ColorInput({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
@@ -78,8 +96,6 @@ function ColorInput({ label, value, onChange }: { label: string; value: string; 
   );
 }
 
-const Swatch = ({ color }: { color: string }) => <span aria-hidden="true" className="inline-block size-4" style={{ background: color }} />;
-
 export default function Appearance() {
   const [a, setA] = useState<A>(loadAppearance);
   const update = (next: A) => {
@@ -88,70 +104,66 @@ export default function Appearance() {
   };
   const set = (patch: Partial<A>) => update({ ...a, ...patch });
 
+  const known = PRESETS.some((p) => p.id === a.preset);
+  const themes = PRESETS.map((p) => ({
+    id: p.id,
+    label: <ThemeName base={p.base} name={p.id === DEFAULT_APPEARANCE.preset ? `${p.name} (padrão)` : p.name} />,
+  }));
+  if (!known) themes.push({ id: "custom", label: <ThemeName base={a.base} name="Personalizado" /> });
+  const pickTheme = (id: string) => {
+    const p = PRESETS.find((x) => x.id === id);
+    if (p) set({ preset: p.id, base: p.base });
+  };
+
   return (
-    <>
-      <PageHeader
-        title="Aparência"
-        description="O estilo, o modo e as cores do console. Salvo só neste navegador; as mudanças valem na hora."
-      />
+    <SettingsPage title="Aparência" description="Salva só neste navegador. As mudanças valem na hora.">
+      <SettingsGroup title="Interface">
+        <ChoiceRow
+          title="Estilo"
+          hint={STYLES.find((s) => s.id === a.style)?.hint}
+          value={a.style}
+          options={STYLES}
+          onChange={(style) => set({ style })}
+        />
+        <ChoiceRow
+          title="Modo"
+          hint={isDarkOnly(a) ? "Este tema só tem modo escuro." : "Claro, escuro ou igual ao do sistema."}
+          value={a.mode}
+          options={MODES}
+          onChange={(mode) => set({ mode })}
+        />
+      </SettingsGroup>
 
-      <Section title="Estilo">
-        <Choice label="Estilo" value={a.style} options={STYLES} onChange={(style) => set({ style })} />
-      </Section>
-
-      <Section title="Modo">
-        <Choice label="Modo de cor" value={a.mode} options={MODES} onChange={(mode) => set({ mode })} />
-        {isDarkOnly(a) && <p className="mt-2 text-xs text-muted-foreground">Este tema só tem modo escuro.</p>}
-      </Section>
-
-      <Section title="Cores">
-        <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
-          {PRESETS.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                aria-pressed={a.preset === p.id}
-                onClick={() => set({ preset: p.id, base: p.base })}
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left",
-                  a.preset === p.id ? "border-primary bg-primary text-primary-foreground" : "hover:bg-hover hover:text-hover-foreground",
-                )}
-              >
-                <span className="flex outline outline-1 outline-border">
-                  {[p.base.bgDark, p.base.bgLight, p.base.c30, p.base.c10].map((c) => (
-                    <Swatch key={c} color={c} />
-                  ))}
-                </span>
-                {p.name}
-                {p.id === DEFAULT_APPEARANCE.preset && <span className="text-xs opacity-80">(padrão)</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      <Section title="Cores personalizadas">
-        <p className="mb-3 text-sm text-muted-foreground">
-          Comece por um tema e mude qualquer uma das 4 cores base. As cores do texto são calculadas para continuarem legíveis.
-        </p>
-        <div className="grid gap-3">
-          {BASE_FIELDS.map((f) => (
-            <div key={f.key} className="grid gap-1 sm:grid-cols-[10rem_9rem_1fr] sm:items-center">
-              <span>{f.label}</span>
+      <SettingsGroup
+        title="Cores"
+        description="Escolha um tema ou mude as cores dele. As cores do texto se ajustam para continuarem legíveis."
+      >
+        <ChoiceRow
+          title="Tema"
+          hint="As quatro cores de uma vez."
+          value={known ? a.preset : "custom"}
+          options={themes}
+          onChange={pickTheme}
+        />
+        {BASE_FIELDS.map((f) => (
+          <SettingsRow
+            key={f.key}
+            title={f.label}
+            hint={f.hint}
+            action={
               <ColorInput
                 label={f.label}
                 value={a.base[f.key]}
                 onChange={(hex) => set({ preset: "custom", base: { ...a.base, [f.key]: hex } })}
               />
-              <span className="text-xs text-muted-foreground">{f.hint}</span>
-            </div>
-          ))}
-        </div>
-      </Section>
+            }
+          />
+        ))}
+      </SettingsGroup>
 
-      <div className="mt-8">
+      <div className="mt-6 px-4">
         <Button onClick={() => update(DEFAULT_APPEARANCE)}>Restaurar padrão</Button>
       </div>
-    </>
+    </SettingsPage>
   );
 }

@@ -13,11 +13,11 @@ import {
   UsersIcon,
 } from "lucide-react";
 import type * as React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { SmallTitle } from "@/components/access-parts";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
-import { Card, Stat } from "@/components/cards";
+import { Stat } from "@/components/cards";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { askConfirm } from "@/components/confirm-host";
 import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
@@ -30,8 +30,8 @@ import { type AppChoice, InviteGroups, MemberGroups, type OrgGroup, OrgGroups } 
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { PendingBar } from "@/components/pending-bar";
 import { type RowAction, RowActions } from "@/components/row-actions";
+import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { Badge } from "@/components/ui/badge";
-import { CardContent, cardListClass, cardRowClass } from "@/components/ui/card";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { notify } from "@/components/ui/sonner";
@@ -61,7 +61,6 @@ import {
   Loading,
   LockedTip,
   NoAccess,
-  SwitchRow,
   TextField,
   useAct,
   useLoad,
@@ -774,6 +773,8 @@ function OrgSettings({
   onOpen: (tab: string) => void;
 }) {
   const can = useCan();
+  const canUpdate = can("orgs:update");
+  const mfaId = useId();
   const p = { params: { path: { id: o.id } } };
   const rows: [string, React.ReactNode][] = [
     [
@@ -810,29 +811,32 @@ function OrgSettings({
           </StatLink>
         )}
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Card title="Detalhes">
-          <dl className={cardListClass}>
-            {rows.map(([k, v]) => (
-              <div key={k} className={`flex items-center justify-between gap-4 ${cardRowClass}`}>
-                <dt className="text-muted-foreground">{k}</dt>
-                <dd className="min-w-0 truncate text-right">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
-        <Card title="Entrada">
-          <CardContent className="grid gap-2">
-            <SwitchRow
-              label="Exigir segundo fator de todos os membros"
-              help="Todo membro precisa entrar com uma chave de acesso em qualquer aplicativo desta organização."
-              checked={o.requireMfa}
-              disabled={act.busy}
-              locked={can("orgs:update") ? undefined : "Você não tem a permissão de mudar a organização (orgs:update)."}
-              onChange={(v) => act.run(() => unwrap(client.PATCH("/admin/orgs/{id}", { ...p, body: { requireMfa: v } })), reload)}
-            />
-          </CardContent>
-        </Card>
+      <div className="mt-4 max-w-3xl">
+        <SettingsGroup title="Detalhes">
+          {rows.map(([k, v]) => (
+            <SettingsRow key={k} title={k} action={<span className="text-muted-foreground">{v}</span>} />
+          ))}
+        </SettingsGroup>
+        <SettingsGroup title="Entrada">
+          <SettingsRow
+            title="Exigir segundo fator de todos os membros"
+            labelFor={mfaId}
+            hint="Vale para entrar em qualquer aplicativo desta organização."
+            action={
+              <span className="flex items-center gap-2">
+                {!canUpdate && <LockedTip reason="Você não tem a permissão de mudar a organização (orgs:update)." />}
+                <Switch
+                  id={mfaId}
+                  checked={o.requireMfa}
+                  disabled={act.busy || !canUpdate}
+                  onCheckedChange={(v) =>
+                    act.run(() => unwrap(client.PATCH("/admin/orgs/{id}", { ...p, body: { requireMfa: v } })), reload)
+                  }
+                />
+              </span>
+            }
+          />
+        </SettingsGroup>
       </div>
     </div>
   );
