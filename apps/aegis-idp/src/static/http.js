@@ -3,7 +3,7 @@
 const MESSAGES = {
   passkey_failed: "Não foi possível confirmar a chave de acesso.",
   recovery_failed: "Código de recuperação inválido ou já usado.",
-  totp_failed: "Código inválido.",
+  totp_failed: "Código incorreto. Tente novamente.",
   totp_locked: "Muitos códigos errados. Tente de novo em 15 minutos.",
   mfa_required: "Confirme com um segundo fator (chave de acesso ou app autenticador) antes.",
   link_invalid: "Este link é inválido, expirou ou já foi usado.",

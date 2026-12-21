@@ -24,7 +24,7 @@ export function UserDeleteDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`Excluir ${user.name || user.email}?`}
-      description="A conta, a senha, os segundos fatores e o acesso a todas as organizações e aplicativos são apagados, e a pessoa sai de tudo. A auditoria guarda o nome, o e-mail e o que ela fez. Não dá para desfazer: para impedir a entrada por um tempo, suspenda a conta."
+      description="A conta, a senha, o segundo fator e o acesso a todas as organizações e aplicativos são apagados, e a pessoa sai de tudo. A auditoria guarda o nome, o e-mail e o que ela fez. Não dá para desfazer: para impedir a entrada por um tempo, suspenda a conta."
       confirmWord={user.email}
       actionLabel="Excluir usuário"
       onConfirm={() =>

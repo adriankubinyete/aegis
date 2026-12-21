@@ -1,7 +1,7 @@
 <% layout("./layout", it) %>
 <div class="head">
   <h1>Esqueci minha senha</h1>
-  <p class="sub" data-forgot-status role="status"><% if (it.mail) { %>Informe seu e-mail. Enviamos um link para você escolher uma nova senha.<% } else { %>O envio de e-mails não está configurado. Peça um link de nova senha a um administrador.<% } %></p>
+  <p class="sub" data-forgot-status role="status"><% if (it.mail) { %>Se houver uma conta com este e-mail, enviaremos um link para você escolher outra senha.<% } else { %>O envio de e-mails não está configurado. Peça um link de nova senha a um administrador.<% } %></p>
 </div>
 <% if (it.mail) { %>
 <form data-forgot data-csrf="<%= it.csrf %>" data-app="<%= it.brand?.clientId ?? "" %>">

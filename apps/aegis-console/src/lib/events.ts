@@ -86,7 +86,7 @@ export const EVENT: Record<string, string> = {
   "user.suspend": "Conta suspensa",
   "user.unsuspend": "Conta reativada",
   "user.delete": "Conta excluída",
-  "user.factors_reset": "Fatores redefinidos",
+  "user.factors_reset": "Segundo fator redefinido",
   "user.avatar_update": "Foto trocada",
   "user.avatar_remove": "Foto removida",
   "user.google_link": "Conectou o Google",

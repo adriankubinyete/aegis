@@ -1,5 +1,6 @@
 // Toasts on the IdP pages, in the console's look: loading, then success or error in the same place.
-// Text goes in with textContent (never HTML). An error stays until closed; the others leave after 4 s.
+// Text goes in with textContent (never HTML). Loading stays until its result
+// replaces it; an error leaves after 10 s and the others after 4 s, as in the console. Hover pauses the time.
 
 const ICONS = {
   loading: '<svg viewBox="0 0 24 24" class="spin"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>',
@@ -7,7 +8,8 @@ const ICONS = {
   error: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>',
   warning: '<svg viewBox="0 0 24 24"><path d="M12 3 2 21h20Z"/><path d="M12 10v4M12 18h.01"/></svg>',
 };
-const MS = 4000;
+const CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const MS = { success: 4000, warning: 4000, error: 10_000 };
 let box;
 const host = () => {
   if (!box) {
@@ -16,6 +18,11 @@ const host = () => {
     document.body.append(box);
   }
   return box;
+};
+
+const dismiss = (el) => {
+  el.classList.add("out");
+  el._timer = setTimeout(() => el.remove(), 150);
 };
 
 /**
@@ -36,11 +43,17 @@ export function toast(tone, title, { description, id } = {}) {
   const body = document.createElement("div");
   body.append(Object.assign(document.createElement("b"), { textContent: title }));
   if (description) body.append(Object.assign(document.createElement("p"), { textContent: description }));
-  const close = Object.assign(document.createElement("button"), { type: "button", className: "t-close", textContent: "×" });
+  const close = Object.assign(document.createElement("button"), { type: "button", className: "t-close", innerHTML: CLOSE });
   close.setAttribute("aria-label", "Fechar");
-  close.addEventListener("click", () => el.remove());
+  close.addEventListener("click", () => dismiss(el));
   el.append(icon, body, close);
-  if (tone === "success" || tone === "warning") el._timer = setTimeout(() => el.remove(), MS);
+  if (MS[tone]) {
+    el.style.setProperty("--ms", `${MS[tone]}ms`);
+    const bar = Object.assign(document.createElement("span"), { className: "t-bar", innerHTML: "<i></i>" });
+    bar.setAttribute("aria-hidden", "true");
+    bar.addEventListener("animationend", () => dismiss(el));
+    el.append(bar);
+  }
   return el.id;
 }
 

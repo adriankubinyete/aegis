@@ -30,9 +30,10 @@ const flows = {
   },
 };
 
+const NOT_ALLOWED = "O pedido foi cancelado, o tempo acabou ou já havia outro aberto.";
 /** WebAuthn errors come from the browser in English; API errors are already pt-BR (http.js). */
 const browserError = {
-  NotAllowedError: "A chave de acesso foi cancelada, o tempo acabou ou outro pedido já estava aberto.",
+  NotAllowedError: "Chave de acesso não confirmada.",
   InvalidStateError: "Esta chave de acesso já está cadastrada neste dispositivo.",
   SecurityError: "Este endereço não pode usar chaves de acesso.",
 };
@@ -52,7 +53,10 @@ for (const b of document.querySelectorAll("[data-passkey]")) {
       if (b.dataset.passkey !== "add") flashSignedIn("passkey");
       location.assign(redirect);
     } catch (e) {
-      toast("error", browserError[e.name] ?? (e instanceof DOMException ? "Não foi possível usar a chave de acesso." : e.message), { id });
+      toast("error", browserError[e.name] ?? (e instanceof DOMException ? "Não foi possível usar a chave de acesso." : e.message), {
+        id,
+        description: e.name === "NotAllowedError" ? NOT_ALLOWED : undefined,
+      });
       b.disabled = false;
     }
   });

@@ -80,7 +80,7 @@ function userActions(
         ]
       : []),
     ...(can("users.factors:reset")
-      ? [{ label: "Redefinir fatores", icon: <ShieldOffIcon />, danger: true, onSelect: () => resetFactors(u.id, u.email) }]
+      ? [{ label: "Redefinir segundo fator", icon: <ShieldOffIcon />, danger: true, onSelect: () => resetFactors(u.id, u.email) }]
       : []),
     ...(onDelete ? [{ label: "Excluir usuário…", icon: <Trash2Icon />, danger: true, onSelect: () => onDelete(u) }] : []),
   ];
@@ -661,7 +661,7 @@ function UserList({
   const resetFactors = async (id: string, email: string) => {
     if (
       !(await askConfirm(
-        `Redefinir os segundos fatores de ${email}? As chaves de acesso, o app autenticador e os códigos de recuperação dessa pessoa serão excluídos, e ela sairá de todas as sessões. Antes, confirme quem está pedindo: quem tiver a senha cadastra o próximo fator.`,
+        `Redefinir o segundo fator de ${email}? As chaves de acesso, o app autenticador e os códigos de recuperação dessa pessoa serão excluídos, o Google será desconectado, e ela sairá de todas as sessões. Antes, confirme quem está pedindo: quem tiver a senha cadastra um novo.`,
       ))
     )
       return;

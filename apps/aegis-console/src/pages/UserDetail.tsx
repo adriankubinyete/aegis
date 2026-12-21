@@ -353,20 +353,20 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
   const reset = async () => {
     if (
       !(await askConfirm(
-        `Redefinir os fatores de ${user.email}? Chaves de acesso, app autenticador e códigos de recuperação serão apagados.`,
+        `Redefinir o segundo fator de ${user.email}? As chaves de acesso, o app autenticador e os códigos de recuperação serão apagados, e o Google será desconectado.`,
       ))
     )
       return;
     act.run(
       () => unwrap(client.POST("/admin/users/{id}/reset-factors", { ...p, body: null })),
-      () => (notify("success", "Fatores redefinidos."), onDone()),
+      () => (notify("success", "Segundo fator redefinido."), onDone()),
     );
   };
   // the safe ones first; the heavy ones after a separator, in red (reactivating is not heavy)
   const actions: RowAction[] = [
     ...(canRename ? [{ label: "Editar dados", icon: <PencilIcon />, onSelect: () => setRenaming(true) }] : []),
     ...linkItems,
-    ...(can("users.factors:reset") ? [{ label: "Redefinir fatores", icon: <ShieldOffIcon />, onSelect: reset, danger: true }] : []),
+    ...(can("users.factors:reset") ? [{ label: "Redefinir segundo fator", icon: <ShieldOffIcon />, onSelect: reset, danger: true }] : []),
     ...(can("users:suspend")
       ? [
           suspended
@@ -637,7 +637,7 @@ function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
       () => (notify("success", done), onChanged()),
     );
   };
-  const reset = () => clear(undefined, "Redefinir todos os fatores?", "Fatores redefinidos.");
+  const reset = () => clear(undefined, "Redefinir o segundo fator?", "Segundo fator redefinido.");
   const small = (label: string, onClick: () => void) => (
     <Button
       size="sm"
@@ -653,7 +653,7 @@ function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
     <div className="grid gap-6">
       <ActionError error={act.error} />
       <section>
-        <h2 className="mb-2 text-sm font-semibold">Fatores de autenticação</h2>
+        <h2 className="mb-2 text-sm font-semibold">Formas de entrar</h2>
         <div className={cn(cardListClass, cardClass, "[&>:first-child]:rounded-t-[11px]")}>
           <FactorRow
             icon={<KeyRoundIcon />}
@@ -707,10 +707,10 @@ function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
         <h2 className="mb-2 text-sm font-semibold text-destructive">Zona de perigo</h2>
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive-bg/40 px-4 py-3">
           <div className="min-w-0">
-            <div className="font-medium">Redefinir todos os fatores</div>
+            <div className="font-medium">Redefinir segundo fator</div>
             <p className="text-sm text-muted-foreground">
               Apaga chaves de acesso, app autenticador e códigos de recuperação, desconecta o Google e encerra as sessões. Quem tiver a
-              senha cadastra o próximo fator.
+              senha cadastra um novo.
             </p>
           </div>
           <Button
@@ -720,7 +720,7 @@ function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
             disabled={act.busy}
           >
             <ShieldOffIcon />
-            Redefinir todos
+            Redefinir
           </Button>
         </div>
       </section>

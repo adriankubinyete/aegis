@@ -668,7 +668,9 @@ function MembersTable() {
                     <DropdownMenuItem>Ver auditoria</DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem>{m.active ? "Suspender" : "Reativar"}</DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive">{m.active ? "Redefinir fatores" : "Remover da organização"}</DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive">
+                      {m.active ? "Redefinir segundo fator" : "Remover da organização"}
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </TableCell>

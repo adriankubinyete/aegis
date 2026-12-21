@@ -21,7 +21,7 @@ export const BY_MESSAGE: Record<string, string> = {
     'O Google é a única forma de entrar nesta conta. Crie uma senha antes, em "Esqueci minha senha" na tela de login.',
   "Email already registered": "Esse e-mail já está cadastrado.",
   "Organization is suspended": "A organização está suspensa.",
-  "You cannot reset your own factors": "Você não pode redefinir os seus próprios fatores.",
+  "You cannot reset your own factors": "Você não pode redefinir o seu próprio segundo fator.",
   "You cannot delete yourself": "Você não pode excluir a si mesmo.",
   "This person is the only owner of an organization; give it another owner or delete it first":
     "Essa pessoa é a única dona de uma organização. Promova outro dono ou exclua a organização antes.",

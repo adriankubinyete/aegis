@@ -16,8 +16,8 @@
     "--surface-2": ["--soft"],
   };
   const STATUS = {
-    dark: { "--err": "#fca5a5", "--err-bg": "#450a0a80", "--ok": "#86efac", "--ok-bg": "#22c55e14" },
-    light: { "--err": "#b91c1c", "--err-bg": "#fef2f2", "--ok": "#166534", "--ok-bg": "#f0fdf4" },
+    dark: { "--err": "#ff7a6e", "--err-bg": "#3a1414", "--ok": "#86efac", "--ok-bg": "#12301d" },
+    light: { "--err": "#b4231a", "--err-bg": "#fdecea", "--ok": "#166534", "--ok-bg": "#ecfdf3" },
   };
   const COLOR = /^(#[0-9a-f]{3,8}|[a-z-]+\([^;{}]*\))$/i;
   const color = (v) => (typeof v === "string" && COLOR.test(v.trim()) ? v.trim() : null);

@@ -380,7 +380,7 @@ A equipe do Aegis cadastra o endereço em **Aplicativos → o seu → Avisos ao 
 | ----------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `member.updated`  | O acesso ou os papéis da pessoa mudaram       | `access: false`: encerre as sessões dela nessa organização. Tipo 1: guarde `roles`                       |
 | `org.updated`     | A empresa foi suspensa, reaberta ou renomeada | `access: false`: encerre as sessões da empresa                                                           |
-| `user.signed_out` | A senha ou os fatores dela foram redefinidos  | Encerre as sessões com `auth_time` **menor** que `before`                                                |
+| `user.signed_out` | A senha ou o segundo fator dela foi redefinido  | Encerre as sessões com `auth_time` **menor** que `before`                                                |
 | `user.deleted`    | A conta foi excluída do Aegis, de vez         | Encerre as sessões, remova o vínculo e apague ou anonimize os dados pessoais que você não precisa manter |
 | `ping`            | Teste pelo console                            | Responda `204`                                                                                           |
 
