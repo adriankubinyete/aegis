@@ -39,8 +39,8 @@ export const SettingsGroup = ({
   action?: ReactNode;
   children: ReactNode;
 }) => (
-  // the rhythm: 16px from a title to its box, 64px between subjects, 40px under the page title
-  <section className="mt-16 first:mt-0">
+  // the rhythm: 16px from a title to its box, 40px between subjects and under the page title
+  <section className="mt-10 first:mt-0">
     <div className={cn("mb-4 flex items-end justify-between gap-3 pl-4", !action && "pr-4")}>
       <div className="min-w-0">
         <h2 className="text-base font-semibold">{title}</h2>

@@ -475,7 +475,7 @@ function PageRows({
               groups={groups}
               onSaved={(id) => (setSel((s) => [...s, id]), onSaved())}
               trigger={(open) => (
-                <Button size="sm" variant="outline" onClick={open}>
+                <Button size="sm" onClick={open}>
                   <PlusIcon />
                   Novo grupo
                 </Button>
