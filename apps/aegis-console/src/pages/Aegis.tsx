@@ -1,6 +1,6 @@
 // Who may act in Aegis itself: the people, the access groups, and what each role may do inside its own company.
 import type { paths } from "@aegis/contracts";
-import { PlusIcon, Trash2Icon, UsersIcon } from "lucide-react";
+import { CrownIcon, PlusIcon, ShieldCheckIcon, Trash2Icon, UserIcon, UsersIcon } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { count, GROUP_NAME_MAX, RowText, SmallTitle } from "@/components/access-parts";
 import {
@@ -111,13 +111,7 @@ export default function Aegis() {
           <div>
             <People d={d} reload={data.reload} />
             <Groups d={d} reload={data.reload} />
-            <section className="mt-16">
-              <div className="mb-4 pl-4">
-                <h2 className="text-base font-semibold">Papéis nas organizações</h2>
-                <p className="mt-1 text-sm text-muted-foreground">O que cada papel pode dentro da própria organização.</p>
-              </div>
-              <CompanyRoles />
-            </section>
+            <CompanyRoles />
           </div>
         )}
         {settings && cur.id === "email" && <SystemEmail key={JSON.stringify(settings)} s={settings} onChange={setSaved} />}
@@ -388,37 +382,58 @@ const ROLES: [Role, string][] = [
   ["ADMIN", "Administrador"],
   ["MEMBER", "Membro"],
 ];
-/** What Dono, Administrador and Membro may do inside their own company: the same in every one. */
+const ROLE_ICON: Record<Role, React.ReactNode> = { OWNER: <CrownIcon />, ADMIN: <ShieldCheckIcon />, MEMBER: <UserIcon /> };
+
+/** What Dono, Administrador and Membro may do inside their own company: the same in every one. One row per role. */
 function CompanyRoles() {
   const roles = useLoad(() => unwrap(client.GET("/admin/aegis/company-roles")), []);
-  const [role, setRole] = useState<Role>("ADMIN");
-  const cur = roles.data?.find((r) => r.role === role)?.permissions ?? [];
+  const [open, setOpen] = useState<Role>();
+  return (
+    <SettingsGroup title="Papéis nas organizações" description="O que cada papel pode dentro da própria organização.">
+      {roles.error ? (
+        <li className="p-4">
+          <ErrorBanner error={roles.error} onRetry={roles.reload} />
+        </li>
+      ) : !roles.data ? (
+        <li className="p-4">
+          <Loading what="papéis" shape="lines" />
+        </li>
+      ) : (
+        ROLES.map(([role, name]) => {
+          const on = open === role;
+          const perms = roles.data?.find((r) => r.role === role)?.permissions ?? [];
+          return (
+            <Fragment key={role}>
+              <SettingsRow
+                icon={ROLE_ICON[role]}
+                title={name}
+                hint={count(perms.length, "permissão", "permissões")}
+                open={on}
+                onToggle={() => setOpen(on ? undefined : role)}
+              />
+              {on && (
+                <RowPanel>
+                  <RoleEditor role={role} name={name} cur={perms} onSaved={roles.reload} />
+                </RowPanel>
+              )}
+            </Fragment>
+          );
+        })
+      )}
+    </SettingsGroup>
+  );
+}
+
+function RoleEditor({ role, name, cur, onSaved }: { role: Role; name: string; cur: string[]; onSaved: () => void }) {
   const [perms, setPerms] = useState(cur);
-  const key = `${role}.${cur.join()}`;
+  const key = cur.join();
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the content
   useEffect(() => setPerms(cur), [key]);
   const act = useAct();
   const diff = changes(perms, cur);
   useLeaveGuard(diff > 0);
-  const name = ROLES.find(([r]) => r === role)?.[1];
-  if (roles.error) return <ErrorBanner error={roles.error} onRetry={roles.reload} />;
-  if (!roles.data) return <Loading what="papéis" shape="lines" />;
   return (
     <div className="grid gap-4">
-      <div className="flex gap-1.5">
-        {ROLES.map(([r, text]) => (
-          <Button
-            key={r}
-            size="sm"
-            variant={r === role ? "default" : "outline"}
-            aria-pressed={r === role}
-            disabled={act.busy || (diff > 0 && r !== role)}
-            onClick={() => setRole(r)}
-          >
-            {text}
-          </Button>
-        ))}
-      </div>
       <ActionError error={act.error} />
       <PendingBar
         count={diff}
@@ -433,7 +448,7 @@ function CompanyRoles() {
                   body: { permissions: perms as CompanyKeys },
                 }),
               ),
-            () => (notify("success", `Papel ${name} atualizado em todas as organizações.`), roles.reload()),
+            () => (notify("success", `Papel ${name} atualizado em todas as organizações.`), onSaved()),
           )
         }
       />
