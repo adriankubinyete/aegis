@@ -22,7 +22,7 @@ import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
 import { GoogleLogo } from "@/components/google-logo";
-import { WIDE_MODAL } from "@/components/group-parts";
+import { GroupName, WIDE_MODAL } from "@/components/group-parts";
 import { usePasswordLinks } from "@/components/link-actions";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { type RowAction, RowActions } from "@/components/row-actions";
@@ -98,7 +98,21 @@ export default function UserDetail({ id }: { id: string }) {
               <div className="min-w-0">
                 {/* the status next to the name; the email alone on the line below */}
                 <div className="flex min-w-0 items-center gap-2">
-                  <h1 className="truncate text-xl font-semibold">{d.user.name}</h1>
+                  <h1 className="min-w-0 text-xl font-semibold">
+                    {can("users:update") ? (
+                      <GroupName
+                        name={d.user.name}
+                        label="Nome"
+                        max={120}
+                        saved={() => "Nome alterado."}
+                        inputClass="h-9 w-72 text-xl font-semibold"
+                        save={(name) => unwrap(client.PATCH("/admin/users/{id}", { params: { path: { id } }, body: { name } }))}
+                        onDone={o.reload}
+                      />
+                    ) : (
+                      <span className="block truncate">{d.user.name}</span>
+                    )}
+                  </h1>
                   {d.user.status === "ACTIVE" && !d.user.activated ? (
                     <Badge tone="warning">Aguardando ativação</Badge>
                   ) : (
@@ -283,7 +297,7 @@ function OverviewTab({ d, onOpenOrgs }: { d: Overview; onOpenOrgs: () => void })
   const verified = !!d.user.emailVerifiedAt;
   const mfa = secondFactor(d.factors);
   return (
-    <div className="max-w-3xl">
+    <div className="grid items-start gap-x-6 gap-y-10 lg:grid-cols-2 [&>section]:mt-0">
       <SettingsGroup title="Conta">
         <SettingsRow
           icon={<MailIcon />}

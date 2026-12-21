@@ -794,7 +794,7 @@ function OrgSettings({
   const mfaId = useId();
   const p = { params: { path: { id: o.id } } };
   return (
-    <div className="max-w-3xl">
+    <div className="grid items-start gap-x-6 gap-y-10 lg:grid-cols-2 [&>section]:mt-0">
       <SettingsGroup title="Resumo">
         <SettingsRow
           icon={<UsersIcon />}

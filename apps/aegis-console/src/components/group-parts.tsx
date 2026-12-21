@@ -40,7 +40,24 @@ export function Faces({ people, total = people.length }: { people: Face[]; total
 }
 
 /** the group's name in the modal's title: a click turns it into a field, Enter or leaving it saves, Esc keeps the old one */
-export function GroupName({ name, save, onDone }: { name: string; save: (name: string) => Promise<unknown>; onDone: () => void }) {
+export function GroupName({
+  name,
+  save,
+  onDone,
+  label = "Nome do grupo",
+  max = GROUP_NAME_MAX,
+  saved = (n) => `Grupo renomeado para ${n}.`,
+  inputClass = "h-8 text-base font-semibold",
+}: {
+  name: string;
+  save: (name: string) => Promise<unknown>;
+  onDone: () => void;
+  /** for another name (a person's): its label, limit, message and size */
+  label?: string;
+  max?: number;
+  saved?: (name: string) => string;
+  inputClass?: string;
+}) {
   const [editing, setEditing] = useState(false);
   const [v, setV] = useState(name);
   const act = useAct();
@@ -49,7 +66,7 @@ export function GroupName({ name, save, onDone }: { name: string; save: (name: s
     if (!next || next === name) return (setEditing(false), setV(name));
     act.run(
       () => save(next),
-      () => (setEditing(false), notify("success", `Grupo renomeado para ${next}.`), onDone()),
+      () => (setEditing(false), notify("success", saved(next)), onDone()),
     );
   };
   if (!editing)
@@ -68,9 +85,9 @@ export function GroupName({ name, save, onDone }: { name: string; save: (name: s
     <>
       <Input
         autoFocus
-        aria-label="Nome do grupo"
-        className="h-8 text-base font-semibold"
-        maxLength={GROUP_NAME_MAX}
+        aria-label={label}
+        className={inputClass}
+        maxLength={max}
         value={v}
         disabled={act.busy}
         onChange={(e) => setV(e.target.value)}

@@ -450,62 +450,66 @@ function PageRows({
   pending: boolean;
 }) {
   return (
-    <div className="grid max-w-3xl gap-2">
+    <div className="grid gap-2">
       <ActionError error={error} />
       {bar}
-      <SettingsGroup title="Nível">
-        <SettingsRow
-          icon={<ShieldCheckIcon />}
-          title="Administrador total"
-          labelFor={`admin-${userId}`}
-          hint={
-            person?.fixed
-              ? "A primeira conta não perde este acesso."
-              : "Pode tudo, em todas as organizações, inclusive dar acesso a outras pessoas."
-          }
-          tone={admin ? "info" : undefined}
-          action={<Switch id={`admin-${userId}`} checked={admin} disabled={busy || fixed} onCheckedChange={setAdmin} />}
-        />
-      </SettingsGroup>
-      {!admin && (
-        <SettingsGroup
-          title="Grupos de acesso"
-          action={
-            <NewAegisGroup
-              groups={groups}
-              onSaved={(id) => (setSel((s) => [...s, id]), onSaved())}
-              trigger={(open) => (
-                <Button size="sm" onClick={open}>
-                  <PlusIcon />
-                  Novo grupo
-                </Button>
-              )}
-            />
-          }
-        >
-          {groups.map((g) => (
+      <div className="grid items-start gap-x-6 gap-y-10 lg:grid-cols-2 [&>section]:mt-0">
+        <div>
+          <SettingsGroup title="Nível">
             <SettingsRow
-              key={g.id}
-              icon={<UsersIcon />}
-              title={g.name}
-              labelFor={`ag-${userId}-${g.id}`}
-              hint={`${g.permissions.length} ${g.permissions.length === 1 ? "permissão" : "permissões"}`}
+              icon={<ShieldCheckIcon />}
+              title="Administrador total"
+              labelFor={`admin-${userId}`}
+              hint={
+                person?.fixed
+                  ? "A primeira conta não perde este acesso."
+                  : "Pode tudo, em todas as organizações, inclusive dar acesso a outras pessoas."
+              }
+              tone={admin ? "info" : undefined}
+              action={<Switch id={`admin-${userId}`} checked={admin} disabled={busy || fixed} onCheckedChange={setAdmin} />}
+            />
+          </SettingsGroup>
+          {!admin && (
+            <SettingsGroup
+              title="Grupos de acesso"
               action={
-                <Switch
-                  id={`ag-${userId}-${g.id}`}
-                  checked={sel.includes(g.id)}
-                  disabled={busy}
-                  onCheckedChange={() => setSel(flip(sel, g.id))}
+                <NewAegisGroup
+                  groups={groups}
+                  onSaved={(id) => (setSel((s) => [...s, id]), onSaved())}
+                  trigger={(open) => (
+                    <Button size="sm" onClick={open}>
+                      <PlusIcon />
+                      Novo grupo
+                    </Button>
+                  )}
                 />
               }
-            />
-          ))}
-          {groups.length === 0 && <li className="px-4 py-3.5 text-sm text-muted-foreground">Ainda não há grupos.</li>}
+            >
+              {groups.map((g) => (
+                <SettingsRow
+                  key={g.id}
+                  icon={<UsersIcon />}
+                  title={g.name}
+                  labelFor={`ag-${userId}-${g.id}`}
+                  hint={`${g.permissions.length} ${g.permissions.length === 1 ? "permissão" : "permissões"}`}
+                  action={
+                    <Switch
+                      id={`ag-${userId}-${g.id}`}
+                      checked={sel.includes(g.id)}
+                      disabled={busy}
+                      onCheckedChange={() => setSel(flip(sel, g.id))}
+                    />
+                  }
+                />
+              ))}
+              {groups.length === 0 && <li className="px-4 py-3.5 text-sm text-muted-foreground">Ainda não há grupos.</li>}
+            </SettingsGroup>
+          )}
+        </div>
+        <SettingsGroup title={pending ? `O que ${name} vai poder fazer` : `O que ${name} pode fazer`}>
+          <li className="p-4">{summary}</li>
         </SettingsGroup>
-      )}
-      <SettingsGroup title={pending ? `O que ${name} vai poder fazer` : `O que ${name} pode fazer`}>
-        <li className="p-4">{summary}</li>
-      </SettingsGroup>
+      </div>
     </div>
   );
 }
