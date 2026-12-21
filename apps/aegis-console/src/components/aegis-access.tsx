@@ -378,6 +378,8 @@ export function AegisAccess({
   );
   const bar = <PendingBar count={pending} busy={act.busy} onApply={apply} onDiscard={() => (setSel(was.ids), setAdmin(was.admin))} />;
   const summary = <Summary admin={admin} groups={groups.filter((g) => sel.includes(g.id))} />;
+  // with full access each tab is one centered note: the tab fills its height
+  const fill = admin ? "flex flex-col" : undefined;
   if (tabs)
     return (
       <div className="grid gap-4">
@@ -391,11 +393,12 @@ export function AegisAccess({
             </TabsTrigger>
             <TabsTrigger value="admin">Administrador</TabsTrigger>
           </TabsList>
-          <TabsContent value="perms" className="grid gap-4">
+          <TabsContent value="perms" className={fill ?? "grid gap-4"}>
             {summary}
-            {!admin && <p className="text-xs text-muted-foreground">Vem dos grupos: para mudar, troque os grupos ou edite um grupo.</p>}
           </TabsContent>
-          <TabsContent value="groups">{pills}</TabsContent>
+          <TabsContent value="groups" className={fill}>
+            {pills}
+          </TabsContent>
           <TabsContent value="admin">{adminSwitch}</TabsContent>
         </Tabs>
       </div>

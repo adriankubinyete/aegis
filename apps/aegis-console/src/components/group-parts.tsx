@@ -12,7 +12,7 @@ import { ActionError, useAct } from "../ui";
 /** wide enough for the tabs and a list of people */
 export const WIDE_MODAL = "w-[min(46rem,calc(100vw-2rem))] max-w-none sm:max-w-none";
 /** the tabs of these modals keep one height, so a short tab does not shrink the modal: room for a full page of members */
-export const MODAL_TABS = "min-h-[28rem]";
+export const MODAL_TABS = "flex min-h-[28rem] flex-col [&>[role=tabpanel]]:flex-1 [&>[role=tabpanel]]:content-start";
 
 type Face = { userId: string; name?: string | null; email: string; avatarUpdatedAt: string | null };
 const nameOf = (p: Face) => p.name || p.email;
