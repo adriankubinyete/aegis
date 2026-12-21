@@ -98,7 +98,9 @@ export class PrismaSettingsService implements SettingsService {
     if (!v) return this.write("smtp", null, actorId);
     const before = (await this.stored()).smtp;
     const { password, ...rest } = v;
-    const passwordEnc = password === undefined ? before?.passwordEnc : password ? await this.seal.seal(password) : undefined;
+    // undefined keeps the password in use: the console's, or else the env's (one field changed over the env's block)
+    const keep = before ? before.passwordEnc : this.env.SMTP_PASSWORD && (await this.seal.seal(this.env.SMTP_PASSWORD));
+    const passwordEnc = password === undefined ? keep : password ? await this.seal.seal(password) : undefined;
     await this.write("smtp", { ...rest, ...(passwordEnc ? { passwordEnc } : {}) }, actorId);
   }
   async setLinks(actorId: string, v: Links | null) {

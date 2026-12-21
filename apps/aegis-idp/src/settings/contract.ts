@@ -17,7 +17,7 @@ export interface SettingsService {
     links: Links & { source: Source };
     feedback: { url?: string; source: Source };
   }>;
-  /** null: back to the env. `password` undefined keeps the one saved in the console */
+  /** null: back to the env. `password` undefined keeps the one in use (the console's, or else the env's) */
   setSmtp(actorId: string, v: (Omit<Smtp, "password"> & { password?: string | null }) | null): Promise<void>;
   setLinks(actorId: string, v: Links | null): Promise<void>;
   setFeedback(actorId: string, v: { url: string } | null): Promise<void>;

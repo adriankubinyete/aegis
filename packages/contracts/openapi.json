@@ -22573,7 +22573,7 @@
                     "maxLength": 255
                   },
                   "password": {
-                    "description": "omitted: keep the one saved here; null or empty: none",
+                    "description": "omitted: keep the one in use; null or empty: none",
                     "nullable": true,
                     "type": "string",
                     "maxLength": 255

@@ -13808,7 +13808,7 @@ export interface paths {
                         port: number;
                         /** @description empty: no sign-in */
                         user?: string;
-                        /** @description omitted: keep the one saved here; null or empty: none */
+                        /** @description omitted: keep the one in use; null or empty: none */
                         password?: string | null;
                         /** @description "Name <address>" or an address */
                         from: string;

@@ -50,7 +50,7 @@ const smtpBody = z
     host: z.string().trim().min(1).max(255),
     port: z.number().int().min(1).max(65535),
     user: z.string().trim().max(255).optional().describe("empty: no sign-in"),
-    password: z.string().max(255).nullable().optional().describe("omitted: keep the one saved here; null or empty: none"),
+    password: z.string().max(255).nullable().optional().describe("omitted: keep the one in use; null or empty: none"),
     from: z.string().trim().min(3).max(320).describe('"Name <address>" or an address'),
   })
   .refine((v) => !!v.user || !v.password, { message: "A password needs a user", path: ["password"] });

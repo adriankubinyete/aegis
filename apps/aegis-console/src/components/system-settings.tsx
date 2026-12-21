@@ -23,14 +23,6 @@ const FROM_MAX = 320;
 const URL_MAX = 500;
 
 const none = <span className="text-muted-foreground">Não definido</span>;
-const Value = ({ v, mono }: { v?: string | null; mono?: boolean }) =>
-  v ? (
-    <span className={cn("min-w-0 truncate", mono && "font-mono")} title={v}>
-      {v}
-    </span>
-  ) : (
-    none
-  );
 
 /** the card, and under it Restaurar padrão (only when the console saved something) and any other button */
 function Block({ k, custom, onDone, extra, children }: { k: Key; custom: boolean; onDone: Done; extra?: ReactNode; children: ReactNode }) {
@@ -169,21 +161,122 @@ function EditSmtp({ s, value, onDone }: { s: SystemSettings; value: ReactNode; o
   );
 }
 
+/** the new password only: empty takes it out */
+function EditPassword({ s, onDone }: { s: SystemSettings; onDone: Done }) {
+  const m = s.smtp!;
+  const [v, setV] = useState("");
+  return (
+    <Edit
+      title="Senha do e-mail"
+      value={m.passwordSet ? "••••••••" : <span className="text-muted-foreground">Sem senha</span>}
+      onDone={onDone}
+      save={() =>
+        unwrap(
+          client.PUT("/admin/settings/smtp", { body: { host: m.host, port: m.port, user: m.user, from: m.from, password: v || null } }),
+        )
+      }
+    >
+      <TextField
+        label="Nova senha"
+        name="password"
+        type="password"
+        autoComplete="new-password"
+        maxLength={SECRET_MAX}
+        help="Vazio tira a senha."
+        value={v}
+        onChange={(e) => setV(e.target.value)}
+      />
+    </Edit>
+  );
+}
+
 export function SystemEmail({ s, onChange }: { s: SystemSettings; onChange: Done }) {
   const m = s.smtp;
-  const edit = (value: ReactNode) => <EditSmtp s={s} value={value} onDone={onChange} />;
+  const ids = { host: useId(), port: useId(), user: useId(), from: useId() };
+  if (!m)
+    return (
+      <Block k="smtp" custom={s.smtpSource === "console"} onDone={onChange}>
+        <SettingsRow
+          title="Servidor"
+          hint="Sem servidor, o Aegis não envia e-mails."
+          action={<EditSmtp s={s} value={none} onDone={onChange} />}
+        />
+      </Block>
+    );
+  // one field at a time: the rest of the block goes as it is, and the password stays
+  const put = (patch: Partial<{ host: string; port: number; user: string; from: string }>) => {
+    const b = { host: m.host, port: m.port, user: m.user, from: m.from, ...patch };
+    return unwrap(client.PUT("/admin/settings/smtp", { body: { ...b, user: b.user || undefined } }));
+  };
+  const text = "w-64 sm:w-80";
   return (
-    <Block k="smtp" custom={s.smtpSource === "console"} onDone={onChange} extra={m && <TestEmail />}>
-      {m ? (
-        <>
-          <SettingsRow title="Servidor" action={edit(<Value v={`${m.host}:${m.port}`} mono />)} />
-          <SettingsRow title="Usuário" action={edit(<Value v={m.user} />)} />
-          <SettingsRow title="Senha" action={edit(m.passwordSet ? "••••••••" : <span className="text-muted-foreground">Sem senha</span>)} />
-          <SettingsRow title="Remetente" action={edit(<Value v={m.from} />)} />
-        </>
-      ) : (
-        <SettingsRow title="Servidor" hint="Sem servidor, o Aegis não envia e-mails." action={edit(none)} />
-      )}
+    <Block k="smtp" custom={s.smtpSource === "console"} onDone={onChange} extra={<TestEmail />}>
+      <SettingsRow
+        title="Servidor"
+        labelFor={ids.host}
+        action={
+          <BlurField
+            id={ids.host}
+            className={`${text} font-mono`}
+            type="text"
+            required
+            maxLength={HOST_MAX}
+            saved={m.host}
+            onDone={onChange}
+            save={(host) => put({ host })}
+          />
+        }
+      />
+      <SettingsRow
+        title="Porta"
+        labelFor={ids.port}
+        action={
+          <BlurField
+            id={ids.port}
+            className="w-28 font-mono"
+            type="number"
+            required
+            min={1}
+            max={65535}
+            saved={String(m.port)}
+            onDone={onChange}
+            save={(port) => put({ port: Number(port) })}
+          />
+        }
+      />
+      <SettingsRow
+        title="Usuário"
+        labelFor={ids.user}
+        action={
+          <BlurField
+            id={ids.user}
+            className={text}
+            type="text"
+            autoComplete="off"
+            maxLength={SECRET_MAX}
+            saved={m.user}
+            onDone={onChange}
+            save={(user) => put({ user })}
+          />
+        }
+      />
+      <SettingsRow title="Senha" action={<EditPassword s={s} onDone={onChange} />} />
+      <SettingsRow
+        title="Remetente"
+        labelFor={ids.from}
+        action={
+          <BlurField
+            id={ids.from}
+            className={text}
+            type="text"
+            required
+            maxLength={FROM_MAX}
+            saved={m.from}
+            onDone={onChange}
+            save={(from) => put({ from })}
+          />
+        }
+      />
     </Block>
   );
 }

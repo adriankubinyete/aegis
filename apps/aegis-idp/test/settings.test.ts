@@ -12,6 +12,24 @@ beforeAll(async () => {
 });
 afterAll(() => c.app.close());
 
+test("one field changed over the env's SMTP keeps the env's password", async () => {
+  const d = await setup({
+    SMTP_HOST: "smtp.env.test",
+    SMTP_USER: "envuser",
+    SMTP_PASSWORD: "env-pass-123",
+    MAIL_FROM: "Env <e@example.test>",
+  });
+  try {
+    const o = await new Client(d.app).login(...OWNER);
+    const r = await o.req("PUT", "/admin/settings/smtp", {
+      json: { host: "smtp.env.test", port: 2525, user: "envuser", from: "Novo <e@example.test>" },
+    });
+    expect(r.json().smtp).toMatchObject({ from: "Novo <e@example.test>", passwordSet: true });
+  } finally {
+    await d.app.close();
+  }
+});
+
 test("the SMTP saved here replaces the env whole, and its password never comes back", async () => {
   const before = (await owner.req("GET", "/admin/settings")).json();
   expect(before.smtpSource).toBe("env");
