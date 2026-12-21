@@ -1,7 +1,7 @@
 // Who may act in Aegis itself: the people, the access groups, and what each role may do inside its own company.
 import type { paths } from "@aegis/contracts";
 import { CrownIcon, PlusIcon, ShieldCheckIcon, UserIcon, UsersIcon } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { count } from "@/components/access-parts";
 import {
   AegisAccess,
@@ -155,8 +155,6 @@ function AddPerson({ inside, onPick }: { inside: Set<string>; onPick: (p: Someon
   );
 }
 
-/** the editor under an open row */
-const RowPanel = ({ children }: { children: React.ReactNode }) => <li className="settings-row px-4 pt-2 pb-5">{children}</li>;
 const PER = 8;
 const matches = (p: Someone, q: string) => !q || label(p).toLowerCase().includes(q) || p.email.toLowerCase().includes(q);
 
@@ -421,6 +419,8 @@ const ROLE_ICON: Record<Role, React.ReactNode> = { OWNER: <CrownIcon />, ADMIN: 
 function CompanyRoles() {
   const roles = useLoad(() => unwrap(client.GET("/admin/aegis/company-roles")), []);
   const [open, setOpen] = useState<Role>();
+  const permsOf = (role: Role) => roles.data?.find((r) => r.role === role)?.permissions ?? [];
+  const nameOf = (role: Role) => ROLES.find(([r]) => r === role)?.[1] ?? role;
   return (
     <SettingsGroup title="Papéis nas organizações" description="O que cada papel pode dentro da própria organização.">
       {roles.error ? (
@@ -432,27 +432,30 @@ function CompanyRoles() {
           <Loading what="papéis" shape="lines" />
         </li>
       ) : (
-        ROLES.map(([role, name]) => {
-          const on = open === role;
-          const perms = roles.data?.find((r) => r.role === role)?.permissions ?? [];
-          return (
-            <Fragment key={role}>
-              <SettingsRow
-                icon={ROLE_ICON[role]}
-                title={name}
-                hint={count(perms.length, "permissão", "permissões")}
-                open={on}
-                onToggle={() => setOpen(on ? undefined : role)}
-              />
-              {on && (
-                <RowPanel>
-                  <RoleEditor role={role} name={name} cur={perms} onSaved={roles.reload} />
-                </RowPanel>
-              )}
-            </Fragment>
-          );
-        })
+        ROLES.map(([role, name]) => (
+          <SettingsRow
+            key={role}
+            icon={ROLE_ICON[role]}
+            title={name}
+            hint={count(permsOf(role).length, "permissão", "permissões")}
+            onToggle={() => setOpen(role)}
+          />
+        ))
       )}
+      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(undefined)}>
+        {open && (
+          <DialogContent icon={ROLE_ICON[open]} title={nameOf(open)} subtitle="Vale em todas as organizações." className={WIDE_MODAL}>
+            <DialogBody>
+              <RoleEditor key={open} role={open} name={nameOf(open)} cur={permsOf(open)} onSaved={roles.reload} />
+            </DialogBody>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline">Fechar</Button>
+              </DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
     </SettingsGroup>
   );
 }
@@ -466,7 +469,7 @@ function RoleEditor({ role, name, cur, onSaved }: { role: Role; name: string; cu
   const diff = changes(perms, cur);
   useLeaveGuard(diff > 0);
   return (
-    <div className="grid gap-4">
+    <div className={cn("grid content-start gap-4", MODAL_TABS)}>
       <ActionError error={act.error} />
       <PendingBar
         count={diff}
