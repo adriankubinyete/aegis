@@ -180,9 +180,9 @@ export default function Profile() {
   const changed = () => (session.reload(), meChanged());
   const name = me.name || me.email;
   return (
-    <div className={cn(accountColumn, "grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_18rem]")}>
-      {/* on a wide screen the badge only accompanies, on the right; on a phone its company picker comes before the list */}
-      <div className="w-full sm:max-w-80 md:order-last">
+    <div className={cn(accountColumn, "grid items-start gap-x-6 gap-y-10 md:grid-cols-[minmax(0,1fr)_22rem]")}>
+      {/* the badge shares the top with "Seus dados"; on a phone it comes first (its company picker filters the list) */}
+      <div className="w-full sm:max-w-88 md:col-start-2 md:row-start-1">
         <PersonBadge
           id={me.userId}
           name={name}
@@ -205,7 +205,7 @@ export default function Profile() {
           }
         />
       </div>
-      <div>
+      <div className="md:col-start-1 md:row-start-1">
         <SettingsGroup title="Seus dados">
           <SettingsRow title="Nome" action={<NameField name={name} onSaved={changed} />} />
           {/* the first owner may sign in with a plain name (root) */}
@@ -224,6 +224,8 @@ export default function Profile() {
             }
           />
         </SettingsGroup>
+      </div>
+      <div className="md:col-span-2">
         {orgs.error ? <ErrorBanner error={orgs.error} onRetry={orgs.reload} /> : <Access orgs={mine} org={org} />}
       </div>
     </div>
