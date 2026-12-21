@@ -150,6 +150,8 @@ export interface paths {
                             csrfToken: string;
                             /** @description the server can send email (SMTP_HOST is set) */
                             mailEnabled: boolean;
+                            /** @description the Feedback button can send (FEEDBACK_WEBHOOK_URL is set): POST /me/feedback */
+                            feedbackEnabled: boolean;
                             /** @description not null: someone with access to Aegis, outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed` */
                             refusedIp: string | null;
                             mfa: {
@@ -243,6 +245,8 @@ export interface paths {
                             csrfToken: string;
                             /** @description the server can send email (SMTP_HOST is set) */
                             mailEnabled: boolean;
+                            /** @description the Feedback button can send (FEEDBACK_WEBHOOK_URL is set): POST /me/feedback */
+                            feedbackEnabled: boolean;
                             /** @description not null: someone with access to Aegis, outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed` */
                             refusedIp: string | null;
                             mfa: {
@@ -13386,6 +13390,111 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send feedback
+         * @description Posts the message to FEEDBACK_WEBHOOK_URL as JSON: `{ type: "aegis.feedback", message, page, user: { id, email, name }, at }`. `404` when it is not set; `502` when the webhook does not answer 2xx within 5 seconds.
+         *
+         *     **Who may call:** Signed in. 5 a minute.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `429`, `502`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        message: string;
+                        /** @description the console path the person was on */
+                        page: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description no content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": null;
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description A service outside Aegis (a webhook) did not answer in time or refused. */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;

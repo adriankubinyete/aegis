@@ -443,6 +443,10 @@
                       "type": "boolean",
                       "description": "the server can send email (SMTP_HOST is set)"
                     },
+                    "feedbackEnabled": {
+                      "type": "boolean",
+                      "description": "the Feedback button can send (FEEDBACK_WEBHOOK_URL is set): POST /me/feedback"
+                    },
                     "refusedIp": {
                       "nullable": true,
                       "description": "not null: someone with access to Aegis, outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed`",
@@ -495,6 +499,7 @@
                     "emailVerifiedAt",
                     "csrfToken",
                     "mailEnabled",
+                    "feedbackEnabled",
                     "refusedIp",
                     "mfa"
                   ],
@@ -605,6 +610,10 @@
                       "type": "boolean",
                       "description": "the server can send email (SMTP_HOST is set)"
                     },
+                    "feedbackEnabled": {
+                      "type": "boolean",
+                      "description": "the Feedback button can send (FEEDBACK_WEBHOOK_URL is set): POST /me/feedback"
+                    },
                     "refusedIp": {
                       "nullable": true,
                       "description": "not null: someone with access to Aegis, outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed`",
@@ -657,6 +666,7 @@
                     "emailVerifiedAt",
                     "csrfToken",
                     "mailEnabled",
+                    "feedbackEnabled",
                     "refusedIp",
                     "mfa"
                   ],
@@ -21938,6 +21948,154 @@
               "application/json": {
                 "schema": {
                   "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/feedback": {
+      "post": {
+        "summary": "Send feedback",
+        "tags": [
+          "Users"
+        ],
+        "description": "Posts the message to FEEDBACK_WEBHOOK_URL as JSON: `{ type: \"aegis.feedback\", message, page, user: { id, email, name }, at }`. `404` when it is not set; `502` when the webhook does not answer 2xx within 5 seconds.\n\n**Who may call:** Signed in. 5 a minute.\n\n**Errors:** `400`, `401`, `403`, `404`, `429`, `502`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "page": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "the console path the person was on"
+                  }
+                },
+                "required": [
+                  "message",
+                  "page"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "no content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    null
+                  ],
+                  "description": "no content"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per instance, per client IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per instance, per client IP).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service outside Aegis (a webhook) did not answer in time or refused.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "A service outside Aegis (a webhook) did not answer in time or refused.",
                   "allOf": [
                     {
                       "$ref": "#/components/schemas/ErrorResponse"

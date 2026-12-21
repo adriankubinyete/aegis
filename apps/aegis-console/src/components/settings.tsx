@@ -40,7 +40,7 @@ export const SettingsGroup = ({
   children: ReactNode;
 }) => (
   <section className="mt-10 first:mt-0">
-    <div className="mb-4 flex items-end justify-between gap-3 px-4">
+    <div className={cn("mb-4 flex items-end justify-between gap-3 pl-4", !action && "pr-4")}>
       <div className="min-w-0">
         <h2 className="text-base font-semibold">{title}</h2>
         {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
@@ -58,6 +58,7 @@ export const SettingsGroup = ({
  */
 export function SettingsRow({
   icon,
+  avatar,
   title,
   labelFor,
   hint,
@@ -68,6 +69,8 @@ export function SettingsRow({
   onToggle,
 }: {
   icon?: ReactNode;
+  /** a picture of a person or org in place of the icon: no box behind it */
+  avatar?: ReactNode;
   title: string;
   /** the id of the control in `action`: the title is its label */
   labelFor?: string;
@@ -81,6 +84,7 @@ export function SettingsRow({
 }) {
   const body = (
     <>
+      {avatar && <span className="shrink-0">{avatar}</span>}
       {icon && (
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-foreground/9 text-muted-foreground [&_svg]:size-4.5">
           {icon}

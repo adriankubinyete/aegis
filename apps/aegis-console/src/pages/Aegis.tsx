@@ -67,7 +67,7 @@ export default function Aegis() {
         <h1 className="sr-only">Aegis</h1>
         {[...new Set(sections.map((x) => x.group))].map((g) => (
           <div key={g} className="flex gap-1 md:flex-col">
-            <div className="hidden px-2.5 pb-1 text-xs text-muted-foreground md:block">{g}</div>
+            <div className="hidden px-2.5 pb-2 text-[11px] font-medium tracking-wider text-muted-foreground/70 uppercase md:block">{g}</div>
             {sections
               .filter((x) => x.group === g)
               .map((x) => (
@@ -77,8 +77,8 @@ export default function Aegis() {
                   aria-current={x.id === cur.id ? "page" : undefined}
                   onClick={() => setTab(x.id)}
                   className={cn(
-                    "flex shrink-0 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground",
-                    x.id === cur.id && "bg-muted text-foreground",
+                    "flex shrink-0 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-muted-foreground hover:text-foreground",
+                    x.id === cur.id && "bg-muted font-medium text-foreground",
                   )}
                 >
                   {x.label}
@@ -116,7 +116,7 @@ function AddPerson({ inside, onPick }: { inside: Set<string>; onPick: (p: Someon
   const found = (users.data ?? []).filter((u) => !inside.has(u.id)).slice(0, 8);
   return (
     <>
-      <Button size="sm" onClick={() => (setQ(""), setOpen(true))}>
+      <Button size="sm" variant="default" onClick={() => (setQ(""), setOpen(true))}>
         <PlusIcon />
         Adicionar pessoa
       </Button>
@@ -184,7 +184,7 @@ function People({ d, reload }: { d: Data; reload: () => void }) {
           return (
             <Fragment key={p.userId}>
               <SettingsRow
-                icon={<Avatar url={userAvatar(p.userId, p.avatarUpdatedAt)} name={label(p)} seed={p.userId} size={36} round />}
+                avatar={<Avatar url={userAvatar(p.userId, p.avatarUpdatedAt)} name={label(p)} seed={p.userId} size={36} round />}
                 title={label(p)}
                 hint={person ? levelOf(person, d.groups) : "Ainda sem acesso"}
                 tone={person?.status === "SUSPENDED" ? "warning" : undefined}
@@ -224,7 +224,7 @@ function Groups({ d, reload }: { d: Data; reload: () => void }) {
           groups={d.groups}
           onSaved={(id) => (setOpen(id), reload())}
           trigger={(show) => (
-            <Button size="sm" onClick={show}>
+            <Button size="sm" variant="default" onClick={show}>
               <PlusIcon />
               Novo grupo
             </Button>

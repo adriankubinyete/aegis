@@ -11,6 +11,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { VERSION } from "@/version";
+import { Feedback } from "./Feedback";
 import { NAV_ICONS } from "./icons";
 import { BrandMark, Wordmark } from "./Logo";
 import { GROUPS, href, visibleNav } from "./nav";
@@ -29,7 +30,7 @@ export function AppSidebar({
   staff: boolean | undefined;
   /** the Aegis permissions in the chosen org (menu items that open to their holders) */
   can?: (p: string) => boolean;
-  user?: { userId: string; name: string; email: string; avatarUpdatedAt?: string | null };
+  user?: { userId: string; name: string; email: string; avatarUpdatedAt?: string | null; feedbackEnabled?: boolean };
   onSearch: () => void;
   onSignOut: () => void;
   signingOut: boolean;
@@ -89,7 +90,13 @@ export function AppSidebar({
       </SidebarContent>
       <SidebarFooter className="border-t p-2">
         <UserMenu user={user} onSignOut={onSignOut} signingOut={signingOut} />
-        <p className="px-2 font-mono text-[10px] text-muted-foreground tabular-nums group-data-[collapsible=icon]:hidden">v{VERSION}</p>
+        {/* the version gives way to the button; the whole of it on hover */}
+        <div className="flex items-center gap-2 group-data-[collapsible=icon]:hidden">
+          <p title={`v${VERSION}`} className="min-w-0 flex-1 truncate px-2 font-mono text-[10px] text-muted-foreground tabular-nums">
+            v{VERSION}
+          </p>
+          {user?.feedbackEnabled && <Feedback />}
+        </div>
       </SidebarFooter>
     </Sidebar>
   );

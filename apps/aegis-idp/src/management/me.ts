@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { AuditService } from "../audit";
 import type { AuthorizationService } from "../authorization";
 import { actorOf } from "../common/auth";
+import { AppError } from "../common/errors";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import { uuid } from "../common/schemas";
@@ -11,7 +12,7 @@ import type { OrganizationsService } from "../organizations";
 import { type UsersService, userDto } from "../users";
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
-type Deps = { users: UsersService; orgs: OrganizationsService; authz: AuthorizationService; audit: AuditService };
+type Deps = { users: UsersService; orgs: OrganizationsService; authz: AuthorizationService; audit: AuditService; feedbackUrl?: string };
 
 const myOrg = z.object({
   id: uuid,
@@ -31,7 +32,52 @@ const myOrg = z.object({
   ),
 });
 
-export function meRoutes(app: App, { users, orgs, authz, audit }: Deps, g: Guards) {
+export function meRoutes(app: App, { users, orgs, authz, audit, feedbackUrl }: Deps, g: Guards) {
+  app.post(
+    "/me/feedback",
+    {
+      preHandler: g.session,
+      config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
+      schema: op(
+        {
+          tag: "Users",
+          summary: "Send feedback",
+          description:
+            'Posts the message to FEEDBACK_WEBHOOK_URL as JSON: `{ type: "aegis.feedback", message, page, user: { id, email, name }, at }`. `404` when it is not set; `502` when the webhook does not answer 2xx within 5 seconds.',
+          who: "Signed in. 5 a minute.",
+          errors: [400, 404, 429, 502],
+        },
+        {
+          body: z.object({
+            message: z.string().trim().min(1).max(2000),
+            page: z.string().max(300).describe("the console path the person was on"),
+          }),
+          response: { 204: z.null().describe("no content") },
+        },
+      ),
+    },
+    async (req, reply) => {
+      if (!feedbackUrl) throw new AppError(404, "not_found", "Feedback is off: FEEDBACK_WEBHOOK_URL is not set");
+      const u = await users.mustGet(actorOf(req).userId);
+      const body = {
+        type: "aegis.feedback",
+        message: req.body.message,
+        page: req.body.page,
+        user: { id: u.id, email: u.email, name: u.name },
+        at: new Date(),
+      };
+      const res = await fetch(feedbackUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        redirect: "error",
+        signal: AbortSignal.timeout(5000),
+      }).catch(() => null);
+      if (!res?.ok) throw new AppError(502, "bad_gateway", "The feedback webhook did not accept the message");
+      return reply.status(204).send(null);
+    },
+  );
+
   app.patch(
     "/me",
     {

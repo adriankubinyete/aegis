@@ -375,6 +375,7 @@ export async function buildApp(
       mfaState,
       appNameFor,
       mailer !== null,
+      !!env.FEEDBACK_WEBHOOK_URL,
       {
         enabled: federation.enabled,
         cookie: GOOGLE_COOKIE,
@@ -447,6 +448,7 @@ export async function buildApp(
         clearFactors,
         factorSummary,
         health: () => runChecks(checks),
+        feedbackUrl: env.FEEDBACK_WEBHOOK_URL,
       },
       guards,
     ),

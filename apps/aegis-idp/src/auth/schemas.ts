@@ -44,6 +44,7 @@ export const sessionDto = z.object({
   emailVerifiedAt: z.date().nullable().describe("when the person proved the email is theirs; null = not yet, or a plain login name"),
   csrfToken: z.string(),
   mailEnabled: z.boolean().describe("the server can send email (SMTP_HOST is set)"),
+  feedbackEnabled: z.boolean().describe("the Feedback button can send (FEEDBACK_WEBHOOK_URL is set): POST /me/feedback"),
   refusedIp: z
     .string()
     .nullable()

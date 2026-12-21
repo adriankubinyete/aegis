@@ -34,6 +34,8 @@ type Deps = UserPageDeps &
     clearFactors: (userId: string, which: readonly Factor[]) => Promise<void>;
     /** readiness checks with their error text (staff only: it can name hosts and users) */
     health: () => Promise<{ ok: boolean; checks: Record<string, { ok: boolean; ms: number; error?: string }> }>;
+    /** where the Feedback button posts (FEEDBACK_WEBHOOK_URL) */
+    feedbackUrl?: string;
   };
 const memberParams = z.object({ id: uuid, memberId: uuid });
 const FACTORS = ["passkeys", "totp", "recovery", "google"] as const;

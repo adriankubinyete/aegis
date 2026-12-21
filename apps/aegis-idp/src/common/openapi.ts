@@ -23,6 +23,7 @@ const STD: Record<number, string> = {
   409: "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar.",
   422: "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
   429: "Rate limit exceeded (per instance, per client IP).",
+  502: "A service outside Aegis (a webhook) did not answer in time or refused.",
 };
 
 const APP_STD: Record<number, string> = {

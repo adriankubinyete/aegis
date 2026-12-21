@@ -61,6 +61,8 @@ export const EnvSchema = z.object({
   /** optional: the "Ajuda" and "Privacidade" links under the sign-in pages. Without one, its link does not show */
   HELP_URL: pageUrl,
   PRIVACY_URL: pageUrl,
+  /** optional: the console's "Feedback" button posts each message here as JSON. Without it, the button does not show */
+  FEEDBACK_WEBHOOK_URL: pageUrl,
   /** what authenticator apps and passkey prompts show for the account. Saved on the person's device when they enroll */
   SERVICE_NAME: z.preprocess(
     (v) => (typeof v === "string" && !v.trim() ? undefined : v),
