@@ -253,7 +253,8 @@ export function SystemEmail({ s, onChange }: { s: SystemSettings; onChange: Done
         title="Usuário"
         labelFor={ids.user}
         action={
-          <BlurField
+          <ModalField
+            title="Usuário"
             id={ids.user}
             className={text}
             type="text"
@@ -283,6 +284,29 @@ export function SystemEmail({ s, onChange }: { s: SystemSettings; onChange: Done
         }
       />
     </Block>
+  );
+}
+
+/** one value in a box; a click opens a modal with its field */
+function ModalField({
+  title,
+  saved,
+  save,
+  onDone,
+  id: _id,
+  className,
+  ...p
+}: { title: string; saved?: string; save: (v: string) => Promise<SystemSettings>; onDone: Done } & ComponentProps<"input">) {
+  const [v, setV] = useState(saved ?? "");
+  return (
+    <Edit
+      title={title}
+      value={saved ? <span className={cn("min-w-0 truncate", className?.includes("font-mono") && "font-mono")}>{saved}</span> : none}
+      onDone={onDone}
+      save={() => save(v.trim())}
+    >
+      <TextField label={title} value={v} onChange={(e) => setV(e.target.value)} {...p} />
+    </Edit>
   );
 }
 
@@ -356,7 +380,8 @@ function LinkRow({
       hint={hint}
       labelFor={id}
       action={
-        <BlurField
+        <ModalField
+          title={title}
           id={id}
           saved={s.links[k]}
           placeholder="https://"
@@ -386,7 +411,8 @@ export function SystemFeedback({ s, onChange }: { s: SystemSettings; onChange: D
         hint="Um webhook do Discord recebe cada feedback como mensagem."
         labelFor={id}
         action={
-          <BlurField
+          <ModalField
+            title="Webhook de feedback"
             id={id}
             saved={s.feedback.url}
             placeholder="https://discord.com/api/webhooks/..."
