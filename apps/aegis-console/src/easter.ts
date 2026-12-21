@@ -15,9 +15,9 @@ export function refuseLight() {
   html.classList.remove("glitch");
   void html.offsetWidth; // restart the animation on a second try
   html.classList.add("glitch");
-  setTimeout(() => html.classList.remove("glitch"), 450);
+  setTimeout(() => html.classList.remove("glitch"), 800);
   const lines = [...LINES].sort(() => Math.random() - 0.5).slice(0, 3);
-  for (const [i, t] of lines.entries()) setTimeout(() => notify("error", corrupt(t)), 300 + 150 * i);
+  for (const [i, t] of lines.entries()) setTimeout(() => notify("error", corrupt(t)), 600 + 150 * i);
 }
 
 const NOISE = "0123456789abcdef";
