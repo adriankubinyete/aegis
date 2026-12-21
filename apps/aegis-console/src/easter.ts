@@ -22,13 +22,12 @@ export function refuseLight() {
 
 const NOISE = "0123456789abcdef";
 const pick = (from: string) => from.charAt(Math.floor(Math.random() * from.length));
-/** a hex error code, and two letters gone wrong: broken, still readable */
+/** a hex error code, and one word censored with blocks */
 const corrupt = (t: string) => {
-  const c = [...t];
-  for (let n = 0; n < 2; n++) {
-    const i = Math.floor(Math.random() * c.length);
-    if (c[i] !== " ") c[i] = pick(NOISE);
-  }
+  const words = t.split(" ");
+  const long = words.map((w, i) => [w, i] as const).filter(([w]) => w.length > 3);
+  const [w, at] = long[Math.floor(Math.random() * long.length)] ?? ["", -1];
+  if (at >= 0) words[at] = w.replace(/[\p{L}\d]/gu, "█");
   const code = Array.from({ length: 4 }, () => pick(NOISE)).join("");
-  return `0x${code.toUpperCase()} · ${c.join("")}`;
+  return `0x${code.toUpperCase()} · ${words.join(" ")}`;
 };
