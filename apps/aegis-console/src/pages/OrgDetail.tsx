@@ -376,11 +376,18 @@ function AppRoles({
   const via = viaRoles(roles, new Set([...sel, ...viaGroups.flatMap((g) => g.roleIds)]));
   const { hint, showSwitch, showBody, locked } = cardView({ access, hasAccess, viaGroups, roles: sel.size, grants: currentGrants.length });
   return (
-    <div className={cn("rounded-lg border p-3 transition-colors duration-100", access ? "bg-surface-2/50" : "bg-transparent")}>
+    <div className={cn("rounded-lg border p-3 transition-colors duration-100", access ? "border-link/40 bg-link/5" : "bg-transparent")}>
       <div className="flex items-center gap-3">
         <AppIcon id={appId} url={null} name={appName} size={28} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold">{appName}</div>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-sm font-semibold">{appName}</span>
+            {access && (
+              <Badge tone="info" dot={false} className="shrink-0">
+                Só desta pessoa
+              </Badge>
+            )}
+          </div>
           <div className="truncate text-xs text-muted-foreground">{hint}</div>
         </div>
         {/* by a group only, the person already enters: no switch, a role more gives them their own access */}
