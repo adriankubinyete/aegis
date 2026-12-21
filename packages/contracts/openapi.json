@@ -21966,7 +21966,7 @@
         "tags": [
           "Users"
         ],
-        "description": "Posts the message to FEEDBACK_WEBHOOK_URL as JSON: `{ type: \"aegis.feedback\", message, page, user: { id, email, name }, at }`. `404` when it is not set; `502` when the webhook does not answer 2xx within 5 seconds.\n\n**Who may call:** Signed in. 5 a minute.\n\n**Errors:** `400`, `401`, `403`, `404`, `429`, `502`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Posts the message to the feedback webhook as JSON: `{ type: \"aegis.feedback\", message, page, user: { id, email, name }, at }`, or as a Discord message when the address is a Discord webhook. `404` when it is not set; `502` when the webhook does not answer 2xx within 5 seconds.\n\n**Who may call:** Signed in. 5 a minute.\n\n**Errors:** `400`, `401`, `403`, `404`, `429`, `502`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {

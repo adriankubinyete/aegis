@@ -13407,7 +13407,7 @@ export interface paths {
         put?: never;
         /**
          * Send feedback
-         * @description Posts the message to FEEDBACK_WEBHOOK_URL as JSON: `{ type: "aegis.feedback", message, page, user: { id, email, name }, at }`. `404` when it is not set; `502` when the webhook does not answer 2xx within 5 seconds.
+         * @description Posts the message to the feedback webhook as JSON: `{ type: "aegis.feedback", message, page, user: { id, email, name }, at }`, or as a Discord message when the address is a Discord webhook. `404` when it is not set; `502` when the webhook does not answer 2xx within 5 seconds.
          *
          *     **Who may call:** Signed in. 5 a minute.
          *

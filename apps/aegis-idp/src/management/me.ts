@@ -41,6 +41,9 @@ const myOrg = z.object({
   ),
 });
 
+/** a Discord webhook gets a Discord message (an embed), not our JSON */
+const DISCORD = /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/webhooks\//i;
+
 export function meRoutes(app: App, { users, orgs, authz, audit, settings, production }: Deps, g: Guards) {
   app.post(
     "/me/feedback",
@@ -52,7 +55,7 @@ export function meRoutes(app: App, { users, orgs, authz, audit, settings, produc
           tag: "Users",
           summary: "Send feedback",
           description:
-            'Posts the message to FEEDBACK_WEBHOOK_URL as JSON: `{ type: "aegis.feedback", message, page, user: { id, email, name }, at }`. `404` when it is not set; `502` when the webhook does not answer 2xx within 5 seconds.',
+            'Posts the message to the feedback webhook as JSON: `{ type: "aegis.feedback", message, page, user: { id, email, name }, at }`, or as a Discord message when the address is a Discord webhook. `404` when it is not set; `502` when the webhook does not answer 2xx within 5 seconds.',
           who: "Signed in. 5 a minute.",
           errors: [400, 404, 429, 502],
         },
@@ -70,13 +73,25 @@ export function meRoutes(app: App, { users, orgs, authz, audit, settings, produc
       if (!feedbackUrl) throw new AppError(404, "not_found", "Feedback is off: no webhook is set");
       if (await checkTarget(feedbackUrl, production)) throw new AppError(502, "bad_gateway", "The feedback webhook address is not allowed");
       const u = await users.mustGet(actorOf(req).userId);
-      const body = {
-        type: "aegis.feedback",
-        message: req.body.message,
-        page: req.body.page,
-        user: { id: u.id, email: u.email, name: u.name },
-        at: new Date(),
-      };
+      const at = new Date();
+      const body = DISCORD.test(feedbackUrl)
+        ? {
+            username: "Aegis",
+            // a message never pings anyone, whatever it holds
+            allowed_mentions: { parse: [] },
+            embeds: [
+              {
+                title: "Feedback",
+                description: req.body.message,
+                fields: [
+                  { name: "Quem", value: `${u.name || "—"} (${u.email})`.slice(0, 1024) },
+                  { name: "Página", value: req.body.page || "—" },
+                ],
+                timestamp: at.toISOString(),
+              },
+            ],
+          }
+        : { type: "aegis.feedback", message: req.body.message, page: req.body.page, user: { id: u.id, email: u.email, name: u.name }, at };
       const res = await fetch(feedbackUrl, {
         method: "POST",
         headers: { "content-type": "application/json" },

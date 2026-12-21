@@ -106,9 +106,9 @@ export default function Aegis() {
         {cur.id === "people" && <People d={d} reload={data.reload} />}
         {cur.id === "groups" && <Groups d={d} reload={data.reload} />}
         {cur.id === "company" && <CompanyRoles />}
-        {settings && cur.id === "email" && <SystemEmail s={settings} onChange={setSaved} />}
-        {settings && cur.id === "links" && <SystemLinks s={settings} onChange={setSaved} />}
-        {settings && cur.id === "feedback" && <SystemFeedback s={settings} onChange={setSaved} />}
+        {settings && cur.id === "email" && <SystemEmail key={JSON.stringify(settings)} s={settings} onChange={setSaved} />}
+        {settings && cur.id === "links" && <SystemLinks key={JSON.stringify(settings)} s={settings} onChange={setSaved} />}
+        {settings && cur.id === "feedback" && <SystemFeedback key={JSON.stringify(settings)} s={settings} onChange={setSaved} />}
       </section>
     </div>
   );

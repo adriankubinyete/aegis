@@ -29,6 +29,13 @@ test("the message goes to the webhook with who sent it; a refusal is a 502", asy
       page: "/console/aegis",
       user: { email: "owner@example.com" },
     });
+    // a Discord webhook gets an embed, and nobody is pinged
+    expect(
+      (await owner.req("PUT", "/admin/settings/feedback", { json: { url: "https://discord.com/api/webhooks/1/abc" } })).statusCode,
+    ).toBe(200);
+    expect((await owner.req("POST", "/me/feedback", { json: { message: "@everyone oi", page: "/" } })).statusCode).toBe(204);
+    expect(sent[1]!.body).toMatchObject({ allowed_mentions: { parse: [] }, embeds: [{ description: "@everyone oi" }] });
+    await owner.req("DELETE", "/admin/settings/feedback");
     status = 500;
     expect((await owner.req("POST", "/me/feedback", { json: { message: "oi", page: "/" } })).statusCode).toBe(502);
     expect((await owner.req("POST", "/me/feedback", { json: { message: "x".repeat(2001), page: "/" } })).statusCode).toBe(400);
