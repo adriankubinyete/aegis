@@ -2,7 +2,9 @@ import { type ReactNode, useEffect, useId, useState } from "react";
 import { SettingsGroup, SettingsPage, SettingsRow } from "@/components/settings";
 import { Button } from "@/components/ui/button";
 import { ColorPicker } from "@/components/ui/color-picker";
+import { fieldClass } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { loadAppearance, saveAppearance } from "../appearance";
 import { type Appearance as A, type Base, DEFAULT_APPEARANCE, isDarkOnly, isHex, type Mode, PRESETS, type Style } from "../theme";
 
@@ -16,7 +18,7 @@ const MODES: { id: Mode; label: string }[] = [
   { id: "light", label: "Claro" },
 ];
 const BASE_FIELDS: { key: keyof Base; label: string; hint: string }[] = [
-  { key: "bgDark", label: "Fundo escuro", hint: "A página no modo escuro. Superfícies e listras derivam dele." },
+  { key: "bgDark", label: "Fundo escuro", hint: "A página no modo escuro, e as superfícies que derivam dele." },
   { key: "bgLight", label: "Fundo claro", hint: "A página no modo claro." },
   { key: "c30", label: "Secundária", hint: "Blocos ao passar o mouse (cgit) e o tom das linhas (modern)." },
   { key: "c10", label: "Destaque", hint: "Botão principal, links e item ativo." },
@@ -90,7 +92,7 @@ function ColorInput({ label, value, onChange }: { label: string; value: string; 
         onKeyDown={(e) => e.key === "Enter" && commit()}
         spellCheck={false}
         aria-invalid={!isHex(text)}
-        className="h-8 w-24 rounded-md border bg-background px-2 font-mono text-sm aria-invalid:border-destructive"
+        className={cn(fieldClass, "h-8 w-24 px-2 font-mono")}
       />
     </span>
   );
@@ -116,7 +118,7 @@ export default function Appearance() {
   };
 
   return (
-    <SettingsPage title="Aparência" description="Salva só neste navegador. As mudanças valem na hora.">
+    <SettingsPage title="Aparência" description="Vale na hora e fica salva só neste navegador.">
       <SettingsGroup title="Interface">
         <ChoiceRow
           title="Estilo"
@@ -134,10 +136,7 @@ export default function Appearance() {
         />
       </SettingsGroup>
 
-      <SettingsGroup
-        title="Cores"
-        description="Escolha um tema ou mude as cores dele. As cores do texto se ajustam para continuarem legíveis."
-      >
+      <SettingsGroup title="Cores" description="Escolha um tema ou mude as cores dele.">
         <ChoiceRow
           title="Tema"
           hint="As quatro cores de uma vez."

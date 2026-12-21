@@ -51,7 +51,7 @@ function Passkeys({ mfa, reload }: MethodProps) {
   if (!n)
     return (
       <>
-        <SettingsRow {...row} tone="neutral" hint="Nenhuma. É a proteção mais forte, e alguns aplicativos pedem uma." action={add} />
+        <SettingsRow {...row} tone="neutral" hint="Nenhuma" action={add} />
         <ActionError error={act.error} />
       </>
     );
@@ -105,7 +105,7 @@ function AuthenticatorApp({ mfa, reload }: MethodProps) {
         icon={<SmartphoneIcon />}
         title="App autenticador"
         tone={mfa.totp ? "success" : "neutral"}
-        hint={mfa.totp ? "Ligado" : "Desligado. Um código de 6 dígitos depois da senha."}
+        hint={mfa.totp ? "Ligado" : "Desligado"}
         action={
           mfa.totp ? (
             <Button variant="outline" size="sm" disabled={act.busy} aria-label="Remover o app autenticador" onClick={remove}>
@@ -183,7 +183,7 @@ function RecoveryCodes({ mfa, reload }: MethodProps) {
         <SettingsRow
           sub
           title="Gerar novos códigos"
-          hint="Para quando você perder a chave de acesso ou o app autenticador. Cada código vale uma vez, e os atuais deixam de funcionar."
+          hint="Os códigos atuais deixam de funcionar."
           action={
             <Button variant="outline" size="sm" disabled={act.busy} aria-label="Gerar novos códigos" onClick={generate}>
               Gerar
@@ -242,7 +242,7 @@ function Google() {
         icon={<GoogleLogo />}
         title="Google"
         tone={connected ? "success" : "neutral"}
-        hint={connected ? `Conectado: ${connected.email}` : "Desconectado. Entre com a sua conta do Google no lugar da senha."}
+        hint={connected ? `Conectado: ${connected.email}` : "Desconectado"}
         action={
           connected ? (
             <Button variant="outline" size="sm" disabled={act.busy} aria-label="Desconectar o Google" onClick={disconnect}>
@@ -280,10 +280,7 @@ export default function Security() {
             <Passkeys mfa={mfa} reload={session.reload} />
             <Google />
           </SettingsGroup>
-          <SettingsGroup
-            title="Segundo fator e recuperação"
-            description="Para confirmar que é você, ou voltar se perder o acesso. A chave de acesso também vale como segundo fator."
-          >
+          <SettingsGroup title="Segundo fator e recuperação" description="Para confirmar que é você, ou voltar se perder o acesso.">
             <AuthenticatorApp mfa={mfa} reload={session.reload} />
             <RecoveryCodes mfa={mfa} reload={session.reload} />
           </SettingsGroup>

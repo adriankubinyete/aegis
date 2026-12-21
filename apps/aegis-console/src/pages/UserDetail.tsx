@@ -319,7 +319,7 @@ function RenameUser({ user, onOpenChange, onDone }: { user: Overview["user"]; on
       open
       onOpenChange={onOpenChange}
       title={`Renomear ${user.email}`}
-      description="O nome que as pessoas e os aplicativos veem. Os aplicativos recebem o novo no próximo login."
+      description="Os aplicativos recebem o nome novo no próximo login."
       submit={() => unwrap(client.PATCH("/admin/users/{id}", { params: { path: { id: user.id } }, body: { name } }))}
       onDone={() => (notify("success", "Nome alterado."), onDone())}
     >
@@ -544,10 +544,7 @@ function AddToOrg({ userId, memberOf, onDone }: { userId: string; memberOf: stri
         <PlusIcon />
         Adicionar a uma organização
       </Button>
-      <DialogContent
-        title="Adicionar a uma organização"
-        description="Sem convite: a pessoa passa a ser membro na hora. Fica registrado na auditoria."
-      >
+      <DialogContent title="Adicionar a uma organização" description="Sem convite, a pessoa passa a ser membro na hora.">
         <form className="contents" onSubmit={submit}>
           <DialogBody>
             <Field label="Organização">

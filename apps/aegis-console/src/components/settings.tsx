@@ -14,12 +14,17 @@ const DOT: Record<Tone, string> = {
   error: "bg-destructive",
 };
 
-/** A page of settings only: on the left like every page, the rows no wider than they need to be read. */
+/** The pages of "Conta" (profile, security, appearance): one centered column, the same width on all of them. */
+export const accountColumn = "mx-auto w-full max-w-5xl";
+
+/** A page of settings only, in that column. */
 export const SettingsPage = ({ title, description, children }: { title: string; description?: string; children: ReactNode }) => (
-  <>
-    <PageHeader title={title} description={description} />
-    <div className="max-w-3xl">{children}</div>
-  </>
+  <div className={accountColumn}>
+    <div className="px-4">
+      <PageHeader title={title} description={description} />
+    </div>
+    {children}
+  </div>
 );
 
 export const SettingsGroup = ({ title, description, children }: { title: string; description?: string; children: ReactNode }) => (

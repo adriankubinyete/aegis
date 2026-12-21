@@ -24,7 +24,7 @@ export function ColorPicker({
           type="button"
           aria-label={`${label}: escolher cor`}
           className={cn(
-            "size-8 shrink-0 cursor-pointer rounded-md border border-input shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/35",
+            "size-8 shrink-0 cursor-pointer rounded-md border border-input shadow-xs outline-none transition-[border-color,box-shadow] duration-100 hover:border-muted-foreground hover:ring-3 hover:ring-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/35",
             className,
           )}
           style={{ background: value }}

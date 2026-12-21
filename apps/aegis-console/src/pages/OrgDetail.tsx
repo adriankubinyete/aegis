@@ -536,7 +536,7 @@ function AddExisting({
       trigger="Adicionar existente"
       triggerClassName={wide ? "w-full" : undefined}
       title="Adicionar usuário existente"
-      description="Vincula agora uma conta que já existe, sem convite. Os papéis nos aplicativos se escolhem depois, no painel do membro."
+      description="Vincula agora uma conta que já existe, sem convite."
       submitLabel="Adicionar"
       submit={async () => {
         if (!userId) throw new Error("Escolha o usuário.");
@@ -1028,7 +1028,7 @@ function MemberActions({
         onOpenChange={(o) => setAsking(o ? "suspend" : null)}
         icon={<PauseCircleIcon />}
         title={`Suspender ${who}?`}
-        description="A pessoa deixa de entrar nos aplicativos desta organização até ser reativada. As outras organizações dela não mudam."
+        description="A pessoa deixa de entrar nos aplicativos desta organização até ser reativada."
         actionLabel="Suspender"
         onConfirm={() => act.run(() => unwrap(client.POST("/admin/orgs/{id}/members/{memberId}/suspend", mp)), reload)}
       />
@@ -1037,7 +1037,7 @@ function MemberActions({
         onOpenChange={(o) => setAsking(o ? "remove" : null)}
         icon={<UserMinusIcon />}
         title={`Remover ${who} da organização?`}
-        description="A pessoa perde o acesso a todos os aplicativos desta organização. A conta continua existindo; para voltar, precisa de um novo convite."
+        description="A pessoa perde o acesso aos aplicativos desta organização e só volta com um novo convite."
         actionLabel="Remover"
         onConfirm={() => act.run(() => unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}", mp)), reload)}
       />

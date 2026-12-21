@@ -1,13 +1,12 @@
-import { ShieldAlertIcon, ShieldCheckIcon, SquarePenIcon } from "lucide-react";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { SquarePenIcon } from "lucide-react";
+import { type FormEvent, useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
-import { Card } from "@/components/cards";
 import { CopyField } from "@/components/copy-button";
 import { type MyOrg, ORG_ROLE_LABEL, PersonBadge } from "@/components/person-badge";
+import { accountColumn, SettingsGroup, SettingsRow } from "@/components/settings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CardContent, cardListClass, cardRowClass } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { notify } from "@/components/ui/sonner";
 import { orgIcon, userAvatar } from "@/lib/avatar";
@@ -22,7 +21,7 @@ type Me = Res<"/admin/session", "get">;
 type MyApp = MyOrg["apps"][number];
 function AppRow({ a, inside }: { a: MyApp; inside?: boolean }) {
   return (
-    <li className={cn("flex items-center gap-3", cardRowClass, inside && "pl-15")}>
+    <li className={cn("flex items-center gap-3 px-4 py-3 text-sm", !inside && "settings-row", inside && "py-2 pl-16")}>
       <AppIcon id={a.id} url={a.iconUrl} name={a.name} size={inside ? 24 : 32} />
       <span className="min-w-0 flex-1 truncate font-medium">{a.name}</span>
       {!a.open && <Badge tone="error">Suspenso</Badge>}
@@ -34,8 +33,8 @@ function AppRow({ a, inside }: { a: MyApp; inside?: boolean }) {
 /** One company and, under it, what the person can use there. */
 function OrgGroup({ o }: { o: MyOrg }) {
   return (
-    <li>
-      <div className="flex items-center gap-3 px-4 py-2.5 text-sm">
+    <li className="settings-row">
+      <div className="flex items-center gap-3 px-4 py-3 text-sm">
         <Avatar url={orgIcon(o)} name={o.name} seed={o.id} size={32} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{o.name}</span>
@@ -62,49 +61,39 @@ function Access({ orgs, org }: { orgs: MyOrg[]; org: MyOrg | undefined }) {
   const one = org ?? (orgs.length === 1 ? orgs[0] : undefined);
   if (one)
     return (
-      <Card title={`Seus acessos em ${one.name}`}>
+      <SettingsGroup
+        title={`Seus acessos em ${one.name}`}
+        description="Os aplicativos que você usa nesta empresa, e o seu papel em cada um."
+      >
         {one.apps.length > 0 ? (
-          <ul key={one.id} className={cn(cardListClass, "animate-enter")}>
-            {one.apps.map((a) => (
-              <AppRow key={a.id} a={a} />
-            ))}
-          </ul>
+          one.apps.map((a) => <AppRow key={a.id} a={a} />)
         ) : (
-          <CardContent key={one.id} className="animate-enter py-6 text-muted-foreground">
-            Você não tem acesso a nenhum aplicativo nesta empresa ainda.
-          </CardContent>
+          <SettingsRow title="Nenhum aplicativo" hint="Você não tem acesso a nenhum aplicativo nesta empresa ainda." />
         )}
-      </Card>
+      </SettingsGroup>
     );
   const sorted = [...orgs.filter((o) => o.apps.length > 0), ...orgs.filter((o) => o.apps.length === 0)];
   return (
-    <Card title="Seus acessos">
+    <SettingsGroup title="Seus acessos" description="As empresas em que você está e os aplicativos que usa em cada uma.">
       {sorted.length === 0 ? (
-        <CardContent className="py-6 text-muted-foreground">Você ainda não está em nenhuma empresa.</CardContent>
+        <SettingsRow title="Nenhuma empresa" hint="Você ainda não está em nenhuma empresa." />
       ) : (
-        <ul className={cn(cardListClass, "animate-enter")}>
+        <>
           {(all ? sorted : sorted.slice(0, FIRST)).map((o) => (
             <OrgGroup key={o.id} o={o} />
           ))}
           {!all && sorted.length > FIRST && (
-            <li>
+            <li className="settings-row">
               <Button variant="ghost" className="h-11 w-full rounded-none text-muted-foreground" onClick={() => setAll(true)}>
                 Mostrar todas as {sorted.length} empresas
               </Button>
             </li>
           )}
-        </ul>
+        </>
       )}
-    </Card>
+    </SettingsGroup>
   );
 }
-
-const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="grid min-h-13 items-center gap-x-4 gap-y-1 px-4 py-2 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]">
-    <span className="text-muted-foreground">{label}</span>
-    <div className="min-w-0">{children}</div>
-  </div>
-);
 
 /**
  * The name, changed in place where it is clicked. `big` is the badge's title. The pencil has no block of its own on
@@ -167,24 +156,11 @@ function NameField({ name, onSaved, big }: { name: string; onSaved: () => void; 
   );
 }
 
-function Protection({ mfa }: { mfa: Me["mfa"] }) {
-  const on = mfa.passkeys > 0 || mfa.totp;
-  const fine = on && mfa.recoveryCodes > 0;
-  const codes =
-    mfa.recoveryCodes === 1
-      ? "1 código de recuperação"
-      : `${mfa.recoveryCodes || "nenhum"} ${mfa.recoveryCodes ? "códigos" : "código"} de recuperação`;
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="flex min-w-0 items-center gap-2">
-        {fine ? <ShieldCheckIcon className="size-4 shrink-0 text-ok" /> : <ShieldAlertIcon className="size-4 shrink-0 text-warn" />}
-        {on ? `Segundo fator ativo, ${codes}` : "Sem segundo fator"}
-      </span>
-      <a className="shrink-0 text-link hover:underline" href={href("security")}>
-        Gerenciar
-      </a>
-    </div>
-  );
+/** the second factor in a few words */
+function protection(mfa: Me["mfa"]) {
+  if (!(mfa.passkeys > 0 || mfa.totp)) return "Desligado";
+  const n = mfa.recoveryCodes;
+  return `Ligado, ${n ? `${n} ${n === 1 ? "código" : "códigos"} de recuperação` : "sem códigos de recuperação"}`;
 }
 
 /**
@@ -204,9 +180,9 @@ export default function Profile() {
   const changed = () => (session.reload(), meChanged());
   const name = me.name || me.email;
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className={cn(accountColumn, "grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_18rem]")}>
       {/* on a wide screen the badge only accompanies, on the right; on a phone its company picker comes before the list */}
-      <div className="w-full sm:max-w-80 lg:order-last">
+      <div className="w-full sm:max-w-80 md:order-last">
         <PersonBadge
           id={me.userId}
           name={name}
@@ -229,21 +205,25 @@ export default function Profile() {
           }
         />
       </div>
-      <div className="grid gap-4">
-        <Card title="Seus dados">
-          <div className={cardListClass}>
-            <Row label="Nome">
-              <NameField name={name} onSaved={changed} />
-            </Row>
-            {/* the first owner may sign in with a plain name (root) */}
-            <Row label={me.email.includes("@") ? "E-mail" : "Usuário"}>
-              <CopyField value={me.email} done="Copiado." />
-            </Row>
-            <Row label="Proteção">
-              <Protection mfa={me.mfa} />
-            </Row>
-          </div>
-        </Card>
+      <div>
+        <SettingsGroup title="Seus dados">
+          <SettingsRow title="Nome" action={<NameField name={name} onSaved={changed} />} />
+          {/* the first owner may sign in with a plain name (root) */}
+          <SettingsRow
+            title={me.email.includes("@") ? "E-mail" : "Usuário"}
+            action={<CopyField className="mx-0" value={me.email} done="Copiado." />}
+          />
+          <SettingsRow
+            title="Segundo fator"
+            tone={me.mfa.passkeys > 0 || me.mfa.totp ? (me.mfa.recoveryCodes > 0 ? "success" : "warning") : "warning"}
+            hint={protection(me.mfa)}
+            action={
+              <a className="text-sm text-link hover:underline" href={href("security")}>
+                Gerenciar
+              </a>
+            }
+          />
+        </SettingsGroup>
         {orgs.error ? <ErrorBanner error={orgs.error} onRetry={orgs.reload} /> : <Access orgs={mine} org={org} />}
       </div>
     </div>

@@ -81,12 +81,12 @@ function Settings() {
   const [on, setOn] = useState(true);
   return (
     <div className="max-w-3xl">
-      <SettingsGroup title="Título do grupo" description="Fica fora do cartão. Um cartão por assunto, uma linha por opção.">
+      <SettingsGroup title="Título do grupo" description="Um cartão por assunto, uma linha por opção.">
         <SettingsRow
           icon={<UserRoundKeyIcon />}
           title="Linha que abre"
           tone="success"
-          hint="Só ela tem hover: a linha inteira é um botão"
+          hint="A linha inteira é um botão"
           open={open}
           onToggle={() => setOpen(!open)}
         />
