@@ -50,7 +50,7 @@ const label = (p: Someone) => p.name || p.email;
 
 export default function Aegis() {
   const data = useAegis();
-  const [tab, setTab] = useState("people");
+  const [tab, setTab] = useState("access");
   const sys = useLoad(() => unwrap(client.GET("/admin/settings")), []);
   const [saved, setSaved] = useState<SystemSettings>();
   const settings = saved ?? sys.data;
@@ -59,9 +59,7 @@ export default function Aegis() {
   if (!data.data) return <Loading what="acesso ao Aegis" shape="page" />;
   const d = data.data;
   const sections = [
-    { id: "people", group: "Acesso", label: "Pessoas", n: d.people.length, hint: "Quem pode mexer no Aegis e com qual acesso." },
-    { id: "groups", group: "Acesso", label: "Grupos de acesso", n: d.groups.length, hint: "Conjuntos de permissões para dar de uma vez." },
-    { id: "company", group: "Acesso", label: "Papéis nas organizações", hint: "O que cada papel pode dentro da própria organização." },
+    { id: "access", group: "", label: "Acesso", n: d.people.length, hint: "Quem pode mexer no Aegis e o que cada um pode." },
     // only full access reads the settings: for anyone else the group does not show
     ...(sys.data
       ? [
@@ -79,7 +77,11 @@ export default function Aegis() {
         <h1 className="sr-only">Aegis</h1>
         {[...new Set(sections.map((x) => x.group))].map((g) => (
           <div key={g} className="flex gap-1 md:flex-col">
-            <div className="hidden px-2.5 pb-2 text-[11px] font-medium tracking-wider text-muted-foreground/70 uppercase md:block">{g}</div>
+            {g && (
+              <div className="hidden px-2.5 pb-2 text-[11px] font-medium tracking-wider text-muted-foreground/70 uppercase md:block">
+                {g}
+              </div>
+            )}
             {sections
               .filter((x) => x.group === g)
               .map((x) => (
@@ -103,9 +105,19 @@ export default function Aegis() {
       <section className="min-w-0 flex-1">
         <h2 className="text-xl font-semibold">{cur.label}</h2>
         <p className="mt-1 mb-6 text-sm text-muted-foreground">{cur.hint}</p>
-        {cur.id === "people" && <People d={d} reload={data.reload} />}
-        {cur.id === "groups" && <Groups d={d} reload={data.reload} />}
-        {cur.id === "company" && <CompanyRoles />}
+        {cur.id === "access" && (
+          <>
+            <People d={d} reload={data.reload} />
+            <Groups d={d} reload={data.reload} />
+            <section className="mt-10">
+              <div className="mb-4 pl-4">
+                <h2 className="text-base font-semibold">Papéis nas organizações</h2>
+                <p className="mt-1 text-sm text-muted-foreground">O que cada papel pode dentro da própria organização.</p>
+              </div>
+              <CompanyRoles />
+            </section>
+          </>
+        )}
         {settings && cur.id === "email" && <SystemEmail key={JSON.stringify(settings)} s={settings} onChange={setSaved} />}
         {settings && cur.id === "links" && <SystemLinks key={JSON.stringify(settings)} s={settings} onChange={setSaved} />}
         {settings && cur.id === "feedback" && <SystemFeedback key={JSON.stringify(settings)} s={settings} onChange={setSaved} />}
@@ -190,7 +202,8 @@ function People({ d, reload }: { d: Data; reload: () => void }) {
     <>
       <ActionError error={act.error} />
       <SettingsGroup
-        title="Com acesso"
+        title="Pessoas"
+        description="Quem pode mexer no Aegis e com qual acesso."
         action={<AddPerson inside={new Set(list.map((p) => p.userId))} onPick={(p) => (setAdded(p), setOpen(p.userId))} />}
       >
         {list.map((p) => {
@@ -233,7 +246,8 @@ function Groups({ d, reload }: { d: Data; reload: () => void }) {
   const [open, setOpen] = useState<string>();
   return (
     <SettingsGroup
-      title="Grupos"
+      title="Grupos de acesso"
+      description="Conjuntos de permissões para dar de uma vez."
       action={
         <NewAegisGroup
           groups={d.groups}
