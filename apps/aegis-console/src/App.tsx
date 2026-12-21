@@ -128,7 +128,17 @@ export default function App() {
   // a page some people may open: wait for the permissions before answering "not found"
   const waiting = firstLoad(session) || (!canOpen(route.section, staff, perms.can) && (!inAegis.loaded || !perms.loaded));
 
-  if (refusedIp) return <NetworkRefused ip={refusedIp} onSignOut={signOut} busy={out.busy} />;
+  if (refusedIp)
+    return (
+      <NetworkRefused
+        ip={refusedIp}
+        onRetry={session.reload}
+        checking={session.loading}
+        onSignOut={signOut}
+        signingOut={out.busy}
+        error={session.error ?? out.error}
+      />
+    );
   return (
     <SidebarProvider>
       <AppSidebar

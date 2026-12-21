@@ -105,7 +105,7 @@ export function CommandPalette({
         icon: PanelLeftIcon,
         run: toggleSidebar,
       },
-      { id: "signout", label: "Sair", kind: "Ação", keywords: "logout encerrar sessão", icon: LogOutIcon, run: onSignOut },
+      { id: "signout", label: "Deslogar", kind: "Ação", keywords: "sair logout encerrar sessão", icon: LogOutIcon, run: onSignOut },
     ];
     return [...pages, ...orgItems, ...actions];
   }, [staff, can, orgs, toggleSidebar, onSignOut, open]);

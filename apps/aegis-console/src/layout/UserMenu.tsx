@@ -148,7 +148,7 @@ export function UserMenu({
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onSignOut} disabled={signingOut}>
               <LogOutIcon />
-              Sair
+              Deslogar
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

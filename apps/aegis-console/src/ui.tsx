@@ -3,6 +3,7 @@ import {
   CircleAlertIcon,
   CodeXmlIcon,
   InboxIcon,
+  Loader2Icon,
   LockIcon,
   NetworkIcon,
   PlusIcon,
@@ -90,25 +91,70 @@ export const NotFound = () => (
 );
 
 /** STAFF_ALLOWED_IPS refuses this address: nothing in the console would load, so this is all there is. */
-export const NetworkRefused = ({ ip, onSignOut, busy }: { ip: string; onSignOut: () => void; busy: boolean }) => (
-  <EmptyBox className="min-h-svh border-0">
-    <EmptyHeader>
-      <EmptyMedia variant="icon">
-        <NetworkIcon />
-      </EmptyMedia>
-      <EmptyTitle className="text-lg">Rede não permitida</EmptyTitle>
-      <EmptyDescription>
-        Quem mexe no Aegis só usa o console a partir de redes autorizadas, e o seu endereço, {ip}, não é uma delas. Conecte-se à rede ou à
-        VPN da empresa e recarregue a página.
-      </EmptyDescription>
-    </EmptyHeader>
-    <EmptyContent>
-      <Button variant="outline" disabled={busy} onClick={onSignOut}>
-        Sair
-      </Button>
-    </EmptyContent>
-  </EmptyBox>
-);
+export function NetworkRefused({
+  ip,
+  onRetry,
+  checking,
+  onSignOut,
+  signingOut,
+  error,
+}: {
+  ip: string;
+  onRetry: () => void;
+  checking: boolean;
+  onSignOut: () => void;
+  signingOut: boolean;
+  /** the retry or the sign-out that failed */
+  error: unknown;
+}) {
+  const [tried, setTried] = useState(false);
+  const busy = checking || signingOut;
+  const e = !busy && error ? toErr(error) : null;
+  return (
+    <EmptyBox className="min-h-svh border-0">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <NetworkIcon />
+        </EmptyMedia>
+        <EmptyTitle className="text-lg">Rede não autorizada</EmptyTitle>
+        <EmptyDescription>Conecte-se a uma rede autorizada e tente novamente.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button
+            variant="default"
+            disabled={busy}
+            onClick={() => {
+              setTried(true);
+              onRetry();
+            }}
+          >
+            {checking && <Loader2Icon className="animate-spin" />}
+            {checking ? "Verificando…" : "Tentar novamente"}
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={onSignOut}>
+            Deslogar
+          </Button>
+        </div>
+        <p role="status" className={cn("text-[13px] text-muted-foreground", !busy && (e || tried) && "text-warn")}>
+          {e ? (
+            noResponse(e) ? (
+              "O servidor não respondeu. Tente novamente em instantes."
+            ) : (
+              apiErrorText(e)
+            )
+          ) : tried && !busy ? (
+            `Ainda sem acesso pelo IP ${ip}.`
+          ) : (
+            <>
+              Seu IP: <span className="text-foreground tabular-nums">{ip}</span>
+            </>
+          )}
+        </p>
+      </EmptyContent>
+    </EmptyBox>
+  );
+}
 
 /** The toast twin of an ErrorBanner: one per kind of error (same code and status), not one per render. */
 function ErrorToast({ error, title, down }: { error: unknown; title: string; down: boolean }) {
