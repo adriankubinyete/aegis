@@ -376,13 +376,13 @@ A sessão é sua, então suspender alguém no Aegis **não derruba** quem já es
 
 A equipe do Aegis cadastra o endereço em **Aplicativos → o seu → Avisos ao aplicativo** e lhe entrega um segredo `whsec_...`. Em produção, o endereço precisa ser `https`.
 
-| Aviso             | Quando                                        | O que fazer                                                                                              |
-| ----------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `member.updated`  | O acesso ou os papéis da pessoa mudaram       | `access: false`: encerre as sessões dela nessa organização. Tipo 1: guarde `roles`                       |
-| `org.updated`     | A empresa foi suspensa, reaberta ou renomeada | `access: false`: encerre as sessões da empresa                                                           |
-| `user.signed_out` | A senha ou o segundo fator dela foi redefinido  | Encerre as sessões com `auth_time` **menor** que `before`                                                |
-| `user.deleted`    | A conta foi excluída do Aegis, de vez         | Encerre as sessões, remova o vínculo e apague ou anonimize os dados pessoais que você não precisa manter |
-| `ping`            | Teste pelo console                            | Responda `204`                                                                                           |
+| Aviso             | Quando                                         | O que fazer                                                                                              |
+| ----------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `member.updated`  | O acesso ou os papéis da pessoa mudaram        | `access: false`: encerre as sessões dela nessa organização. Tipo 1: guarde `roles`                       |
+| `org.updated`     | A empresa foi suspensa, reaberta ou renomeada  | `access: false`: encerre as sessões da empresa                                                           |
+| `user.signed_out` | A senha ou o segundo fator dela foi redefinido | Encerre as sessões com `auth_time` **menor** que `before`                                                |
+| `user.deleted`    | A conta foi excluída do Aegis, de vez          | Encerre as sessões, remova o vínculo e apague ou anonimize os dados pessoais que você não precisa manter |
+| `ping`            | Teste pelo console                             | Responda `204`                                                                                           |
 
 Os avisos seguem o padrão [Standard Webhooks](https://www.standardwebhooks.com/), que tem biblioteca pronta em várias linguagens:
 

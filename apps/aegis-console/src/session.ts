@@ -16,32 +16,36 @@ const b64url = (b: Uint8Array) =>
 const here = () => location.pathname + location.search;
 
 /** The page that gives this tab its code, and comes back to where it was. */
-async function enterPath(to: string) {
+async function enterPath(to: string, reason = "") {
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
   sessionStorage.setItem(KEY, verifier);
   const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
-  return `/login/console?to=${encodeURIComponent(to)}&challenge=${challenge}`;
+  return `/login/console?to=${encodeURIComponent(to)}&challenge=${challenge}${reason}`;
 }
 
 let leaving = false;
+/** this page had a session: losing it now means it ended, not that nobody signed in yet */
+let worked = false;
 /** The session ended, or it needs a second factor: to the sign-in pages and back. */
 export async function toLogin(stepup: boolean) {
   if (leaving) return; // many requests fail at once: one trip
   leaving = true;
+  const reason = worked && !stepup ? "&reason=expired" : "";
   if (!SPLIT) {
-    location.assign(`${stepup ? "/login/stepup" : "/login"}?return_to=${encodeURIComponent(here())}`);
+    location.assign(`${stepup ? "/login/stepup" : "/login"}?return_to=${encodeURIComponent(here())}${reason}`);
     return;
   }
   if (!stepup && sessionStorage.getItem(OPENED)) {
     sessionStorage.removeItem(OPENED); // a reload tries again
     return;
   }
-  const enter = await enterPath(here());
+  const enter = await enterPath(here(), reason);
   location.assign(authUrl(stepup ? `/login/stepup?return_to=${encodeURIComponent(enter)}` : enter));
 }
 
 /** The API answered with the session. */
 export function sessionWorks() {
+  worked = true;
   if (SPLIT) sessionStorage.removeItem(OPENED);
 }
 

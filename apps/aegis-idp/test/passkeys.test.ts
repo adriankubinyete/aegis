@@ -120,7 +120,7 @@ describe("people with access to Aegis need a second factor", () => {
     expect(page.statusCode).toBe(303);
     expect(page.headers.location).toBe("/login/stepup?return_to=%2Fconsole%2F");
     const stepPage = await ssr.req("GET", page.headers.location as string);
-    expect(stepPage.body).toContain("Usar chave de acesso");
+    expect(stepPage.body).toContain('class="row" data-passkey="stepup"');
     expect(stepPage.body).not.toContain("data-totp");
     // wrong password still looks like a wrong password (no account probing through mfa_required)
     expect((await newClient().req("POST", "/admin/session", { json: { email, password: "nope-nope-nope" } })).statusCode).toBe(401);

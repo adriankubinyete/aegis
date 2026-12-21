@@ -28,6 +28,8 @@ services:
       CONSOLE_URL: ${CONSOLE_URL:-} # optional, with API_URL: the console and the API on their own addresses
       API_URL: ${API_URL:-}
       SERVICE_NAME: ${SERVICE_NAME:-} # optional: the name in authenticator apps and passkey prompts
+      HELP_URL: ${HELP_URL:-} # optional: the "Ajuda" and "Privacidade" links under the sign-in pages
+      PRIVACY_URL: ${PRIVACY_URL:-}
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-}
       WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-}
       REDIS_URL: ${REDIS_URL:-} # optional: external Redis for rate limits shared by replicas

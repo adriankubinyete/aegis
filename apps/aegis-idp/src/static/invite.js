@@ -1,6 +1,7 @@
 // /invite#<token>: the token lives in the URL fragment, which browsers never send to servers.
 // It is moved to sessionStorage (and out of the address bar) so it survives the sign-in round trip.
 import { post } from "./http.js";
+import "./page.js";
 
 const KEY = "aegis.invite";
 const $ = (s) => document.querySelector(`[data-invite-${s}]`);

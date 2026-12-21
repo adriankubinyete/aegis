@@ -47,7 +47,19 @@ const GOOGLE_ERROR: Record<string, string> = {
   taken: "Essa conta está conectada a outra conta do Google. Entre com a senha.",
 };
 
+type Notice = { tone: "ok" | "info" | "bad"; text: string };
+/** why the person is on /login, over the form */
+const REASON: Record<"out" | "expired", Notice> = {
+  out: { tone: "ok", text: "Você saiu da sua conta." },
+  expired: { tone: "info", text: "Sua sessão expirou. Entre de novo para continuar de onde parou." },
+};
+
 export const cookieOpts = (expires?: Date) => ({ httpOnly: true, secure: true, sameSite: "lax" as const, path: "/", expires });
+
+const noticeOf = (google: string | undefined, reason: keyof typeof REASON | undefined): Notice | null => {
+  const failed = GOOGLE_ERROR[google ?? ""];
+  return failed ? { tone: "bad", text: failed } : reason ? REASON[reason] : null;
+};
 
 /** What the "add a way to sign in" page shows; null when there is nothing to add. */
 const addFactorPage = (factor: "passkey" | "totp" | "google", back: string, m: MfaState) => {
@@ -121,7 +133,7 @@ export const authRoutes =
       const s = await auth.resolve(req.cookies[SID_COOKIE]);
       return s && { email: (await users.mustGet(s.userId)).email, byGoogle: onlyGoogle(s.amr) };
     };
-    type Page = { returnTo: string; error: string | null; connect: boolean };
+    type Page = { returnTo: string; error: string | null; connect: boolean; notice?: Notice | null };
     const loginPage = async (req: FastifyRequest, reply: FastifyReply, p: Page) => {
       const asked = new URL(p.returnTo, "http://x").searchParams.has("auth_after");
       const pending = p.connect ? await google.pending(req.cookies[google.cookie]) : null;
@@ -131,6 +143,7 @@ export const authRoutes =
         returnTo: p.returnTo,
         app: target,
         error: p.error,
+        notice: p.notice ?? null,
         confirm: asked && !pending ? await confirming(req) : null,
         connect: pending?.email ?? null,
         google: google.enabled && !asked && target?.googleLogin !== false,
@@ -141,7 +154,8 @@ export const authRoutes =
         "login.eta",
         await loginPage(req, reply, {
           returnTo: req.query.return_to ?? "/",
-          error: GOOGLE_ERROR[req.query.google ?? ""] ?? null,
+          error: null,
+          notice: noticeOf(req.query.google, req.query.reason),
           connect: req.query.google === "confirm",
         }),
       ),
@@ -169,7 +183,7 @@ export const authRoutes =
       const error = { code: "invalid_credentials", message: "Invalid email or password", requestId: req.id };
       if (wantsJson) return reply.status(401).send({ error });
       // page text (pt-BR); the JSON API stays in English
-      return reply.status(401).view("login.eta", await loginPage(req, reply, { ...p, error: "Usuário ou senha incorretos" }));
+      return reply.status(401).view("login.eta", await loginPage(req, reply, { ...p, error: "Usuário ou senha incorretos." }));
     };
     app.post("/login", { schema: { hide: true, body: loginForm }, config: limit, preHandler: g.csrf }, async (req, reply) => {
       const r = await auth.loginWithPassword(req.body.email, req.body.password, browserOf(req));
@@ -219,7 +233,10 @@ export const authRoutes =
       const to = new URL(`${sites.console}${sites.consoleBase.slice(0, -1)}${req.query.to}`);
       if (!sites.split) return reply.redirect(to.href, 303);
       const s = await auth.resolve(req.cookies[SID_COOKIE]);
-      if (!s) return reply.redirect(`/login?return_to=${encodeURIComponent(req.url)}`, 303);
+      if (!s) {
+        const why = req.query.reason ? `&reason=${req.query.reason}` : "";
+        return reply.redirect(`/login?return_to=${encodeURIComponent(req.url)}${why}`, 303);
+      }
       const m = await mfaState(s.userId, s.amr);
       if (m.required && !m.satisfied) return reply.redirect(toStepup(req.url), 303);
       to.hash = `signin=${await auth.grantConsole(s.sid, req.query.challenge)}`; // a fragment: it never reaches a server log

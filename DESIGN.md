@@ -224,10 +224,10 @@ Keep the preset id `aegis`: ids are stored in each browser. The CSS defaults in 
 ## Layout
 
 - 4 px base unit; spacing steps in the front matter.
-- IdP pages: one centered card, `min(100%, 380px)` wide, the light or dark logo above it.
+- IdP pages: one centered card, `min(100%, 360px)` wide, the light or dark logo above it. Each way to sign in has one main action and one link, "Usar outra forma", which leads back to the list of ways. An error shows by its field, not in a toast.
 - Console: a sidebar plus content (see `docs/superpowers/specs/2026-12-14-console-layout-design.md`); content uses the full width; tables scroll horizontally inside their own box on narrow screens.
 - Spacing is semantic: things that belong together sit closer. A title and its description: 4 px. A section header and its content: 16 px. Sections: 40 px. A create or edit action sits on its section title row, never on its own line above the content.
-- Touch targets are at least 40 px tall (44 px on the IdP pages, which are often used on phones).
+- Touch targets are at least 40 px tall (44 px on the IdP pages at phone width).
 
 ## Elevation and depth
 

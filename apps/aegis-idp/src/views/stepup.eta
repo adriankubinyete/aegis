@@ -1,70 +1,72 @@
 <% layout("./layout", it) %>
-<% const enrolling = it.passkey === "register" && it.totp !== "verify" %>
-<div data-view="factors">
+<% const enrolling = it.passkey === "register" || it.totp === "enroll" %>
+<%/* the ways this account has. The app alone opens on its code field, with no extra click */%>
+<% const ways = [it.passkey === "authenticate", it.totp === "verify", it.recovery].filter(Boolean).length %>
+<% const codeFirst = !enrolling && it.totp === "verify" && it.passkey !== "authenticate" %>
+<% const other = "/login?return_to=" + encodeURIComponent(it.returnTo) %>
+<div data-view="factors"<%= codeFirst ? " hidden" : "" %>>
 <div class="head">
   <span class="head-icon"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 20 6v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg></span>
   <h1><%= enrolling ? "Configure um segundo fator" : "Confirme que é você" %></h1>
   <p class="sub"><%= enrolling
     ? "Esta conta precisa de um segundo fator. Crie uma chave de acesso com o bloqueio de tela do dispositivo ou uma chave de segurança, ou use um app autenticador."
-    : "Use o segundo fator desta conta." %></p>
+    : "Escolha uma das formas desta conta." %></p>
 </div>
 
 <% if (it.passkey === "register") { %>
 <label for="label">Nome da chave de acesso</label><input id="label" maxlength="64" value="Minha chave de acesso">
 <% } %>
-<%/* the main factors, side by side in importance: one under the other, no "ou" between them */%>
-<% if (it.passkey || it.totp === "enroll") { %>
+<% if (enrolling) { %>
 <div class="choices">
-<% if (it.passkey === "authenticate") { %>
-<button type="button" class="with-icon" data-passkey="stepup" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M17 6l2.5 2.5M14.5 8.5 17 11"/></svg>Usar chave de acesso</button>
-<% } else if (it.passkey === "register") { %>
+<% if (it.passkey === "register") { %>
 <button type="button" data-passkey="stepup" data-label-input="label" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Criar chave de acesso</button>
 <% } %>
 <% if (it.totp === "enroll") { %>
 <button type="button" class="secondary" data-totp-setup data-csrf="<%= it.csrf %>">Usar um app autenticador</button>
-<% } else if (it.totp === "verify" && it.passkey) { %>
-<button type="button" class="secondary with-icon" data-show-view="totp"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></svg>Usar app autenticador</button>
 <% } %>
 </div>
-<% } %>
-
 <% if (it.totp === "enroll") { %>
 <div data-totp-enroll hidden>
   <p class="muted">Escaneie o código com um app autenticador (Google Authenticator, Microsoft Authenticator, 1Password...) ou digite a chave.</p>
   <img class="qr" alt="QR code para o app autenticador" data-totp-qr>
   <code class="secret" data-totp-secret></code>
 </div>
-<form data-totp-form data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>"<%= it.totp === "enroll" ? " hidden" : "" %>>
+<form data-totp-form data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>" hidden>
   <label for="code">Código do app autenticador</label>
-  <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>
-  <button type="submit"><%= it.totp === "enroll" ? "Confirmar e continuar" : "Verificar" %></button>
-</form>
-<% } else if (it.totp === "verify" && !it.passkey) { %>
-<%/* the app is the only main factor: its code field right here, no extra click */%>
-<form data-totp-form data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>"<%= it.totp === "enroll" ? " hidden" : "" %>>
-  <label for="code">Código do app autenticador</label>
-  <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>
-  <button type="submit"><%= it.totp === "enroll" ? "Confirmar e continuar" : "Verificar" %></button>
+  <%~ include("./totp-code") %>
+  <button type="submit">Confirmar e continuar</button>
 </form>
 <% } %>
-
 <% if (it.recovery) { %><p class="or">ou</p>
 <button type="button" class="secondary" data-show-view="recovery">Usar um código de recuperação</button><% } %>
+<% } else { %>
+<div class="rows">
+<% if (it.passkey === "authenticate") { %>
+<button type="button" class="row" data-passkey="stepup" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M17 6l2.5 2.5M14.5 8.5 17 11"/></svg><span>Chave de acesso<small>Digital, rosto, PIN ou chave física</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+<% } %>
+<% if (it.totp === "verify") { %>
+<button type="button" class="row" data-show-view="totp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></svg><span>App autenticador<small>Código de 6 dígitos</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+<% } %>
+<% if (it.recovery) { %>
+<button type="button" class="row" data-show-view="recovery"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 12h.01M10.5 12h.01M14 12h.01M17.5 12h.01"/></svg><span>Código de recuperação<small>Um dos códigos que você guardou</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+<% } %>
+</div>
+<% } %>
+<p class="alt"><a href="<%= other %>">Entrar com outra conta</a></p>
 </div>
 
-<% if (it.totp === "verify" && it.passkey) { %>
-<div data-view="totp" hidden>
+<% if (it.totp === "verify" && !enrolling) { %>
+<div data-view="totp"<%= codeFirst ? "" : " hidden" %>>
   <div class="head">
     <span class="head-icon"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></svg></span>
     <h1>App autenticador</h1>
-    <p class="sub">Digite o código de 6 dígitos que o app mostra agora.</p>
+    <p class="sub">Digite o código que o app mostra agora.</p>
   </div>
-  <form data-totp-form data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>"<%= it.totp === "enroll" ? " hidden" : "" %>>
-    <label for="code">Código</label>
-    <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>
-    <button type="submit"><%= it.totp === "enroll" ? "Confirmar e continuar" : "Verificar" %></button>
+  <form data-totp-form data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">
+    <%~ include("./totp-code", { autofocus: codeFirst }) %>
+    <button type="submit">Verificar</button>
   </form>
-  <p class="alt"><button type="button" class="link" data-show-view="factors">Voltar para confirmação</button></p>
+  <p class="alt"><% if (ways > 1) { %><button type="button" class="link" data-show-view="factors">Usar outra forma</button><% } else { %><a href="<%= other %>">Entrar com outra conta</a><% } %></p>
 </div>
 <% } %>
 
@@ -73,22 +75,17 @@
   <div class="head">
     <span class="head-icon"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 12h.01M10.5 12h.01M14 12h.01M17.5 12h.01"/></svg></span>
     <h1>Código de recuperação</h1>
-    <p class="sub">Digite um dos códigos que você salvou ao ativar o segundo fator.</p>
+    <p class="sub">Digite um dos códigos que você salvou.</p>
   </div>
   <form data-recovery-form data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">
-    <input type="hidden" name="code">
-    <div class="slots" data-slots role="group" aria-label="Código de recuperação">
-      <input id="rcode" maxlength="4" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Parte 1 de 3" placeholder="XXXX" required>
-      <span aria-hidden="true">–</span>
-      <input maxlength="4" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Parte 2 de 3" placeholder="XXXX" required>
-      <span aria-hidden="true">–</span>
-      <input maxlength="4" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Parte 3 de 3" placeholder="XXXX" required>
-    </div>
+    <div class="code long" data-code="12"><input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" minlength="12" maxlength="64" aria-label="Código de recuperação" aria-describedby="recovery-error" required></div>
+    <p class="msg bad" id="recovery-error" role="alert" data-code-error hidden></p>
     <button type="submit">Continuar</button>
   </form>
-  <p class="alt"><button type="button" class="link" data-show-view="factors">Voltar para confirmação</button></p>
+  <p class="alt"><button type="button" class="link" data-show-view="factors">Usar outra forma</button></p>
 </div>
 <% } %>
+<% if (it.passkey === "authenticate") { %><%~ include("./passkey-wait", { back: "factors" }) %><% } %>
 
 <script type="module" src="/static/passkey.js?v=<%= it.v %>"></script>
 <script type="module" src="/static/stepup.js?v=<%= it.v %>"></script>

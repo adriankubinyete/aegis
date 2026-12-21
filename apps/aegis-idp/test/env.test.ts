@@ -21,6 +21,8 @@ test("production requires an email and 12+ characters for the seed owner", () =>
   expect(loadEnv({ ...prod, SERVICE_NAME: "" }).SERVICE_NAME).toBe("Aegis Identity Provider");
   expect(loadEnv({ ...prod, SERVICE_NAME: " Acme Login " }).SERVICE_NAME).toBe("Acme Login");
   expect(() => loadEnv({ ...prod, SERVICE_NAME: "Acme: Login" })).toThrow(/SERVICE_NAME/);
+  expect(loadEnv({ ...prod, HELP_URL: "", PRIVACY_URL: "https://example.com/p" })).toMatchObject({ HELP_URL: undefined });
+  expect(() => loadEnv({ ...prod, HELP_URL: "javascript:alert(1)" })).toThrow(/HELP_URL/);
   // what docker-compose.yml passes when they are not set
   expect(loadEnv({ ...prod, SEED_OWNER_LOGIN: "", SEED_OWNER_PASSWORD: "" }).SEED_OWNER_LOGIN).toBeUndefined();
   expect(() => loadEnv({ ...prod, SEED_OWNER_LOGIN: "owner@example.com", SEED_OWNER_PASSWORD: "aegis" })).toThrow(/12 characters/);

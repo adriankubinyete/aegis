@@ -256,7 +256,11 @@ export async function buildApp(
   const viewsDir = fileURLToPath(new URL("./views", import.meta.url));
   // `v` busts the browser cache of the page scripts on every start (deploy): `/static/x.js?v=<%= it.v %>`
   const assetVersion = Date.now().toString(36);
-  await app.register(view, { engine: { eta: new Eta({ views: viewsDir }) }, root: viewsDir, defaultContext: { v: assetVersion } });
+  await app.register(view, {
+    engine: { eta: new Eta({ views: viewsDir }) },
+    root: viewsDir,
+    defaultContext: { v: assetVersion, helpUrl: env.HELP_URL, privacyUrl: env.PRIVACY_URL },
+  });
 
   const checks: Check[] = [
     { name: "database", run: () => db.$queryRaw`SELECT 1` },

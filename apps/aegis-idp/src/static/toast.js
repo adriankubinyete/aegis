@@ -63,9 +63,3 @@ export function flashSignedIn(method) {
     sessionStorage.setItem("aegis.flash", JSON.stringify({ kind: "signed-in", method }));
   } catch {}
 }
-
-// a server-rendered error (the page without JS has it inline): show it as a toast and drop the inline copy
-for (const el of document.querySelectorAll("[data-toast-error]")) {
-  toast("error", el.textContent.trim());
-  el.remove();
-}

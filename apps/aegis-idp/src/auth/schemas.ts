@@ -7,6 +7,8 @@ export const loginQuery = z.object({
   return_to: returnTo.optional(),
   /** how the trip to Google ended */
   google: z.enum(["failed", "canceled", "unknown", "taken", "confirm"]).optional().catch(undefined),
+  /** why the console sent the person here */
+  reason: z.enum(["out", "expired"]).optional().catch(undefined),
 });
 export const loginForm = z.object({
   email: z.string().max(254),
@@ -20,6 +22,7 @@ const b64url32 = z.string().regex(/^[\w-]{43}$/);
 export const consoleQuery = z.object({
   to: returnTo.default("/").describe("the page of the console to go back to"),
   challenge: b64url32.describe("PKCE S256: only the tab that asked can use the code"),
+  reason: z.enum(["expired"]).optional().catch(undefined),
 });
 export const exchangeBody = z.object({ code: b64url32, verifier: b64url32 });
 export const exchangeDto = z.object({

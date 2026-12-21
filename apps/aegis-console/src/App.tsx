@@ -97,7 +97,7 @@ export default function App() {
     () =>
       out.run(
         () => unwrap(client.DELETE("/admin/session")),
-        () => window.location.assign(authUrl("/login")),
+        () => window.location.assign(authUrl("/login?reason=out")),
       ),
     [out.run],
   );

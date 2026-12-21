@@ -22,6 +22,16 @@ const origin = z.preprocess(
     )
     .optional(),
 );
+/** a page people open from the sign-in pages */
+const pageUrl = z.preprocess(
+  (v) => (typeof v === "string" && !v.trim() ? undefined : v),
+  z
+    .string()
+    .max(500)
+    .url()
+    .refine((v) => /^https:\/\//i.test(v), "must start with https://")
+    .optional(),
+);
 const b64Key = z.string().refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64");
 
 export const EnvSchema = z.object({
@@ -48,6 +58,9 @@ export const EnvSchema = z.object({
    *  All three under one domain (aegis.x.com, api.aegis.x.com, auth.aegis.x.com): the console sends its cookie to the API */
   CONSOLE_URL: origin,
   API_URL: origin,
+  /** optional: the "Ajuda" and "Privacidade" links under the sign-in pages. Without one, its link does not show */
+  HELP_URL: pageUrl,
+  PRIVACY_URL: pageUrl,
   /** what authenticator apps and passkey prompts show for the account. Saved on the person's device when they enroll */
   SERVICE_NAME: z.preprocess(
     (v) => (typeof v === "string" && !v.trim() ? undefined : v),

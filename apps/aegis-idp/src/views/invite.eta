@@ -8,9 +8,9 @@
   <form data-invite-new hidden>
     <label for="name">Seu nome</label><input id="name" name="name" autocomplete="name" maxlength="120" required>
     <label for="password">Senha (mínimo de 12 caracteres)</label>
-    <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+    <span class="in"><input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></span>
     <label for="password2">Repita a senha</label>
-    <input id="password2" name="password2" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+    <span class="in"><input id="password2" name="password2" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></span>
     <button type="submit">Criar conta e entrar</button>
   </form>
 

@@ -20,7 +20,7 @@
 </div>
 <form data-totp-form data-add data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>" hidden>
   <label for="code">Código do app autenticador</label>
-  <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>
+  <%~ include("./totp-code") %>
   <button type="submit">Confirmar</button>
 </form>
 <% } else { %>

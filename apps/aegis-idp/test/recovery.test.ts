@@ -137,13 +137,14 @@ describe("recovery codes", () => {
     const cl = await pwSession("lost@rec.test");
     const page = await cl.req("GET", "/login/stepup");
     expect(page.body).toContain("data-recovery-form");
-    // a second form in the same card, hidden until the discreet link asks for it (the flow stays on this page)
+    // a second form in the same card, hidden until its row asks for it (the flow stays on this page)
     expect(page.body).toContain('data-view="recovery" hidden');
     expect(page.body).toContain('data-show-view="recovery"');
     expect(page.body).not.toContain("<details");
-    // passkey and app are main choices (the app code in its own view); one "ou", before the recovery code only
+    // the three ways are one list; the app code has its own view, which leads back to the list
     expect(page.body).toContain('data-view="totp" hidden');
-    expect(page.body.match(/<p class="or">ou<\/p>/g)).toHaveLength(1);
+    expect(page.body.match(/class="row"/g)).toHaveLength(3);
+    expect(page.body.match(/Usar outra forma/g)).toHaveLength(3); // app, recovery code, passkey
     expect(errCode(await useCode(cl, "0000-0000-0000"))).toBe("recovery_failed");
     // typed carelessly: lower case, spaces, and the look-alike letters O / I / L for 0 / 1
     const typed = codes[3]!.toLowerCase().replaceAll("-", " ").replaceAll("0", "o").replaceAll("1", "l");

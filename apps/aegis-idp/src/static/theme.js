@@ -14,6 +14,7 @@
     "--primary": ["--accent"],
     "--primary-foreground": ["--accent-text"],
     "--surface-2": ["--soft"],
+    "--link": ["--link"],
   };
   const STATUS = {
     dark: { "--err": "#ff7a6e", "--err-bg": "#3a1414", "--ok": "#86efac", "--ok-bg": "#12301d" },

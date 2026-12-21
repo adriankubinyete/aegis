@@ -35,6 +35,34 @@ describe("sign-in page", () => {
     expect(body).toContain("/static/login.js"); // disables the submit button while it posts
   });
 
+  test("a wrong password shows by the field, also without JS", async () => {
+    const cl = new Client(c.app);
+    await cl.pageCsrf();
+    const r = await cl.req("POST", "/login", { form: { email: "nobody@login.test", password: "nope", _csrf: cl.csrf! } });
+    expect(r.statusCode).toBe(401);
+    expect(r.body).toMatch(/id="password"[^>]* aria-invalid="true"/);
+    expect(r.body).toMatch(/<p class="msg bad" id="login-error"[^>]*data-login-error>Usuário ou senha incorretos\.<\/p>/);
+    expect(await page()).toMatch(/data-login-error hidden><\/p>/);
+  });
+
+  test("says why the person is here; an unknown reason says nothing", async () => {
+    const at = async (q: string) => (await new Client(c.app).req("GET", `/login?${q}`)).body;
+    expect(await at("reason=out")).toContain("Você saiu da sua conta.");
+    expect(await at("reason=expired&return_to=%2Fconsole%2Fusers")).toContain("Sua sessão expirou.");
+    expect(await at("google=unknown")).toMatch(/class="note bad" role="alert">Não há uma conta ativa/);
+    expect(await at("reason=%3Cb%3Ex")).not.toContain('class="note');
+    expect(await page()).not.toContain('class="note');
+  });
+
+  test("the help and privacy links show only when they are set", async () => {
+    expect(await page()).not.toContain('class="legal"');
+    const s = await setup({ HELP_URL: "https://example.com/ajuda" });
+    const { body } = await new Client(s.app).req("GET", "/login");
+    await s.app.close();
+    expect(body).toContain('<a href="https://example.com/ajuda">Ajuda</a>');
+    expect(body).not.toContain("Privacidade");
+  });
+
   test("names the app from return_to, escaped as text", async () => {
     const body = await page(`/authorize?response_type=code&client_id=${f.clientId}&scope=openid`);
     expect(body).toContain("para continuar em <strong>Demo &lt;b&gt;App&lt;/b&gt;</strong>");

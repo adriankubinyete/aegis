@@ -103,6 +103,7 @@ Há um arquivo só, o `.env` na raiz do repositório, para desenvolvimento. Em p
 | `CONSOLE_URL`, `API_URL`                   |              | Endereços próprios para o console e a API, os dois ou nenhum. Vazios: tudo no `ISSUER`                         |
 | `METRICS_TOKEN`                            | em produção  | Bearer token do `/metrics`                                                                                     |
 | `SERVICE_NAME`                             |              | Nome no app autenticador e na chave de acesso. Padrão: `Aegis Identity Provider`                               |
+| `HELP_URL`, `PRIVACY_URL`                  |              | Links "Ajuda" e "Privacidade" nas telas de login (`https://...`). Vazio: o link não aparece                    |
 | `WEBAUTHN_RP_ID`                           |              | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                                       |
 | `WEBAUTHN_ORIGINS`                         |              | Origens que podem usar chaves de acesso, separadas por vírgula. Padrão: a do `ISSUER`                          |
 | `SEED_OWNER_LOGIN`, `SEED_OWNER_PASSWORD`  |              | Primeira conta, com acesso total (ex.: `root`), criado no primeiro boot. Em produção: 12+ caracteres           |

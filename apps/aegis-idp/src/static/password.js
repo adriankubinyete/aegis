@@ -1,6 +1,7 @@
 // /password#<token>: activates an account or resets its password. The token lives in the URL fragment, which browsers
 // never send to servers, and leaves the address bar at once. It is kept only in this page's memory.
 import { post } from "./http.js";
+import "./page.js";
 
 const root = document.querySelector("[data-password]");
 const $ = (s) => document.querySelector(`[data-password-${s}]`);

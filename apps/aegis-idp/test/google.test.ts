@@ -241,7 +241,7 @@ describe("the answer is only good once, in the browser that asked", () => {
     const state = new URL(await start(b)).searchParams.get("state");
     const to = await go(b, `/login/google/callback?state=${state}&error=access_denied`);
     expect(to).toContain("google=canceled");
-    expect((await b.req("GET", to)).body).not.toContain('role="alert"');
+    expect((await b.req("GET", to)).body).not.toContain('class="note');
   });
   test("it never leaves for another site", async () => {
     for (const bad of ["https://evil.test", "//evil.test"])
