@@ -60,20 +60,22 @@ export function PersonList<P extends Person>({
       {loading && !people.length ? (
         <Loading what="pessoas" shape="lines" />
       ) : (
-        <ul className={cn(cardClass, "overflow-hidden")}>
-          {page.shown.map((p) => (
-            <Line key={p.userId} p={p} action={action?.(p)} pick={pick} />
-          ))}
-          {!people.length && (
-            <li className="settings-row px-4 py-3 text-sm text-muted-foreground">{q ? "Ninguém com esse nome." : empty}</li>
-          )}
-          {page.pager}
-        </ul>
+        <div className={cn(cardClass, "overflow-hidden")}>
+          <ul className="grid gap-0.5 p-1.5">
+            {page.shown.map((p) => (
+              <Line key={p.userId} p={p} action={action?.(p)} pick={pick} />
+            ))}
+            {!people.length && <li className="px-3 py-2.5 text-sm text-muted-foreground">{q ? "Ninguém com esse nome." : empty}</li>}
+          </ul>
+          {page.pager && <ul className="border-t">{page.pager}</ul>}
+        </div>
       )}
       {more > 0 && <p className="text-xs text-muted-foreground">Mais {more === 1 ? "1 pessoa" : `${more} pessoas`}: use a busca.</p>}
     </div>
   );
 }
+
+const row = "flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors duration-100";
 
 function Line<P extends Person>({
   p,
@@ -88,24 +90,22 @@ function Line<P extends Person>({
   const on = pick?.on(p);
   const body = (
     <>
-      <Avatar url={userAvatar(p.userId, p.avatarUpdatedAt)} name={name} seed={p.userId} size={26} round />
-      <span className="min-w-0 flex-1 truncate" title={p.name ? `${p.name} · ${p.email}` : p.email}>
-        {name} {p.name && <span className="text-muted-foreground">{p.email}</span>}
+      <Avatar url={userAvatar(p.userId, p.avatarUpdatedAt)} name={name} seed={p.userId} size={32} round />
+      <span className="min-w-0 flex-1" title={p.name ? `${p.name} · ${p.email}` : p.email}>
+        <span className="block truncate font-medium">{name}</span>
+        {p.name && <span className="block truncate text-xs text-muted-foreground">{p.email}</span>}
       </span>
     </>
   );
   if (pick)
     return (
-      <li className="settings-row">
+      <li>
         <button
           type="button"
           aria-pressed={on}
           disabled={pick.disabled}
           onClick={() => pick.onPick(p)}
-          className={cn(
-            "flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-surface-2 disabled:opacity-50",
-            on && "bg-link/8",
-          )}
+          className={cn(row, "w-full cursor-pointer text-left hover:bg-surface-2 disabled:opacity-50", on && "bg-link/10 hover:bg-link/14")}
         >
           {body}
           {on && <CheckIcon aria-hidden className="size-4 shrink-0 text-link" />}
@@ -113,7 +113,7 @@ function Line<P extends Person>({
       </li>
     );
   return (
-    <li className="settings-row flex items-center gap-3 px-4 py-2.5 text-sm">
+    <li className={cn(row, "hover:bg-surface-2")}>
       {body}
       {action && (
         <Button
