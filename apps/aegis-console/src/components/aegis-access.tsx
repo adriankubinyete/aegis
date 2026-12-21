@@ -386,6 +386,7 @@ export function AegisAccess({
           <TabsContent value="perms" className="grid gap-4">
             {adminSwitch}
             {summary}
+            {!admin && <p className="text-xs text-muted-foreground">Vem dos grupos: para mudar, troque os grupos ou edite um grupo.</p>}
           </TabsContent>
           <TabsContent value="groups">{pills}</TabsContent>
           <TabsContent value="account">{account}</TabsContent>

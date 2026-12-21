@@ -417,7 +417,7 @@ function GroupDetail({ g, people, reload, onGone }: { g: AegisGroup; people: Aeg
   return (
     <div className="grid gap-4">
       <ActionError error={act.error} />
-      <Tabs defaultValue="members">
+      <Tabs defaultValue="perms">
         <div>
           <TabsList>
             <TabsTrigger value="members">
