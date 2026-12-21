@@ -122,6 +122,8 @@ export function SettingsRow({
           )}
         >
           {body}
+          {/* with onToggle, only something to read: the whole row is already the button */}
+          {action && <span className="hidden shrink-0 sm:block">{action}</span>}
           <ChevronRightIcon
             aria-hidden
             className={cn(

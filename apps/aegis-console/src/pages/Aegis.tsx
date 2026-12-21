@@ -2,7 +2,7 @@
 import type { paths } from "@aegis/contracts";
 import { CrownIcon, PlusIcon, ShieldCheckIcon, Trash2Icon, UserIcon, UsersIcon } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
-import { count, GROUP_NAME_MAX, RowText, SmallTitle } from "@/components/access-parts";
+import { count, GROUP_NAME_MAX, RowText } from "@/components/access-parts";
 import {
   AegisAccess,
   type AegisGroup,
@@ -15,14 +15,16 @@ import {
 } from "@/components/aegis-access";
 import { Avatar } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
+import { usePage } from "@/components/list-pager";
 import { PendingBar } from "@/components/pending-bar";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { SystemEmail, SystemFeedback, SystemLinks, type SystemSettings } from "@/components/system-settings";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { cardClass } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { SearchInput } from "@/components/ui/search-input";
 import { notify } from "@/components/ui/sonner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { COMPANY_KEYS, changes, flip } from "@/lib/aegis-perms";
 import { userAvatar } from "@/lib/avatar";
 import { useDebounced } from "@/lib/search";
@@ -178,20 +180,29 @@ function AddPerson({ inside, onPick }: { inside: Set<string>; onPick: (p: Someon
 
 /** the editor under an open row */
 const RowPanel = ({ children }: { children: React.ReactNode }) => <li className="settings-row px-4 pt-2 pb-5">{children}</li>;
+const PER = 8;
+const wide = "w-[min(46rem,calc(100vw-2rem))] max-w-none sm:max-w-none";
+const matches = (p: Someone, q: string) => !q || label(p).toLowerCase().includes(q) || p.email.toLowerCase().includes(q);
 
 function People({ d, reload }: { d: Data; reload: () => void }) {
   const [open, setOpen] = useState<string>();
   /** chosen in "Adicionar pessoa", with no access yet: in the list until the first "Aplicar" */
   const [added, setAdded] = useState<Someone>();
+  const [q, setQ] = useState("");
   const extra = added && !d.people.some((p) => p.userId === added.userId) ? [added] : [];
   const list: Someone[] = [...extra, ...d.people];
+  const found = list.filter((p) => matches(p, q.trim().toLowerCase()));
+  const page = usePage(found, PER);
+  const who = list.find((p) => p.userId === open);
+  const person = who && d.people.find((x) => x.userId === who.userId);
   const act = useAct();
-  const leave = async (who: Someone) => {
-    if (!d.people.some((p) => p.userId === who.userId)) return setAdded(undefined);
-    if (!(await askConfirm(`Tirar o acesso de ${label(who)} ao Aegis? O acesso aos aplicativos das organizações não muda.`))) return;
+  const close = () => (setOpen(undefined), setAdded(undefined));
+  const leave = async (w: Someone) => {
+    if (!d.people.some((p) => p.userId === w.userId)) return close();
+    if (!(await askConfirm(`Tirar o acesso de ${label(w)} ao Aegis? O acesso aos aplicativos das organizações não muda.`))) return;
     act.run(
-      () => unwrap(client.PUT("/admin/aegis/people/{id}", { params: { path: { id: who.userId } }, body: { admin: false, groupIds: [] } })),
-      () => (notify("success", `${label(who)} não mexe mais no Aegis.`), setAdded(undefined), setOpen(undefined), reload()),
+      () => unwrap(client.PUT("/admin/aegis/people/{id}", { params: { path: { id: w.userId } }, body: { admin: false, groupIds: [] } })),
+      () => (notify("success", `${label(w)} não mexe mais no Aegis.`), close(), reload()),
     );
   };
   return (
@@ -200,86 +211,138 @@ function People({ d, reload }: { d: Data; reload: () => void }) {
       <SettingsGroup
         title="Pessoas"
         description="Quem pode mexer no Aegis e com qual acesso."
-        action={<AddPerson inside={new Set(list.map((p) => p.userId))} onPick={(p) => (setAdded(p), setOpen(p.userId))} />}
-      >
-        {list.map((p) => {
-          const person = d.people.find((x) => x.userId === p.userId);
-          const on = open === p.userId;
-          return (
-            <Fragment key={p.userId}>
-              <SettingsRow
-                avatar={<Avatar url={userAvatar(p.userId, p.avatarUpdatedAt)} name={label(p)} seed={p.userId} size={36} round />}
-                title={label(p)}
-                hint={person ? levelOf(person, d.groups) : "Ainda sem acesso"}
-                tone={person?.status === "SUSPENDED" ? "warning" : undefined}
-                open={on}
-                onToggle={() => setOpen(on ? undefined : p.userId)}
+        action={
+          <div className="flex items-center gap-2">
+            {list.length > PER && (
+              <SearchInput
+                value={q}
+                onChange={(v) => (setQ(v), page.reset())}
+                label="Buscar pessoa"
+                placeholder="Buscar pessoa..."
+                className="w-48"
               />
-              {on && (
-                <RowPanel>
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-                    <a href={href("users", p.userId)} className="truncate hover:text-foreground hover:underline">
-                      {p.email}
+            )}
+            <AddPerson inside={new Set(list.map((p) => p.userId))} onPick={(p) => (setAdded(p), setOpen(p.userId))} />
+          </div>
+        }
+      >
+        {page.shown.map((p) => {
+          const pp = d.people.find((x) => x.userId === p.userId);
+          return (
+            <SettingsRow
+              key={p.userId}
+              avatar={<Avatar url={userAvatar(p.userId, p.avatarUpdatedAt)} name={label(p)} seed={p.userId} size={36} round />}
+              title={label(p)}
+              hint={pp ? levelOf(pp, d.groups) : "Ainda sem acesso"}
+              tone={pp?.status === "SUSPENDED" ? "warning" : undefined}
+              onToggle={() => setOpen(p.userId)}
+            />
+          );
+        })}
+        {!found.length && <SettingsRow title="Ninguém com esse nome" />}
+        {page.pager}
+      </SettingsGroup>
+      <Dialog open={!!who} onOpenChange={(o) => !o && close()}>
+        {who && (
+          <DialogContent title={label(who)} description={who.email} className={wide}>
+            <DialogBody>
+              <AegisAccess
+                key={who.userId}
+                userId={who.userId}
+                name={label(who)}
+                person={person}
+                groups={d.groups}
+                onSaved={reload}
+                account={
+                  <div className="grid justify-items-start gap-4 text-sm">
+                    <a href={href("users", who.userId)} className="text-link hover:underline">
+                      Abrir a página da conta
                     </a>
                     {!person?.fixed && (
-                      <Button size="sm" variant="outline" disabled={act.busy} onClick={() => leave(p)}>
-                        {person ? "Tirar o acesso" : "Cancelar"}
+                      <Button variant="outline" disabled={act.busy} onClick={() => leave(who)}>
+                        {person ? "Tirar o acesso ao Aegis" : "Cancelar"}
                       </Button>
                     )}
                   </div>
-                  <AegisAccess key={p.userId} userId={p.userId} name={label(p)} person={person} groups={d.groups} onSaved={reload} />
-                </RowPanel>
-              )}
-            </Fragment>
-          );
-        })}
-      </SettingsGroup>
+                }
+              />
+            </DialogBody>
+          </DialogContent>
+        )}
+      </Dialog>
     </>
   );
 }
 
+/** up to five faces and "Ana, Carla, Davi e mais 45": the size of a group at a glance */
+function Faces({ people }: { people: AegisPerson[] }) {
+  if (!people.length) return <span className="text-[13px] text-muted-foreground">Ninguém</span>;
+  const names = people.slice(0, 3).map((p) => label(p).split(/\s+/)[0]);
+  const rest = people.length - names.length;
+  return (
+    <span className="flex items-center gap-2.5">
+      <span className="flex">
+        {people.slice(0, 5).map((p, i) => (
+          <span key={p.userId} className={cn("rounded-full ring-2 ring-card", i > 0 && "-ml-1.5")}>
+            <Avatar url={userAvatar(p.userId, p.avatarUpdatedAt)} name={label(p)} seed={p.userId} size={22} round />
+          </span>
+        ))}
+      </span>
+      <span className="max-w-56 truncate text-[13px] text-muted-foreground">
+        {names.join(", ")}
+        {rest > 0 && ` e mais ${rest}`}
+      </span>
+    </span>
+  );
+}
+
+const membersOf = (g: AegisGroup, people: AegisPerson[]) => people.filter((p) => p.groupIds.includes(g.id));
+
 function Groups({ d, reload }: { d: Data; reload: () => void }) {
   const [open, setOpen] = useState<string>();
+  const g = d.groups.find((x) => x.id === open);
   return (
-    <SettingsGroup
-      title="Grupos de acesso"
-      description="Conjuntos de permissões para dar de uma vez."
-      action={
-        <NewAegisGroup
-          groups={d.groups}
-          onSaved={(id) => (setOpen(id), reload())}
-          trigger={(show) => (
-            <Button size="sm" variant="default" onClick={show}>
-              <PlusIcon />
-              Novo grupo
-            </Button>
-          )}
-        />
-      }
-    >
-      {d.groups.length === 0 && (
-        <SettingsRow title="Nenhum grupo" hint="Crie um para cada tipo de trabalho, como Suporte ou Aplicativos." />
-      )}
-      {d.groups.map((g) => {
-        const on = open === g.id;
-        return (
-          <Fragment key={g.id}>
-            <SettingsRow
-              icon={<UsersIcon />}
-              title={g.name}
-              hint={`${count(g.permissions.length, "permissão", "permissões")}, ${count(g.members, "pessoa", "pessoas")}`}
-              open={on}
-              onToggle={() => setOpen(on ? undefined : g.id)}
-            />
-            {on && (
-              <RowPanel>
-                <GroupDetail key={g.id} g={g} people={d.people} reload={reload} />
-              </RowPanel>
+    <>
+      <SettingsGroup
+        title="Grupos de acesso"
+        description="Conjuntos de permissões para dar de uma vez."
+        action={
+          <NewAegisGroup
+            groups={d.groups}
+            onSaved={(id) => (setOpen(id), reload())}
+            trigger={(show) => (
+              <Button size="sm" variant="default" onClick={show}>
+                <PlusIcon />
+                Novo grupo
+              </Button>
             )}
-          </Fragment>
-        );
-      })}
-    </SettingsGroup>
+          />
+        }
+      >
+        {d.groups.length === 0 && (
+          <SettingsRow title="Nenhum grupo" hint="Crie um para cada tipo de trabalho, como Suporte ou Aplicativos." />
+        )}
+        {d.groups.map((x) => (
+          <SettingsRow
+            key={x.id}
+            icon={<UsersIcon />}
+            title={x.name}
+            hint={count(x.permissions.length, "permissão", "permissões")}
+            action={<Faces people={membersOf(x, d.people)} />}
+            onToggle={() => setOpen(x.id)}
+          />
+        ))}
+      </SettingsGroup>
+      <Dialog open={!!g} onOpenChange={(o) => !o && setOpen(undefined)}>
+        {g && (
+          <DialogContent title={g.name} className={wide}>
+            <DialogBody>
+              <GroupDetail key={g.id} g={g} people={d.people} reload={reload} onGone={() => setOpen(undefined)} />
+            </DialogBody>
+          </DialogContent>
+        )}
+      </Dialog>
+    </>
   );
 }
 
@@ -293,7 +356,7 @@ export function RenameGroup({ name, save, onDone }: { name: string; save: (name:
   );
 }
 
-function GroupDetail({ g, people, reload }: { g: AegisGroup; people: AegisPerson[]; reload: () => void }) {
+function GroupDetail({ g, people, reload, onGone }: { g: AegisGroup; people: AegisPerson[]; reload: () => void; onGone: () => void }) {
   const [perms, setPerms] = useState(g.permissions);
   const key = g.permissions.join();
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the content
@@ -301,6 +364,13 @@ function GroupDetail({ g, people, reload }: { g: AegisGroup; people: AegisPerson
   const act = useAct();
   const diff = changes(perms, g.permissions);
   useLeaveGuard(diff > 0);
+  const [q, setQ] = useState("");
+  const [adding, setAdding] = useState(false);
+  const inside = membersOf(g, people);
+  // to add: people of Aegis outside the group; full access needs no group
+  const pool = adding ? people.filter((p) => !p.admin && !p.groupIds.includes(g.id)) : inside;
+  const found = pool.filter((p) => matches(p, q.trim().toLowerCase()));
+  const page = usePage(found, 6);
   const path = { params: { path: { id: g.id } } };
   const toggle = (p: AegisPerson) =>
     act.run(
@@ -311,66 +381,97 @@ function GroupDetail({ g, people, reload }: { g: AegisGroup; people: AegisPerson
             body: { admin: p.admin, groupIds: flip(p.groupIds, g.id) },
           }),
         ),
-      reload,
+      () => (notify("success", adding ? `${label(p)} entrou no grupo.` : `${label(p)} saiu do grupo.`), reload()),
     );
   const remove = async () =>
     (await askConfirm(`Excluir o grupo ${g.name}? Quem está só nele deixa de mexer no Aegis.`)) &&
     act.run(
       () => unwrap(client.DELETE("/admin/aegis/groups/{id}", path)),
-      () => (notify("success", `Grupo ${g.name} excluído.`), reload()),
+      () => (notify("success", `Grupo ${g.name} excluído.`), onGone(), reload()),
     );
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-4">
       <ActionError error={act.error} />
-      <div className="flex items-center gap-2">
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{g.name}</h2>
-        <RenameGroup
-          key={g.name}
-          name={g.name}
-          save={(name) => unwrap(client.PATCH("/admin/aegis/groups/{id}", { ...path, body: { name } }))}
-          onDone={reload}
-        />
-        <Button variant="outline" disabled={act.busy} onClick={remove}>
-          <Trash2Icon />
-          Excluir
-        </Button>
-      </div>
-      <div className="grid gap-2">
-        <SmallTitle>Quem está no grupo</SmallTitle>
-        <div className="flex flex-wrap gap-x-5 gap-y-2">
-          {people
-            .filter((p) => !p.admin || p.groupIds.includes(g.id))
-            .map((p) => (
-              // biome-ignore lint/a11y/noLabelWithoutControl: the Checkbox inside is the control
-              <label key={p.userId} className="flex cursor-pointer items-center gap-2 text-sm">
-                <Checkbox checked={p.groupIds.includes(g.id)} disabled={act.busy} aria-label={label(p)} onCheckedChange={() => toggle(p)} />
-                <Avatar url={userAvatar(p.userId, p.avatarUpdatedAt)} name={label(p)} seed={p.userId} size={20} round />
-                {label(p)}
-              </label>
-            ))}
+      <Tabs defaultValue="members">
+        <div className="flex items-start justify-between gap-2">
+          <TabsList className="flex-1">
+            <TabsTrigger value="members">
+              Membros <span className="ml-1 text-muted-foreground tabular-nums">{inside.length}</span>
+            </TabsTrigger>
+            <TabsTrigger value="perms">
+              Permissões <span className="ml-1 text-muted-foreground tabular-nums">{g.permissions.length}</span>
+            </TabsTrigger>
+          </TabsList>
+          <RenameGroup
+            key={g.name}
+            name={g.name}
+            save={(name) => unwrap(client.PATCH("/admin/aegis/groups/{id}", { ...path, body: { name } }))}
+            onDone={reload}
+          />
+          <Button variant="outline" disabled={act.busy} onClick={remove}>
+            <Trash2Icon />
+            Excluir
+          </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Quem ainda não mexe no Aegis entra pela aba Pessoas. Quem é Administrador total já pode tudo e não precisa de grupo.
-        </p>
-      </div>
-      <div className="grid gap-2">
-        <SmallTitle>O que o grupo permite</SmallTitle>
-        <PendingBar
-          count={diff}
-          busy={act.busy || perms.length === 0}
-          onDiscard={() => setPerms(g.permissions)}
-          onApply={() =>
-            act.run(
-              () => unwrap(client.PATCH("/admin/aegis/groups/{id}", { ...path, body: { permissions: asKeys(perms) } })),
-              () => (notify("success", `Grupo ${g.name} atualizado para todos que estão nele.`), reload()),
-            )
-          }
-        />
-        {perms.length === 0 && (
-          <p className="text-sm text-warn">Um grupo precisa de pelo menos uma permissão. Se não serve mais, exclua.</p>
-        )}
-        <PermEditor value={perms} onChange={setPerms} disabled={act.busy} />
-      </div>
+        <TabsContent value="members" className="grid gap-3">
+          <div className="flex gap-2">
+            <SearchInput
+              value={q}
+              onChange={(v) => (setQ(v), page.reset())}
+              label={adding ? "Buscar quem adicionar" : "Buscar membro"}
+              placeholder={adding ? "Buscar quem adicionar..." : "Buscar membro..."}
+              className="flex-1"
+            />
+            <Button variant={adding ? "outline" : "default"} onClick={() => (setAdding(!adding), setQ(""), page.reset())}>
+              {adding ? (
+                "Ver membros"
+              ) : (
+                <>
+                  <PlusIcon />
+                  Adicionar
+                </>
+              )}
+            </Button>
+          </div>
+          <ul className={cn(cardClass, "overflow-hidden")}>
+            {page.shown.map((p) => (
+              <li key={p.userId} className="settings-row flex items-center gap-3 px-4 py-2.5 text-sm">
+                <Avatar url={userAvatar(p.userId, p.avatarUpdatedAt)} name={label(p)} seed={p.userId} size={26} round />
+                <span className="min-w-0 flex-1 truncate">
+                  {label(p)} <span className="text-muted-foreground">{p.email}</span>
+                </span>
+                <Button size="sm" variant={adding ? "outline" : "ghost"} disabled={act.busy} onClick={() => toggle(p)}>
+                  {adding ? "Adicionar" : "Tirar"}
+                </Button>
+              </li>
+            ))}
+            {!found.length && (
+              <li className="settings-row px-4 py-3 text-sm text-muted-foreground">
+                {q ? "Ninguém com esse nome." : adding ? "Todo mundo do Aegis já está no grupo." : "Ninguém no grupo ainda."}
+              </li>
+            )}
+            {page.pager}
+          </ul>
+          {adding && <p className="text-xs text-muted-foreground">Quem ainda não mexe no Aegis entra por Pessoas.</p>}
+        </TabsContent>
+        <TabsContent value="perms" className="grid gap-3">
+          <PendingBar
+            count={diff}
+            busy={act.busy || perms.length === 0}
+            onDiscard={() => setPerms(g.permissions)}
+            onApply={() =>
+              act.run(
+                () => unwrap(client.PATCH("/admin/aegis/groups/{id}", { ...path, body: { permissions: asKeys(perms) } })),
+                () => (notify("success", `Grupo ${g.name} atualizado para todos que estão nele.`), reload()),
+              )
+            }
+          />
+          {perms.length === 0 && (
+            <p className="text-sm text-warn">Um grupo precisa de pelo menos uma permissão. Se não serve mais, exclua.</p>
+          )}
+          <PermEditor value={perms} onChange={setPerms} disabled={act.busy} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

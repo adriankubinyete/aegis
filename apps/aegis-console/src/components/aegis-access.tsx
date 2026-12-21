@@ -1,7 +1,7 @@
 // What one person may do in Aegis: full access, or the sum of their groups. The same editor on the Aegis screen and on
 // the person's page.
 import type { paths } from "@aegis/contracts";
-import { CheckIcon, MinusIcon, PlusIcon, ShieldCheckIcon } from "lucide-react";
+import { PlusIcon, ShieldCheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GROUP_NAME_MAX, Pill, SmallTitle } from "@/components/access-parts";
 import { PendingBar } from "@/components/pending-bar";
@@ -12,6 +12,7 @@ import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/
 import { Input } from "@/components/ui/input";
 import { notify } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ALL_KEYS, AREAS, changes, flip, MODELS, sumOf } from "@/lib/aegis-perms";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
@@ -96,42 +97,38 @@ export function PermEditor({
   );
 }
 
-/** What the person ends up with, read only, saying which group gives each permission. */
+/** What the person ends up with, read only: one line per area with what it allows; the tooltip says which group gives it. */
 function Summary({ admin, groups }: { admin: boolean; groups: AegisGroup[] }) {
   const by = sumOf(groups);
-  if (!admin && by.size === 0)
+  if (admin) return <p className="text-sm text-muted-foreground">Pode tudo, em todas as organizações.</p>;
+  if (by.size === 0)
     return (
       <p className="rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground">
         Nada no Aegis. Só entra nos aplicativos das organizações em que está.
       </p>
     );
   return (
-    <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
-      {AREAS.map((a) => (
-        <div key={a.name}>
-          <div className="mb-1 text-[13px] font-semibold">{a.name}</div>
-          <ul className="grid gap-0.5">
-            {a.perms.map((p) => {
-              const from = by.get(p.key);
-              const has = admin || !!from;
-              return (
-                <li key={p.key} className={cn("flex items-start gap-1.5 text-[13px]", !has && "text-muted-foreground opacity-60")}>
-                  {has ? (
-                    <CheckIcon aria-label="pode" className="mt-0.75 size-3.5 shrink-0 text-ok" />
-                  ) : (
-                    <MinusIcon aria-label="não pode" className="mt-0.75 size-3.5 shrink-0" />
-                  )}
-                  <span>
+    <dl className="grid grid-cols-[minmax(7rem,10rem)_1fr] text-[13px]">
+      {AREAS.map((a) => {
+        const has = a.perms.filter((p) => by.has(p.key));
+        return (
+          <div key={a.name} className="col-span-2 grid grid-cols-subgrid border-t py-2.5 first:border-t-0">
+            <dt className="pt-0.5 text-muted-foreground">{a.name}</dt>
+            <dd className="flex flex-wrap gap-1.5">
+              {has.length ? (
+                has.map((p) => (
+                  <span key={p.key} title={`Vem de ${by.get(p.key)?.join(" + ")}`} className="rounded-md border px-2 py-0.5">
                     {p.label}
-                    {!admin && from && <span className="text-muted-foreground"> · {from.join(" + ")}</span>}
                   </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </div>
+                ))
+              ) : (
+                <span className="pt-0.5 text-muted-foreground">Nada</span>
+              )}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 
@@ -218,6 +215,7 @@ export function AegisAccess({
   person,
   groups,
   onSaved,
+  account,
 }: {
   userId: string;
   name: string;
@@ -225,6 +223,8 @@ export function AegisAccess({
   person?: AegisPerson;
   groups: AegisGroup[];
   onSaved: () => void;
+  /** with it, the editor is in tabs (Permissões, Grupos, Conta), for a modal */
+  account?: React.ReactNode;
 }) {
   const was = { admin: !!person?.admin, ids: person?.groupIds ?? [] };
   const [admin, setAdmin] = useState(was.admin);
@@ -241,59 +241,91 @@ export function AegisAccess({
       () => unwrap(client.PUT("/admin/aegis/people/{id}", { params: { path: { id: userId } }, body: { admin, groupIds: sel } })),
       () => (notify("success", `Acesso de ${name} aplicado.`), onSaved()),
     );
+  const adminSwitch = (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the Switch inside is the control
+    <label className={cn("flex cursor-pointer items-center gap-3 rounded-lg border p-3", admin && "border-link/60 bg-link/8")}>
+      <ShieldCheckIcon className={cn("size-5 shrink-0", admin ? "text-link" : "text-muted-foreground")} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">Administrador total</span>
+        <span className="block text-xs text-muted-foreground">
+          {person?.fixed
+            ? "A primeira conta não perde este acesso."
+            : "Pode tudo, em todas as organizações, inclusive dar acesso a outras pessoas."}
+        </span>
+      </span>
+      <Switch
+        checked={admin}
+        disabled={act.busy || (person?.fixed && was.admin)}
+        onCheckedChange={setAdmin}
+        aria-label={`Administrador total: ${name}`}
+      />
+    </label>
+  );
+  const pills = admin ? (
+    <p className="text-sm text-muted-foreground">Administrador total já pode tudo e não precisa de grupo.</p>
+  ) : (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {groups.map((g) => (
+        <Pill
+          key={g.id}
+          on={sel.includes(g.id)}
+          changed={sel.includes(g.id) !== was.ids.includes(g.id)}
+          disabled={act.busy}
+          onClick={() => setSel(flip(sel, g.id))}
+        >
+          {g.name}
+        </Pill>
+      ))}
+      <NewAegisGroup
+        groups={groups}
+        onSaved={(id) => (setSel((s) => [...s, id]), onSaved())}
+        trigger={(open) => (
+          <Button size="sm" variant="ghost" onClick={open}>
+            <PlusIcon />
+            Novo grupo
+          </Button>
+        )}
+      />
+    </div>
+  );
+  const bar = <PendingBar count={pending} busy={act.busy} onApply={apply} onDiscard={() => (setSel(was.ids), setAdmin(was.admin))} />;
+  const summary = <Summary admin={admin} groups={groups.filter((g) => sel.includes(g.id))} />;
+  if (account)
+    return (
+      <div className="grid gap-4">
+        <ActionError error={act.error} />
+        {bar}
+        <Tabs defaultValue="perms">
+          <TabsList>
+            <TabsTrigger value="perms">Permissões</TabsTrigger>
+            <TabsTrigger value="groups">
+              Grupos {!admin && <span className="ml-1 text-muted-foreground tabular-nums">{sel.length}</span>}
+            </TabsTrigger>
+            <TabsTrigger value="account">Conta</TabsTrigger>
+          </TabsList>
+          <TabsContent value="perms" className="grid gap-4">
+            {adminSwitch}
+            {summary}
+          </TabsContent>
+          <TabsContent value="groups">{pills}</TabsContent>
+          <TabsContent value="account">{account}</TabsContent>
+        </Tabs>
+      </div>
+    );
   return (
     <div className="grid gap-5">
       <ActionError error={act.error} />
-      {/* biome-ignore lint/a11y/noLabelWithoutControl: the Switch inside is the control */}
-      <label className={cn("flex cursor-pointer items-center gap-3 rounded-lg border p-3", admin && "border-link/60 bg-link/8")}>
-        <ShieldCheckIcon className={cn("size-5 shrink-0", admin ? "text-link" : "text-muted-foreground")} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">Administrador total</span>
-          <span className="block text-xs text-muted-foreground">
-            {person?.fixed
-              ? "A primeira conta não perde este acesso."
-              : "Pode tudo, em todas as organizações, inclusive dar acesso a outras pessoas."}
-          </span>
-        </span>
-        <Switch
-          checked={admin}
-          disabled={act.busy || (person?.fixed && was.admin)}
-          onCheckedChange={setAdmin}
-          aria-label={`Administrador total: ${name}`}
-        />
-      </label>
+      {adminSwitch}
       {!admin && (
         <div className="grid gap-2">
           <SmallTitle>Grupos de acesso</SmallTitle>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {groups.map((g) => (
-              <Pill
-                key={g.id}
-                on={sel.includes(g.id)}
-                changed={sel.includes(g.id) !== was.ids.includes(g.id)}
-                disabled={act.busy}
-                onClick={() => setSel(flip(sel, g.id))}
-              >
-                {g.name}
-              </Pill>
-            ))}
-            <NewAegisGroup
-              groups={groups}
-              onSaved={(id) => (setSel((s) => [...s, id]), onSaved())}
-              trigger={(open) => (
-                <Button size="sm" variant="ghost" onClick={open}>
-                  <PlusIcon />
-                  Novo grupo
-                </Button>
-              )}
-            />
-          </div>
+          {pills}
         </div>
       )}
-      <PendingBar count={pending} busy={act.busy} onApply={apply} onDiscard={() => (setSel(was.ids), setAdmin(was.admin))} />
+      {bar}
       <div className="grid gap-3">
         <SmallTitle>{pending ? `O que ${name} vai poder fazer` : `O que ${name} pode fazer`}</SmallTitle>
-        <Summary admin={admin} groups={groups.filter((g) => sel.includes(g.id))} />
+        {summary}
       </div>
     </div>
   );
