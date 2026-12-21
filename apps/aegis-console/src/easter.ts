@@ -7,7 +7,7 @@ const LINES = [
   "Erro: luz demais.",
   "leonardo recusou o pedido.",
   "O modo escuro é o único modo.",
-  "Tente de novo em outra vida.",
+  "Aqui só tem escuridão.",
 ];
 
 export function refuseLight() {
