@@ -243,8 +243,10 @@ body {
 [data-style="cgit"] tbody tr:nth-child(even) {
   background: var(--surface-2);
 }
+/* the header in a color of its own, also inside a card (whose ground is the first row's) */
 [data-style="cgit"] thead {
   border: 0;
+  background: var(--background);
 }
 [data-style="cgit"] th {
   font-weight: 400;
