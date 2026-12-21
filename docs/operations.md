@@ -13,14 +13,14 @@ The container runs as the user `bun`, not root. A log volume made by an older im
 `main` is what runs in production, and only a tag deploys it. The version is one for the whole system (root `package.json`, mirrored in every package).
 
 1. Merge `dev` into `main` (pull request).
-2. On `main`: `bun run release` (preview: `bun run release:dry`). It bumps the version from the commits since the last tag, writes `CHANGELOG.md`, commits and tags `vX.Y.Z-alpha.N`.
+2. On `main`: `bun run release` (preview: `bun run release:dry`). It bumps the version from the commits since the last tag, writes `CHANGELOG.md`, commits and tags `vX.Y.Z`. Below `1.0.0`, `fix` and `feat` bump the patch and a breaking change bumps the minor; to choose the number: `bun run release --release-as 0.5.0`.
 3. `git push --follow-tags origin main`.
 4. Bring `dev` up to `main`: `git checkout dev && git merge --ff-only main && git push`.
 
 The tag starts two things:
 
 - **Dokploy** deploys it: in the compose service, General, GitHub provider, set the trigger type to the tag ("On Tag"), not to a push. If the compose service has no such option, turn Autodeploy off and deploy by hand or through `POST /api/compose.deploy`.
-- **GitHub** makes a Release (`.github/workflows/release.yml`) with that version's section of `CHANGELOG.md`, marked pre-release while the version has a `-` (alpha).
+- **GitHub** makes a Release (`.github/workflows/release.yml`) with that version's section of `CHANGELOG.md`, marked pre-release when the version has a `-` (`--prerelease alpha`).
 
 Where the version shows: the console sidebar (under the user menu, for everyone), `GET /healthz` (`version`) and the OpenAPI document.
 

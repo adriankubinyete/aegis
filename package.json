@@ -27,8 +27,8 @@
     "lint:fix": "biome check --write .",
     "lint:deps": "depcruise apps/aegis-idp/src --config .dependency-cruiser.cjs",
     "prepare": "lefthook install",
-    "release": "commit-and-tag-version --prerelease alpha",
-    "release:dry": "commit-and-tag-version --prerelease alpha --dry-run"
+    "release": "commit-and-tag-version",
+    "release:dry": "commit-and-tag-version --dry-run"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
