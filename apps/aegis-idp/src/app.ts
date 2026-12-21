@@ -54,8 +54,16 @@ import { type InvitationsService, invitationsPlugin } from "./invitations";
 import { PrismaInvitationsService } from "./invitations/service";
 import type { MaintenanceService } from "./maintenance";
 import { PrismaMaintenanceService } from "./maintenance/service";
-import { managementPlugin } from "./management";
-import { type Check, countMigrationsOnDisk, createMetrics, type Metrics, observabilityPlugin, runChecks } from "./observability";
+import { healthPagePlugin, managementPlugin } from "./management";
+import {
+  type Check,
+  countMigrationsOnDisk,
+  createHistory,
+  createMetrics,
+  type Metrics,
+  observabilityPlugin,
+  runChecks,
+} from "./observability";
 import { type OidcService, oidcPlugin } from "./oidc";
 import { PrismaOidcService } from "./oidc/service";
 import { type OrganizationsService, organizationsPlugin } from "./organizations";
@@ -227,7 +235,7 @@ export async function buildApp(
     cookieOpts: { path: "/", secure: true, httpOnly: true, sameSite: "strict" },
     getToken: (req) => (req.headers["x-csrf-token"] as string | undefined) ?? (req.body as { _csrf?: string } | undefined)?._csrf,
   });
-  await registerStatic(app);
+  await registerStatic(app, env.NODE_ENV === "development");
   if (redis) {
     redis.on("error", (e) =>
       app.log.warn({ ns: "redis", err: e.message }, "redis unavailable: rate limiting and cache are off until it is back"),
@@ -431,7 +439,23 @@ export async function buildApp(
     ),
   );
 
+  const history = createHistory(metrics);
+  await app.register(
+    healthPagePlugin(
+      {
+        history,
+        webhooks,
+        audit,
+        oidc,
+        redis: !!redis,
+        pool: () => ({ total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount }),
+      },
+      guards,
+    ),
+  );
+
   app.addHook("onClose", async () => {
+    history.stop();
     await maintenance.stop();
     await webhooks.stop(); // what is on its way finishes before the database closes
     await close();

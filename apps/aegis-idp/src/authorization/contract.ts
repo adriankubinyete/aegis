@@ -174,6 +174,7 @@ export interface PolicyService {
   /** `inAegis`: the target has access to Aegis, so only an admin may touch them */
   suspendUser(a: PolicyActor, inAegis: boolean): Decision;
   deleteUser(a: PolicyActor, inAegis: boolean): Decision;
+  renameUser(a: PolicyActor, inAegis: boolean): Decision;
   resetFactors(a: PolicyActor, inAegis: boolean): Decision;
   resetPassword(a: PolicyActor, inAegis: boolean): Decision;
   inviteMember(a: PolicyActor, grant: OrgRole): Decision;

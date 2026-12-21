@@ -30,7 +30,7 @@ Every non-OAuth error has the same body, \`ErrorResponse\`: \`{ "error": { "code
 `;
 
 const INTEGRATION_INTRO = `
-OpenID Connect provider for Falevox applications: **Authorization Code + PKCE (S256)**, implemented with \`jose\`. Discovery: \`/.well-known/openid-configuration\`.
+OpenID Connect provider for your applications: **Authorization Code + PKCE (S256)**, implemented with \`jose\`. Discovery: \`/.well-known/openid-configuration\`.
 
 ## Token claims (access token, \`typ: at+jwt\`, RS256)
 | claim | meaning |

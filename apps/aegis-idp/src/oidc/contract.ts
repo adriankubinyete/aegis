@@ -33,6 +33,8 @@ export interface OidcService {
   rotateKey(): Promise<string>;
   /** Throws when there is no active signing key (readiness check). */
   hasActiveKey(): Promise<void>;
+  /** when the key that signs now was made; null: none */
+  activeKeySince(): Promise<Date | null>;
   jwks(): Promise<{ keys: JWK[] }>;
   discovery(): { issuer: string } & Record<string, unknown>;
   /** A second factor (level mfa) is required: the application or the organization requires it, the user belongs to the

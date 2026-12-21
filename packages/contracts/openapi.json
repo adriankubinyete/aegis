@@ -4372,6 +4372,177 @@
             }
           }
         }
+      },
+      "patch": {
+        "summary": "Change a user's name",
+        "tags": [
+          "Users"
+        ],
+        "description": "The name people and applications see. Applications get the new one at the next sign-in or token refresh.\n\n**Who may call:** users:update. People with access to Aegis can only be renamed by someone with full access.\n\n**Audit event:** `user.update (the name before and after)`\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "HUMAN",
+                        "SERVICE"
+                      ]
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "SUSPENDED"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastSeenAt": {
+                      "nullable": true,
+                      "description": "last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "avatarUpdatedAt": {
+                      "nullable": true,
+                      "description": "when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>",
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "email",
+                    "name",
+                    "status",
+                    "createdAt",
+                    "lastSeenAt",
+                    "avatarUpdatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/admin/apps": {
@@ -4437,10 +4608,10 @@
                 "name": "UOE",
                 "confidential": true,
                 "redirectUris": [
-                  "https://uoe.falevox.com.br/callback"
+                  "https://app.example.com/callback"
                 ],
                 "postLogoutRedirectUris": [
-                  "https://uoe.falevox.com.br/"
+                  "https://app.example.com/"
                 ],
                 "requireMfa": false
               }
@@ -12758,7 +12929,7 @@
                   },
                   "permissions": {
                     "minItems": 1,
-                    "maxItems": 23,
+                    "maxItems": 24,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -12769,6 +12940,7 @@
                         "catalog:read",
                         "catalog:manage",
                         "users:create",
+                        "users:update",
                         "users:suspend",
                         "users:delete",
                         "users.password:reset",
@@ -12929,7 +13101,7 @@
                   },
                   "permissions": {
                     "minItems": 1,
-                    "maxItems": 23,
+                    "maxItems": 24,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -12940,6 +13112,7 @@
                         "catalog:read",
                         "catalog:manage",
                         "users:create",
+                        "users:update",
                         "users:suspend",
                         "users:delete",
                         "users.password:reset",
@@ -20114,6 +20287,12 @@
                             "description": "null with an `actorId`: that account was deleted",
                             "type": "string"
                           },
+                          "actorAvatarUpdatedAt": {
+                            "nullable": true,
+                            "description": "the actor's picture: /users/{actorId}/avatar; null = none",
+                            "type": "string",
+                            "format": "date-time"
+                          },
                           "actorAppId": {
                             "nullable": true,
                             "description": "the application that acted through /v1",
@@ -20134,6 +20313,7 @@
                           "orgId",
                           "actorId",
                           "actorEmail",
+                          "actorAvatarUpdatedAt",
                           "actorAppId",
                           "actorAppName",
                           "metadata"
@@ -21808,6 +21988,320 @@
                   },
                   "required": [
                     "kid"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/health/metrics": {
+      "get": {
+        "summary": "What the health page shows",
+        "tags": [
+          "Observability"
+        ],
+        "description": "`instance` and `minutes` (one point a minute, the last hour) and `routes` (since the process started) are of the instance that answered: in memory, gone on restart; for days and every replica, scrape `/metrics`. `logins` (per hour, 24 h), `webhooks` and `signingKeySince` come from the database.\n\n**Who may call:** health:read.\n\n**Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "instance": {
+                      "type": "object",
+                      "properties": {
+                        "startedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "rssMb": {
+                          "type": "number"
+                        },
+                        "redis": {
+                          "type": "boolean"
+                        },
+                        "pool": {
+                          "type": "object",
+                          "properties": {
+                            "total": {
+                              "type": "number"
+                            },
+                            "idle": {
+                              "type": "number"
+                            },
+                            "waiting": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "total",
+                            "idle",
+                            "waiting"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "startedAt",
+                        "rssMb",
+                        "redis",
+                        "pool"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minutes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "requests": {
+                            "type": "number"
+                          },
+                          "errors5xx": {
+                            "type": "number"
+                          },
+                          "errors4xx": {
+                            "type": "number"
+                          },
+                          "p95Ms": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "dbP95Ms": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "loginFailures": {
+                            "type": "number"
+                          },
+                          "rateLimited": {
+                            "type": "number"
+                          },
+                          "authzDenied": {
+                            "type": "number"
+                          },
+                          "refreshReuse": {
+                            "type": "number"
+                          },
+                          "webhookFailures": {
+                            "type": "number"
+                          },
+                          "eventLoopLagMs": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "rssMb": {
+                            "type": "number"
+                          },
+                          "poolWaiting": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "requests",
+                          "errors5xx",
+                          "errors4xx",
+                          "p95Ms",
+                          "dbP95Ms",
+                          "loginFailures",
+                          "rateLimited",
+                          "authzDenied",
+                          "refreshReuse",
+                          "webhookFailures",
+                          "eventLoopLagMs",
+                          "rssMb",
+                          "poolWaiting"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "routes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "method": {
+                            "type": "string"
+                          },
+                          "route": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          },
+                          "p50Ms": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "p95Ms": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "p99Ms": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "errors4xx": {
+                            "type": "number"
+                          },
+                          "errors5xx": {
+                            "type": "number"
+                          },
+                          "errorRate": {
+                            "type": "number",
+                            "description": "5xx share, 0 to 1"
+                          }
+                        },
+                        "required": [
+                          "method",
+                          "route",
+                          "count",
+                          "p50Ms",
+                          "p95Ms",
+                          "p99Ms",
+                          "errors4xx",
+                          "errors5xx",
+                          "errorRate"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "logins": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "hour": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "ok": {
+                            "type": "number"
+                          },
+                          "failed": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "hour",
+                          "ok",
+                          "failed"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "webhooks": {
+                      "type": "object",
+                      "properties": {
+                        "pending": {
+                          "type": "number"
+                        },
+                        "oldestPendingAt": {
+                          "nullable": true,
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "failed24h": {
+                          "type": "number"
+                        },
+                        "failing": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "applicationId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "failed": {
+                                "type": "number"
+                              },
+                              "lastError": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "applicationId",
+                              "name",
+                              "failed",
+                              "lastError"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "pending",
+                        "oldestPendingAt",
+                        "failed24h",
+                        "failing"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "signingKeySince": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "instance",
+                    "minutes",
+                    "routes",
+                    "logins",
+                    "webhooks",
+                    "signingKeySince"
                   ],
                   "additionalProperties": false
                 }

@@ -12,7 +12,7 @@ import { idParam, okSchema, uuid } from "../common/schemas";
 import type { InvitationsService } from "../invitations";
 import type { OidcService } from "../oidc";
 import type { OrganizationsService } from "../organizations";
-import type { UsersService } from "../users";
+import { type UsersService, userDto } from "../users";
 import type { WebhooksService } from "../webhooks";
 import { type AccountDeps, accountRoutes } from "./accounts";
 import { imageRoutes } from "./images";
@@ -126,6 +126,35 @@ function factorReset(app: App, d: Deps, g: Guards) {
         metadata: { factors: which },
       });
       return { ok: true as const };
+    },
+  );
+}
+
+/** Change someone's name (the profile's own route, PATCH /me, is for yourself). */
+function userRename(app: App, d: Deps, g: Guards) {
+  const { policy, users, orgs, aegisPerms, audit } = d;
+  app.patch(
+    "/admin/users/:id",
+    {
+      preHandler: g.can("users:update"),
+      schema: op(
+        {
+          tag: "Users",
+          summary: "Change a user's name",
+          description: "The name people and applications see. Applications get the new one at the next sign-in or token refresh.",
+          who: "users:update. People with access to Aegis can only be renamed by someone with full access.",
+          audit: "user.update (the name before and after)",
+          errors: [400, 404],
+        },
+        { params: idParam, body: z.object({ name: z.string().trim().min(1).max(120) }), response: { 200: userDto } },
+      ),
+    },
+    async (req) => {
+      const was = (await users.mustGet(req.params.id)).name;
+      policy.assert(policy.renameUser(await orgs.platformFacts(actorOf(req).userId), await aegisPerms.hasAccess(req.params.id)));
+      const u = await users.rename(req.params.id, req.body.name);
+      await audit.recordFrom(req, { action: "user.update", targetType: "user", targetId: u.id, metadata: { from: was, to: u.name } });
+      return u;
     },
   );
 }
@@ -332,6 +361,7 @@ export const managementRoutes =
     orgDeletion(app, d, g);
     factorReset(app, d, g);
     userDeletion(app, d, g);
+    userRename(app, d, g);
     accountRoutes(app, d, g);
     userPageRoutes(app, d, g);
     app.get(

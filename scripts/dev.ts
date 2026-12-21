@@ -9,6 +9,16 @@ const PROCS = [
 ];
 const width = Math.max(...PROCS.map((p) => p.name.length));
 
+// after a pull the schema may have changed: the Prisma client is generated (gitignored) and migrations may be pending
+const prisma = (args: string[], hint: string) => {
+  const r = Bun.spawnSync([process.execPath, "x", "prisma", ...args], { cwd: `${root}apps/aegis-idp`, stdout: "ignore", stderr: "pipe" });
+  if (r.exitCode === 0) return;
+  console.error(`${r.stderr.toString().trim()}\n\n${hint}`);
+  process.exit(1);
+};
+prisma(["generate"], "Could not generate the Prisma client.");
+prisma(["migrate", "deploy"], "Is PostgreSQL running, and is DATABASE_URL in .env right? (docker compose -f docker-compose.dev.yml up -d)");
+
 async function pipe(stream: ReadableStream<Uint8Array>, label: string) {
   let rest = "";
   for await (const chunk of stream.pipeThrough(new TextDecoderStream())) {

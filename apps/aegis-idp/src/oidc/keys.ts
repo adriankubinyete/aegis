@@ -25,6 +25,9 @@ export class KeyStore {
     return { kid, publicJwk: { ...pub, kid, alg: "RS256", use: "sig" }, privateJwkEnc: await this.seal(await exportJWK(privateKey)) };
   }
 
+  /** when the key that signs now was made; null: none */
+  activeSince = async () =>
+    (await this.db.signingKey.findFirst({ where: { retiredAt: null }, orderBy: { createdAt: "desc" } }))?.createdAt ?? null;
   hasActive = async () => !!(await this.db.signingKey.findFirst({ where: { retiredAt: null } }));
 
   /** Creates the first key if none exists (idempotent; the partial unique index makes concurrent boots safe). */

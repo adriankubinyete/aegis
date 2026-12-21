@@ -53,6 +53,9 @@ export class PrismaOidcService implements OidcService {
   jwks() {
     return this.keys.jwks();
   }
+  activeKeySince() {
+    return this.keys.activeSince();
+  }
   hasActiveKey() {
     return this.keys.hasActive().then((ok) => {
       if (!ok) throw new Error("no active signing key");

@@ -45,8 +45,8 @@ export const createAppBody = ex(
     slug: "uoe",
     name: "UOE",
     confidential: true,
-    redirectUris: ["https://uoe.falevox.com.br/callback"],
-    postLogoutRedirectUris: ["https://uoe.falevox.com.br/"],
+    redirectUris: ["https://app.example.com/callback"],
+    postLogoutRedirectUris: ["https://app.example.com/"],
     requireMfa: false,
   },
 );

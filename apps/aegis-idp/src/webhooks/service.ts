@@ -61,6 +61,32 @@ export class PrismaWebhooksService implements WebhooksService {
     if (!e) throw notFound("Webhook");
     return e;
   }
+  async overview() {
+    const since = new Date(Date.now() - 24 * 3600_000);
+    const waiting = { deliveredAt: null, failedAt: null };
+    const [pending, oldest, groups] = await Promise.all([
+      this.db.webhookDelivery.count({ where: waiting }),
+      this.db.webhookDelivery.findFirst({ where: waiting, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
+      this.db.webhookDelivery.groupBy({ by: ["applicationId"], where: { failedAt: { gte: since } }, _count: { _all: true } }),
+    ]);
+    const top = groups.sort((a, b) => b._count._all - a._count._all).slice(0, 5);
+    const failing = await Promise.all(
+      top.map(async (g) => {
+        const last = await this.db.webhookDelivery.findFirst({
+          where: { applicationId: g.applicationId, failedAt: { gte: since } },
+          orderBy: { failedAt: "desc" },
+          select: { lastError: true, application: { select: { name: true } } },
+        });
+        return {
+          applicationId: g.applicationId,
+          name: last?.application.name ?? "?",
+          failed: g._count._all,
+          lastError: last?.lastError ?? null,
+        };
+      }),
+    );
+    return { pending, oldestPendingAt: oldest?.createdAt ?? null, failed24h: groups.reduce((n, g) => n + g._count._all, 0), failing };
+  }
   async status(applicationId: string) {
     await this.d.apps.mustGet(applicationId);
     const open = { applicationId, deliveredAt: null };

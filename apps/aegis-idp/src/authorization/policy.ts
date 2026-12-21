@@ -41,6 +41,7 @@ export class RulesPolicyService implements PolicyService {
   /** Accounts with access to Aegis can only be touched by an admin (code rule). */
   suspendUser = (a: PolicyActor, inAegis: boolean) => this.touchUser(a, inAegis, "users:suspend");
   deleteUser = (a: PolicyActor, inAegis: boolean) => this.touchUser(a, inAegis, "users:delete");
+  renameUser = (a: PolicyActor, inAegis: boolean) => this.touchUser(a, inAegis, "users:update");
   resetFactors = (a: PolicyActor, inAegis: boolean) => this.touchUser(a, inAegis, "users.factors:reset");
   /** a link that sets someone's password is control of their account */
   resetPassword = (a: PolicyActor, inAegis: boolean) => this.touchUser(a, inAegis, "users.password:reset");

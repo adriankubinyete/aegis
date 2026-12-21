@@ -2848,7 +2848,101 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change a user's name
+         * @description The name people and applications see. Applications get the new one at the next sign-in or token refresh.
+         *
+         *     **Who may call:** users:update. People with access to Aegis can only be renamed by someone with full access.
+         *
+         *     **Audit event:** `user.update (the name before and after)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "HUMAN" | "SERVICE";
+                            email: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** Format: date-time */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                             */
+                            lastSeenAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
+                             */
+                            avatarUpdatedAt: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/admin/apps": {
@@ -2986,10 +3080,10 @@ export interface paths {
                      *       "name": "UOE",
                      *       "confidential": true,
                      *       "redirectUris": [
-                     *         "https://uoe.falevox.com.br/callback"
+                     *         "https://app.example.com/callback"
                      *       ],
                      *       "postLogoutRedirectUris": [
-                     *         "https://uoe.falevox.com.br/"
+                     *         "https://app.example.com/"
                      *       ],
                      *       "requireMfa": false
                      *     }
@@ -7776,7 +7870,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
-                        permissions: ("orgs:create" | "orgs:suspend" | "orgs.entitlements:manage" | "catalog:read" | "catalog:manage" | "users:create" | "users:suspend" | "users:delete" | "users.password:reset" | "users.factors:reset" | "users.avatar:manage" | "health:read" | "permissions:manage" | "orgs:update" | "members:read" | "members:invite" | "members:manage" | "members.roles:manage" | "access:assign" | "access:assign_all" | "access.grants:manage" | "users:read" | "audit:read")[];
+                        permissions: ("orgs:create" | "orgs:suspend" | "orgs.entitlements:manage" | "catalog:read" | "catalog:manage" | "users:create" | "users:update" | "users:suspend" | "users:delete" | "users.password:reset" | "users.factors:reset" | "users.avatar:manage" | "health:read" | "permissions:manage" | "orgs:update" | "members:read" | "members:invite" | "members:manage" | "members.roles:manage" | "access:assign" | "access:assign_all" | "access.grants:manage" | "users:read" | "audit:read")[];
                     };
                 };
             };
@@ -7948,7 +8042,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name?: string;
-                        permissions?: ("orgs:create" | "orgs:suspend" | "orgs.entitlements:manage" | "catalog:read" | "catalog:manage" | "users:create" | "users:suspend" | "users:delete" | "users.password:reset" | "users.factors:reset" | "users.avatar:manage" | "health:read" | "permissions:manage" | "orgs:update" | "members:read" | "members:invite" | "members:manage" | "members.roles:manage" | "access:assign" | "access:assign_all" | "access.grants:manage" | "users:read" | "audit:read")[];
+                        permissions?: ("orgs:create" | "orgs:suspend" | "orgs.entitlements:manage" | "catalog:read" | "catalog:manage" | "users:create" | "users:update" | "users:suspend" | "users:delete" | "users.password:reset" | "users.factors:reset" | "users.avatar:manage" | "health:read" | "permissions:manage" | "orgs:update" | "members:read" | "members:invite" | "members:manage" | "members.roles:manage" | "access:assign" | "access:assign_all" | "access.grants:manage" | "users:read" | "audit:read")[];
                     };
                 };
             };
@@ -12173,6 +12267,11 @@ export interface paths {
                                 /** @description null with an `actorId`: that account was deleted */
                                 actorEmail: string | null;
                                 /**
+                                 * Format: date-time
+                                 * @description the actor's picture: /users/{actorId}/avatar; null = none
+                                 */
+                                actorAvatarUpdatedAt: string | null;
+                                /**
                                  * Format: uuid
                                  * @description the application that acted through /v1
                                  */
@@ -13327,6 +13426,129 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/health/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the health page shows
+         * @description `instance` and `minutes` (one point a minute, the last hour) and `routes` (since the process started) are of the instance that answered: in memory, gone on restart; for days and every replica, scrape `/metrics`. `logins` (per hour, 24 h), `webhooks` and `signingKeySince` come from the database.
+         *
+         *     **Who may call:** health:read.
+         *
+         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            instance: {
+                                /** Format: date-time */
+                                startedAt: string;
+                                rssMb: number;
+                                redis: boolean;
+                                pool: {
+                                    total: number;
+                                    idle: number;
+                                    waiting: number;
+                                };
+                            };
+                            minutes: {
+                                /** Format: date-time */
+                                at: string;
+                                requests: number;
+                                errors5xx: number;
+                                errors4xx: number;
+                                p95Ms: number | null;
+                                dbP95Ms: number | null;
+                                loginFailures: number;
+                                rateLimited: number;
+                                authzDenied: number;
+                                refreshReuse: number;
+                                webhookFailures: number;
+                                eventLoopLagMs: number | null;
+                                rssMb: number;
+                                poolWaiting: number;
+                            }[];
+                            routes: {
+                                method: string;
+                                route: string;
+                                count: number;
+                                p50Ms: number | null;
+                                p95Ms: number | null;
+                                p99Ms: number | null;
+                                errors4xx: number;
+                                errors5xx: number;
+                                /** @description 5xx share, 0 to 1 */
+                                errorRate: number;
+                            }[];
+                            logins: {
+                                /** Format: date-time */
+                                hour: string;
+                                ok: number;
+                                failed: number;
+                            }[];
+                            webhooks: {
+                                pending: number;
+                                /** Format: date-time */
+                                oldestPendingAt: string | null;
+                                failed24h: number;
+                                failing: {
+                                    /** Format: uuid */
+                                    applicationId: string;
+                                    name: string;
+                                    failed: number;
+                                    lastError: string | null;
+                                }[];
+                            };
+                            /** Format: date-time */
+                            signingKeySince: string | null;
+                        };
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
