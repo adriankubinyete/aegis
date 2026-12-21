@@ -2,6 +2,106 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## 0.3.0 (2026-12-21)
+
+### Funcionalidades
+
+- abre o console depois de aceitar um convite ([8d95db8](https://github.com/adriankubinyete/aegis/commit/8d95db8a0d6587aac45380545827ad0dac5d9a90))
+- aceita http nas uris de redirecionamento ([1bb7394](https://github.com/adriankubinyete/aegis/commit/1bb73940114b618d2b36d93f3486a593916682d6))
+- adiciona app autenticador (TOTP) como segundo fator ([27a63ae](https://github.com/adriankubinyete/aegis/commit/27a63ae79b5e9e8292cffb6e20f29378574cb3de))
+- adiciona as metricas da pagina de saude e permite renomear usuario ([1b9203e](https://github.com/adriankubinyete/aegis/commit/1b9203ed1c9985a862ed20322c99bdea73a26a99))
+- adiciona bun quickstart e comandos de banco na raiz ([03a8f9c](https://github.com/adriankubinyete/aegis/commit/03a8f9c64435d97acd2288d14b6ad2238703d211))
+- adiciona cache de leitura com redis ([b714936](https://github.com/adriankubinyete/aegis/commit/b714936d43e397fd434aa93e62f6695288ff8220))
+- adiciona codigos de recuperacao e reset de fatores pelo staff ([a5e8b3b](https://github.com/adriankubinyete/aegis/commit/a5e8b3bf9d732361e0207f882b67c7b0ebf7624c))
+- adiciona login com google para quem já tem conta ([36c67da](https://github.com/adriankubinyete/aegis/commit/36c67da6cefeefbdbb0b69446835295c8528b167))
+- adiciona logs legiveis no console e arquivo json com rotacao ([e101b3a](https://github.com/adriankubinyete/aegis/commit/e101b3a49bcc969cad7edf852e4bc4aee95cc23e))
+- adiciona matriz em lote, sub-recursos e excecoes por membro ([0b612f6](https://github.com/adriankubinyete/aegis/commit/0b612f60bbe396183ec562af17cb811a82282bc8))
+- adiciona pagina de auditoria no console ([1a367ef](https://github.com/adriankubinyete/aegis/commit/1a367ef64c14e95cf7b3b0c7ec7d6e922dee625c))
+- adiciona pagina de convite e envio por email ([8eef94a](https://github.com/adriankubinyete/aegis/commit/8eef94a27b11b9a3d05441c57309fa37e5b8026f))
+- adiciona temas modern e cgit com cores configuraveis no console ([9e5e4c8](https://github.com/adriankubinyete/aegis/commit/9e5e4c85f8d23b0e8fa91cbb0e6661453fb6e37c))
+- apaga sessões, códigos, tokens e links vencidos há mais de 30 dias ([d61b822](https://github.com/adriankubinyete/aegis/commit/d61b8225dc3732ba5052abdad1e615008fd5ea23))
+- aplica a marca e a paleta do design.md ([9bfee9f](https://github.com/adriankubinyete/aegis/commit/9bfee9f652ad028ca15897e6a97c7cbc84225157))
+- aplica o tema do console e toasts nas telas do idp ([ebf0af2](https://github.com/adriankubinyete/aegis/commit/ebf0af2240307bbb89f3fe31ffb2aa004f711ce1))
+- avisa os aplicativos por webhook quando o acesso muda ([944bc79](https://github.com/adriankubinyete/aegis/commit/944bc790d3f44d4619841f39428dec021510a5de))
+- compartilha o rate limit entre replicas com redis opcional ([7197266](https://github.com/adriankubinyete/aegis/commit/71972669bef3abfc8af8fa0375f7a1e17ee1fa41))
+- cria a pagina de saude e melhora os erros e a selecao no console ([ebf9c9e](https://github.com/adriankubinyete/aegis/commit/ebf9c9ed581b6b282cf8b6f871a4ed4ce89d8280))
+- cria contas sem organização e envia links de ativação e de nova senha ([24a5006](https://github.com/adriankubinyete/aegis/commit/24a50066ffc438be0b5e9fda672d053f47afc886))
+- cria grupos de acesso e tira o aegis das organizacoes e dos aplicativos ([0c098b1](https://github.com/adriankubinyete/aegis/commit/0c098b18819b10e96eff9bdca53a5fd37e415946))
+- cria o idp aegis com passkeys da fase 2 ([9e74c6b](https://github.com/adriankubinyete/aegis/commit/9e74c6b659ed7ab3d8dd115d0d98e99cdee770ff))
+- decide o acesso ao console pelas permissões do aegis ([8faca30](https://github.com/adriankubinyete/aegis/commit/8faca306080e97eaf252cbd2b23923298dcab4eb))
+- diz nos avisos por que não há acesso ([fc5c9a1](https://github.com/adriankubinyete/aegis/commit/fc5c9a1a5e6d9eec830945e2e9ce4d65326a4f46))
+- encontra e exclui em lote as contas sem uso ([7aaeb31](https://github.com/adriankubinyete/aegis/commit/7aaeb31b8332f196ce91911e7aa69b2e20879b26))
+- gera codigos de recuperacao em base32 legivel ([da977d7](https://github.com/adriankubinyete/aegis/commit/da977d73cc76f21628301ac151c8d7a91290ec2a))
+- limita o tamanho de todo campo de entrada ([ac7ebc6](https://github.com/adriankubinyete/aegis/commit/ac7ebc61ec8a69eb37b51fc6c250145be442395a))
+- lista todas as organizações da pessoa na aba organizações ([7309412](https://github.com/adriankubinyete/aegis/commit/7309412330b2f7201c2d53b5eecb4f01bda37a9b))
+- mostra a marca do aplicativo no login e adiciona o demo sofon ([785f745](https://github.com/adriankubinyete/aegis/commit/785f745d26142718cec076a324b7c4935edf6a0d))
+- mostra a saida do bun dev com rotulo por processo ([a85c8c6](https://github.com/adriankubinyete/aegis/commit/a85c8c6dd6bde085eb29f7d405342021df8bd79f))
+- mostra a versao no console e cria release no github pela tag ([dd67771](https://github.com/adriankubinyete/aegis/commit/dd67771068a0957ccf7604dabd78fe3ddb0fd9a4))
+- mostra acessos por dia e pendências na visão geral ([c51d80c](https://github.com/adriankubinyete/aegis/commit/c51d80ceeda26bc3f233a69da863b5c8e252694e))
+- mostra nos logs o motivo das falhas e o estado do e-mail ([8430937](https://github.com/adriankubinyete/aegis/commit/84309376e24425ed01d3020ed9187a7e83e7ce43))
+- mostra o erro original do navegador nos detalhes ([565a87e](https://github.com/adriankubinyete/aegis/commit/565a87eb7fb84a7dfffc9091d034315d9458d0df))
+- mostra o ip e o navegador de cada login no histórico ([f378b71](https://github.com/adriankubinyete/aegis/commit/f378b71d28c94a3d4549a64ef839210474e2ba73))
+- organiza a página de segurança em cartões ([883957b](https://github.com/adriankubinyete/aegis/commit/883957bdd7381e20afc663737ad3a2186f66b605))
+- padroniza os cards do console com base no shadcn ([ceab077](https://github.com/adriankubinyete/aegis/commit/ceab07761c174bb2a5afc01224d9290d64dd03c9))
+- pagina as listas da api e adiciona a auditoria por app ([c49c2e1](https://github.com/adriankubinyete/aegis/commit/c49c2e128900f49ab4b7ee7e12c3aa4c745c2c64))
+- permite excluir um usuário ([ed76d7e](https://github.com/adriankubinyete/aegis/commit/ed76d7e8b46077097790909bd7c8323eed754795))
+- permite que o aplicativo peça a senha de novo com prompt=login e max_age ([6dfe05e](https://github.com/adriankubinyete/aegis/commit/6dfe05ea83f83be4e4e5b63318ad4ea6ed304a23))
+- permite que um aplicativo gerencie empresas e usuários pela api /v1 ([945082f](https://github.com/adriankubinyete/aegis/commit/945082f20895889386735759ea51ae7a4db12e70))
+- reconstroi o console sobre shadcn ([421d2b9](https://github.com/adriankubinyete/aegis/commit/421d2b9e283753ba527ec0b6c9268862ea2c0a59))
+- redesenha as telas do idp e traduz para portugues ([56b3fbf](https://github.com/adriankubinyete/aegis/commit/56b3fbfb4c7b67fb650459a1aee5087ae8497a92))
+- refaz a página de perfil ([77c2852](https://github.com/adriankubinyete/aegis/commit/77c28528ac73491dfeb0a2c3df55130d5f48f0c5))
+- reformula o console com listas paginadas, abas e auditoria por app ([232f5c1](https://github.com/adriankubinyete/aegis/commit/232f5c19cc139be04d89d6763a42a9ba961ee859))
+- restringe por ip o console da equipe da plataforma ([cc0e7aa](https://github.com/adriankubinyete/aegis/commit/cc0e7aa98e80a7d613c68cd734ff39dec2233e8a))
+- separa a configuração de smtp em variáveis simples ([cca3b53](https://github.com/adriankubinyete/aegis/commit/cca3b53235db0b962a2aa463f7d8acc56d23243e))
+- traduz o console e o readme para portugues ([448260f](https://github.com/adriankubinyete/aegis/commit/448260f37cb5bc7e73b61e3524460a3b1b1f2664))
+- usa root e aegis como dono padrao do seed em dev ([01c85f9](https://github.com/adriankubinyete/aegis/commit/01c85f99130fe3289c04b2e6bd0f8652201e8783))
+- usa um só .env na raiz e aceita banco externo ([6c47f28](https://github.com/adriankubinyete/aegis/commit/6c47f281aa17b92179546925e346621dd5871f71))
+
+### Correções
+
+- aceita o clique do mouse na busca do menu ([5b7682f](https://github.com/adriankubinyete/aegis/commit/5b7682f659512597f3a6a5d3d002c4bebb126bd7))
+- carrega o .env do IdP nos comandos do prisma ([76b9273](https://github.com/adriankubinyete/aegis/commit/76b9273d28dd4e7e1802db25088f0d91bf75d7f3))
+- confirma a copia dos codigos de recuperacao ([af5e213](https://github.com/adriankubinyete/aegis/commit/af5e213d497a2bab6b79ec8c5cf935d54b1785c6))
+- conta só a organização escolhida na lista de organizações ([9ff1602](https://github.com/adriankubinyete/aegis/commit/9ff160219d5d585a357b8e186268beee89a5b1b7))
+- corrige as falhas da auditoria de segurança ([b13a484](https://github.com/adriankubinyete/aegis/commit/b13a484130223656978b205ca71e3a6a0d91c0dc))
+- corrige scripts e testes no windows ([f6a9824](https://github.com/adriankubinyete/aegis/commit/f6a9824ddbeea8eab83cb256d7e596f74c25a71e))
+- explica melhor a falha da chave de acesso ([373c32c](https://github.com/adriankubinyete/aegis/commit/373c32c3c6fb31f6a804671ee2cfed4e8bee81db))
+- formata o changelog depois de cada release ([69a8f0d](https://github.com/adriankubinyete/aegis/commit/69a8f0dd073f83b99b18e9a062e4c37ac7e12021))
+- mantém o modal aberto em cliques rápidos num dropdown ([312d0d3](https://github.com/adriankubinyete/aegis/commit/312d0d3d76acc178844eb4576002e71633edd554))
+- mostra a foto de quem agiu na auditoria ([e453a7a](https://github.com/adriankubinyete/aegis/commit/e453a7a646e209e719d9ebca2424841a596e3b12))
+- mostra o caminho dos 404 e serve os arquivos de um build novo ([370430b](https://github.com/adriankubinyete/aegis/commit/370430bb25e937cd827c6d59caa93decc39da234))
+- mostra os poderes no aegis pelo papel na organizacao ([cc0530f](https://github.com/adriankubinyete/aegis/commit/cc0530f84bf158a88f1f265f42911b40dca8fb81))
+- padroniza o nome no autenticador e na chave de acesso ([d27e0b4](https://github.com/adriankubinyete/aegis/commit/d27e0b4839c8cc55ce30d7690df0ec12965ebf08))
+- põe o auth_time também no access token ([18ba8eb](https://github.com/adriankubinyete/aegis/commit/18ba8eb21bd396cf0db94c853ad75d82c9b6c05b))
+- registra o motivo quando uma passkey falha ([6bec746](https://github.com/adriankubinyete/aegis/commit/6bec746c54986d64b692a5b564120b6baab3d08f))
+- remove a versao do contrato openapi gerado ([7fc5cfc](https://github.com/adriankubinyete/aegis/commit/7fc5cfc249ddaa9dc0b796f4aa582efa264c6332))
+- remove as animacoes do tema cgit no console ([b8c8b58](https://github.com/adriankubinyete/aegis/commit/b8c8b585765729c212d4a0c6c1f8387de926c3f3))
+- tira nomes reais do codigo e exige o ISSUER ([0cad80e](https://github.com/adriankubinyete/aegis/commit/0cad80eb3ed6d72d30c14cf162e3763e4ef2c809))
+- usa o ip real atrás do proxy e sobe sem o arquivo de log ([616718e](https://github.com/adriankubinyete/aegis/commit/616718eef54b1282ee0e3d1c88ea5235e125f771))
+
+### Refatoração
+
+- junta as migrations em uma só ([e3a322d](https://github.com/adriankubinyete/aegis/commit/e3a322d85bcf3814ac9f0ed5f06efb3e9660a9b8))
+- separa contrato e implementacao dos services ([fa524bc](https://github.com/adriankubinyete/aegis/commit/fa524bcf529f98ee140684b3e665ba6c68603be0))
+
+### Build e ferramentas
+
+- adiciona biome, lefthook e dependency-cruiser ([4d9e482](https://github.com/adriankubinyete/aegis/commit/4d9e4823c11df693a042c845a7ed478d783054d9))
+- adiciona versao unica do sistema e release automatico ([bef848b](https://github.com/adriankubinyete/aegis/commit/bef848b617da020905cd3ad81066f6a98d5d5865))
+- bloqueia trailer de co-autoria nos commits ([c944ad1](https://github.com/adriankubinyete/aegis/commit/c944ad109d4a3da826816423a7b8800e4049620c))
+- corrige a construção da imagem e reinicia os serviços após queda ([04bed0e](https://github.com/adriankubinyete/aegis/commit/04bed0ecbf8a10594250d433be8bc136583a1a8c))
+- roda o container sem root e atualiza dependências vulneráveis ([215673f](https://github.com/adriankubinyete/aegis/commit/215673fdb115339cccf5a3684981f39561d05c38))
+
+### Documentação
+
+- atualiza a documentacao com a matriz, as excecoes e a marca ([012b34e](https://github.com/adriankubinyete/aegis/commit/012b34ef84ac76c55c5ff13546eb44f31e6127b9))
+- atualiza o progresso e lista o que conferir antes do primeiro deploy ([e1c06a9](https://github.com/adriankubinyete/aegis/commit/e1c06a9b3974c8ca373f6277c6c3f8aaa165035a))
+- cria o manual de integração em português ([4e2d8fc](https://github.com/adriankubinyete/aegis/commit/4e2d8fc1ce0694767c6309be5025e0b2cb10fa1b))
+- explica os grupos de acesso para quem integra e a migracao ([c03d5ee](https://github.com/adriankubinyete/aegis/commit/c03d5ee7b8a8a4e370bbea7d410df50f16cc16d7))
+- reescreve o README e move os detalhes para docs ([db5d7fa](https://github.com/adriankubinyete/aegis/commit/db5d7fadf004e4815db8fb37bda88e74688cbd9e))
+- registra as regras de design e o plano das permissões do aegis ([09b9eb2](https://github.com/adriankubinyete/aegis/commit/09b9eb22632c85a1e8db3fb60e31c864801ed03d))
+- simplifica o .env.example e atualiza os readmes ([dcf0b40](https://github.com/adriankubinyete/aegis/commit/dcf0b4003732a63da449cfcf82af565646542640))
+
 ## [0.2.0-alpha.5](https://github.com/adriankubinyete/aegis/compare/v0.2.0-alpha.4...v0.2.0-alpha.5) (2026-12-21)
 
 ### Funcionalidades
