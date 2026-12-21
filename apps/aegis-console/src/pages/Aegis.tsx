@@ -103,20 +103,22 @@ export default function Aegis() {
         ))}
       </nav>
       <section className="min-w-0 flex-1">
-        <h2 className="text-xl font-semibold">{cur.label}</h2>
-        <p className="mt-1 mb-6 text-sm text-muted-foreground">{cur.hint}</p>
+        <div className="mb-10 px-4">
+          <h2 className="text-xl font-semibold">{cur.label}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{cur.hint}</p>
+        </div>
         {cur.id === "access" && (
-          <>
+          <div>
             <People d={d} reload={data.reload} />
             <Groups d={d} reload={data.reload} />
-            <section className="mt-10">
+            <section className="mt-16">
               <div className="mb-4 pl-4">
                 <h2 className="text-base font-semibold">Papéis nas organizações</h2>
                 <p className="mt-1 text-sm text-muted-foreground">O que cada papel pode dentro da própria organização.</p>
               </div>
               <CompanyRoles />
             </section>
-          </>
+          </div>
         )}
         {settings && cur.id === "email" && <SystemEmail key={JSON.stringify(settings)} s={settings} onChange={setSaved} />}
         {settings && cur.id === "links" && <SystemLinks key={JSON.stringify(settings)} s={settings} onChange={setSaved} />}

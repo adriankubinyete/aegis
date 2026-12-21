@@ -20,10 +20,10 @@ export const accountColumn = "mx-auto w-full max-w-400 lg:w-2/3";
 /** A page of settings only, in that column. */
 export const SettingsPage = ({ title, description, children }: { title: string; description?: string; children: ReactNode }) => (
   <div className={accountColumn}>
-    <div className="px-4">
+    <div className="mb-10 px-4 [&>div]:mb-0">
       <PageHeader title={title} description={description} />
     </div>
-    {children}
+    <div>{children}</div>
   </div>
 );
 
@@ -39,7 +39,8 @@ export const SettingsGroup = ({
   action?: ReactNode;
   children: ReactNode;
 }) => (
-  <section className="mt-10 first:mt-0">
+  // the rhythm: 16px from a title to its box, 64px between subjects, 40px under the page title
+  <section className="mt-16 first:mt-0">
     <div className={cn("mb-4 flex items-end justify-between gap-3 pl-4", !action && "pr-4")}>
       <div className="min-w-0">
         <h2 className="text-base font-semibold">{title}</h2>
