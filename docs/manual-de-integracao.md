@@ -65,7 +65,7 @@ Você recebe:
 | --------------- | ---------------------------------------------------------------------------- |
 | `client_id`     | Pode ser público                                                             |
 | `client_secret` | Só no servidor, como uma senha. Aparece **uma vez**. Cliente público não tem |
-| Issuer          | O endereço do Aegis, por exemplo `https://auth.aegis.falevox.com.br`         |
+| Issuer          | O endereço do Aegis, por exemplo `https://auth.example.com`                  |
 
 ### Passo 2: liberar o acesso
 

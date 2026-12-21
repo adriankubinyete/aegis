@@ -6,7 +6,7 @@ import { Client, type Ctx, giveAegis, newAuthenticator, pkce, setup } from "./he
 let c: Ctx, owner: Client;
 const PW = "correct-horse-battery-1",
   CB = "http://localhost:4000/cb";
-const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
+const OWNER = ["owner@example.com", "owner-password-123"] as const;
 const f: Record<string, string> = {};
 const ok = (r: { statusCode: number; body: string }, code = 200) => {
   expect(r.statusCode, r.body).toBe(code);

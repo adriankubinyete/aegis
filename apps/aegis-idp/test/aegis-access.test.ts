@@ -6,7 +6,7 @@ import { Client, type Ctx, giveAegis, setup } from "./helpers";
 // Who may act in Aegis itself: full access, access groups, and what each role may do in its company. Nobody gives a
 // power they do not hold, and Aegis never ends without someone with full access.
 let c: Ctx, owner: Client;
-const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
+const OWNER = ["owner@example.com", "owner-password-123"] as const;
 const PASS = "a-good-password-1";
 const f = { acme: "", globex: "", root: "" };
 const ok = (r: { statusCode: number; body: string }, code = 200) => expect(r.statusCode, r.body).toBe(code);

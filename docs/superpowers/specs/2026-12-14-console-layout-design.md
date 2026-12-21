@@ -4,7 +4,7 @@ Status: aprovado em 2026-12-14. Mock de referência (descartável): `.superpower
 
 ## Por quê
 
-O console tem um layout simples (menu no topo) e componentes feitos à mão. A ideia é ter o layout do Sofon PABX (barra lateral, busca Ctrl K, barra de título com seletor de organização e breadcrumb) e um conjunto completo de primitivos, nos dois estilos (`modern` e `cgit`), sem reimplementar o que o Radix já resolve.
+O console tem um layout simples (menu no topo) e componentes feitos à mão. A ideia é ter o layout do Ramal PABX (barra lateral, busca Ctrl K, barra de título com seletor de organização e breadcrumb) e um conjunto completo de primitivos, nos dois estilos (`modern` e `cgit`), sem reimplementar o que o Radix já resolve.
 
 ## Decisões
 

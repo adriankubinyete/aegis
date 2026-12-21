@@ -1,5 +1,5 @@
 // Console appearance: a style (layout look) and colors (4 base colors -> every token, always legible).
-// Color logic ported from phonevox/upload-only-api (frontend/src/theme.ts). Pure: no DOM here.
+// Color logic ported from an earlier internal app. Pure: no DOM here.
 
 export type Style = "modern" | "cgit";
 export type Mode = "system" | "dark" | "light";

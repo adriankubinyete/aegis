@@ -31,7 +31,7 @@ export const EnvSchema = z.object({
       .optional(),
   ),
   DATABASE_URL: z.string().url(),
-  ISSUER: z.string().url().default("https://auth.aegis.falevox.com.br"),
+  ISSUER: z.string().url(), // no default: it goes in every token and fixes the passkey domain (WEBAUTHN_RP_ID)
   /** what authenticator apps and passkey prompts show for the account. Saved on the person's device when they enroll */
   SERVICE_NAME: z.preprocess(
     (v) => (typeof v === "string" && !v.trim() ? undefined : v),

@@ -26,7 +26,7 @@ const names = async (usage: string, cl = owner, more = "") => {
 
 beforeAll(async () => {
   c = await setup();
-  owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+  owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
   f.org = (await owner.req("POST", "/admin/orgs", { json: { slug: "unorg", name: "Un" } })).json().id;
   const app = (await owner.req("POST", "/admin/apps", { json: { slug: "unapp", name: "Un", redirectUris: [CB] } })).json();
   f.client = app.clientId;

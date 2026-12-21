@@ -2,7 +2,7 @@
 
 # Aegis
 
-**O provedor de identidade central da Falevox: um único login para todos os apps, com acesso por organização.**
+**O provedor de identidade central da empresa: um único login para todos os apps, com acesso por organização.**
 
 ![runtime](https://img.shields.io/badge/runtime-Bun-f9f1e1?logo=bun&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
@@ -75,7 +75,7 @@ Entre no console com o usuário `root`. A senha é aleatória: o quickstart a mo
 
 1. No console, crie o **aplicativo** (URIs de redirecionamento exatas), as **permissões** e os **papéis**.
 2. **Libere** o app para uma organização e dê acesso aos membros, ou **convide** pessoas.
-3. No seu app, use qualquer biblioteca OIDC (ou o [`@aegis/sdk`](packages/sdk), ou `jose` puro) apontando para `https://auth.aegis.falevox.com.br`.
+3. No seu app, use qualquer biblioteca OIDC (ou o [`@aegis/sdk`](packages/sdk), ou `jose` puro) apontando para `https://auth.example.com`.
 
 Passo a passo, com código: [manual de integração](docs/manual-de-integracao.md). Ele cobre os sistemas que deixam o acesso com o Aegis e os que já têm usuários próprios e só querem o login. A referência completa é o [guia de integração](docs/integration-guide.md) (em inglês). A referência da API é servida pelo IdP em `/docs` (integração) e `/docs/admin` (gestão), só fora de produção.
 
@@ -87,7 +87,7 @@ Passo a passo, com código: [manual de integração](docs/manual-de-integracao.m
 | `apps/aegis-console` | O console de administração (React, Vite, Tailwind).                                     |
 | `packages/contracts` | Tipos da API, gerados a partir da especificação OpenAPI.                                |
 | `packages/sdk`       | Um helper OIDC pequeno para os apps.                                                    |
-| `examples/`          | Apps de demonstração. `bun run demo` sobe o Sofon: login com marca, equipe e avisos.    |
+| `examples/`          | Apps de demonstração. `bun run demo` sobe o Ramal: login com marca, equipe e avisos.    |
 | `docs/`              | Guia de integração, arquitetura, segurança e operação (em inglês).                      |
 
 ## Configuração
@@ -99,13 +99,13 @@ Há um arquivo só, o `.env` na raiz do repositório, para desenvolvimento. Em p
 | `DATABASE_URL`                             | uma das duas | Conexão com o seu PostgreSQL. É a usada em desenvolvimento                                                     |
 | `AEGIS_DB_PASSWORD`                        | uma das duas | Só em produção: o compose sobe um PostgreSQL com esta senha (letras e números, fixa após criar)                |
 | `KEY_ENCRYPTION_KEY`                       |      ✅      | Cifra as chaves de assinatura e os segredos dos apps autenticadores (32 bytes, base64)                         |
-| `ISSUER`                                   |              | URL pública do IdP. Padrão: `https://auth.aegis.falevox.com.br`                                                |
+| `ISSUER`                                   |      ✅      | URL pública do IdP, por exemplo `https://auth.example.com`                                                     |
 | `METRICS_TOKEN`                            | em produção  | Bearer token do `/metrics`                                                                                     |
 | `SERVICE_NAME`                             |              | Nome no app autenticador e na chave de acesso. Padrão: `Aegis Identity Provider`                               |
 | `WEBAUTHN_RP_ID`                           |              | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                                       |
 | `WEBAUTHN_ORIGINS`                         |              | Origens que podem usar chaves de acesso, separadas por vírgula. Padrão: a do `ISSUER`                          |
-| `SEED_OWNER_LOGIN`, `SEED_OWNER_PASSWORD`  |              | Primeira conta, com acesso total (ex.: `root`), criado no primeiro boot. Em produção: 12+ caracteres                |
-| `STAFF_ALLOWED_IPS`                        |              | IPs e faixas de onde quem mexe no Aegis pode usar o console. Vazio: de qualquer lugar                      |
+| `SEED_OWNER_LOGIN`, `SEED_OWNER_PASSWORD`  |              | Primeira conta, com acesso total (ex.: `root`), criado no primeiro boot. Em produção: 12+ caracteres           |
+| `STAFF_ALLOWED_IPS`                        |              | IPs e faixas de onde quem mexe no Aegis pode usar o console. Vazio: de qualquer lugar                          |
 | `SMTP_HOST`, `MAIL_FROM`                   |              | E-mails de convite, ativação e nova senha. Sem eles, o console mostra o link                                   |
 | `SMTP_PORT`                                |              | Padrão: 587 (STARTTLS). Use 465 para TLS direto. Em produção, o TLS é obrigatório                              |
 | `SMTP_USER`, `SMTP_PASSWORD`               |              | Login no servidor SMTP. No Gmail, use uma senha de app                                                         |

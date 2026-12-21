@@ -26,7 +26,7 @@ const api = createClient<paths>({
     return res;
   },
 });
-const login = await api.POST("/admin/session", { body: { email: "owner@falevox.com.br", password: "owner-password-123" } });
+const login = await api.POST("/admin/session", { body: { email: "owner@example.com", password: "owner-password-123" } });
 const csrf = login.data!.csrfToken;
 // the owner is a platform member: the password session is restricted until it enrolls a passkey (step-up)
 const passkey = newAuthenticator();

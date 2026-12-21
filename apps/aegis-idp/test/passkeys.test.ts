@@ -5,7 +5,7 @@ import { authenticators, Client, type Ctx, giveAegis, newAuthenticator, pkce, se
 let c: Ctx, owner: Client;
 const PW = "correct-horse-battery-1",
   CB = "http://localhost:4000/cb";
-const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
+const OWNER = ["owner@example.com", "owner-password-123"] as const;
 const f: Record<string, string> = {};
 const ok = (r: { statusCode: number; body: string }, code = 200) => {
   expect(r.statusCode, r.body).toBe(code);
@@ -82,7 +82,7 @@ afterAll(async () => {
 
 describe("people with access to Aegis need a second factor", () => {
   test("a password-only staff session is restricted until a passkey is enrolled", async () => {
-    const email = "staff@falevox.com.br";
+    const email = "staff@example.com";
     const u = await c.services.users.create({ email, name: "staff" });
     await c.services.credentials.setPassword(u.id, PW);
     await giveAegis(c, u.id, ["health:read"]); // any access is enough to require MFA

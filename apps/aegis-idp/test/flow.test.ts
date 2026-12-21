@@ -75,7 +75,7 @@ const claims = async (token: string) => {
 
 beforeAll(async () => {
   c = await setup();
-  owner = await newClient().login("owner@falevox.com.br", "owner-password-123");
+  owner = await newClient().login("owner@example.com", "owner-password-123");
 
   const app = await owner.req("POST", "/admin/apps", {
     json: { slug: "uoe", name: "UOE", redirectUris: [CB], postLogoutRedirectUris: [BYE] },
@@ -614,10 +614,10 @@ describe("suspension revokes sessions and refresh families", () => {
     ok(await owner.req("POST", `/admin/orgs/${f.acme}/unsuspend`));
   });
   test("someone in an Aegis group cannot suspend an admin, but can suspend ordinary users", async () => {
-    const u = await c.services.users.create({ email: "padmin@falevox.test", name: "PA" });
+    const u = await c.services.users.create({ email: "padmin@example.test", name: "PA" });
     await c.services.credentials.setPassword(u.id, PW);
     await giveAegis(c, u.id);
-    const padmin = await newClient().login("padmin@falevox.test", PW);
+    const padmin = await newClient().login("padmin@example.test", PW);
     const ownerId = (await owner.req("GET", "/admin/session")).json().userId;
     ok(await padmin.req("POST", `/admin/users/${ownerId}/suspend`), 403);
     ok(await padmin.req("POST", `/admin/users/${f.daveUser}/suspend`));
@@ -803,11 +803,11 @@ describe("observability", () => {
     ok(await alice.req("GET", "/admin/audit"), 403);
   });
   test("audit list: filters by action prefix, actor email and dates, pages with a cursor, shows actor emails", async () => {
-    const logins = (await owner.req("GET", "/admin/audit?action=auth.&actor=owner%40falevox.com.br&limit=200")).json();
+    const logins = (await owner.req("GET", "/admin/audit?action=auth.&actor=owner%40example.com&limit=200")).json();
     expect(logins.items.length).toBeGreaterThan(0);
     for (const e of logins.items) {
       expect(e.action.startsWith("auth.")).toBe(true);
-      expect(e.actorEmail).toBe("owner@falevox.com.br");
+      expect(e.actorEmail).toBe("owner@example.com");
     }
     expect((await owner.req("GET", "/admin/audit?actor=nobody%40x.test")).json()).toEqual({ items: [], nextCursor: null, total: 0 });
 
@@ -865,7 +865,7 @@ describe("leakage: secrets never reach logs or metrics", () => {
       },
     );
     try {
-      const o = await new Client(lc.app).login("owner@falevox.com.br", "owner-password-123");
+      const o = await new Client(lc.app).login("owner@example.com", "owner-password-123");
       const app = (
         await o.req("POST", "/admin/apps", { json: { slug: "leak", name: "L", confidential: true, redirectUris: [CB] } })
       ).json();

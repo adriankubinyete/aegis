@@ -30,7 +30,7 @@ Aegis has not been deployed yet. The image was tested on its own (healthy, not r
 
 Decide first, because it is hard to change later:
 
-- **The domain** (`ISSUER`, `WEBAUTHN_RP_ID`). Passkeys are tied to it forever. `docker-compose.yml` presets `auth.aegis.falevox.com.br`; browsers show the domain when a passkey is used, so white label needs a neutral one.
+- **The domain** (`ISSUER`, `WEBAUTHN_RP_ID`). Passkeys are tied to it forever. Without `WEBAUTHN_RP_ID` it is the hostname of `ISSUER`; browsers show the domain when a passkey is used, so white label needs a neutral one.
 - **The migrations.** There are two (`init` and `user_last_seen`). They can still become one; after the first deploy every change is a new migration.
 
 Then, in this order:

@@ -3,6 +3,7 @@ import { loadEnv } from "../src/env";
 
 const base = {
   DATABASE_URL: "postgresql://x@localhost/x",
+  ISSUER: "https://auth.example.com",
   KEY_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
   METRICS_TOKEN: "metrics-token-1234567890",
 };
@@ -38,4 +39,8 @@ test("SMTP: port 587 by default, empty values are unset, incomplete settings are
   expect(() => loadEnv({ ...smtp, MAIL_FROM: "" })).toThrow(/MAIL_FROM is required/);
   expect(() => loadEnv({ ...smtp, SMTP_USER: "a@example.com" })).toThrow(/go together/);
   expect(() => loadEnv({ ...base, SMTP_USER: "a@example.com", SMTP_PASSWORD: "x" })).toThrow(/SMTP_HOST is required/);
+});
+
+test("ISSUER has no default: it fixes the passkey domain, so it is set on purpose", () => {
+  expect(() => loadEnv({ ...base, ISSUER: undefined })).toThrow(/ISSUER/);
 });

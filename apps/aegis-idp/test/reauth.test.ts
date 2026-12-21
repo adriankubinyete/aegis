@@ -10,7 +10,7 @@ const f = { clientId: "", user: "" };
 
 beforeAll(async () => {
   c = await setup();
-  const owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+  const owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
   const a = (await owner.req("POST", "/admin/apps", { json: { slug: "re", name: "Re", redirectUris: [CB] } })).json();
   f.clientId = a.clientId;
   const org = (await owner.req("POST", "/admin/orgs", { json: { slug: "reorg", name: "Re" } })).json().id;

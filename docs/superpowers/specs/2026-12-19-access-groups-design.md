@@ -25,16 +25,16 @@ neither.
 
 ## Rules
 
-| Action | Needs |
-|---|---|
-| See or change people, groups, company roles of Aegis | `permissions:manage` |
-| Give or take "Administrador total", or change someone who has it | an admin |
-| Put someone in a group, take them out, edit or delete a group | every permission involved, held by the actor |
-| Change a company role | every permission added or removed, held by the actor |
-| Take the last admin away, or the seeded account | nobody (`409`) |
-| Suspend, delete, reset the factors or the password of someone with Aegis access | an admin |
-| Create, edit, delete a company group; put members in and out | `access:assign` there; without `access:assign_all`, only `delegable` roles and never an OWNER's membership (the rules of direct access) |
-| Choose groups in an invitation | the same; checked again when the invitation is accepted |
+| Action                                                                          | Needs                                                                                                                                   |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| See or change people, groups, company roles of Aegis                            | `permissions:manage`                                                                                                                    |
+| Give or take "Administrador total", or change someone who has it                | an admin                                                                                                                                |
+| Put someone in a group, take them out, edit or delete a group                   | every permission involved, held by the actor                                                                                            |
+| Change a company role                                                           | every permission added or removed, held by the actor                                                                                    |
+| Take the last admin away, or the seeded account                                 | nobody (`409`)                                                                                                                          |
+| Suspend, delete, reset the factors or the password of someone with Aegis access | an admin                                                                                                                                |
+| Create, edit, delete a company group; put members in and out                    | `access:assign` there; without `access:assign_all`, only `delegable` roles and never an OWNER's membership (the rules of direct access) |
+| Choose groups in an invitation                                                  | the same; checked again when the invitation is accepted                                                                                 |
 
 Giving someone their first access to Aegis cancels their open password links: whoever holds one would own the account.
 People with any Aegis access need a second factor and are subject to `STAFF_ALLOWED_IPS`, as platform members were.

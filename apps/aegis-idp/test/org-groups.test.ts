@@ -35,9 +35,9 @@ const claims = (member: string, a: AppT) => c.services.authz.claimsFor(member, a
 
 beforeAll(async () => {
   c = await setup();
-  owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+  owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
   for (const slug of ["acme", "other"]) f[slug] = (await owner.req("POST", "/admin/orgs", { json: { slug, name: slug } })).json().id;
-  tv = await makeApp("typevox", [
+  tv = await makeApp("helpdesk", [
     ["agent", true],
     ["supervisor", false],
   ]);
@@ -84,7 +84,7 @@ describe("the access adds up", () => {
     const mine = (await plain.req("GET", "/me/orgs")).json()[0].apps;
     expect(mine.map((a: { name: string; roles: string[]; open: boolean }) => [a.name, a.roles, a.open])).toEqual([
       ["crm", ["seller"], true],
-      ["typevox", ["agent", "supervisor"], true],
+      ["helpdesk", ["agent", "supervisor"], true],
     ]);
 
     ok(await join(boss, com, f.ana!, false));
@@ -264,7 +264,7 @@ describe("what applications see", () => {
     const patch = (apps: Apps) => boss.req("PATCH", `/admin/orgs/${f.acme}/groups/${g}`, { json: { apps } });
     ok(await patch([opens(tv, "supervisor")]));
     expect(await told()).toEqual([ana]);
-    ok(await patch([opens(tv, "supervisor"), opens(crm, "seller")])); // nothing of typevox changed
+    ok(await patch([opens(tv, "supervisor"), opens(crm, "seller")])); // nothing of helpdesk changed
     expect(await told()).toEqual([]);
     ok(await owner.req("PATCH", `/admin/roles/${tv.roles.supervisor}`, { json: { name: "chief" } }));
     expect(await told()).toEqual([ana]);

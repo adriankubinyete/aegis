@@ -22,7 +22,7 @@ const overview = async (cl: Client, orgId?: string) => {
 
 beforeAll(async () => {
   c = await setup();
-  owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+  owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
   f.org = (await owner.req("POST", "/admin/orgs", { json: { slug: "ovacme", name: "Acme" } })).json().id;
   f.other = (await owner.req("POST", "/admin/orgs", { json: { slug: "ovother", name: "Other" } })).json().id;
   f.boss = await person("boss@ov.test", "OWNER");

@@ -13,7 +13,7 @@ const org = async (slug: string) => (await owner.req("POST", "/admin/orgs", { js
 
 beforeAll(async () => {
   c = await setup();
-  owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+  owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
 });
 afterAll(async () => {
   await c.app.close();

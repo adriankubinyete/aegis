@@ -98,7 +98,7 @@ test("forgot password: says why nothing was sent, or that it was", async () => {
   const unknown = await ask("nobody@example.com", "password link not sent");
   expect(unknown.find((l) => l.msg === "password link not sent")).toMatchObject({ level: INFO, ns: "mail", reason: "no_active_account" });
   expect(JSON.stringify(unknown)).not.toContain("nobody@example.com");
-  const owner = "owner@falevox.com.br";
+  const owner = "owner@example.com";
   expect((await ask(owner, "email sent")).map((l) => l.msg)).toContain("email sent");
   expect(mail.sent).toHaveLength(1);
   expect((await ask(owner, "password link not sent")).find((l) => l.msg === "password link not sent")).toMatchObject({

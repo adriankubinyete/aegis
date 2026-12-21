@@ -28,7 +28,7 @@ const accept = (token: string) => browser().req("POST", "/invitations/accept", {
 
 beforeAll(async () => {
   c = await setup({}, undefined, { mailer: mail.mailer });
-  owner = await browser().login("owner@falevox.com.br", "owner-password-123");
+  owner = await browser().login("owner@example.com", "owner-password-123");
   org = await newOrg("acme");
   await person("keep@h.test", org, "OWNER");
 });
@@ -101,13 +101,13 @@ test("the first password set through the inbox takes the account from whoever ma
 });
 
 test("the factors of who has access to Aegis survive the first proof of their address", async () => {
-  const { id } = (await c.services.users.byEmail("owner@falevox.com.br"))!;
+  const { id } = (await c.services.users.byEmail("owner@example.com"))!;
   const l = await c.services.credentials.createLink(id);
   await c.services.credentials.markEmailed(l.id);
   const r = await browser().req("POST", "/password/redeem", { json: { token: l.token, password: "owner-password-123" } });
   expect(r.statusCode).toBe(200);
   expect(await c.services.passkeys.count(id)).toBe(1);
-  owner = await browser().login("owner@falevox.com.br", "owner-password-123");
+  owner = await browser().login("owner@example.com", "owner-password-123");
 });
 
 test("without members:read nobody lists the members, but each one sees their own access", async () => {
@@ -303,7 +303,7 @@ test("a list of addresses and ranges", () => {
 test("STAFF_ALLOWED_IPS: people with access to Aegis manage only from there, everyone else from anywhere", async () => {
   const s = await setup({ TRUST_PROXY: "1", STAFF_ALLOWED_IPS: "203.0.113.0/24" });
   const at = (ip: string) => ({ headers: { "x-forwarded-for": ip } });
-  const staff = await new Client(s.app).login("owner@falevox.com.br", "owner-password-123"); // from 127.0.0.1: signing in still works
+  const staff = await new Client(s.app).login("owner@example.com", "owner-password-123"); // from 127.0.0.1: signing in still works
   for (const url of ["/admin/orgs", "/admin/users", "/admin/audit"]) {
     expect((await staff.req("GET", url, at("203.0.113.9"))).statusCode, url).toBe(200);
     const no = await staff.req("GET", url, at("198.51.100.1"));

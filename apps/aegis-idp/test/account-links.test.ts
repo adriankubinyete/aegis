@@ -6,7 +6,7 @@ import { Client, type Ctx, giveAegis, setup } from "./helpers";
 // Whoever holds such a link owns the account, so who may make one is the point of these tests.
 let c: Ctx, owner: Client, staff: Client;
 const mail = fakeMailer();
-const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
+const OWNER = ["owner@example.com", "owner-password-123"] as const;
 const PASS = "a-good-password-1";
 const f = { org: "", staffId: "" };
 const ok = (r: { statusCode: number; body: string }, code = 200) => expect(r.statusCode, r.body).toBe(code);

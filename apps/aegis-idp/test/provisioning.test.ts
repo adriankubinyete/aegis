@@ -6,7 +6,7 @@ import { Client, type Ctx, setup } from "./helpers";
 // other apps, orgs nobody handed to it, accounts it did not make.
 let c: Ctx, owner: Client;
 const mail = fakeMailer();
-const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
+const OWNER = ["owner@example.com", "owner-password-123"] as const;
 const PASS = "a-good-password-1";
 type App = { id: string; clientId: string; clientSecret: string; token: string };
 type Res = { statusCode: number; body: string; json(): any };
@@ -52,7 +52,7 @@ const claims = async (a: App, org: string, userId: string) => {
 beforeAll(async () => {
   c = await setup({}, undefined, { mailer: mail.mailer });
   owner = await new Client(c.app).login(...OWNER);
-  tv = await makeApp("typevox", ["admin", "supervisor", "agent"]);
+  tv = await makeApp("helpdesk", ["admin", "supervisor", "agent"]);
   other = await makeApp("otherapp", ["agent", "boss"]);
   acme = await newOrg(tv, "acme");
 });
@@ -319,7 +319,7 @@ describe("audit and input", () => {
     ok(r, 201);
     const items = (await owner.req("GET", `/admin/apps/${tv.id}/audit?action=user.create&limit=200`)).json().items;
     const e = items.find((x: { targetId: string }) => x.targetId === r.json().user_id);
-    expect(e).toMatchObject({ actorEmail: "asks@acme.test", actorAppId: tv.id, actorAppName: "typevox" });
+    expect(e).toMatchObject({ actorEmail: "asks@acme.test", actorAppId: tv.id, actorAppName: "helpdesk" });
     const stranger = await person("stranger@x.test");
     for (const bad of [stranger, "not-an-id", crypto.randomUUID()])
       ok(await v1(tv, "PATCH", `/orgs/${acme}`, { name: "Acme" }, { "aegis-on-behalf-of": bad }), 422);

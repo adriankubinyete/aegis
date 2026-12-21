@@ -4,7 +4,7 @@
 
 For apps outside this monorepo. You need `jose` and nothing else. (Inside the monorepo you can use `@aegis/sdk` via `"workspace:*"`; it is this guide in ~80 lines.)
 
-Issuer: `https://auth.aegis.falevox.com.br` (`ISSUER` env). Discovery: `{issuer}/.well-known/openid-configuration`.
+Issuer: `https://auth.example.com` (`ISSUER` env). Discovery: `{issuer}/.well-known/openid-configuration`.
 
 ## 1. Register the app (in the Aegis console)
 
@@ -173,7 +173,7 @@ const event = verifyWebhook(process.env.AEGIS_WEBHOOK_SECRET!, req.headers, awai
 - Your own `/v1` changes are announced too.
 - As a safety net, compare with `GET /v1/orgs/{id}/members` once a day if you use `/v1`.
 
-A small application that uses all of this is in `examples/demo-sofon`: run it with `bun run demo` while `bun dev` is running.
+A small application that uses all of this is in `examples/demo-ramal`: run it with `bun run demo` while `bun dev` is running.
 
 ## Not supported (v1)
 

@@ -34,7 +34,7 @@ const url = () => `http://localhost:${server.port}/hook`;
 
 beforeAll(async () => {
   c = await setup();
-  owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+  owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
   const app = async (slug: string) =>
     (await owner.req("POST", "/admin/apps", { json: { slug, name: slug, redirectUris: ["http://localhost/cb"] } })).json().id;
   f.app = await app("hookapp");

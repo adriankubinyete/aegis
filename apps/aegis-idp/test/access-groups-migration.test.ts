@@ -65,11 +65,11 @@ const access = (m: string, o: string, a: string, suspended = false) =>
 
 async function production() {
   const aegis = await app("aegis", true);
-  const typevox = await app("typevox");
+  const helpdesk = await app("helpdesk");
   const platform = await org("aegis", "PLATFORM");
   const acme = await org("acme");
   for (const o of [platform, acme]) await entitle(o, aegis);
-  await entitle(acme, typevox);
+  await entitle(acme, helpdesk);
   await role(aegis, "Dono", "OWNER", ["members:read", "orgs:update"]);
   // edited: an ADMIN also reads the audit; a platform permission in it never counted in a company
   await role(aegis, "Administrador", "ADMIN", ["members:read", "audit:read", "orgs:create"]);
@@ -90,8 +90,8 @@ async function production() {
   const m = await member(acme, client, "MEMBER");
   const a = await access(m, acme, aegis);
   await db.query(`INSERT INTO "AppAccessRole" ("appAccessId","roleId","applicationId") VALUES ($1,$2,$3)`, [a, extra, aegis]);
-  await access(m, acme, typevox, true);
-  return { platform, acme, typevox, root, staff, client, m };
+  await access(m, acme, helpdesk, true);
+  return { platform, acme, helpdesk, root, staff, client, m };
 }
 const migrate = () => db.query(`BEGIN; ${sql("20261219120000_access_groups")} COMMIT;`);
 const rows = async (q: string) => (await db.query(q)).rows;
@@ -113,18 +113,18 @@ test("owners become admins, staff a group, the roles of companies stay as edited
     { role: "MEMBER", permissions: ["members:read"] },
   ]);
   expect(await rows(`SELECT "slug" FROM "Organization"`)).toEqual([{ slug: "acme" }]);
-  expect(await rows(`SELECT "slug" FROM "Application"`)).toEqual([{ slug: "typevox" }]);
+  expect(await rows(`SELECT "slug" FROM "Application"`)).toEqual([{ slug: "helpdesk" }]);
   // the company keeps its people, their access and what the application suspended
-  expect(await rows(`SELECT "applicationId" FROM "AppAccess"`)).toEqual([{ applicationId: f.typevox }]);
+  expect(await rows(`SELECT "applicationId" FROM "AppAccess"`)).toEqual([{ applicationId: f.helpdesk }]);
   expect(await rows(`SELECT "orgMemberId", "applicationId" FROM "AppSuspension"`)).toEqual([
-    { orgMemberId: f.m, applicationId: f.typevox },
+    { orgMemberId: f.m, applicationId: f.helpdesk },
   ]);
   expect(await rows(`SELECT count(*)::int AS n FROM "User"`)).toEqual([{ n: 5 }]);
 });
 
 test("a platform org that uses another application stays, as an ordinary company", async () => {
   const f = await production();
-  await entitle(f.platform, f.typevox);
+  await entitle(f.platform, f.helpdesk);
   await migrate();
   expect(await rows(`SELECT "slug" FROM "Organization" ORDER BY 1`)).toEqual([{ slug: "acme" }, { slug: "aegis" }]);
   expect(await rows(`SELECT count(*)::int AS n FROM "OrgMember" WHERE "orgId" = '${f.platform}'`)).toEqual([{ n: 4 }]);

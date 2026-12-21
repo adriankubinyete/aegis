@@ -49,7 +49,7 @@ export async function setup(
     RATE_LIMIT_MAX: "1000",
     KEY_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
     METRICS_TOKEN: "test-metrics-token-1234",
-    SEED_OWNER_LOGIN: "owner@falevox.com.br",
+    SEED_OWNER_LOGIN: "owner@example.com",
     SEED_OWNER_PASSWORD: "owner-password-123",
     ...overrides,
   });

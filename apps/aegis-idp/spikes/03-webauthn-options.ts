@@ -5,7 +5,7 @@ import { generateAuthenticationOptions, generateRegistrationOptions } from "@sim
 const reg = await generateRegistrationOptions({
   rpName: "Aegis",
   rpID: "localhost",
-  userName: "owner@falevox.com.br",
+  userName: "owner@example.com",
   userID: new TextEncoder().encode("user-1"),
   attestationType: "none",
   authenticatorSelection: { residentKey: "required", userVerification: "required" },
