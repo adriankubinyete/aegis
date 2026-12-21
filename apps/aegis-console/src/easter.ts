@@ -16,12 +16,11 @@ export function refuseLight() {
   void html.offsetWidth; // restart the animation on a second try
   html.classList.add("glitch");
   setTimeout(() => html.classList.remove("glitch"), 800);
-  const lines = [...LINES].sort(() => Math.random() - 0.5).slice(0, 3);
-  for (const [i, t] of lines.entries()) setTimeout(() => notify("error", corrupt(t)), 600 + 150 * i);
+  setTimeout(() => notify("error", corrupt(pick(LINES))), 600);
 }
 
 const NOISE = "0123456789abcdef";
-const pick = (from: string) => from.charAt(Math.floor(Math.random() * from.length));
+const pick = <T>(from: ArrayLike<T>): T => from[Math.floor(Math.random() * from.length)] as T;
 /** a hex error code, and some letters censored with blocks */
 const corrupt = (t: string) => {
   const c = [...t].map((ch) => (/[\p{L}\d]/u.test(ch) && Math.random() < 0.2 ? "█" : ch));
