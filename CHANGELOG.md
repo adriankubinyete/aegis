@@ -2,6 +2,25 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.2.0-alpha.5](https://github.com/adriankubinyete/aegis/compare/v0.2.0-alpha.4...v0.2.0-alpha.5) (2026-12-21)
+
+### Funcionalidades
+
+- abre o console depois de aceitar um convite ([8d95db8](https://github.com/adriankubinyete/aegis/commit/8d95db8a0d6587aac45380545827ad0dac5d9a90))
+- adiciona as metricas da pagina de saude e permite renomear usuario ([1b9203e](https://github.com/adriankubinyete/aegis/commit/1b9203ed1c9985a862ed20322c99bdea73a26a99))
+- cria a pagina de saude e melhora os erros e a selecao no console ([ebf9c9e](https://github.com/adriankubinyete/aegis/commit/ebf9c9ed581b6b282cf8b6f871a4ed4ce89d8280))
+- cria grupos de acesso e tira o aegis das organizacoes e dos aplicativos ([0c098b1](https://github.com/adriankubinyete/aegis/commit/0c098b18819b10e96eff9bdca53a5fd37e415946))
+
+### Correções
+
+- explica melhor a falha da chave de acesso ([373c32c](https://github.com/adriankubinyete/aegis/commit/373c32c3c6fb31f6a804671ee2cfed4e8bee81db))
+- mostra os poderes no aegis pelo papel na organizacao ([cc0530f](https://github.com/adriankubinyete/aegis/commit/cc0530f84bf158a88f1f265f42911b40dca8fb81))
+- tira nomes reais do codigo e exige o ISSUER ([0cad80e](https://github.com/adriankubinyete/aegis/commit/0cad80eb3ed6d72d30c14cf162e3763e4ef2c809))
+
+### Documentação
+
+- explica os grupos de acesso para quem integra e a migracao ([c03d5ee](https://github.com/adriankubinyete/aegis/commit/c03d5ee7b8a8a4e370bbea7d410df50f16cc16d7))
+
 ## [0.2.0-alpha.4](https://github.com/adriankubinyete/aegis/compare/v0.2.0-alpha.3...v0.2.0-alpha.4) (2026-12-17)
 
 ### Funcionalidades
