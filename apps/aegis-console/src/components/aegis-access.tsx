@@ -1,11 +1,12 @@
 // What one person may do in Aegis: full access, or the sum of their groups. The same editor on the Aegis screen and on
 // the person's page.
 import type { paths } from "@aegis/contracts";
-import { ChevronRightIcon, PlusIcon, ShieldCheckIcon } from "lucide-react";
+import { ChevronRightIcon, PlusIcon, ShieldCheckIcon, UsersIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { GROUP_NAME_MAX, Pill, SmallTitle } from "@/components/access-parts";
+import { GROUP_NAME_MAX, Pill } from "@/components/access-parts";
 import { MODAL_TABS } from "@/components/group-parts";
 import { PendingBar } from "@/components/pending-bar";
+import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -404,20 +405,107 @@ export function AegisAccess({
       </div>
     );
   return (
-    <div className="grid gap-5">
-      <ActionError error={act.error} />
-      {adminSwitch}
-      {!admin && (
-        <div className="grid gap-2">
-          <SmallTitle>Grupos de acesso</SmallTitle>
-          {pills}
-        </div>
-      )}
+    <PageRows
+      {...{ userId, name, person, groups, onSaved, admin, setAdmin, sel, setSel, bar, summary }}
+      busy={act.busy}
+      error={act.error}
+      fixed={!!person?.fixed && was.admin}
+      pending={pending > 0}
+    />
+  );
+}
+
+/** The access on a page: the settings rows (the switch on the right), then what it all gives. */
+function PageRows({
+  userId,
+  name,
+  person,
+  groups,
+  onSaved,
+  admin,
+  setAdmin,
+  sel,
+  setSel,
+  bar,
+  summary,
+  busy,
+  error,
+  fixed,
+  pending,
+}: {
+  userId: string;
+  name: string;
+  person?: AegisPerson;
+  groups: AegisGroup[];
+  onSaved: () => void;
+  admin: boolean;
+  setAdmin: (on: boolean) => void;
+  sel: string[];
+  setSel: React.Dispatch<React.SetStateAction<string[]>>;
+  bar: React.ReactNode;
+  summary: React.ReactNode;
+  busy: boolean;
+  error: unknown;
+  fixed: boolean;
+  pending: boolean;
+}) {
+  return (
+    <div className="grid max-w-3xl gap-2">
+      <ActionError error={error} />
       {bar}
-      <div className="grid gap-3">
-        <SmallTitle>{pending ? `O que ${name} vai poder fazer` : `O que ${name} pode fazer`}</SmallTitle>
-        {summary}
-      </div>
+      <SettingsGroup title="Nível">
+        <SettingsRow
+          icon={<ShieldCheckIcon />}
+          title="Administrador total"
+          labelFor={`admin-${userId}`}
+          hint={
+            person?.fixed
+              ? "A primeira conta não perde este acesso."
+              : "Pode tudo, em todas as organizações, inclusive dar acesso a outras pessoas."
+          }
+          tone={admin ? "info" : undefined}
+          action={<Switch id={`admin-${userId}`} checked={admin} disabled={busy || fixed} onCheckedChange={setAdmin} />}
+        />
+      </SettingsGroup>
+      {!admin && (
+        <SettingsGroup
+          title="Grupos de acesso"
+          action={
+            <NewAegisGroup
+              groups={groups}
+              onSaved={(id) => (setSel((s) => [...s, id]), onSaved())}
+              trigger={(open) => (
+                <Button size="sm" variant="outline" onClick={open}>
+                  <PlusIcon />
+                  Novo grupo
+                </Button>
+              )}
+            />
+          }
+        >
+          {groups.map((g) => (
+            <SettingsRow
+              key={g.id}
+              icon={<UsersIcon />}
+              title={g.name}
+              labelFor={`ag-${userId}-${g.id}`}
+              hint={`${g.permissions.length} ${g.permissions.length === 1 ? "permissão" : "permissões"}`}
+              action={
+                <Switch
+                  id={`ag-${userId}-${g.id}`}
+                  checked={sel.includes(g.id)}
+                  disabled={busy}
+                  onCheckedChange={() => setSel(flip(sel, g.id))}
+                />
+              }
+            />
+          ))}
+          {groups.length === 0 && <li className="px-4 py-3.5 text-sm text-muted-foreground">Ainda não há grupos.</li>}
+        </SettingsGroup>
+      )}
+      <SettingsGroup title={pending ? `O que ${name} vai poder fazer` : `O que ${name} pode fazer`}>
+        <li className="p-4">{summary}</li>
+      </SettingsGroup>
     </div>
   );
 }
