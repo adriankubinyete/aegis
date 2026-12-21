@@ -27,11 +27,25 @@ export const SettingsPage = ({ title, description, children }: { title: string; 
   </div>
 );
 
-export const SettingsGroup = ({ title, description, children }: { title: string; description?: string; children: ReactNode }) => (
+export const SettingsGroup = ({
+  title,
+  description,
+  action,
+  children,
+}: {
+  title: string;
+  description?: string;
+  /** a button on the right of the title, such as Adicionar */
+  action?: ReactNode;
+  children: ReactNode;
+}) => (
   <section className="mt-10 first:mt-0">
-    <div className="mb-4 px-4">
-      <h2 className="text-base font-semibold">{title}</h2>
-      {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
+    <div className="mb-4 flex items-end justify-between gap-3 px-4">
+      <div className="min-w-0">
+        <h2 className="text-base font-semibold">{title}</h2>
+        {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
     <ul className={cn(cardClass, "overflow-hidden")}>{children}</ul>
   </section>
