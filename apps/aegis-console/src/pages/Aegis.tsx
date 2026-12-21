@@ -1,6 +1,6 @@
 // Who may act in Aegis itself: the people, the access groups, and what each role may do inside its own company.
 import type { paths } from "@aegis/contracts";
-import { CrownIcon, PencilIcon, PlusIcon, ShieldCheckIcon, Trash2Icon, UserIcon, UsersIcon } from "lucide-react";
+import { CrownIcon, PencilIcon, PlusIcon, ShieldCheckIcon, UserIcon, UsersIcon } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { count, GROUP_NAME_MAX, RowText } from "@/components/access-parts";
 import {
@@ -21,7 +21,7 @@ import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { SystemEmail, SystemFeedback, SystemLinks, type SystemSettings } from "@/components/system-settings";
 import { Button } from "@/components/ui/button";
 import { cardClass } from "@/components/ui/card";
-import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
 import { notify } from "@/components/ui/sonner";
@@ -324,7 +324,7 @@ function Groups({ d, reload }: { d: Data; reload: () => void }) {
       </SettingsGroup>
       <Dialog open={!!g} onOpenChange={(o) => !o && setOpen(undefined)}>
         {g && (
-          <DialogContent title={<GroupName key={g.id} g={g} onDone={reload} />} className={wide}>
+          <DialogContent icon={<UsersIcon />} title={<GroupName key={g.id} g={g} onDone={reload} />} className={wide}>
             <DialogBody>
               <GroupDetail key={g.id} g={g} people={d.people} reload={reload} onGone={() => setOpen(undefined)} />
             </DialogBody>
@@ -419,12 +419,12 @@ function GroupDetail({ g, people, reload, onGone }: { g: AegisGroup; people: Aeg
       <ActionError error={act.error} />
       <Tabs defaultValue="perms">
         <div>
-          <TabsList>
-            <TabsTrigger value="members">
-              Membros <span className="ml-1 text-muted-foreground tabular-nums">{inside.length}</span>
-            </TabsTrigger>
+          <TabsList className="-mx-5 px-5">
             <TabsTrigger value="perms">
               Permissões <span className="ml-1 text-muted-foreground tabular-nums">{g.permissions.length}</span>
+            </TabsTrigger>
+            <TabsTrigger value="members">
+              Membros <span className="ml-1 text-muted-foreground tabular-nums">{inside.length}</span>
             </TabsTrigger>
           </TabsList>
         </div>
@@ -487,11 +487,13 @@ function GroupDetail({ g, people, reload, onGone }: { g: AegisGroup; people: Aeg
           <PermTable value={perms} onChange={setPerms} disabled={act.busy} />
         </TabsContent>
       </Tabs>
-      <div className="-mx-5 -mb-4.5 flex border-t px-5 py-3">
-        <Button variant="destructive" disabled={act.busy} onClick={remove}>
-          <Trash2Icon />
+      <div className="-mx-5 -mb-4.5 flex justify-between border-t px-5 py-3">
+        <Button variant="destructive" className="border border-border" disabled={act.busy} onClick={remove}>
           Excluir o grupo
         </Button>
+        <DialogClose asChild>
+          <Button variant="outline">Fechar</Button>
+        </DialogClose>
       </div>
     </div>
   );
