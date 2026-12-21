@@ -108,12 +108,7 @@ export default function Appearance() {
   const set = (patch: Partial<A>) => update({ ...a, ...patch });
 
   const known = PRESETS.some((p) => p.id === a.preset);
-  const [custom, setCustom] = useState(false);
-  const themes = PRESETS.map((p) => ({
-    id: p.id,
-    label: <ThemeName base={p.base} name={p.id === DEFAULT_APPEARANCE.preset ? `${p.name} (padrão)` : p.name} />,
-  }));
-  if (!known) themes.push({ id: "custom", label: <ThemeName base={a.base} name="Personalizado" /> });
+  const [pickOpen, setPickOpen] = useState(false);
   const pickTheme = (id: string) => {
     const p = PRESETS.find((x) => x.id === id);
     if (p) set({ preset: p.id, base: p.base });
@@ -139,35 +134,43 @@ export default function Appearance() {
       </SettingsGroup>
 
       <SettingsGroup title="Cores" description="Escolha um tema ou mude as cores dele.">
-        <ChoiceRow
-          title="Tema"
-          hint="As quatro cores de uma vez."
-          value={known ? a.preset : "custom"}
-          options={themes}
-          onChange={pickTheme}
-        />
         <SettingsRow
-          title="Personalizar cores"
-          hint="Mude cada uma das quatro cores do tema."
-          open={custom}
-          onToggle={() => setCustom(!custom)}
+          title="Tema"
+          hint={known ? PRESETS.find((p) => p.id === a.preset)?.name : "Personalizado"}
+          open={pickOpen}
+          onToggle={() => setPickOpen(!pickOpen)}
         />
-        {custom &&
-          BASE_FIELDS.map((f) => (
-            <SettingsRow
-              sub
-              key={f.key}
-              title={f.label}
-              hint={f.hint}
-              action={
-                <ColorInput
-                  label={f.label}
-                  value={a.base[f.key]}
-                  onChange={(hex) => set({ preset: "custom", base: { ...a.base, [f.key]: hex } })}
-                />
-              }
-            />
-          ))}
+        {pickOpen && (
+          <li className="settings-row animate-enter px-4 pt-1 pb-4 sm:pl-16">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2">
+              {PRESETS.map((p) => (
+                <Button
+                  key={p.id}
+                  variant="outline"
+                  aria-pressed={a.preset === p.id}
+                  className="justify-start aria-pressed:border-primary aria-pressed:bg-primary/10"
+                  onClick={() => pickTheme(p.id)}
+                >
+                  <ThemeName base={p.base} name={p.id === DEFAULT_APPEARANCE.preset ? `${p.name} (padrão)` : p.name} />
+                </Button>
+              ))}
+            </div>
+          </li>
+        )}
+        {BASE_FIELDS.map((f) => (
+          <SettingsRow
+            key={f.key}
+            title={f.label}
+            hint={f.hint}
+            action={
+              <ColorInput
+                label={f.label}
+                value={a.base[f.key]}
+                onChange={(hex) => set({ preset: "custom", base: { ...a.base, [f.key]: hex } })}
+              />
+            }
+          />
+        ))}
       </SettingsGroup>
 
       <div className="mt-6 px-4">
