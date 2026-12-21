@@ -160,12 +160,12 @@ function Fields() {
       <Card>
         <div className="grid gap-1.5">
           <Label htmlFor={`${id}-name`}>Nome</Label>
-          <Input id={`${id}-name`} maxLength={120} placeholder="Ex.: Falevox Telecom" aria-describedby={`${id}-name-h`} />
+          <Input id={`${id}-name`} maxLength={120} placeholder="Ex.: Acme Telecom" aria-describedby={`${id}-name-h`} />
           <Hint id={`${id}-name-h`}>Aparece no seletor de organização.</Hint>
         </div>
         <div className="mt-3.5 grid gap-1.5">
           <Label htmlFor={`${id}-slug`}>Slug</Label>
-          <Input id={`${id}-slug`} maxLength={64} defaultValue="falevox" aria-invalid aria-describedby={`${id}-slug-e`} />
+          <Input id={`${id}-slug`} maxLength={64} defaultValue="acme" aria-invalid aria-describedby={`${id}-slug-e`} />
           <Hint id={`${id}-slug-e`} error>
             Já existe uma organização com esse slug.
           </Hint>
@@ -186,7 +186,7 @@ function Fields() {
             id={`${id}-uris`}
             rows={3}
             maxLength={2000}
-            defaultValue="https://app.falevox.com.br/callback"
+            defaultValue="https://app.example.com/callback"
             aria-describedby={`${id}-uris-h`}
           />
           <Hint id={`${id}-uris-h`}>Uma por linha, exatamente como o app envia.</Hint>
@@ -361,16 +361,16 @@ function Toasts() {
   );
 }
 
-const CONFLICT = new ApiError("Organization slug already exists", "conflict", 409, "3f9a12bc-70e4-46a3-8ea1-d2fdb4163fbf");
-const DOWN = new ApiError("HTTP 500", "unknown", 500);
+const BROKEN = new ApiError("Internal Server Error", "internal", 500, "3f9a12bc-70e4-46a3-8ea1-d2fdb4163fbf");
+const DOWN = new ApiError("HTTP 503", "unknown", 503);
 
+/** Only for what did not load: a page or a section. A failed action is a toast; in a modal, a line above the buttons. */
 function Banners() {
-  const [n, setN] = useState(0);
+  const retry = () => notify("info", "Tentando de novo…");
   return (
     <div className="grid gap-3.5 md:grid-cols-2">
-      {/* "Tentar de novo" remounts it, so a dismissed banner comes back */}
-      <ErrorBanner key={n} error={CONFLICT} />
-      <ErrorBanner error={DOWN} onRetry={() => (setN((x) => x + 1), notify("info", "Tentando de novo…"))} />
+      <ErrorBanner error={BROKEN} onRetry={retry} />
+      <ErrorBanner error={DOWN} onRetry={retry} />
     </div>
   );
 }
@@ -522,7 +522,7 @@ const MEMBERS: Member[] = [
     factor: "App autenticador",
     created: "14/12/2026 15:43",
   },
-  { id: "3", name: "Adrian K.", email: "adrian@falevox.com.br", role: "ADMIN", active: false, factor: null, created: "10/12/2026 09:12" },
+  { id: "3", name: "Adrian K.", email: "adrian@example.com", role: "ADMIN", active: false, factor: null, created: "10/12/2026 09:12" },
   ...sampleMembers(37),
 ];
 

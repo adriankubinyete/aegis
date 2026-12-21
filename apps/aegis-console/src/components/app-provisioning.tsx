@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { orgIcon } from "@/lib/avatar";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
-import { ErrorBanner, Loading, LockedTip, useAct, useLoad } from "../ui";
+import { ActionError, ErrorBanner, Loading, LockedTip, useAct, useLoad } from "../ui";
 
 type App = Res<"/admin/apps/{id}", "get">;
 const SHOWN = 10;
@@ -49,7 +49,7 @@ export function AppProvisioning({ app: a, onDone }: { app: App; onDone: () => vo
       }
     >
       <CardContent className="grid gap-3">
-        <ErrorBanner error={act.error} />
+        <ActionError error={act.error} />
         <p className="max-w-3xl text-muted-foreground">
           O servidor do aplicativo cria empresas e pessoas pela API <code className="font-mono text-xs">/v1</code>, só nas empresas dele e
           só com os papéis dele. Ele nunca troca a senha de ninguém.
@@ -57,7 +57,7 @@ export function AppProvisioning({ app: a, onDone }: { app: App; onDone: () => vo
         {a.provisioning && (
           <div>
             <h3 className="mb-2 text-xs font-medium text-muted-foreground">Empresas que ele gerencia</h3>
-            <ErrorBanner error={orgs.error} />
+            <ErrorBanner error={orgs.error} onRetry={orgs.reload} />
             {orgs.loading ? (
               <Loading what="empresas" shape="lines" />
             ) : !orgs.data?.items.length ? (

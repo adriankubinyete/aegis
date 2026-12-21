@@ -42,9 +42,9 @@ describe("routes and breadcrumb", () => {
       { label: "Usuários", href: "/console/users" },
       { label: "Adrian" },
     ]);
-    expect(crumbs({ section: "orgs", id: "1" }, { org: "Falevox" })).toEqual([
+    expect(crumbs({ section: "orgs", id: "1" }, { org: "Acme" })).toEqual([
       { label: "Organizações", href: "/console/orgs" },
-      { label: "Falevox" },
+      { label: "Acme" },
     ]);
     expect(crumbs({ section: "apps", id: "1" }, {})[1]).toEqual({ label: "…" });
     expect(crumbs({ section: "nope" }, {})).toEqual([]);

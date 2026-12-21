@@ -9,6 +9,7 @@ export const AREAS: { name: string; perms: Perm[] }[] = [
     perms: [
       { key: "users:read", label: "Ver todos os usuários" },
       { key: "users:create", label: "Criar usuários" },
+      { key: "users:update", label: "Trocar o nome" },
       { key: "users.password:reset", label: "Mandar link de senha nova" },
       { key: "users.factors:reset", label: "Redefinir o segundo fator" },
       { key: "users:suspend", label: "Suspender e reativar" },

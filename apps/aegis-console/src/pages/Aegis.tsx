@@ -30,7 +30,7 @@ import { useDebounced } from "@/lib/search";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useLeaveGuard } from "../router";
-import { ErrorBanner, FormDialog, isForbidden, Loading, NoAccess, TextField, useAct, useLoad } from "../ui";
+import { ActionError, ErrorBanner, FormDialog, FormErrorLine, isForbidden, Loading, NoAccess, TextField, useAct, useLoad } from "../ui";
 
 type Data = { people: AegisPerson[]; groups: AegisGroup[] };
 type Someone = { userId: string; name: string; email: string; avatarUpdatedAt: string | null };
@@ -100,7 +100,7 @@ function AddPerson({ inside, onPick }: { inside: Set<string>; onPick: (p: Someon
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent title="Adicionar pessoa" description="Escolha uma conta que já existe. Não há convite: o acesso vale na hora.">
           <DialogBody>
-            <ErrorBanner error={users.error} />
+            <FormErrorLine error={users.error} />
             <SearchInput value={q} onChange={setQ} label="Buscar usuário" placeholder="Buscar por nome ou e-mail..." className="w-full" />
             <div className="mt-3 grid max-h-72 gap-0.5 overflow-y-auto">
               {found.map((u) => (
@@ -178,7 +178,7 @@ function People({ d, reload }: { d: Data; reload: () => void }) {
             )}
           </div>
           <div className="p-5">
-            <ErrorBanner error={act.error} />
+            <ActionError error={act.error} />
             <AegisAccess key={who.userId} userId={who.userId} name={label(who)} person={person} groups={d.groups} onSaved={reload} />
           </div>
         </>
@@ -268,7 +268,7 @@ function GroupDetail({ g, people, reload }: { g: AegisGroup; people: AegisPerson
     );
   return (
     <div className="grid gap-5">
-      <ErrorBanner error={act.error} />
+      <ActionError error={act.error} />
       <div className="flex items-center gap-2">
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{g.name}</h2>
         <RenameGroup
@@ -363,7 +363,7 @@ function CompanyRoles() {
           </Button>
         ))}
       </div>
-      <ErrorBanner error={act.error} />
+      <ActionError error={act.error} />
       <PendingBar
         count={diff}
         busy={act.busy}

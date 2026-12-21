@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tip } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 export interface RowAction {
   label: string;
@@ -35,7 +36,18 @@ export const ActionLabel = ({ label, locked }: Pick<RowAction, "label" | "locked
  * The actions of one table row: a "⋯" icon button that opens a menu of icon + label items.
  * Text buttons in a row clutter the table; every table uses this instead. Dangerous actions go last, in red.
  */
-export function RowActions({ label, actions, disabled }: { label: string; actions: RowAction[]; disabled?: boolean }) {
+export function RowActions({
+  label,
+  actions,
+  disabled,
+  className,
+}: {
+  label: string;
+  actions: RowAction[];
+  disabled?: boolean;
+  /** extra classes for the "⋯" button (e.g. the height of a page header's buttons) */
+  className?: string;
+}) {
   const safe = actions.filter((a) => !a.danger);
   const danger = actions.filter((a) => a.danger);
   return (
@@ -46,7 +58,10 @@ export function RowActions({ label, actions, disabled }: { label: string; action
           <IconButton
             label={label}
             title=""
-            className="size-7 border border-border bg-transparent text-foreground/80 hover:bg-surface-2 hover:text-foreground data-[state=open]:bg-surface-2 data-[state=open]:text-foreground"
+            className={cn(
+              "size-7 border border-border bg-transparent text-foreground/80 hover:bg-surface-2 hover:text-foreground data-[state=open]:bg-surface-2 data-[state=open]:text-foreground",
+              className,
+            )}
           >
             <MoreHorizontalIcon />
           </IconButton>

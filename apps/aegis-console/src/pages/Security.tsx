@@ -10,7 +10,7 @@ import { notify } from "@/components/ui/sonner";
 import { plural } from "@/lib/chart";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
-import { ErrorBanner, FormDialog, Loading, PageHeader, TextField, useAct, useLoad, when } from "../ui";
+import { ActionError, ErrorBanner, FormDialog, Loading, PageHeader, TextField, useAct, useLoad, when } from "../ui";
 
 /** Native WebAuthn JSON helpers (Chrome 129+, Safari 18.4+, Firefox 119+); no client library. */
 async function createPasskey(options: unknown) {
@@ -138,8 +138,8 @@ function Passkeys({ mfa, reload }: MethodProps) {
         )
       }
     >
-      <ErrorBanner error={passkeys.error} />
-      <ErrorBanner error={act.error} />
+      <ErrorBanner error={passkeys.error} onRetry={passkeys.reload} />
+      <ActionError error={act.error} />
       {!!passkeys.data?.length && (
         <ul className={cn(cardListClass, "animate-enter border-t")}>
           {passkeys.data.map((p) => (
@@ -186,7 +186,7 @@ function AuthenticatorApp({ mfa, reload }: MethodProps) {
       text="Um código de 6 dígitos depois da senha, de um app como o Google Authenticator ou o Microsoft Authenticator."
       action={!setup && button}
     >
-      <ErrorBanner error={act.error} />
+      <ActionError error={act.error} />
       {setup && (
         <Details>
           <form className="flex flex-wrap gap-6" onSubmit={confirmCode}>
@@ -286,7 +286,7 @@ function RecoveryCodes({ mfa, reload }: MethodProps) {
         )
       }
     >
-      <ErrorBanner error={act.error} />
+      <ActionError error={act.error} />
       {codes && <NewCodes codes={codes} />}
     </Method>
   );
@@ -321,7 +321,7 @@ function Google() {
       () => (notify("success", "Google desconectado."), google.reload()),
     );
   };
-  if (!google.data) return <ErrorBanner error={google.error} />;
+  if (!google.data) return <ErrorBanner error={google.error} onRetry={google.reload} />;
   const { connected, enabled } = google.data;
   if (!enabled && !connected) return null;
   return (
@@ -340,7 +340,7 @@ function Google() {
         </Button>
       }
     >
-      <ErrorBanner error={act.error} />
+      <ActionError error={act.error} />
     </Method>
   );
 }

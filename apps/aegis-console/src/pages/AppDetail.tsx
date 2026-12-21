@@ -47,10 +47,12 @@ import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { navigate, useLeaveGuard } from "../router";
 import {
+  ActionError,
   Empty,
   ErrorBanner,
   Field,
   FormDialog,
+  FormErrorLine,
   FormErrors,
   isForbidden,
   ListState,
@@ -239,7 +241,7 @@ function RoleMatrix({
 
   return (
     <>
-      <ErrorBanner error={act.error} />
+      <ActionError error={act.error} />
       <Table>
         <TableHeader>
           <TableRow>
@@ -456,7 +458,7 @@ function RolePermsSheet({
           />
         </SheetHeader>
         <div className="flex-1 overflow-y-auto px-2 py-3">
-          <ErrorBanner error={act.error} />
+          <FormErrorLine error={act.error} />
           {shown.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Nenhum resultado para “{q}”.</p>}
           {resourceTree(shown).map((n) => {
             const st = groupState(draft, n.ids);
@@ -560,7 +562,6 @@ function EditRole({
         <form className="contents" onSubmit={save}>
           <FormErrors.Provider value={{ error: act.error, claimed }}>
             <DialogBody>
-              <ErrorBanner error={act.error} />
               <TextField
                 label="Nome"
                 name="name"
@@ -576,6 +577,7 @@ function EditRole({
                 checked={delegable}
                 onChange={setDelegable}
               />
+              <FormErrorLine error={act.error} />
             </DialogBody>
           </FormErrors.Provider>
           <DialogFooter>
@@ -909,7 +911,7 @@ export default function AppDetail({ id }: { id: string }) {
   if (isForbidden(app.error)) return <NoAccess what="este aplicativo" />;
   return (
     <>
-      <ErrorBanner error={app.error} />
+      <ErrorBanner error={app.error} onRetry={app.reload} />
       {app.loading && <Loading what="aplicativo" shape="page" />}
       {a && (
         <Tabs value={tab} onValueChange={setTab}>
@@ -944,7 +946,7 @@ export default function AppDetail({ id }: { id: string }) {
               Auditoria
             </TabsTrigger>
           </PageBand>
-          <ErrorBanner error={act.error} />
+          <ActionError error={act.error} />
           <TabsContent value="overview">
             <AppDetails items={appItems(a)} app={a} onChanged={app.reload} manage={manage} />
           </TabsContent>
@@ -983,7 +985,7 @@ export default function AppDetail({ id }: { id: string }) {
             >
               <SearchInput value={qRoles} onChange={setQRoles} shortcut label="Buscar papéis" placeholder="Buscar papéis..." />
             </TableToolbar>
-            <ErrorBanner error={roles.error} />
+            <ErrorBanner error={roles.error} onRetry={roles.reload} />
             <ListState loading={roles.loading} empty={roles.data?.length === 0 && "Nenhum papel."} what="papéis">
               <SelectionBar sel={selRoles} noun={["papel", "papéis"]}>
                 <Button size="sm" variant="destructive" disabled={act.busy} onClick={() => bulkDelete("roles")}>
@@ -1105,7 +1107,7 @@ export default function AppDetail({ id }: { id: string }) {
             >
               <SearchInput value={qPerms} onChange={setQPerms} shortcut label="Buscar permissões" placeholder="Buscar permissões..." />
             </TableToolbar>
-            <ErrorBanner error={perms.error} />
+            <ErrorBanner error={perms.error} onRetry={perms.reload} />
             <ListState loading={perms.loading} empty={perms.data?.length === 0 && "Nenhuma permissão."} what="permissões">
               <SelectionBar sel={selPerms} noun={["permissão", "permissões"]}>
                 <Button size="sm" variant="destructive" disabled={act.busy} onClick={() => bulkDelete("perms")}>

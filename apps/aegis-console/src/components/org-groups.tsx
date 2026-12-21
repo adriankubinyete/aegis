@@ -20,7 +20,7 @@ import { useDebounced } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { useLeaveGuard } from "../router";
-import { Empty, ErrorBanner, FormDialog, Loading, TextField, useAct, useLoad } from "../ui";
+import { ActionError, Empty, ErrorBanner, FormDialog, FormErrorLine, Loading, TextField, useAct, useLoad } from "../ui";
 
 export type OrgGroup = Res<"/admin/orgs/{id}/groups", "get">[number];
 type Apps = OrgGroup["apps"];
@@ -134,7 +134,7 @@ function People({
   const more = (members.data?.total ?? 0) - list.length;
   return (
     <div className="grid gap-2">
-      <ErrorBanner error={members.error} />
+      <ErrorBanner error={members.error} onRetry={members.reload} />
       {(q || (members.data?.total ?? 0) > 12) && (
         <SearchInput
           value={q}
@@ -215,7 +215,6 @@ function NewGroup({ orgId, apps, onSaved }: { orgId: string; apps: AppChoice[]; 
         >
           <DialogBody>
             <div className="grid gap-5">
-              <ErrorBanner error={act.error} />
               {/* biome-ignore lint/a11y/noLabelWithoutControl: the Input inside is the control */}
               <label className="grid gap-1.5 text-sm font-medium">
                 Nome
@@ -235,6 +234,7 @@ function NewGroup({ orgId, apps, onSaved }: { orgId: string; apps: AppChoice[]; 
                 <People orgId={orgId} on={(m) => who.includes(m.id)} onToggle={(m) => setWho(flip(who, m.id))} disabled={act.busy} />
               </div>
             </div>
+            <FormErrorLine error={act.error} />
           </DialogBody>
           <DialogFooter>
             <DialogClose asChild>
@@ -361,7 +361,7 @@ function Detail({
     );
   return (
     <div className="grid max-w-3xl gap-5">
-      <ErrorBanner error={act.error} />
+      <ActionError error={act.error} />
       <div className="flex items-center gap-2">
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{g.name}</h2>
         {manages && (
@@ -480,7 +480,8 @@ export function MemberGroups({
   });
   return (
     <div className="mb-1 grid gap-4">
-      <ErrorBanner error={act.error ?? groups.error} />
+      <ActionError error={act.error} />
+      <ErrorBanner error={groups.error} onRetry={groups.reload} />
       {pick && groups.data && (
         <div className="grid gap-2">
           <SmallTitle>Grupos de acesso</SmallTitle>

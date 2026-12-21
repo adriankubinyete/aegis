@@ -24,11 +24,11 @@ export const NAV: readonly NavItem[] = [
   { section: "apps", label: "Aplicativos", group: "Gestão", icon: "apps", perm: "catalog:read" },
   { section: "users", label: "Usuários", group: "Gestão", icon: "users", perm: "users:read" },
   { section: "audit", label: "Auditoria", group: "Registros", icon: "audit", perm: "audit:read" },
-  { section: "health", label: "Saúde", group: "Registros", icon: "health", perm: "health:read" },
   { section: "profile", label: "Perfil", group: "Conta", icon: "profile" },
   { section: "security", label: "Segurança", group: "Conta", icon: "security" },
   { section: "appearance", label: "Aparência", group: "Conta", icon: "appearance" },
   { section: "aegis", label: "Aegis", group: "Plataforma", icon: "aegis", perm: "permissions:manage" },
+  { section: "health", label: "Saúde", group: "Plataforma", icon: "health", perm: "health:read" },
   { section: "componentes", label: "Componentes", group: "Plataforma", icon: "components", staffOnly: true },
 ];
 export const GROUPS: readonly Group[] = ["Gestão", "Registros", "Conta", "Plataforma"];

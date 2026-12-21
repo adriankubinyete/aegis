@@ -5,6 +5,7 @@ import {
   LinkIcon,
   ListOrderedIcon,
   PauseCircleIcon,
+  PencilIcon,
   PlayCircleIcon,
   PlusIcon,
   ShieldOffIcon,
@@ -20,18 +21,11 @@ import { Avatar, AvatarEditor } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
 import { usePasswordLinks } from "@/components/link-actions";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
-import { ActionLabel, RowActions } from "@/components/row-actions";
+import { type RowAction, RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, cardClass, cardListClass, cardRowClass } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { notify } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -45,7 +39,21 @@ import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { navigate } from "../router";
-import { Empty, ErrorBanner, Field, isForbidden, Loading, NoAccess, useAct, useLoad, when } from "../ui";
+import {
+  ActionError,
+  Empty,
+  ErrorBanner,
+  Field,
+  FormDialog,
+  FormErrorLine,
+  isForbidden,
+  Loading,
+  NoAccess,
+  TextField,
+  useAct,
+  useLoad,
+  when,
+} from "../ui";
 import { MemberAccess, type RolesByApp } from "./OrgDetail";
 
 type Overview = Res<"/admin/users/{id}/overview", "get">;
@@ -249,7 +257,7 @@ function OrgAccess({ m }: { m: Membership }) {
   return (
     <>
       <DrillColumn title="Aplicativo">
-        <ErrorBanner error={entitled.error ?? access.error} />
+        <ErrorBanner error={entitled.error ?? access.error} onRetry={() => (entitled.reload(), access.reload())} />
         {entitled.loading || access.loading ? (
           <Loading what="aplicativos" shape="lines" />
         ) : appIds.length === 0 ? (
@@ -277,7 +285,7 @@ function OrgAccess({ m }: { m: Membership }) {
               <ChevronRightIcon className="size-3.5 shrink-0" />
               <span className="truncate font-medium text-foreground">{app(current)?.name ?? current}</span>
             </div>
-            <ErrorBanner error={roles.error} />
+            <ErrorBanner error={roles.error} onRetry={roles.reload} />
             {roles.loading ? (
               <Loading what="papéis" shape="lines" />
             ) : (
@@ -301,14 +309,32 @@ function OrgAccess({ m }: { m: Membership }) {
   );
 }
 
+/** Someone else's name (one's own is changed on the Profile page). Mounted while open: it starts from the current name. */
+function RenameUser({ user, onOpenChange, onDone }: { user: Overview["user"]; onOpenChange: (open: boolean) => void; onDone: () => void }) {
+  const [name, setName] = useState(user.name);
+  return (
+    <FormDialog
+      open
+      onOpenChange={onOpenChange}
+      title={`Renomear ${user.email}`}
+      description="O nome que as pessoas e os aplicativos veem. Os aplicativos recebem o novo no próximo login."
+      submit={() => unwrap(client.PATCH("/admin/users/{id}", { params: { path: { id: user.id } }, body: { name } }))}
+      onDone={() => (notify("success", "Nome alterado."), onDone())}
+    >
+      <TextField label="Nome" name="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+    </FormDialog>
+  );
+}
+
 /** Suspend / reactivate and reset factors: rare and heavy, so behind one menu in the header. */
 function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () => void }) {
   const act = useAct();
   const links = usePasswordLinks();
   const { can } = usePermissions(null);
   const [deleting, setDeleting] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const linkItems = can("users.password:reset") ? links.actions(user) : [];
-  const heavy = ["users.factors:reset", "users:suspend", "users:delete"].some(can);
+  const canRename = can("users:update");
   const suspended = user.status === "SUSPENDED";
   const p = { params: { path: { id: user.id } } };
   const toggle = async () => {
@@ -336,44 +362,26 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
       () => (notify("success", "Fatores redefinidos."), onDone()),
     );
   };
-  if (!linkItems.length && !heavy) return null; // only looks
+  // the safe ones first; the heavy ones after a separator, in red (reactivating is not heavy)
+  const actions: RowAction[] = [
+    ...(canRename ? [{ label: "Editar dados", icon: <PencilIcon />, onSelect: () => setRenaming(true) }] : []),
+    ...linkItems,
+    ...(can("users.factors:reset") ? [{ label: "Redefinir fatores", icon: <ShieldOffIcon />, onSelect: reset, danger: true }] : []),
+    ...(can("users:suspend")
+      ? [
+          suspended
+            ? { label: "Reativar conta", icon: <PlayCircleIcon />, onSelect: toggle }
+            : { label: "Suspender conta", icon: <PauseCircleIcon />, onSelect: toggle, danger: true },
+        ]
+      : []),
+    ...(can("users:delete") ? [{ label: "Excluir usuário…", icon: <Trash2Icon />, onSelect: () => setDeleting(true), danger: true }] : []),
+  ];
+  if (!actions.length) return null; // only looks
   return (
     <>
-      {act.error || links.act.error ? <ErrorBanner error={act.error ?? links.act.error} /> : null}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" disabled={act.busy || links.act.busy}>
-            Ações
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {linkItems.map((a) => (
-            <DropdownMenuItem key={a.label} disabled={!!a.locked} onSelect={a.onSelect}>
-              {a.icon}
-              <ActionLabel {...a} />
-            </DropdownMenuItem>
-          ))}
-          {linkItems.length > 0 && heavy && <DropdownMenuSeparator />}
-          {can("users.factors:reset") && (
-            <DropdownMenuItem onSelect={reset} variant="destructive">
-              <ShieldOffIcon />
-              Redefinir fatores
-            </DropdownMenuItem>
-          )}
-          {can("users:suspend") && (
-            <DropdownMenuItem onSelect={toggle} variant={suspended ? "default" : "destructive"}>
-              {suspended ? <PlayCircleIcon /> : <PauseCircleIcon />}
-              {suspended ? "Reativar conta" : "Suspender conta"}
-            </DropdownMenuItem>
-          )}
-          {can("users:delete") && (
-            <DropdownMenuItem onSelect={() => setDeleting(true)} variant="destructive">
-              <Trash2Icon />
-              Excluir usuário…
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <ActionError error={act.error ?? links.act.error} />
+      <RowActions label={`Ações de ${user.email}`} actions={actions} disabled={act.busy || links.act.busy} className="size-9" />
+      {renaming && <RenameUser user={user} onOpenChange={setRenaming} onDone={onDone} />}
       <UserDeleteDialog user={user} open={deleting} onOpenChange={setDeleting} act={act} onDone={() => navigate(href("users"))} />
     </>
   );
@@ -490,7 +498,8 @@ function OrgCard({ m, email, onChanged }: { m: Membership; email: string; onChan
         />
       </CardHeader>
       <CardContent>
-        <ErrorBanner error={act.error ?? entitled.error ?? roles.error} />
+        <ActionError error={act.error} />
+        <ErrorBanner error={entitled.error ?? roles.error} onRetry={() => (entitled.reload(), roles.reload())} />
         {entitled.loading || roles.loading ? (
           <Loading what="acesso" shape="lines" />
         ) : (
@@ -539,7 +548,6 @@ function AddToOrg({ userId, memberOf, onDone }: { userId: string; memberOf: stri
       >
         <form className="contents" onSubmit={submit}>
           <DialogBody>
-            <ErrorBanner error={act.error ?? orgs.error} />
             <Field label="Organização">
               {(id) => (
                 <Select value={orgId} onValueChange={setOrgId}>
@@ -573,6 +581,7 @@ function AddToOrg({ userId, memberOf, onDone }: { userId: string; memberOf: stri
               )}
             </Field>
             <p className="text-xs text-muted-foreground">O acesso aos aplicativos se configura depois, no cartão da organização.</p>
+            <FormErrorLine error={act.error ?? orgs.error} />
           </DialogBody>
           <DialogFooter>
             <DialogClose asChild>
@@ -642,7 +651,7 @@ function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
   );
   return (
     <div className="grid gap-6">
-      <ErrorBanner error={act.error} />
+      <ActionError error={act.error} />
       <section>
         <h2 className="mb-2 text-sm font-semibold">Fatores de autenticação</h2>
         <div className={cn(cardListClass, cardClass, "[&>:first-child]:rounded-t-[11px]")}>
@@ -731,22 +740,34 @@ function ActivityTab({ id }: { id: string }) {
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead className="w-44">Data</TableHead>
+          <TableHead className="w-44 text-center">Data</TableHead>
           <TableHead>Evento</TableHead>
           <TableHead>Origem</TableHead>
-          <TableHead>Autor</TableHead>
+          <TableHead className="text-center">Autor</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {items.map((e) => (
           <TableRow key={e.id}>
-            <TableCell className="whitespace-nowrap text-muted-foreground">{when(e.at)}</TableCell>
-            <TableCell>
-              <div>{EVENT[e.action] ?? e.action}</div>
-              {EVENT[e.action] && <div className="font-mono text-[11px] text-muted-foreground">{e.action}</div>}
+            <TableCell className="text-center whitespace-nowrap text-muted-foreground tabular-nums">{when(e.at)}</TableCell>
+            <TableCell className="whitespace-nowrap">
+              {EVENT[e.action] ?? e.action}
+              {EVENT[e.action] && <code className="ml-2 font-mono text-[11px] text-muted-foreground">{e.action}</code>}
             </TableCell>
             <TableCell className="text-muted-foreground">{originText(e.metadata) ?? "—"}</TableCell>
-            <TableCell className="text-muted-foreground">{actorText(e)}</TableCell>
+            <TableCell className="text-center text-muted-foreground">
+              <span className="inline-flex items-center gap-2">
+                {e.actorAppId ? (
+                  <AppIcon id={e.actorAppId} url={null} name={e.actorAppName ?? "?"} size={20} />
+                ) : (
+                  e.actorId &&
+                  e.actorEmail && (
+                    <Avatar url={userAvatar(e.actorId, e.actorAvatarUpdatedAt)} name={e.actorEmail} seed={e.actorId} size={20} round />
+                  )
+                )}
+                {actorText(e)}
+              </span>
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>

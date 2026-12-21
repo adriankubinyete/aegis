@@ -29,7 +29,7 @@ test("redirect URI rule matches the API: absolute http or https, no fragment", (
 test("the refusal reason names the exact problem", async () => {
   const { redirectUriProblem } = await import("./chips");
   expect(redirectUriProblem("https://app.test/cb")).toBeNull();
-  expect(redirectUriProblem("uoe.interno.falevox.com.br")).toBe("Falta o https://. Ex.: https://uoe.interno.falevox.com.br");
+  expect(redirectUriProblem("app.interno.example.com")).toBe("Falta o https://. Ex.: https://app.interno.example.com");
   expect(redirectUriProblem("http://app.test/cb")).toBeNull();
   expect(redirectUriProblem("https://app.test/cb#x")).toBe("Tire o #fragmento do fim.");
   expect(redirectUriProblem("ftp://app.test")).toBe("Use http:// ou https://.");

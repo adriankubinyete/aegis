@@ -16,7 +16,7 @@ import { ALL_KEYS, AREAS, changes, flip, MODELS, sumOf } from "@/lib/aegis-perms
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { useLeaveGuard } from "../router";
-import { ErrorBanner, useAct, useLoad } from "../ui";
+import { ActionError, FormErrorLine, useAct, useLoad } from "../ui";
 
 export type AegisPerson = Res<"/admin/aegis/people", "get">[number];
 export type AegisGroup = Res<"/admin/aegis/groups", "get">[number];
@@ -172,7 +172,6 @@ export function NewAegisGroup({
           className="w-[min(46rem,calc(100vw-2rem))] max-w-none sm:max-w-none"
         >
           <DialogBody>
-            <ErrorBanner error={act.error} />
             <div className="mb-4 flex flex-wrap gap-1.5">
               {bases.map((b) => (
                 <Button
@@ -194,6 +193,7 @@ export function NewAegisGroup({
               <Input value={name} maxLength={GROUP_NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Suporte" />
             </label>
             <PermEditor value={perms} onChange={setPerms} />
+            <FormErrorLine error={act.error} />
           </DialogBody>
           <DialogFooter>
             <DialogClose asChild>
@@ -241,7 +241,7 @@ export function AegisAccess({
     );
   return (
     <div className="grid gap-5">
-      <ErrorBanner error={act.error} />
+      <ActionError error={act.error} />
       {/* biome-ignore lint/a11y/noLabelWithoutControl: the Switch inside is the control */}
       <label className={cn("flex cursor-pointer items-center gap-3 rounded-lg border p-3", admin && "border-link/60 bg-link/8")}>
         <ShieldCheckIcon className={cn("size-5 shrink-0", admin ? "text-link" : "text-muted-foreground")} />

@@ -29,7 +29,22 @@ import { type Selection, useSelection } from "@/lib/selection";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useOrgScope } from "../org-scope";
-import { Empty, ErrorBanner, Field, FormDialog, isForbidden, Loading, NoAccess, PageHeader, TextField, useAct, useLoad, when } from "../ui";
+import {
+  ActionError,
+  Empty,
+  ErrorBanner,
+  Field,
+  FormDialog,
+  FormErrorLine,
+  isForbidden,
+  Loading,
+  NoAccess,
+  PageHeader,
+  TextField,
+  useAct,
+  useLoad,
+  when,
+} from "../ui";
 
 const STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativo", SUSPENDED: "Suspenso" };
 const KIND_LABEL: Record<string, string> = { HUMAN: "Pessoa", SERVICE: "Serviço" };
@@ -122,7 +137,6 @@ function OrgMembershipDialog({ u, mode, onClose, onDone }: { u: User; mode: OrgM
         tone="danger"
       >
         <DialogBody>
-          <ErrorBanner error={act.error} />
           <Field label="Organização">
             {(id) => (
               <Select value={orgId} onValueChange={setOrgId}>
@@ -144,6 +158,7 @@ function OrgMembershipDialog({ u, mode, onClose, onDone }: { u: User; mode: OrgM
             )}
           </Field>
           {m && <p className="text-sm text-muted-foreground">{consequence}</p>}
+          <FormErrorLine error={act.error} />
         </DialogBody>
         <DialogFooter>
           <Button onClick={onClose}>Cancelar</Button>
@@ -377,8 +392,8 @@ function InviteList({ scope, tick, onChanged }: { scope: string | null; tick: nu
   const invite = useInviteActions(onChanged);
   return (
     <>
-      <ErrorBanner error={list.error} />
-      <ErrorBanner error={invite.act.error} />
+      <ErrorBanner error={list.error} onRetry={list.reload} />
+      <ActionError error={invite.act.error} />
       <TableToolbar>
         <div className="flex items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por e-mail..." />
@@ -656,11 +671,11 @@ function UserList({
   if (isForbidden(users.error)) return <NoAccess what="os usuários" />;
   return (
     <>
-      <ErrorBanner error={users.error} />
-      <ErrorBanner error={act.error} />
-      <ErrorBanner error={links.act.error} />
+      <ErrorBanner error={users.error} onRetry={users.reload} />
+      <ActionError error={act.error} />
+      <ActionError error={links.act.error} />
       {/* the search and the filters stay while loading, so a new filter never makes them jump */}
-      <TableToolbar>
+      <TableToolbar hidden={sel.count > 0}>
         <div className="flex items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por nome ou e-mail..." />
           <FilterMenu fields={fields} value={filters} onChange={setFilters} />

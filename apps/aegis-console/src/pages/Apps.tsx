@@ -1,9 +1,10 @@
-import { SearchXIcon } from "lucide-react";
+import { PauseCircleIcon, PlayCircleIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { ChipInput } from "@/components/chip-input";
 import { activeCount, FilterMenu, type Filters } from "@/components/filter-menu";
 import { ListCount, LoadMore } from "@/components/load-more";
+import { type BulkAction, BulkActions, SelectAllBox, SelectBox } from "@/components/selection-bar";
 import { SortHead, useSort } from "@/components/sort-head";
 import { Badge } from "@/components/ui/badge";
 import { SearchInput } from "@/components/ui/search-input";
@@ -12,16 +13,16 @@ import { HelpTip } from "@/components/ui/tooltip";
 import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
 import { usePagedList } from "@/lib/paged";
 import { usePermissions } from "@/lib/perms";
+import { useSelection } from "@/lib/selection";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useOrgScope } from "../org-scope";
 import {
-  Empty,
   ErrorBanner,
   Field,
   FormDialog,
   isForbidden,
-  Loading,
+  ListBody,
   NoAccess,
   PageHeader,
   Secret,
@@ -30,6 +31,39 @@ import {
   URI_LIST_ITEMS,
   URI_MAX,
 } from "../ui";
+
+const p = (id: string) => ({ params: { path: { id } } });
+const APP_BULK: BulkAction[] = [
+  {
+    label: "Suspender",
+    icon: <PauseCircleIcon />,
+    done: ["suspenso", "suspensos"],
+    confirm: {
+      title: "Suspender os aplicativos selecionados?",
+      description: "Ninguém entra neles e os refresh tokens são revogados até reativar. Os access tokens já emitidos valem até expirar.",
+    },
+    run: (id) => unwrap(client.POST("/admin/apps/{id}/suspend", p(id))),
+  },
+  {
+    label: "Reativar",
+    icon: <PlayCircleIcon />,
+    done: ["reativado", "reativados"],
+    run: (id) => unwrap(client.POST("/admin/apps/{id}/unsuspend", p(id))),
+  },
+  {
+    label: "Excluir",
+    icon: <Trash2Icon />,
+    done: ["excluído", "excluídos"],
+    danger: true,
+    confirm: {
+      title: "Excluir os aplicativos selecionados?",
+      description:
+        "Os papéis, as permissões e o ícone deles são apagados, e ninguém entra mais neles. Um aplicativo liberado para alguma organização não é excluído. Não dá para desfazer.",
+      word: "excluir",
+    },
+    run: (id) => unwrap(client.DELETE("/admin/apps/{id}", p(id))),
+  },
+];
 
 export default function Apps() {
   const { can } = usePermissions(null);
@@ -65,6 +99,8 @@ export default function Apps() {
   const [mfa, setMfa] = useState(false);
   const [secret, setSecret] = useState<string>();
   const shown = apps.data;
+  const manage = can("catalog:manage");
+  const sel = useSelection(apps.items.map((a) => a.id));
 
   if (isForbidden(apps.error)) return <NoAccess what="os aplicativos" />;
   return (
@@ -164,9 +200,9 @@ export default function Apps() {
         )}{" "}
       </PageHeader>
       {secret && <Secret label="Client secret." value={secret} onDismiss={() => setSecret(undefined)} />}
-      <ErrorBanner error={apps.error} />
+      <ErrorBanner error={apps.error} onRetry={apps.reload} />
       {/* the search and the filters stay while loading, so a new filter never makes them jump */}
-      <TableToolbar>
+      <TableToolbar hidden={sel.count > 0}>
         <div className="flex items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar aplicativos..." />
           <FilterMenu
@@ -187,79 +223,97 @@ export default function Apps() {
         </div>
         <ListCount shown={apps.items.length} total={apps.total} noun="aplicativos" />
       </TableToolbar>
-      {apps.loading ? (
-        <Loading what="aplicativos" />
-      ) : apps.data?.length === 0 && !q.trim() && !activeCount(filters) ? (
-        <Empty>Nenhum aplicativo.</Empty>
-      ) : shown?.length === 0 ? (
-        <Empty icon={<SearchXIcon />}>{q.trim() ? <>Nenhum resultado para “{q}”.</> : "Nada com esses filtros."}</Empty>
-      ) : (
-        <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <SortHead field="name" sort={sort}>
-                  Nome
-                </SortHead>
-                <SortHead field="slug" sort={sort}>
-                  Slug
-                </SortHead>
-                <TableHead>
-                  Client ID <HelpTip small text="O identificador público que o app usa no OIDC (client_id)." label="Ajuda: Client ID" />
-                </TableHead>
-                <TableHead>
-                  Tipo{" "}
-                  <HelpTip
-                    small
-                    text="Para apps com servidor, que guardam um secret com segurança. Desmarque para apps no navegador ou no celular (cliente público, só PKCE)."
-                    label="Ajuda: Tipo"
-                  />
-                </TableHead>
-                <TableHead className="w-28">
-                  2º fator{" "}
-                  <HelpTip small text="Toda entrada neste aplicativo pede uma chave de acesso, além da senha." label="Ajuda: 2º fator" />
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(shown ?? []).map((a) => (
-                <TableRow key={a.id} href={href("apps", a.id)}>
-                  <TableCell>
-                    <span className="flex items-center gap-2.5">
-                      <AppIcon id={a.id} url={a.iconUrl} name={a.name} size={22} />
-                      <a className="font-medium" href={href("apps", a.id)}>
-                        {a.name}
-                      </a>
-                    </span>
-                  </TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">{a.slug}</TableCell>
-                  <TableCell className="font-mono text-xs">{a.clientId}</TableCell>
-                  <TableCell>
-                    <Badge>{a.confidential ? "confidencial" : "público"}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    {a.requireMfa ? (
-                      <Badge tone="info" dot={false}>
-                        Exigido
-                      </Badge>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <LoadMore
-            shown={apps.items.length}
-            total={apps.total}
-            noun="aplicativos"
-            hasMore={apps.hasMore}
-            busy={apps.loadingMore}
-            onMore={apps.loadMore}
-          />
-        </>
+      {manage && (
+        <BulkActions
+          sel={sel}
+          noun={["aplicativo", "aplicativos"]}
+          nameOf={(id) => apps.items.find((a) => a.id === id)?.name ?? id}
+          actions={APP_BULK}
+          onDone={apps.reload}
+        />
       )}
+      <ListBody
+        loading={apps.loading}
+        what="aplicativos"
+        none="Nenhum aplicativo."
+        count={shown?.length}
+        q={q}
+        filtered={activeCount(filters) > 0}
+      >
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {manage && (
+                <TableHead className="w-10">
+                  <SelectAllBox sel={sel} label="Selecionar todos os aplicativos da lista" />
+                </TableHead>
+              )}
+              <SortHead field="name" sort={sort}>
+                Nome
+              </SortHead>
+              <SortHead field="slug" sort={sort}>
+                Slug
+              </SortHead>
+              <TableHead>
+                Client ID <HelpTip small text="O identificador público que o app usa no OIDC (client_id)." label="Ajuda: Client ID" />
+              </TableHead>
+              <TableHead>
+                Tipo{" "}
+                <HelpTip
+                  small
+                  text="Para apps com servidor, que guardam um secret com segurança. Desmarque para apps no navegador ou no celular (cliente público, só PKCE)."
+                  label="Ajuda: Tipo"
+                />
+              </TableHead>
+              <TableHead className="w-28">
+                2º fator{" "}
+                <HelpTip small text="Toda entrada neste aplicativo pede uma chave de acesso, além da senha." label="Ajuda: 2º fator" />
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {(shown ?? []).map((a) => (
+              <TableRow key={a.id} href={href("apps", a.id)}>
+                {manage && (
+                  <TableCell>
+                    <SelectBox sel={sel} id={a.id} label={`Selecionar ${a.name}`} />
+                  </TableCell>
+                )}
+                <TableCell>
+                  <span className="flex items-center gap-2.5">
+                    <AppIcon id={a.id} url={a.iconUrl} name={a.name} size={22} />
+                    <a className="font-medium" href={href("apps", a.id)}>
+                      {a.name}
+                    </a>
+                  </span>
+                </TableCell>
+                <TableCell className="font-mono text-xs text-muted-foreground">{a.slug}</TableCell>
+                <TableCell className="font-mono text-xs">{a.clientId}</TableCell>
+                <TableCell>
+                  <Badge>{a.confidential ? "confidencial" : "público"}</Badge>
+                </TableCell>
+                <TableCell>
+                  {a.requireMfa ? (
+                    <Badge tone="info" dot={false}>
+                      Exigido
+                    </Badge>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <LoadMore
+          shown={apps.items.length}
+          total={apps.total}
+          noun="aplicativos"
+          hasMore={apps.hasMore}
+          busy={apps.loadingMore}
+          onMore={apps.loadMore}
+        />
+      </ListBody>
     </>
   );
 }

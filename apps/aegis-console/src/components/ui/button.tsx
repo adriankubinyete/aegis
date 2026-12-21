@@ -14,7 +14,7 @@ export const buttonVariants = cva(
         outline: "border-border bg-transparent hover:bg-hover hover:text-hover-foreground",
         ghost: "bg-transparent hover:bg-hover hover:text-hover-foreground",
         /** a quiet destructive action (text in the danger color); `danger` is the solid one */
-        destructive: "bg-transparent text-destructive hover:bg-hover hover:text-hover-foreground",
+        destructive: "bg-transparent text-destructive hover:bg-destructive/12",
         danger: "bg-danger-solid text-danger-solid-foreground hover:bg-danger-solid-hover",
         link: "h-auto! border-0 bg-transparent px-0! text-link underline-offset-4 hover:underline",
       },

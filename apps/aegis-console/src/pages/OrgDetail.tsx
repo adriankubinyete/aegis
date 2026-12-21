@@ -4,8 +4,10 @@ import {
   LayoutGridIcon,
   MailIcon,
   PauseCircleIcon,
+  PencilIcon,
   PlayCircleIcon,
   ShieldIcon,
+  Trash2Icon,
   UserIcon,
   UserMinusIcon,
   UsersIcon,
@@ -27,9 +29,8 @@ import { OrgDeleteDialog } from "@/components/org-delete";
 import { type AppChoice, InviteGroups, MemberGroups, type OrgGroup, OrgGroups } from "@/components/org-groups";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { PendingBar } from "@/components/pending-bar";
-import { RowActions } from "@/components/row-actions";
+import { type RowAction, RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { CardContent, cardListClass, cardRowClass } from "@/components/ui/card";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -49,6 +50,7 @@ import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { navigate, useLeaveGuard } from "../router";
 import {
+  ActionError,
   Check,
   Empty,
   ErrorBanner,
@@ -75,11 +77,13 @@ const ORG_STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativa", SUSPENDED: "
 const MEMBER_STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativo", SUSPENDED: "Suspenso" };
 export type RolesByApp = Record<string, Role[]>;
 
-function EditName({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
+/** Mounted while open: it starts from the current name. */
+function EditOrg({ id, name, onClose, onDone }: { id: string; name: string; onClose: () => void; onDone: () => void }) {
   const [v, setV] = useState(name);
   return (
     <FormDialog
-      trigger="Editar nome"
+      open
+      onOpenChange={(o) => !o && onClose()}
       title="Editar organização"
       submit={() => unwrap(client.PATCH("/admin/orgs/{id}", { params: { path: { id } }, body: { name: v } }))}
       onDone={onDone}
@@ -268,7 +272,6 @@ function GrantsBox({
             ))}
             {rows.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma permissão com “{q}”.</p>}
           </div>
-          <p className="text-[11px] text-muted-foreground">Dar exceções pede a permissão access.grants:manage. Fica na auditoria.</p>
         </div>
       )}
     </div>
@@ -346,7 +349,7 @@ function AppRoles({
       </div>
       {access && (
         <div className="mt-3">
-          <ErrorBanner error={act.error} />
+          <ActionError error={act.error} />
           <RolePills
             roles={roles}
             sel={sel}
@@ -402,7 +405,7 @@ export function MemberAccess({
   );
   const saved = () => (cur.reload(), onChange?.());
   if (cur.loading && !cur.data) return <Loading what="acesso" shape="lines" />;
-  if (cur.error || !cur.data) return <ErrorBanner error={cur.error} />;
+  if (cur.error || !cur.data) return <ErrorBanner error={cur.error} onRetry={cur.reload} />;
   if (appIds.length === 0) return <Empty>A organização não tem acesso liberado a nenhum aplicativo.</Empty>;
   return (
     <div className="grid gap-2">
@@ -666,6 +669,49 @@ function Invite({
 }
 
 type Org = Res<"/admin/orgs/{id}", "get">;
+
+/** Edit, suspend or reactivate, delete: behind one "⋯" in the header, the heavy ones last and in red. */
+function OrgActions({ org: o, act, reload }: { org: Org; act: ReturnType<typeof useAct>; reload: () => void }) {
+  const can = useCan();
+  const [open, setOpen] = useState<"edit" | "delete" | null>(null);
+  const p = { params: { path: { id: o.id } } };
+  const suspended = o.status === "SUSPENDED";
+  const toggle = async () => {
+    // suspending stops every member of the org at once: it asks first (reactivating does not)
+    if (
+      !suspended &&
+      !(await askConfirm(
+        `Suspender ${o.name}? Ninguém da organização entra nos aplicativos e as sessões dos membros são encerradas até reativar.`,
+      ))
+    )
+      return;
+    act.run(() => unwrap(suspended ? client.POST("/admin/orgs/{id}/unsuspend", p) : client.POST("/admin/orgs/{id}/suspend", p)), reload);
+  };
+  const actions: RowAction[] = [
+    ...(can("orgs:update") ? [{ label: "Editar dados", icon: <PencilIcon />, onSelect: () => setOpen("edit") }] : []),
+    ...(can("orgs:suspend")
+      ? [
+          suspended
+            ? { label: "Reativar", icon: <PlayCircleIcon />, onSelect: toggle }
+            : { label: "Suspender", icon: <PauseCircleIcon />, onSelect: toggle, danger: true },
+          { label: "Excluir", icon: <Trash2Icon />, onSelect: () => setOpen("delete"), danger: true },
+        ]
+      : []),
+  ];
+  if (!actions.length) return null;
+  return (
+    <>
+      <RowActions label={`Ações de ${o.name}`} actions={actions} disabled={act.busy} className="size-9" />
+      {open === "edit" && <EditOrg id={o.id} name={o.name} onClose={() => setOpen(null)} onDone={reload} />}
+      <OrgDeleteDialog
+        org={o}
+        open={open === "delete"}
+        onOpenChange={(v) => setOpen(v ? "delete" : null)}
+        onDone={() => navigate(href("orgs"))}
+      />
+    </>
+  );
+}
 /** Name, status, suspend toggle, facts and MFA policy of one organization. */
 function OrgHeader({ org: o, act, reload }: { org: Org; act: ReturnType<typeof useAct>; reload: () => void }) {
   const can = useCan();
@@ -695,30 +741,7 @@ function OrgHeader({ org: o, act, reload }: { org: Org; act: ReturnType<typeof u
           <div className="truncate font-mono text-xs text-muted-foreground">{o.slug}</div>
         </div>
       </div>
-      <div className="flex gap-2">
-        {can("orgs:update") && <EditName id={id} name={o.name} onDone={reload} />}
-        {can("orgs:suspend") && (
-          <Button
-            disabled={act.busy}
-            onClick={async () => {
-              // suspending stops every member of the org at once: it asks first (reactivating does not)
-              if (
-                !suspended &&
-                !(await askConfirm(
-                  `Suspender ${o.name}? Ninguém da organização entra nos aplicativos e as sessões dos membros são encerradas até reativar.`,
-                ))
-              )
-                return;
-              act.run(
-                () => unwrap(suspended ? client.POST("/admin/orgs/{id}/unsuspend", p) : client.POST("/admin/orgs/{id}/suspend", p)),
-                reload,
-              );
-            }}
-          >
-            {suspended ? "Reativar" : "Suspender"}
-          </Button>
-        )}
-      </div>
+      <OrgActions org={o} act={act} reload={reload} />
     </div>
   );
 }
@@ -811,18 +834,6 @@ function OrgSettings({
           </CardContent>
         </Card>
       </div>
-      {can("orgs:suspend") && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive/5 p-4">
-          <div className="min-w-0 max-w-2xl">
-            <div className="font-medium">Excluir esta organização</div>
-            <p className="text-sm text-muted-foreground">
-              Apaga os membros, os grupos, os convites e o acesso aos aplicativos dela. As pessoas continuam com as contas. Não dá para
-              desfazer.
-            </p>
-          </div>
-          <OrgDeleteDialog org={o} trigger={<Button variant="danger">Excluir organização</Button>} onDone={() => navigate(href("orgs"))} />
-        </div>
-      )}
     </div>
   );
 }
@@ -909,8 +920,8 @@ function Invitations({
           onDone={() => (invites.reload(), onChanged())}
         />
       </div>
-      <ErrorBanner error={invites.error} />
-      <ErrorBanner error={invite.act.error} />
+      <ErrorBanner error={invites.error} onRetry={invites.reload} />
+      <ActionError error={invite.act.error} />
       <TableToolbar>
         <div className="flex items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por e-mail..." label="Buscar convites" />
@@ -973,6 +984,63 @@ function Invitations({
   );
 }
 
+/** See the person, suspend or reactivate, remove: one "⋯" in the member's header; the destructive ones ask first. */
+function MemberActions({
+  orgId,
+  m,
+  act,
+  reload,
+  canManage,
+  seesUsers,
+}: {
+  orgId: string;
+  m: Member;
+  act: ReturnType<typeof useAct>;
+  reload: () => void;
+  canManage: boolean;
+  seesUsers: boolean;
+}) {
+  const mp = { params: { path: { id: orgId, memberId: m.id } } };
+  const active = m.status === "ACTIVE";
+  const who = m.name || m.email;
+  const [asking, setAsking] = useState<"suspend" | "remove" | null>(null);
+  const unsuspend = () => act.run(() => unwrap(client.POST("/admin/orgs/{id}/members/{memberId}/unsuspend", mp)), reload);
+  const actions: RowAction[] = [
+    ...(seesUsers ? [{ label: "Ver usuário", icon: <UserIcon />, onSelect: () => navigate(href("users", m.userId)) }] : []),
+    ...(canManage
+      ? [
+          active
+            ? { label: "Suspender", icon: <PauseCircleIcon />, onSelect: () => setAsking("suspend"), danger: true }
+            : { label: "Reativar", icon: <PlayCircleIcon />, onSelect: unsuspend },
+          { label: "Remover da organização", icon: <UserMinusIcon />, onSelect: () => setAsking("remove"), danger: true },
+        ]
+      : []),
+  ];
+  return (
+    <>
+      {actions.length > 0 && <RowActions label={`Ações de ${who}`} actions={actions} disabled={act.busy} className="size-8" />}
+      <ConfirmDialog
+        open={asking === "suspend"}
+        onOpenChange={(o) => setAsking(o ? "suspend" : null)}
+        icon={<PauseCircleIcon />}
+        title={`Suspender ${who}?`}
+        description="A pessoa deixa de entrar nos aplicativos desta organização até ser reativada. As outras organizações dela não mudam."
+        actionLabel="Suspender"
+        onConfirm={() => act.run(() => unwrap(client.POST("/admin/orgs/{id}/members/{memberId}/suspend", mp)), reload)}
+      />
+      <ConfirmDialog
+        open={asking === "remove"}
+        onOpenChange={(o) => setAsking(o ? "remove" : null)}
+        icon={<UserMinusIcon />}
+        title={`Remover ${who} da organização?`}
+        description="A pessoa perde o acesso a todos os aplicativos desta organização. A conta continua existindo; para voltar, precisa de um novo convite."
+        actionLabel="Remover"
+        onConfirm={() => act.run(() => unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}", mp)), reload)}
+      />
+    </>
+  );
+}
+
 /** One member, on the right of the list: who, their role in the org, the actions and their access to each app. */
 function MemberDetail({
   orgId,
@@ -1017,61 +1085,7 @@ function MemberDetail({
             <div className="truncate text-sm text-muted-foreground">{m.email}</div>
           </div>
         </div>
-        {/* the same buttons as the org header: outline, small; the destructive ones ask first */}
-        <div className="flex items-center gap-2">
-          {seesUsers && (
-            <Button size="sm" variant="ghost" onClick={() => navigate(href("users", m.userId))}>
-              <UserIcon />
-              Ver usuário
-            </Button>
-          )}
-          {canManage &&
-            (active ? (
-              <ConfirmDialog
-                trigger={
-                  <Button size="sm" variant="outline" disabled={act.busy}>
-                    <PauseCircleIcon />
-                    Suspender
-                  </Button>
-                }
-                icon={<PauseCircleIcon />}
-                title={`Suspender ${who}?`}
-                description="A pessoa deixa de entrar nos aplicativos desta organização até ser reativada. As outras organizações dela não mudam."
-                actionLabel="Suspender"
-                onConfirm={() => act.run(() => unwrap(client.POST("/admin/orgs/{id}/members/{memberId}/suspend", mp)), reload)}
-              />
-            ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={act.busy}
-                onClick={() => act.run(() => unwrap(client.POST("/admin/orgs/{id}/members/{memberId}/unsuspend", mp)), reload)}
-              >
-                <PlayCircleIcon />
-                Reativar
-              </Button>
-            ))}
-          {canManage && (
-            <ConfirmDialog
-              trigger={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={act.busy}
-                  className="hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive"
-                >
-                  <UserMinusIcon />
-                  Remover
-                </Button>
-              }
-              icon={<UserMinusIcon />}
-              title={`Remover ${who} da organização?`}
-              description="A pessoa perde o acesso a todos os aplicativos desta organização. A conta continua existindo; para voltar, precisa de um novo convite."
-              actionLabel="Remover"
-              onConfirm={() => act.run(() => unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}", mp)), reload)}
-            />
-          )}
-        </div>
+        <MemberActions orgId={orgId} m={m} act={act} reload={reload} canManage={canManage} seesUsers={seesUsers} />
       </div>
       {/* the role sits right after its label, not across the panel */}
       <div className="flex items-center gap-3 px-5 py-3 text-sm">
@@ -1180,7 +1194,7 @@ function Members({
   const id = orgId;
   return (
     <div>
-      <ErrorBanner error={members.error} />
+      <ErrorBanner error={members.error} onRetry={members.reload} />
       <ErrorBanner error={rolesError} />
       <ListState
         loading={members.loading}
@@ -1404,7 +1418,7 @@ function EntitledApps({
   const _can = useCan();
   return (
     <div>
-      <ErrorBanner error={entitled.error} />
+      <ErrorBanner error={entitled.error} onRetry={entitled.reload} />
       {apps.error ? (
         <p className="mb-2 text-muted-foreground">Os nomes dos aplicativos não estão disponíveis para sua conta; mostrando os IDs.</p>
       ) : null}
@@ -1546,8 +1560,8 @@ export default function OrgDetail({ id }: { id: string }) {
   if (isForbidden(org.error)) return <NoAccess what="esta organização" />;
   return (
     <CanContext.Provider value={can}>
-      <ErrorBanner error={org.error} />
-      <ErrorBanner error={act.error} />
+      <ErrorBanner error={org.error} onRetry={org.reload} />
+      <ActionError error={act.error} />
       {org.loading && <Loading what="organização" shape="page" />}
       {o && (
         <Tabs value={tab} onValueChange={setTab}>

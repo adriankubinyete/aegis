@@ -29,7 +29,7 @@ import Security from "./pages/Security";
 import UserDetail from "./pages/UserDetail";
 import Users from "./pages/Users";
 import { usePath } from "./router";
-import { ErrorBanner, ErrorDetailsHost, Loading, NetworkRefused, NotFound, useAct, useLoad } from "./ui";
+import { ActionError, ErrorBanner, ErrorDetailsHost, Loading, NetworkRefused, NotFound, useAct, useLoad } from "./ui";
 
 // gallery for who works on Aegis: kept out of the main bundle
 const Components = lazy(() => import("./pages/Components"));
@@ -142,7 +142,7 @@ export default function App() {
       <SidebarInset className="min-w-0">
         <TitleBar orgs={orgList} currentOrg={scopedOrg} staff={staff === true} trail={trail} />
         <div className="w-full px-4 pt-6 pb-20 md:px-7">
-          <ErrorBanner error={out.error} />
+          <ActionError error={out.error} />
           {waiting ? (
             <Loading what="sessão" shape="page" />
           ) : session.error ? (

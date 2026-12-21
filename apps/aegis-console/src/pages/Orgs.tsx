@@ -1,4 +1,4 @@
-import { ExternalLinkIcon, PauseCircleIcon, PlayCircleIcon, SearchXIcon, Trash2Icon } from "lucide-react";
+import { ExternalLinkIcon, PauseCircleIcon, PlayCircleIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
@@ -6,6 +6,7 @@ import { activeCount, FilterMenu, type Filters } from "@/components/filter-menu"
 import { ListCount, LoadMore } from "@/components/load-more";
 import { OrgDeleteDialog } from "@/components/org-delete";
 import { type RowAction, RowActions } from "@/components/row-actions";
+import { type BulkAction, BulkActions, SelectAllBox, SelectBox } from "@/components/selection-bar";
 import { SortHead, useSort } from "@/components/sort-head";
 import { Badge } from "@/components/ui/badge";
 import { SearchInput } from "@/components/ui/search-input";
@@ -14,10 +15,11 @@ import { HelpTip } from "@/components/ui/tooltip";
 import { orgIcon } from "@/lib/avatar";
 import { usePagedList } from "@/lib/paged";
 import { usePermissions } from "@/lib/perms";
+import { type Selection, useSelection } from "@/lib/selection";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { navigate } from "../router";
-import { Empty, ErrorBanner, FormDialog, isForbidden, Loading, NoAccess, PageHeader, TextField, useAct } from "../ui";
+import { ActionError, ErrorBanner, FormDialog, isForbidden, ListBody, NoAccess, PageHeader, TextField, useAct } from "../ui";
 
 const STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativa", SUSPENDED: "Suspensa" };
 
@@ -50,6 +52,41 @@ function orgRowActions(o: Org, act: ReturnType<typeof useAct>, reload: () => voi
   ];
 }
 
+const ORG_BULK: BulkAction[] = (() => {
+  const p = (id: string) => ({ params: { path: { id } } });
+  return [
+    {
+      label: "Suspender",
+      icon: <PauseCircleIcon />,
+      done: ["suspensa", "suspensas"],
+      confirm: {
+        title: "Suspender as organizações selecionadas?",
+        description: "Ninguém delas entra nos aplicativos e as sessões dos membros são encerradas até reativar.",
+      },
+      run: (id) => unwrap(client.POST("/admin/orgs/{id}/suspend", p(id))),
+    },
+    {
+      label: "Reativar",
+      icon: <PlayCircleIcon />,
+      done: ["reativada", "reativadas"],
+      run: (id) => unwrap(client.POST("/admin/orgs/{id}/unsuspend", p(id))),
+    },
+    {
+      label: "Excluir",
+      icon: <Trash2Icon />,
+      done: ["excluída", "excluídas"],
+      danger: true,
+      confirm: {
+        title: "Excluir as organizações selecionadas?",
+        description:
+          "Os membros, os convites e o acesso aos aplicativos delas são apagados. As pessoas continuam com as contas e as outras organizações. Não dá para desfazer.",
+        word: "excluir",
+      },
+      run: (id) => unwrap(client.DELETE("/admin/orgs/{id}", p(id))),
+    },
+  ];
+})();
+
 /** The organizations table: sortable name and slug, status, 2FA, and the ⋯ menu of who may suspend. */
 function OrgTable({
   rows,
@@ -57,7 +94,9 @@ function OrgTable({
   manage,
   busy,
   actions,
+  sel,
 }: {
+  sel?: Selection;
   rows: Org[];
   sort: ReturnType<typeof useSort<"slug" | "name" | "createdAt">>;
   manage: boolean;
@@ -68,6 +107,11 @@ function OrgTable({
     <Table>
       <TableHeader>
         <TableRow>
+          {sel && (
+            <TableHead className="w-10">
+              <SelectAllBox sel={sel} label="Selecionar todas as organizações da lista" />
+            </TableHead>
+          )}
           <SortHead field="name" sort={sort}>
             Nome
           </SortHead>
@@ -93,6 +137,11 @@ function OrgTable({
       <TableBody>
         {rows.map((o) => (
           <TableRow key={o.id} href={href("orgs", o.id)}>
+            {sel && (
+              <TableCell>
+                <SelectBox sel={sel} id={o.id} label={`Selecionar ${o.name}`} />
+              </TableCell>
+            )}
             <TableCell>
               <span className="flex items-center gap-2.5">
                 <Avatar url={orgIcon(o)} name={o.name} seed={o.id} size={22} />
@@ -155,6 +204,8 @@ export default function Orgs() {
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
   const shown = orgs.data;
+  const manage = can("orgs:suspend");
+  const sel = useSelection(orgs.items.map((o) => o.id));
 
   if (isForbidden(orgs.error)) return <NoAccess what="as organizações" />;
   return (
@@ -186,9 +237,9 @@ export default function Orgs() {
           </FormDialog>
         )}
       </PageHeader>
-      <ErrorBanner error={orgs.error} />
+      <ErrorBanner error={orgs.error} onRetry={orgs.reload} />
       {/* the search and the filters stay while loading, so a new filter never makes them jump */}
-      <TableToolbar>
+      <TableToolbar hidden={sel.count > 0}>
         <div className="flex items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar organizações..." />
           <FilterMenu
@@ -209,40 +260,49 @@ export default function Orgs() {
         </div>
         <ListCount shown={orgs.items.length} total={orgs.total} noun="organizações" />
       </TableToolbar>
-      {orgs.loading ? (
-        <Loading what="organizações" />
-      ) : orgs.data?.length === 0 && !q.trim() && !activeCount(filters) ? (
-        <Empty>Nenhuma organização.</Empty>
-      ) : shown?.length === 0 ? (
-        <Empty icon={<SearchXIcon />}>{q.trim() ? <>Nenhum resultado para “{q}”.</> : "Nada com esses filtros."}</Empty>
-      ) : (
-        <>
-          <OrgTable
-            rows={shown ?? []}
-            sort={sort}
-            manage={can("orgs:suspend")}
-            busy={act.busy}
-            actions={(o) => orgRowActions(o, act, orgs.reload, () => setDeleting(o))}
-          />
-          {deleting && (
-            <OrgDeleteDialog
-              org={deleting}
-              open
-              onOpenChange={(o) => !o && setDeleting(null)}
-              onDone={() => (setDeleting(null), orgs.reload())}
-            />
-          )}
-          <ErrorBanner error={act.error} />
-          <LoadMore
-            shown={orgs.items.length}
-            total={orgs.total}
-            noun="organizações"
-            hasMore={orgs.hasMore}
-            busy={orgs.loadingMore}
-            onMore={orgs.loadMore}
-          />
-        </>
+      {manage && (
+        <BulkActions
+          sel={sel}
+          noun={["organização", "organizações"]}
+          nameOf={(id) => orgs.items.find((o) => o.id === id)?.name ?? id}
+          actions={ORG_BULK}
+          onDone={orgs.reload}
+        />
       )}
+      <ListBody
+        loading={orgs.loading}
+        what="organizações"
+        none="Nenhuma organização."
+        count={shown?.length}
+        q={q}
+        filtered={activeCount(filters) > 0}
+      >
+        <OrgTable
+          rows={shown ?? []}
+          sort={sort}
+          manage={manage}
+          sel={manage ? sel : undefined}
+          busy={act.busy}
+          actions={(o) => orgRowActions(o, act, orgs.reload, () => setDeleting(o))}
+        />
+        {deleting && (
+          <OrgDeleteDialog
+            org={deleting}
+            open
+            onOpenChange={(o) => !o && setDeleting(null)}
+            onDone={() => (setDeleting(null), orgs.reload())}
+          />
+        )}
+        <ActionError error={act.error} />
+        <LoadMore
+          shown={orgs.items.length}
+          total={orgs.total}
+          noun="organizações"
+          hasMore={orgs.hasMore}
+          busy={orgs.loadingMore}
+          onMore={orgs.loadMore}
+        />
+      </ListBody>
     </>
   );
 }
