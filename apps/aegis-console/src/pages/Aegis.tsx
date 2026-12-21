@@ -231,7 +231,7 @@ function People({ d, reload }: { d: Data; reload: () => void }) {
         {!found.length && <SettingsRow title="Ninguém com esse nome" />}
         {page.pager}
       </SettingsGroup>
-      <Dialog open={!!who} onOpenChange={(o) => !o && close()}>
+      <Dialog open={!!who} onOpenChange={(o) => !o && setOpen(undefined)}>
         {who && (
           <DialogContent title={label(who)} description={who.email} className={wide}>
             <DialogBody>
@@ -488,7 +488,12 @@ function GroupDetail({ g, people, reload, onGone }: { g: AegisGroup; people: Aeg
         </TabsContent>
       </Tabs>
       <div className="-mx-5 -mb-4.5 flex justify-between border-t px-5 py-3">
-        <Button variant="destructive" className="border border-border" disabled={act.busy} onClick={remove}>
+        <Button
+          variant="destructive"
+          className="border border-destructive/30 hover:border-destructive/50"
+          disabled={act.busy}
+          onClick={remove}
+        >
           Excluir o grupo
         </Button>
         <DialogClose asChild>
