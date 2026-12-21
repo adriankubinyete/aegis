@@ -3,15 +3,13 @@ import { CheckIcon, PlusIcon, UsersIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { count, GROUP_NAME_MAX, Pill, SmallTitle } from "@/components/access-parts";
 import { AppIcon } from "@/components/app-icon";
-import { Avatar } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
-import { Faces, GroupName, WIDE_MODAL } from "@/components/group-parts";
-import { usePage } from "@/components/list-pager";
+import { Faces, GroupName, MODAL_TABS, WIDE_MODAL } from "@/components/group-parts";
 import { PendingBar } from "@/components/pending-bar";
+import { AddToggle, PersonList } from "@/components/person-list";
 import { SettingsRow } from "@/components/settings";
 import { Button } from "@/components/ui/button";
 import { cardClass } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
@@ -19,7 +17,6 @@ import { notify } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { flip } from "@/lib/aegis-perms";
-import { userAvatar } from "@/lib/avatar";
 import { useCan } from "@/lib/perms";
 import { useDebounced } from "@/lib/search";
 import { cn } from "@/lib/utils";
@@ -112,72 +109,40 @@ function AppsEditor({
   );
 }
 
-/** The people of the company, searched by the API, as checkboxes. */
+/** The people of the company, searched by the API: a click puts one in or takes them out. */
 function People({
   orgId,
   on,
   onToggle,
   disabled,
-  tick = 0,
 }: {
   orgId: string;
-  on: (m: { id: string; groupIds?: string[] }) => boolean;
-  onToggle: (m: { id: string; on: boolean }) => void;
+  on: (id: string) => boolean;
+  onToggle: (id: string) => void;
   disabled: boolean;
-  /** changes when the list must be read again */
-  tick?: number;
 }) {
-  const can = useCan();
   const [q, setQ] = useState("");
   const search = useDebounced(q.trim());
   const members = useLoad(
     () =>
       unwrap(client.GET("/admin/orgs/{id}/members", { params: { path: { id: orgId }, query: { limit: 100, q: search || undefined } } })),
-    [orgId, search, tick],
+    [orgId, search],
   );
   const list = members.data?.items ?? [];
-  const more = (members.data?.total ?? 0) - list.length;
   return (
     <div className="grid gap-2">
       <ErrorBanner error={members.error} onRetry={members.reload} />
-      {(q || (members.data?.total ?? 0) > 12) && (
-        <SearchInput
-          value={q}
-          onChange={setQ}
-          label="Buscar membros"
-          placeholder="Buscar por nome ou e-mail..."
-          className="w-full max-w-sm"
-        />
-      )}
-      {!members.data && members.loading ? (
-        <Loading what="membros" shape="lines" />
-      ) : (
-        <div className="flex max-h-56 flex-wrap gap-x-5 gap-y-2 overflow-y-auto">
-          {list.map((m) => {
-            const name = m.name || m.email;
-            const locked = m.orgRole === "OWNER" && !can("access:assign_all");
-            return (
-              // biome-ignore lint/a11y/noLabelWithoutControl: the Checkbox inside is the control
-              <label
-                key={m.id}
-                className="flex cursor-pointer items-center gap-2 text-sm"
-                title={locked ? "Só um dono muda o acesso de um dono." : m.email}
-              >
-                <Checkbox
-                  checked={on(m)}
-                  disabled={disabled || locked}
-                  aria-label={name}
-                  onCheckedChange={(v) => onToggle({ id: m.id, on: v === true })}
-                />
-                <Avatar url={userAvatar(m.userId, m.avatarUpdatedAt)} name={name} seed={m.userId} size={20} round />
-                {name}
-              </label>
-            );
-          })}
-          {list.length === 0 && <p className="text-sm text-muted-foreground">{q ? `Ninguém para “${q}”.` : "Nenhum membro."}</p>}
-        </div>
-      )}
-      {more > 0 && <p className="text-xs text-muted-foreground">Mais {count(more, "pessoa", "pessoas")}: use a busca.</p>}
+      <PersonList
+        people={list}
+        loading={members.loading}
+        q={q}
+        onQ={setQ}
+        searchLabel="Buscar membro"
+        pick={{ on: (m) => on(m.id), onPick: (m) => onToggle(m.id), disabled }}
+        empty="Nenhum membro."
+        more={(members.data?.total ?? 0) - list.length}
+        per={5}
+      />
     </div>
   );
 }
@@ -236,7 +201,7 @@ function NewGroup({ orgId, apps, onSaved }: { orgId: string; apps: AppChoice[]; 
               </div>
               <div className="grid gap-2">
                 <SmallTitle>Quem está no grupo</SmallTitle>
-                <People orgId={orgId} on={(m) => who.includes(m.id)} onToggle={(m) => setWho(flip(who, m.id))} disabled={act.busy} />
+                <People orgId={orgId} on={(id) => who.includes(id)} onToggle={(id) => setWho(flip(who, id))} disabled={act.busy} />
               </div>
             </div>
             <FormErrorLine error={act.error} />
@@ -371,7 +336,7 @@ function Detail({
   return (
     <div className="grid gap-4">
       <ActionError error={act.error} />
-      <Tabs defaultValue="apps">
+      <Tabs defaultValue="apps" className={MODAL_TABS}>
         <TabsList className="-mx-5 px-5">
           <TabsTrigger value="apps">
             Aplicativos <span className="ml-1 text-muted-foreground tabular-nums">{g.apps.length}</span>
@@ -421,34 +386,9 @@ function Detail({
 
 type Someone = Res<"/admin/orgs/{id}/members", "get">["items"][number];
 
-/** a person in the group's list, with the one button of the moment */
-function MemberLine({ m, action, busy, onClick }: { m: Someone; action: string | false; busy: boolean; onClick: () => void }) {
-  const can = useCan();
-  const name = m.name || m.email;
-  const locked = m.orgRole === "OWNER" && !can("access:assign_all");
-  return (
-    <li className="settings-row flex items-center gap-3 px-4 py-2.5 text-sm">
-      <Avatar url={userAvatar(m.userId, m.avatarUpdatedAt)} name={name} seed={m.userId} size={26} round />
-      <span className="min-w-0 flex-1 truncate">
-        {name} {m.name && <span className="text-muted-foreground">{m.email}</span>}
-      </span>
-      {action && (
-        <Button
-          size="sm"
-          variant={action === "Adicionar" ? "outline" : "ghost"}
-          disabled={busy || locked}
-          title={locked ? "Só um dono muda o acesso de um dono." : undefined}
-          onClick={onClick}
-        >
-          {action}
-        </Button>
-      )}
-    </li>
-  );
-}
-
 /** Who is in the group, searched by the API, six at a time; "Adicionar" turns the list into the members outside it. */
 function GroupMembers({ orgId, g, manages, onChange }: { orgId: string; g: OrgGroup; manages: boolean; onChange: () => void }) {
+  const can = useCan();
   const [q, setQ] = useState("");
   const search = useDebounced(q.trim());
   const [adding, setAdding] = useState(false);
@@ -464,10 +404,7 @@ function GroupMembers({ orgId, g, manages, onChange }: { orgId: string; g: OrgGr
   );
   const items = list.data?.items ?? [];
   const pool = adding ? items.filter((m) => !m.groupIds?.includes(g.id)) : items;
-  const page = usePage(pool, 6);
   const more = (list.data?.total ?? 0) - items.length;
-  const look = adding ? "Buscar quem adicionar" : "Buscar membro";
-  const none = q ? "Ninguém com esse nome." : adding ? "Todo mundo da organização já está no grupo." : "Ninguém no grupo ainda.";
   const toggle = (m: Someone) => {
     const p = { params: { path: { id: orgId, groupId: g.id, memberId: m.id } } };
     const name = m.name || m.email;
@@ -485,33 +422,27 @@ function GroupMembers({ orgId, g, manages, onChange }: { orgId: string; g: OrgGr
     <div className="grid gap-3">
       <ActionError error={act.error} />
       <ErrorBanner error={list.error} onRetry={list.reload} />
-      <div className="flex gap-2">
-        <SearchInput value={q} onChange={(v) => (setQ(v), page.reset())} label={look} placeholder={`${look}...`} className="flex-1" />
-        {manages && (
-          <Button size="sm" variant={adding ? "outline" : "default"} onClick={() => (setAdding(!adding), setQ(""), page.reset())}>
-            {adding ? (
-              "Ver membros"
-            ) : (
-              <>
-                <PlusIcon />
-                Adicionar
-              </>
-            )}
-          </Button>
-        )}
-      </div>
-      {!list.data && list.loading ? (
-        <Loading what="membros" shape="lines" />
-      ) : (
-        <ul className={cn(cardClass, "overflow-hidden")}>
-          {page.shown.map((m) => (
-            <MemberLine key={m.id} m={m} action={manages && (adding ? "Adicionar" : "Tirar")} busy={act.busy} onClick={() => toggle(m)} />
-          ))}
-          {!pool.length && <li className="settings-row px-4 py-3 text-sm text-muted-foreground">{none}</li>}
-          {page.pager}
-        </ul>
-      )}
-      {more > 0 && <p className="text-xs text-muted-foreground">Mais {count(more, "pessoa", "pessoas")}: use a busca.</p>}
+      <PersonList
+        people={pool}
+        loading={list.loading}
+        q={q}
+        onQ={setQ}
+        searchLabel={adding ? "Buscar quem adicionar" : "Buscar membro"}
+        toolbar={manages && <AddToggle adding={adding} onToggle={() => (setAdding(!adding), setQ(""))} />}
+        action={(m) =>
+          manages
+            ? {
+                label: adding ? "Adicionar" : "Tirar",
+                primary: adding,
+                disabled: act.busy || (m.orgRole === "OWNER" && !can("access:assign_all")),
+                title: m.orgRole === "OWNER" && !can("access:assign_all") ? "Só um dono muda o acesso de um dono." : undefined,
+                onClick: () => toggle(m),
+              }
+            : null
+        }
+        empty={adding ? "Todo mundo da organização já está no grupo." : "Ninguém no grupo ainda."}
+        more={more}
+      />
     </div>
   );
 }

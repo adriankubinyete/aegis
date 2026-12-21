@@ -59,6 +59,8 @@ interface HeaderProps {
   description?: React.ReactNode;
   icon?: React.ReactNode;
   tone?: ModalTone;
+  /** one short line under the title, beside the icon (an e-mail); cut with … when long */
+  subtitle?: string;
 }
 
 /** Icon + title on the first row, description below at full width, optional ✕ on the right. */
@@ -67,6 +69,7 @@ export function ModalHeader({
   description,
   icon,
   tone = "info",
+  subtitle,
   close,
   Title,
   Description,
@@ -82,7 +85,14 @@ export function ModalHeader({
           {icon}
         </div>
       )}
-      <Title className={cn("row-start-1 text-base font-semibold", icon ? "col-start-2" : "col-span-2 col-start-1")}>{title}</Title>
+      <div className={cn("row-start-1 min-w-0", icon ? "col-start-2" : "col-span-2 col-start-1")}>
+        <Title className="truncate text-base font-semibold">{title}</Title>
+        {subtitle && (
+          <p className="truncate text-sm text-muted-foreground" title={subtitle}>
+            {subtitle}
+          </p>
+        )}
+      </div>
       {close && <div className="col-start-3 row-start-1">{close}</div>}
       {description && <Description className="col-span-3 row-start-2 text-sm text-muted-foreground">{description}</Description>}
     </div>
@@ -101,6 +111,7 @@ export function DialogContent({
   description,
   icon,
   tone,
+  subtitle,
   hideClose,
   className,
   children,
@@ -124,6 +135,7 @@ export function DialogContent({
           description={description}
           icon={icon}
           tone={tone}
+          subtitle={subtitle}
           Title={D.Title}
           Description={D.Description}
           close={

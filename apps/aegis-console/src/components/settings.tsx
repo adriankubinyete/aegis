@@ -83,6 +83,8 @@ export function SettingsRow({
   open?: boolean;
   onToggle?: () => void;
 }) {
+  // a person's name and e-mail are cut with …; other text wraps
+  const fit = avatar ? "truncate" : "wrap-anywhere";
   const body = (
     <>
       {avatar && <span className="shrink-0">{avatar}</span>}
@@ -97,12 +99,14 @@ export function SettingsRow({
             {title}
           </label>
         ) : (
-          <span className="block font-medium wrap-anywhere">{title}</span>
+          <span className={cn("block font-medium", fit)} title={avatar ? title : undefined}>
+            {title}
+          </span>
         )}
         {hint && (
           <span className="mt-0.5 flex items-baseline gap-2 text-[13px] text-muted-foreground">
             {tone && <span aria-hidden className={cn("size-1.5 shrink-0 -translate-y-0.5 rounded-full", DOT[tone])} />}
-            <span className="min-w-0 wrap-anywhere">{hint}</span>
+            <span className={cn("min-w-0", fit)}>{hint}</span>
           </span>
         )}
       </span>

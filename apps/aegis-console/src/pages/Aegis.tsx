@@ -2,7 +2,7 @@
 import type { paths } from "@aegis/contracts";
 import { CrownIcon, PlusIcon, ShieldCheckIcon, UserIcon, UsersIcon } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
-import { count, RowText } from "@/components/access-parts";
+import { count } from "@/components/access-parts";
 import {
   AegisAccess,
   type AegisGroup,
@@ -15,13 +15,13 @@ import {
 } from "@/components/aegis-access";
 import { Avatar } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
-import { Faces, GroupName, WIDE_MODAL } from "@/components/group-parts";
+import { Faces, GroupName, MODAL_TABS, WIDE_MODAL } from "@/components/group-parts";
 import { usePage } from "@/components/list-pager";
 import { PendingBar } from "@/components/pending-bar";
+import { AddToggle, PersonList } from "@/components/person-list";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { SystemEmail, SystemFeedback, SystemLinks, type SystemSettings } from "@/components/system-settings";
 import { Button } from "@/components/ui/button";
-import { cardClass } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { SearchInput } from "@/components/ui/search-input";
 import { notify } from "@/components/ui/sonner";
@@ -126,7 +126,9 @@ function AddPerson({ inside, onPick }: { inside: Set<string>; onPick: (p: Someon
         : Promise.resolve(undefined),
     [open, search],
   );
-  const found = (users.data ?? []).filter((u) => !inside.has(u.id)).slice(0, 8);
+  const found: Someone[] = (users.data ?? [])
+    .filter((u) => !inside.has(u.id))
+    .map((u) => ({ userId: u.id, name: u.name, email: u.email, avatarUpdatedAt: u.avatarUpdatedAt }));
   return (
     <>
       <Button size="sm" variant="default" onClick={() => (setQ(""), setOpen(true))}>
@@ -137,28 +139,15 @@ function AddPerson({ inside, onPick }: { inside: Set<string>; onPick: (p: Someon
         <DialogContent title="Adicionar pessoa" description="Escolha uma conta que já existe. Não há convite: o acesso vale na hora.">
           <DialogBody>
             <FormErrorLine error={users.error} />
-            <SearchInput value={q} onChange={setQ} label="Buscar usuário" placeholder="Buscar por nome ou e-mail..." className="w-full" />
-            <div className="mt-3 grid max-h-72 gap-0.5 overflow-y-auto">
-              {found.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-surface-2"
-                  onClick={() => {
-                    setOpen(false);
-                    onPick({ userId: u.id, name: u.name, email: u.email, avatarUpdatedAt: u.avatarUpdatedAt });
-                  }}
-                >
-                  <Avatar url={userAvatar(u.id, u.avatarUpdatedAt)} name={u.name || u.email} seed={u.id} size={28} round />
-                  <RowText title={u.name || u.email} sub={u.email} />
-                </button>
-              ))}
-              {!found.length && (
-                <p className="px-2.5 py-3 text-sm text-muted-foreground">
-                  {users.loading ? "Carregando..." : "Ninguém encontrado. Crie a conta em Usuários."}
-                </p>
-              )}
-            </div>
+            <PersonList
+              people={found}
+              loading={users.loading}
+              q={q}
+              onQ={setQ}
+              searchLabel="Buscar usuário"
+              pick={{ on: () => false, onPick: (p) => (setOpen(false), onPick(p)) }}
+              empty="Ninguém encontrado. Crie a conta em Usuários."
+            />
           </DialogBody>
         </DialogContent>
       </Dialog>
@@ -235,7 +224,7 @@ function People({ d, reload }: { d: Data; reload: () => void }) {
           <DialogContent
             icon={<Avatar url={userAvatar(who.userId, who.avatarUpdatedAt)} name={label(who)} seed={who.userId} size={36} round />}
             title={label(who)}
-            description={who.email}
+            subtitle={who.email}
             className={WIDE_MODAL}
           >
             <DialogBody>
@@ -340,7 +329,6 @@ function GroupDetail({ g, people, reload, onGone }: { g: AegisGroup; people: Aeg
   // to add: people of Aegis outside the group; full access needs no group
   const pool = adding ? people.filter((p) => !p.admin && !p.groupIds.includes(g.id)) : inside;
   const found = pool.filter((p) => matches(p, q.trim().toLowerCase()));
-  const page = usePage(found, 6);
   const path = { params: { path: { id: g.id } } };
   const toggle = (p: AegisPerson) =>
     act.run(
@@ -362,7 +350,7 @@ function GroupDetail({ g, people, reload, onGone }: { g: AegisGroup; people: Aeg
   return (
     <div className="grid gap-4">
       <ActionError error={act.error} />
-      <Tabs defaultValue="perms">
+      <Tabs defaultValue="perms" className={MODAL_TABS}>
         <div>
           <TabsList className="-mx-5 px-5">
             <TabsTrigger value="perms">
@@ -374,44 +362,15 @@ function GroupDetail({ g, people, reload, onGone }: { g: AegisGroup; people: Aeg
           </TabsList>
         </div>
         <TabsContent value="members" className="grid gap-3">
-          <div className="flex gap-2">
-            <SearchInput
-              value={q}
-              onChange={(v) => (setQ(v), page.reset())}
-              label={adding ? "Buscar quem adicionar" : "Buscar membro"}
-              placeholder={adding ? "Buscar quem adicionar..." : "Buscar membro..."}
-              className="flex-1"
-            />
-            <Button size="sm" variant={adding ? "outline" : "default"} onClick={() => (setAdding(!adding), setQ(""), page.reset())}>
-              {adding ? (
-                "Ver membros"
-              ) : (
-                <>
-                  <PlusIcon />
-                  Adicionar
-                </>
-              )}
-            </Button>
-          </div>
-          <ul className={cn(cardClass, "overflow-hidden")}>
-            {page.shown.map((p) => (
-              <li key={p.userId} className="settings-row flex items-center gap-3 px-4 py-2.5 text-sm">
-                <Avatar url={userAvatar(p.userId, p.avatarUpdatedAt)} name={label(p)} seed={p.userId} size={26} round />
-                <span className="min-w-0 flex-1 truncate">
-                  {label(p)} <span className="text-muted-foreground">{p.email}</span>
-                </span>
-                <Button size="sm" variant={adding ? "outline" : "ghost"} disabled={act.busy} onClick={() => toggle(p)}>
-                  {adding ? "Adicionar" : "Tirar"}
-                </Button>
-              </li>
-            ))}
-            {!found.length && (
-              <li className="settings-row px-4 py-3 text-sm text-muted-foreground">
-                {q ? "Ninguém com esse nome." : adding ? "Todo mundo do Aegis já está no grupo." : "Ninguém no grupo ainda."}
-              </li>
-            )}
-            {page.pager}
-          </ul>
+          <PersonList
+            people={found}
+            q={q}
+            onQ={setQ}
+            searchLabel={adding ? "Buscar quem adicionar" : "Buscar membro"}
+            toolbar={<AddToggle adding={adding} onToggle={() => (setAdding(!adding), setQ(""))} />}
+            action={(p) => ({ label: adding ? "Adicionar" : "Tirar", primary: adding, disabled: act.busy, onClick: () => toggle(p) })}
+            empty={adding ? "Todo mundo do Aegis já está no grupo." : "Ninguém no grupo ainda."}
+          />
           {adding && <p className="text-xs text-muted-foreground">Quem ainda não mexe no Aegis entra por Pessoas.</p>}
         </TabsContent>
         <TabsContent value="perms" className="grid gap-3">

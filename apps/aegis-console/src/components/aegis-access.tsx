@@ -4,6 +4,7 @@ import type { paths } from "@aegis/contracts";
 import { ChevronRightIcon, PlusIcon, ShieldCheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GROUP_NAME_MAX, Pill, SmallTitle } from "@/components/access-parts";
+import { MODAL_TABS } from "@/components/group-parts";
 import { PendingBar } from "@/components/pending-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -375,7 +376,7 @@ export function AegisAccess({
       <div className="grid gap-4">
         <ActionError error={act.error} />
         {bar}
-        <Tabs defaultValue="perms">
+        <Tabs defaultValue="perms" className={MODAL_TABS}>
           <TabsList className="-mx-5 px-5">
             <TabsTrigger value="perms">Permissões</TabsTrigger>
             <TabsTrigger value="groups">

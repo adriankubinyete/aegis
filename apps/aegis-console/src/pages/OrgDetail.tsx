@@ -17,7 +17,7 @@ import { Avatar, AvatarEditor } from "@/components/avatar";
 import { Stat } from "@/components/cards";
 import { askConfirm } from "@/components/confirm-host";
 import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
-import { WIDE_MODAL } from "@/components/group-parts";
+import { MODAL_TABS, WIDE_MODAL } from "@/components/group-parts";
 import { type Delivery, DeliveryField, INVITE_LINK, useInviteActions } from "@/components/link-actions";
 import { announceLink } from "@/components/link-host";
 import { ListCount, LoadMore } from "@/components/load-more";
@@ -26,6 +26,7 @@ import { OrgDeleteDialog } from "@/components/org-delete";
 import { type AppChoice, GroupPills, InviteGroups, MemberGroups, type OrgGroup, OrgGroups } from "@/components/org-groups";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { PendingBar } from "@/components/pending-bar";
+import { PersonList } from "@/components/person-list";
 import { type RowAction, RowActions } from "@/components/row-actions";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { Badge } from "@/components/ui/badge";
@@ -520,7 +521,9 @@ function AddExisting({ orgId, memberUserIds, onDone }: { orgId: string; memberUs
     () => unwrap(client.GET("/admin/users", { params: { query: { limit: 50, q: search || undefined } } })).then((p) => p.items),
     [search],
   );
-  const candidates = (users.data ?? []).filter((u) => !memberUserIds.has(u.id)).slice(0, 8);
+  const candidates = (users.data ?? [])
+    .filter((u) => !memberUserIds.has(u.id))
+    .map((u) => ({ userId: u.id, name: u.name, email: u.email, avatarUpdatedAt: u.avatarUpdatedAt }));
   const picked = users.data?.find((u) => u.id === userId);
   return (
     <FormDialog
@@ -535,30 +538,16 @@ function AddExisting({ orgId, memberUserIds, onDone }: { orgId: string; memberUs
       }}
       onDone={() => (setQ(""), setUserId(""), setOrgRole("MEMBER"), onDone())}
     >
-      <SearchInput value={q} onChange={setQ} label="Buscar usuário" placeholder="Buscar por nome ou e-mail..." className="w-full" />
-      <div role="listbox" aria-label="Usuários" className="grid max-h-56 gap-0.5 overflow-y-auto rounded-lg border p-1">
-        {candidates.map((u) => (
-          <button
-            key={u.id}
-            type="button"
-            role="option"
-            aria-selected={u.id === userId}
-            onClick={() => setUserId(u.id)}
-            className={cn(
-              "flex items-baseline justify-between gap-3 rounded-md px-2.5 py-1.5 text-left hover:bg-surface-2",
-              u.id === userId && "bg-link/12 text-link hover:bg-link/12",
-            )}
-          >
-            <span className="truncate text-sm font-medium">{u.email}</span>
-            <span className="truncate text-xs text-muted-foreground">{u.name}</span>
-          </button>
-        ))}
-        {!candidates.length && (
-          <p className="px-2.5 py-3 text-sm text-muted-foreground">
-            {users.loading ? "Carregando..." : "Nenhum usuário fora desta organização."}
-          </p>
-        )}
-      </div>
+      <PersonList
+        people={candidates}
+        loading={users.loading}
+        q={q}
+        onQ={setQ}
+        searchLabel="Buscar usuário"
+        pick={{ on: (u) => u.userId === userId, onPick: (u) => setUserId(u.userId) }}
+        empty="Nenhum usuário fora desta organização."
+        per={5}
+      />
       <Field label="Papel na organização" name="orgRole">
         {(id) => (
           <Select value={orgRole} onValueChange={(v) => setOrgRole(v as OrgRole)}>
@@ -1028,7 +1017,7 @@ function MemberModal({
   return (
     <div className="grid gap-4">
       <ActionError error={act.error} />
-      <Tabs defaultValue="role">
+      <Tabs defaultValue="role" className={MODAL_TABS}>
         <TabsList className="-mx-5 px-5">
           <TabsTrigger value="role">Papel</TabsTrigger>
           <TabsTrigger value="apps">Aplicativos</TabsTrigger>
@@ -1238,7 +1227,7 @@ function Members({
               />
             }
             title={current.name || current.email}
-            description={current.email}
+            subtitle={current.email}
             className={WIDE_MODAL}
           >
             <DialogBody>
