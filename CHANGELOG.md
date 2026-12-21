@@ -2,6 +2,12 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.4.0](https://github.com/adriankubinyete/aegis/compare/v0.3.0...v0.4.0) (2026-12-21)
+
+### Funcionalidades
+
+- permite console, login e api em enderecos separados ([0e4d029](https://github.com/adriankubinyete/aegis/commit/0e4d0294f4184271171c7e3324649d208a8e2331))
+
 ## 0.3.0 (2026-12-21)
 
 ### Funcionalidades
