@@ -1,9 +1,7 @@
 import {
-  ActivityIcon,
   CalendarIcon,
   CheckIcon,
   ChevronRightIcon,
-  HashIcon,
   LayoutGridIcon,
   LockIcon,
   MailIcon,
@@ -824,15 +822,6 @@ function OrgSettings({
             onToggle={() => onOpen("apps")}
           />
         )}
-      </SettingsGroup>
-      <SettingsGroup title="Detalhes">
-        <SettingsRow icon={<HashIcon />} title="Slug" hint={<code className="font-mono text-xs">{o.slug}</code>} />
-        <SettingsRow
-          icon={<ActivityIcon />}
-          title="Status"
-          tone={o.status === "SUSPENDED" ? "error" : "success"}
-          hint={ORG_STATUS_LABEL[o.status] ?? o.status}
-        />
         <SettingsRow icon={<CalendarIcon />} title="Criada em" hint={when(o.createdAt)} />
       </SettingsGroup>
       <SettingsGroup title="Entrada">
