@@ -131,11 +131,11 @@ function Line<P extends Person>({
 }
 
 /** the button beside the search of a group's members: turns the list into the people outside it and back */
-export function AddToggle({ adding, onToggle }: { adding: boolean; onToggle: () => void }) {
+export function AddToggle({ adding, onToggle, back = "Ver membros" }: { adding: boolean; onToggle: () => void; back?: string }) {
   return (
     <Button size="sm" variant={adding ? "outline" : "default"} onClick={onToggle}>
       {adding ? (
-        "Ver membros"
+        back
       ) : (
         <>
           <PlusIcon />

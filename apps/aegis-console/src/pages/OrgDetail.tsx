@@ -21,13 +21,14 @@ import { activeCount, type FilterField, FilterMenu, type Filters } from "@/compo
 import { MODAL_TABS, WIDE_MODAL } from "@/components/group-parts";
 import { type Delivery, DeliveryField, INVITE_LINK, useInviteActions } from "@/components/link-actions";
 import { announceLink } from "@/components/link-host";
+import { usePage } from "@/components/list-pager";
 import { ListCount, LoadMore } from "@/components/load-more";
 import { type Attention, activeFilters, type MemberFilter, MemberFilters } from "@/components/member-filters";
 import { OrgDeleteDialog } from "@/components/org-delete";
 import { type AppChoice, GroupPills, InviteGroups, MemberGroups, type OrgGroup, OrgGroups } from "@/components/org-groups";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { PendingBar } from "@/components/pending-bar";
-import { PersonList } from "@/components/person-list";
+import { AddToggle, PersonList } from "@/components/person-list";
 import { type RowAction, RowActions } from "@/components/row-actions";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { Badge } from "@/components/ui/badge";
@@ -145,6 +146,7 @@ function RolePills({
   busy,
   appName,
   onToggle,
+  locked,
 }: {
   roles: Role[];
   sel: Set<string>;
@@ -152,30 +154,42 @@ function RolePills({
   busy: boolean;
   appName: string;
   onToggle: (roleId: string, on: boolean) => void;
+  /** roles a group already gives: on and locked, with the group's name */
+  locked?: Map<string, string>;
 }) {
   if (roles.length === 0) return <p className="text-sm text-muted-foreground">Este aplicativo não tem papéis.</p>;
   return (
     <fieldset className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0" aria-label={`Papéis em ${appName}`}>
       {roles.map((r) => {
-        const on = sel.has(r.id);
-        return (
+        const group = locked?.get(r.id);
+        const on = !!group || sel.has(r.id);
+        const pill = (
           <button
             key={r.id}
             type="button"
             aria-pressed={on}
-            disabled={busy}
+            disabled={busy || !!group}
             onClick={() => onToggle(r.id, !on)}
             className={cn(
               "inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors disabled:opacity-50",
               on
                 ? "border-link/60 bg-link/12 text-link"
                 : "border-border text-muted-foreground hover:border-muted-foreground hover:text-foreground",
-              on !== current.includes(r.id) && "outline-2 outline-offset-1 outline-warn/70 outline-dashed",
+              !group && on !== current.includes(r.id) && "outline-2 outline-offset-1 outline-warn/70 outline-dashed",
+              group && "disabled:opacity-70",
             )}
           >
             {on && <CheckIcon className="size-3.5" />}
             {r.name}
           </button>
+        );
+        // a disabled button gets no pointer events: the span carries the tooltip
+        return group ? (
+          <Tip key={r.id} text={`Vem do grupo ${group}`}>
+            <span className="inline-flex">{pill}</span>
+          </Tip>
+        ) : (
+          pill
         );
       })}
     </fieldset>
@@ -289,6 +303,27 @@ function GrantsBox({
  * One app in a member's access: roles, and direct permission grants (exceptions on top of the roles). Both are a local
  * draft; "Aplicar" saves what changed (roles, then grants: one audit event each). Grants need access.grants:manage.
  */
+/** what an app's card shows: the line under its name, the switch, the roles, and the roles locked by a group */
+function cardView(c: {
+  access: boolean;
+  hasAccess: boolean;
+  viaGroups: { name: string; roleIds: string[] }[];
+  roles: number;
+  grants: number;
+}) {
+  const own = [`${c.roles} ${c.roles === 1 ? "papel" : "papéis"}`, c.grants > 0 && `${c.grants} ${c.grants === 1 ? "exceção" : "exceções"}`]
+    .filter(Boolean)
+    .join(" · ");
+  const group = c.viaGroups.length > 0 && `pelo grupo ${c.viaGroups.map((g) => g.name).join(", ")}`;
+  return {
+    hint: [c.access && own, group].filter(Boolean).join(" · ") || "sem acesso",
+    // by a group only, the person already enters: no switch, a role more gives them their own access
+    showSwitch: c.access || c.hasAccess || !c.viaGroups.length,
+    showBody: c.access || c.viaGroups.length > 0,
+    locked: new Map(c.viaGroups.flatMap((g) => g.roleIds.map((id) => [id, g.name] as const))),
+  };
+}
+
 function AppRoles({
   orgId,
   member,
@@ -339,42 +374,46 @@ function AppRoles({
     );
   // what the selected roles already give, and through which role (shown greyed, not editable)
   const via = viaRoles(roles, new Set([...sel, ...viaGroups.flatMap((g) => g.roleIds)]));
-  const summary = [
-    `${sel.size} ${sel.size === 1 ? "papel" : "papéis"}`,
-    currentGrants.length > 0 && `${currentGrants.length} ${currentGrants.length === 1 ? "exceção" : "exceções"}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const { hint, showSwitch, showBody, locked } = cardView({ access, hasAccess, viaGroups, roles: sel.size, grants: currentGrants.length });
   return (
     <div className={cn("rounded-lg border p-3 transition-colors duration-100", access ? "bg-surface-2/50" : "bg-transparent")}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex items-center gap-3">
+        <AppIcon id={appId} url={null} name={appName} size={28} />
+        <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{appName}</div>
-          <div className="text-xs text-muted-foreground">{access ? summary : viaGroups.length ? "já entra pelo grupo" : "sem acesso"}</div>
+          <div className="truncate text-xs text-muted-foreground">{hint}</div>
         </div>
-        <Switch checked={access} onCheckedChange={setAccess} disabled={act.busy} aria-label={`Acesso a ${appName}`} />
+        {/* by a group only, the person already enters: no switch, a role more gives them their own access */}
+        {showSwitch && (
+          <Tip text={access ? "Tira o acesso que é só desta pessoa" : "Dá acesso só a esta pessoa, fora dos grupos"}>
+            <Switch checked={access} onCheckedChange={setAccess} disabled={act.busy} aria-label={`Acesso só desta pessoa a ${appName}`} />
+          </Tip>
+        )}
       </div>
-      {access && (
+      {showBody && (
         <div className="mt-3">
           <ActionError error={act.error} />
           <RolePills
             roles={roles}
-            sel={sel}
+            sel={access ? sel : new Set()}
             current={current}
             busy={act.busy}
             appName={appName}
-            onToggle={(id, on) => setSel((x) => setMany(x, [id], on))}
+            locked={locked}
+            onToggle={(id, on) => (setAccess(true), setSel((x) => setMany(x, [id], on)))}
           />
-          <GrantsBox
-            perms={perms.data ?? []}
-            via={via}
-            grants={grants}
-            currentGrants={currentGrants}
-            setGrants={setGrants}
-            busy={act.busy}
-            open={grantsOpen}
-            onToggle={() => setGrantsOpen((o) => !o)}
-          />
+          {access && (
+            <GrantsBox
+              perms={perms.data ?? []}
+              via={via}
+              grants={grants}
+              currentGrants={currentGrants}
+              setGrants={setGrants}
+              busy={act.busy}
+              open={grantsOpen}
+              onToggle={() => setGrantsOpen((o) => !o)}
+            />
+          )}
         </div>
       )}
       <PendingBar
@@ -383,6 +422,140 @@ function AppRoles({
         onApply={save}
         onDiscard={() => (setSel(new Set(current)), setGrants(new Set(currentGrants)), setAccess(hasAccess))}
       />
+    </div>
+  );
+}
+
+/** true when the member enters the app, on their own or by a group */
+const entersApp = (mine?: { direct: boolean; groups: unknown[] }) => !!mine && (mine.direct || mine.groups.length > 0);
+
+/** the org's apps a member does not enter yet, each with "Adicionar" */
+function AppsToAdd({
+  shown,
+  pager,
+  appName,
+  busy,
+  onAdd,
+  none,
+}: {
+  shown: string[];
+  pager: React.ReactNode;
+  appName: (id: string) => string;
+  busy: boolean;
+  onAdd: (id: string) => void;
+  none: string;
+}) {
+  return (
+    <div className={cn(cardClass, "overflow-hidden")}>
+      <ul className="grid gap-0.5 p-1.5">
+        {shown.map((a) => (
+          <li key={a} className="flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm hover:bg-surface-2">
+            <AppIcon id={a} url={null} name={appName(a)} size={28} />
+            <span className="min-w-0 flex-1 truncate font-medium">{appName(a)}</span>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => onAdd(a)}>
+              Adicionar
+            </Button>
+          </li>
+        ))}
+        {!shown.length && <li className="px-3 py-2.5 text-sm text-muted-foreground">{none}</li>}
+      </ul>
+      {pager && <ul className="border-t">{pager}</ul>}
+    </div>
+  );
+}
+
+/**
+ * A member's apps, like a group's members: the ones they enter (on their own or by a group), searched and paged, each
+ * with its roles; "Adicionar" turns the list into the org's apps they do not enter yet.
+ */
+function MemberApps({
+  orgId,
+  member,
+  appIds,
+  appName,
+  roles,
+  onChange,
+}: {
+  orgId: string;
+  member: { id: string };
+  appIds: string[];
+  appName: (id: string) => string;
+  roles: RolesByApp;
+  onChange: () => void;
+}) {
+  const cur = useLoad(
+    () => unwrap(client.GET("/admin/orgs/{id}/members/{memberId}/apps", { params: { path: { id: orgId, memberId: member.id } } })),
+    [orgId, member.id],
+  );
+  const [q, setQ] = useState("");
+  const [adding, setAdding] = useState(false);
+  const act = useAct();
+  const has = (a: string) => entersApp(cur.data?.find((x) => x.applicationId === a));
+  const pool = appIds.filter((a) => has(a) !== adding && appName(a).toLowerCase().includes(q.trim().toLowerCase()));
+  const page = usePage(pool, 4);
+  const saved = () => (cur.reload(), onChange());
+  const look = adding ? "Buscar aplicativo para dar" : "Buscar aplicativo";
+  const nothing = q
+    ? "Nenhum aplicativo com esse nome"
+    : adding
+      ? "Já entra em todos os aplicativos da organização"
+      : "Não entra em nenhum aplicativo";
+  if (cur.loading && !cur.data) return <Loading what="acesso" shape="lines" />;
+  if (cur.error || !cur.data) return <ErrorBanner error={cur.error} onRetry={cur.reload} />;
+  if (appIds.length === 0)
+    return (
+      <Empty bare icon={<LayoutGridIcon />}>
+        A organização não tem nenhum aplicativo liberado
+      </Empty>
+    );
+  const add = (a: string) =>
+    act.run(
+      () =>
+        unwrap(
+          client.PUT("/admin/orgs/{id}/members/{memberId}/apps/{appId}", {
+            params: { path: { id: orgId, memberId: member.id, appId: a } },
+            body: { roleIds: [] },
+          }),
+        ),
+      () => (notify("success", `Acesso a ${appName(a)} dado.`), saved()),
+    );
+  return (
+    <div className="grid gap-3">
+      <ActionError error={act.error} />
+      <div className="flex gap-2">
+        <SearchInput value={q} onChange={(v) => (setQ(v), page.reset())} label={look} placeholder={`${look}...`} className="flex-1" />
+        <AddToggle adding={adding} onToggle={() => (setAdding(!adding), setQ(""), page.reset())} back="Ver aplicativos" />
+      </div>
+      {adding ? (
+        <AppsToAdd shown={page.shown} pager={page.pager} appName={appName} busy={act.busy} onAdd={add} none={`${nothing}.`} />
+      ) : (
+        <div className="grid gap-2">
+          {page.shown.map((a) => {
+            const mine = cur.data?.find((x) => x.applicationId === a);
+            return (
+              <AppRoles
+                key={a}
+                orgId={orgId}
+                member={member}
+                appId={a}
+                appName={appName(a)}
+                roles={roles[a] ?? []}
+                current={mine?.roleIds ?? []}
+                currentGrants={mine?.permissionIds ?? []}
+                hasAccess={!!mine?.direct}
+                viaGroups={mine?.groups ?? []}
+                onSaved={saved}
+              />
+            );
+          })}
+          {!pool.length && (
+            <Empty bare icon={<LayoutGridIcon />}>
+              {nothing}
+            </Empty>
+          )}
+          {page.pager && <ul className={cn(cardClass, "overflow-hidden")}>{page.pager}</ul>}
+        </div>
+      )}
     </div>
   );
 }
@@ -1015,7 +1188,7 @@ function MemberModal({
         </TabsContent>
         <TabsContent value="apps" className={canAccess ? undefined : "flex flex-col"}>
           {canAccess ? (
-            <MemberAccess orgId={orgId} member={m} appIds={appIds} appName={appName} roles={roles} pickGroups={false} onChange={onAccess} />
+            <MemberApps orgId={orgId} member={m} appIds={appIds} appName={appName} roles={roles} onChange={onAccess} />
           ) : (
             <Empty bare icon={<LockIcon />} hint="Falta a permissão access:assign.">
               Você não pode mudar o acesso desta pessoa
