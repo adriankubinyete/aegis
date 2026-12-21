@@ -52,7 +52,6 @@ import { href } from "../layout/nav";
 import { navigate, useLeaveGuard } from "../router";
 import {
   ActionError,
-  Check,
   Empty,
   ErrorBanner,
   Field,
@@ -447,70 +446,6 @@ export function MemberAccess({
   );
 }
 
-/**
- * App roles in the invitation: optional, so collapsed ("+ Acesso extra, fora dos grupos"); with many apps a search filters
- * them. Access per app can also be set later in the member's panel.
- */
-function InviteAppRoles({
-  appIds,
-  appName,
-  roles,
-  sel,
-  setSel,
-  hasGroups,
-}: {
-  appIds: string[];
-  appName: (id: string) => string;
-  roles: RolesByApp;
-  sel: string[];
-  setSel: (f: (s: string[]) => string[]) => void;
-  hasGroups: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const withRoles = appIds.filter((a) => (roles[a] ?? []).length > 0);
-  if (!withRoles.length) return null;
-  if (!open)
-    return (
-      <button type="button" className="w-max text-sm text-link hover:underline" onClick={() => setOpen(true)}>
-        + {hasGroups ? "Acesso extra, fora dos grupos" : "Papéis nos aplicativos"}
-        {sel.length ? ` (${sel.length})` : ""}
-      </button>
-    );
-  const shown = withRoles.filter((a) => matches(q, appName(a), ...(roles[a] ?? []).map((r) => r.name)));
-  return (
-    <div className="grid gap-3 rounded-lg border p-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-muted-foreground">Papéis nos aplicativos (opcional)</span>
-        {withRoles.length > 4 && (
-          <SearchInput value={q} onChange={setQ} label="Buscar aplicativos" placeholder="Buscar app..." className="w-44" />
-        )}
-      </div>
-      <div className="grid max-h-56 gap-3 overflow-y-auto">
-        {shown.map((a) => (
-          <fieldset key={a} className="m-0 border-0 p-0">
-            <legend className="mb-1 text-xs font-medium">{appName(a)}</legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
-              {(roles[a] ?? []).map((r) => (
-                <Check
-                  key={r.id}
-                  label={r.name}
-                  checked={sel.includes(r.id)}
-                  onChange={(v) => setSel((s) => (v ? [...s, r.id] : s.filter((x) => x !== r.id)))}
-                />
-              ))}
-            </div>
-          </fieldset>
-        ))}
-        {!shown.length && <p className="text-sm text-muted-foreground">Nenhum app para “{q}”.</p>}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Who may invite and see every user in Aegis links an existing account to this org right away: no invitation, no wait.
- */
 function AddExisting({ orgId, memberUserIds, onDone }: { orgId: string; memberUserIds: Set<string>; onDone: () => void }) {
   const [q, setQ] = useState("");
   const [userId, setUserId] = useState("");
@@ -583,7 +518,6 @@ function Invite({
 }) {
   const [email, setEmail] = useState("");
   const [orgRole, setOrgRole] = useState<OrgRole>("MEMBER");
-  const [sel, setSel] = useState<string[]>([]);
   const [inGroups, setInGroups] = useState<string[]>([]);
   const mail = useMail();
   const [chosen, setDelivery] = useState<Delivery | null>(null);
@@ -598,12 +532,12 @@ function Invite({
         const r = await unwrap(
           client.POST("/admin/orgs/{id}/invitations", {
             params: { path: { id: orgId } },
-            body: { email, orgRole, roleIds: sel, groupIds: inGroups, delivery },
+            body: { email, orgRole, roleIds: [], groupIds: inGroups, delivery },
           }),
         );
         announceLink(r, r.email, { ...INVITE_LINK, asked: delivery === "email" });
       }}
-      onDone={() => (setEmail(""), setSel([]), setInGroups([]), setDelivery(null), onDone())}
+      onDone={() => (setEmail(""), setInGroups([]), setDelivery(null), onDone())}
     >
       <TextField
         label="E-mail"
@@ -637,7 +571,6 @@ function Invite({
         value={inGroups}
         onChange={setInGroups}
       />
-      <InviteAppRoles appIds={appIds} appName={appName} roles={roles} sel={sel} setSel={setSel} hasGroups={groups.length > 0} />
       <DeliveryField value={delivery} onChange={setDelivery} />
     </FormDialog>
   );
