@@ -75,7 +75,7 @@ export default function Aegis() {
   return (
     <div className="flex flex-col gap-8 md:flex-row">
       {/* the sections of Aegis, like a settings menu; on a phone a row on top */}
-      <nav aria-label="Seções do Aegis" className="flex shrink-0 gap-1 overflow-x-auto md:w-52 md:flex-col">
+      <nav aria-label="Seções do Aegis" className="flex shrink-0 gap-1 overflow-x-auto md:w-52 md:flex-col md:gap-6">
         <h1 className="sr-only">Aegis</h1>
         {[...new Set(sections.map((x) => x.group))].map((g) => (
           <div key={g} className="flex gap-1 md:flex-col">
