@@ -14,7 +14,7 @@ import { useMeChanged } from "@/lib/me";
 import { usePermissions } from "@/lib/perms";
 import { cn } from "@/lib/utils";
 import { client, unwrap } from "../api";
-import { ActionError, ErrorBanner, Loading, useAct, useLoad } from "../ui";
+import { ActionError, ErrorBanner, Loading, PageError, useAct, useLoad } from "../ui";
 import { SecurityGroups } from "./Security";
 
 type MyApp = MyOrg["apps"][number];
@@ -174,7 +174,7 @@ export default function Profile() {
   const [picked, setPicked] = useState<string>();
   const me = session.data;
   if ((session.loading && !me) || (orgs.loading && !orgs.data)) return <Loading what="perfil" shape="page" />;
-  if (!me) return <ErrorBanner error={session.error} onRetry={session.reload} />;
+  if (!me) return <PageError error={session.error} onRetry={session.reload} />;
   const mine = orgs.data ?? [];
   const org = mine.find((o) => o.id === picked);
   const changed = () => (session.reload(), meChanged());

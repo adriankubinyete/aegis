@@ -58,6 +58,7 @@ import {
   FormDialog,
   isForbidden,
   ListState,
+  LoadFailed,
   Loading,
   LockedTip,
   NoAccess,
@@ -1564,7 +1565,7 @@ export default function OrgDetail({ id }: { id: string }) {
   if (isForbidden(org.error)) return <NoAccess what="esta organização" />;
   return (
     <CanContext.Provider value={can}>
-      <ErrorBanner error={org.error} onRetry={org.reload} />
+      <LoadFailed l={org} shown={!!o} />
       <ActionError error={act.error} />
       {org.loading && <Loading what="organização" shape="page" />}
       {o && (

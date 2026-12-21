@@ -57,6 +57,7 @@ import {
   FormErrors,
   isForbidden,
   ListState,
+  LoadFailed,
   Loading,
   NoAccess,
   Secret,
@@ -912,7 +913,7 @@ export default function AppDetail({ id }: { id: string }) {
   if (isForbidden(app.error)) return <NoAccess what="este aplicativo" />;
   return (
     <>
-      <ErrorBanner error={app.error} onRetry={app.reload} />
+      <LoadFailed l={app} shown={!!a} />
       {app.loading && <Loading what="aplicativo" shape="page" />}
       {a && (
         <Tabs value={tab} onValueChange={setTab}>

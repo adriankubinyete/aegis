@@ -3,11 +3,13 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
 import { ConfirmHost } from "@/components/confirm-host";
 import { LinkHost } from "@/components/link-host";
+import { accountColumn } from "@/components/settings";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { notify, Toaster } from "@/components/ui/sonner";
 import { MailContext } from "@/lib/mail";
 import { MeChanged } from "@/lib/me";
 import { usePermissions } from "@/lib/perms";
+import { cn } from "@/lib/utils";
 import { client, unwrap } from "./api";
 import { authUrl } from "./config";
 import { takeSignedIn } from "./flash";
@@ -29,10 +31,14 @@ import Profile from "./pages/Profile";
 import UserDetail from "./pages/UserDetail";
 import Users from "./pages/Users";
 import { usePath } from "./router";
-import { ActionError, ErrorBanner, ErrorDetailsHost, Loading, NetworkRefused, NotFound, useAct, useLoad } from "./ui";
+import { ActionError, ErrorDetailsHost, Loading, NetworkRefused, NotFound, PageError, useAct, useLoad } from "./ui";
 
 // gallery for who works on Aegis: kept out of the main bundle
 const Components = lazy(() => import("./pages/Components"));
+
+/** sections shown in the centered column (components/settings.tsx) */
+const CENTERED = new Set(["orgs", "users", "apps", "audit"]);
+const pageClass = (section: string) => (CENTERED.has(section) ? cn(accountColumn, "block") : "contents");
 
 /** One page per section; detail pages take the id. */
 const PAGES: Record<string, (id: string | undefined) => React.ReactNode> = {
@@ -157,9 +163,10 @@ export default function App() {
           {waiting ? (
             <Loading what="sessão" shape="page" />
           ) : session.error ? (
-            <ErrorBanner error={session.error} onRetry={session.reload} />
+            <PageError error={session.error} onRetry={session.reload} />
           ) : (
-            <div key={path} data-page className="contents">
+            // a trial: these lists in the same centered column as the account pages
+            <div key={path} data-page className={pageClass(route.section)}>
               <MeChanged.Provider value={session.reload}>
                 <MailContext.Provider value={session.data?.mailEnabled === true}>
                   <Route route={route} staff={staff} can={perms.can} />

@@ -30,7 +30,19 @@ import { useDebounced } from "@/lib/search";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useLeaveGuard } from "../router";
-import { ActionError, ErrorBanner, FormDialog, FormErrorLine, isForbidden, Loading, NoAccess, TextField, useAct, useLoad } from "../ui";
+import {
+  ActionError,
+  ErrorBanner,
+  FormDialog,
+  FormErrorLine,
+  isForbidden,
+  Loading,
+  NoAccess,
+  PageError,
+  TextField,
+  useAct,
+  useLoad,
+} from "../ui";
 
 type Data = { people: AegisPerson[]; groups: AegisGroup[] };
 type Someone = { userId: string; name: string; email: string; avatarUpdatedAt: string | null };
@@ -40,7 +52,7 @@ export default function Aegis() {
   const data = useAegis();
   const [tab, setTab] = useState("people");
   if (isForbidden(data.error)) return <NoAccess what="o acesso ao Aegis" />;
-  if (data.error) return <ErrorBanner error={data.error} onRetry={data.reload} />;
+  if (data.error && !data.loading) return <PageError error={data.error} onRetry={data.reload} />;
   if (!data.data) return <Loading what="acesso ao Aegis" shape="page" />;
   const d = data.data;
   return (

@@ -51,6 +51,7 @@ import {
   isForbidden,
   Loading,
   NoAccess,
+  PageError,
   TextField,
   useAct,
   useLoad,
@@ -80,7 +81,7 @@ export default function UserDetail({ id }: { id: string }) {
   const { can } = usePermissions(null);
   if (o.loading) return <Loading what="usuário" shape="page" />;
   if (isForbidden(o.error)) return <NoAccess what="este usuário" />;
-  if (o.error || !o.data) return <ErrorBanner error={o.error} onRetry={o.reload} />;
+  if (o.error || !o.data) return <PageError error={o.error} onRetry={o.reload} />;
   const d = o.data;
   return (
     <Tabs value={tab} onValueChange={setTab}>

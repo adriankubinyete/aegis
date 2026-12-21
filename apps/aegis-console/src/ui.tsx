@@ -1,6 +1,7 @@
 import {
   ArrowLeftIcon,
   CircleAlertIcon,
+  CloudOffIcon,
   CodeXmlIcon,
   InboxIcon,
   Loader2Icon,
@@ -83,6 +84,42 @@ export function NoAccess({ what = "esta página" }: { what?: string }) {
     </PageState>
   );
 }
+
+/**
+ * A page that could not load at all: nothing else to show, so the error takes the page, centered like a 404. When
+ * something is already on screen, an ErrorBanner above it instead.
+ */
+export function PageError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  if (!error) return null;
+  const e = toErr(error);
+  return (
+    <EmptyBox className="min-h-[calc(100svh-14rem)] border-0">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <CloudOffIcon />
+        </EmptyMedia>
+        <EmptyTitle className="text-lg">Eita, que saia justa...</EmptyTitle>
+        <EmptyDescription>{noResponse(e) ? "O servidor não respondeu, tente de novo em instantes." : apiErrorText(e)}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button variant="default" onClick={onRetry}>
+            <RotateCwIcon />
+            Tentar de novo
+          </Button>
+          <Button variant="outline" onClick={() => showDetails?.(e)}>
+            <CodeXmlIcon />
+            Detalhes
+          </Button>
+        </div>
+      </EmptyContent>
+    </EmptyBox>
+  );
+}
+
+/** A load that failed: the banner when the page already shows something, the whole page when it shows nothing. */
+export const LoadFailed = ({ l, shown }: { l: { error: unknown; loading: boolean; reload: () => void }; shown: boolean }) =>
+  shown ? <ErrorBanner error={l.error} onRetry={l.reload} /> : l.loading ? null : <PageError error={l.error} onRetry={l.reload} />;
 
 export const NotFound = () => (
   <PageState icon={<SearchXIcon />} title="Página não encontrada">
