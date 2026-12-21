@@ -619,3 +619,12 @@ model TotpCredential {
   lastUsedAt  DateTime?
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
+
+/// Settings changed in the console (key "smtp", "links", "feedback"): each one, when present, replaces its env values
+/// whole. Secrets inside `value` are sealed with KEY_ENCRYPTION_KEY. Only SettingsService reads and writes it.
+model SystemSetting {
+  key         String   @id
+  value       Json
+  updatedAt   DateTime @updatedAt
+  updatedById String?  @db.Uuid
+}

@@ -13683,6 +13683,643 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * System settings
+         * @description What is in use now, and where it comes from.
+         *
+         *     **Who may call:** Full access to Aegis.
+         *
+         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description null: email is off */
+                            smtp: {
+                                host: string;
+                                port: number;
+                                user?: string;
+                                from: string;
+                                /** @description the password is never returned */
+                                passwordSet: boolean;
+                            } | null;
+                            /**
+                             * @description console: saved here, replaces the env; env: the env values
+                             * @enum {string}
+                             */
+                            smtpSource: "console" | "env";
+                            links: {
+                                helpUrl?: string;
+                                privacyUrl?: string;
+                                /**
+                                 * @description console: saved here, replaces the env; env: the env values
+                                 * @enum {string}
+                                 */
+                                source: "console" | "env";
+                            };
+                            feedback: {
+                                url?: string;
+                                /**
+                                 * @description console: saved here, replaces the env; env: the env values
+                                 * @enum {string}
+                                 */
+                                source: "console" | "env";
+                            };
+                        };
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/settings/smtp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the email server
+         * @description Replaces the SMTP_* and MAIL_FROM env values whole, at the next email. The password is sealed.
+         *
+         *     **Who may call:** Full access to Aegis.
+         *
+         *     **Audit event:** `settings.update (the fields, never the password)`
+         *
+         *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        host: string;
+                        port: number;
+                        /** @description empty: no sign-in */
+                        user?: string;
+                        /** @description omitted: keep the one saved here; null or empty: none */
+                        password?: string | null;
+                        /** @description "Name <address>" or an address */
+                        from: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description null: email is off */
+                            smtp: {
+                                host: string;
+                                port: number;
+                                user?: string;
+                                from: string;
+                                /** @description the password is never returned */
+                                passwordSet: boolean;
+                            } | null;
+                            /**
+                             * @description console: saved here, replaces the env; env: the env values
+                             * @enum {string}
+                             */
+                            smtpSource: "console" | "env";
+                            links: {
+                                helpUrl?: string;
+                                privacyUrl?: string;
+                                /**
+                                 * @description console: saved here, replaces the env; env: the env values
+                                 * @enum {string}
+                                 */
+                                source: "console" | "env";
+                            };
+                            feedback: {
+                                url?: string;
+                                /**
+                                 * @description console: saved here, replaces the env; env: the env values
+                                 * @enum {string}
+                                 */
+                                source: "console" | "env";
+                            };
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/settings/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the sign-in page links
+         * @description Replaces HELP_URL and PRIVACY_URL. A link left out does not show.
+         *
+         *     **Who may call:** Full access to Aegis.
+         *
+         *     **Audit event:** `settings.update`
+         *
+         *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        helpUrl?: string;
+                        /** Format: uri */
+                        privacyUrl?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description null: email is off */
+                            smtp: {
+                                host: string;
+                                port: number;
+                                user?: string;
+                                from: string;
+                                /** @description the password is never returned */
+                                passwordSet: boolean;
+                            } | null;
+                            /**
+                             * @description console: saved here, replaces the env; env: the env values
+                             * @enum {string}
+                             */
+                            smtpSource: "console" | "env";
+                            links: {
+                                helpUrl?: string;
+                                privacyUrl?: string;
+                                /**
+                                 * @description console: saved here, replaces the env; env: the env values
+                                 * @enum {string}
+                                 */
+                                source: "console" | "env";
+                            };
+                            feedback: {
+                                url?: string;
+                                /**
+                                 * @description console: saved here, replaces the env; env: the env values
+                                 * @enum {string}
+                                 */
+                                source: "console" | "env";
+                            };
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/settings/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the feedback webhook
+         * @description Replaces FEEDBACK_WEBHOOK_URL. In production, an outside https address only.
+         *
+         *     **Who may call:** Full access to Aegis.
+         *
+         *     **Audit event:** `settings.update`
+         *
+         *     **Errors:** `400`, `401`, `403`, `422`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        url: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description null: email is off */
+                            smtp: {
+                                host: string;
+                                port: number;
+                                user?: string;
+                                from: string;
+                                /** @description the password is never returned */
+                                passwordSet: boolean;
+                            } | null;
+                            /**
+                             * @description console: saved here, replaces the env; env: the env values
+                             * @enum {string}
+                             */
+                            smtpSource: "console" | "env";
+                            links: {
+                                helpUrl?: string;
+                                privacyUrl?: string;
+                                /**
+                                 * @description console: saved here, replaces the env; env: the env values
+                                 * @enum {string}
+                                 */
+                                source: "console" | "env";
+                            };
+                            feedback: {
+                                url?: string;
+                                /**
+                                 * @description console: saved here, replaces the env; env: the env values
+                                 * @enum {string}
+                                 */
+                                source: "console" | "env";
+                            };
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/settings/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Back to the env
+         * @description Forgets what was saved here: the env values count again.
+         *
+         *     **Who may call:** Full access to Aegis.
+         *
+         *     **Audit event:** `settings.update (reset)`
+         *
+         *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    key: "smtp" | "links" | "feedback";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description null: email is off */
+                            smtp: {
+                                host: string;
+                                port: number;
+                                user?: string;
+                                from: string;
+                                /** @description the password is never returned */
+                                passwordSet: boolean;
+                            } | null;
+                            /**
+                             * @description console: saved here, replaces the env; env: the env values
+                             * @enum {string}
+                             */
+                            smtpSource: "console" | "env";
+                            links: {
+                                helpUrl?: string;
+                                privacyUrl?: string;
+                                /**
+                                 * @description console: saved here, replaces the env; env: the env values
+                                 * @enum {string}
+                                 */
+                                source: "console" | "env";
+                            };
+                            feedback: {
+                                url?: string;
+                                /**
+                                 * @description console: saved here, replaces the env; env: the env values
+                                 * @enum {string}
+                                 */
+                                source: "console" | "env";
+                            };
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/settings/smtp/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test email
+         * @description To your own address only. `502` with the server's answer when it fails.
+         *
+         *     **Who may call:** Full access to Aegis. 5 a minute.
+         *
+         *     **Errors:** `401`, `403`, `409`, `429`, `502`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description no content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": null;
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Rate limit exceeded (per instance, per client IP). */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description A service outside Aegis (a webhook) did not answer in time or refused. */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/signing-keys/rotate": {
         parameters: {
             query?: never;

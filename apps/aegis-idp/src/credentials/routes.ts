@@ -3,7 +3,7 @@ import type { AuditService } from "../audit";
 import type { Brand } from "../common/brand";
 import { AppError } from "../common/errors";
 import type { Guards } from "../common/guards";
-import type { Mailer } from "../common/mailer";
+import { type Mailer, mailOn } from "../common/mailer";
 import { op } from "../common/openapi";
 import { okSchema } from "../common/schemas";
 import type { Env } from "../env";
@@ -30,7 +30,7 @@ export const credentialsRoutes =
     const tag = "Recovery";
 
     app.get("/forgot", { schema: { hide: true, querystring: forgotQuery } }, async (req, reply) =>
-      reply.view("forgot.eta", { csrf: await reply.generateCsrf(), mail: mailer !== null, returnTo: req.query.return_to ?? null }),
+      reply.view("forgot.eta", { csrf: await reply.generateCsrf(), mail: await mailOn(mailer), returnTo: req.query.return_to ?? null }),
     );
     // the token stays in the URL fragment (never reaches servers or proxy logs): static/password.js reads it
     app.get("/password", { schema: { hide: true } }, async (_req, reply) =>
@@ -57,7 +57,7 @@ export const credentialsRoutes =
         ),
       },
       async (req) => {
-        if (!mailer) throw new AppError(409, "mail_unavailable", "Email is not set up");
+        if (!(await mailOn(mailer))) throw new AppError(409, "mail_unavailable", "Email is not set up");
         // not awaited: neither the answer nor its timing says whether the account exists
         void (async () => {
           const l = await credentials.createSelfLink(req.body.email);

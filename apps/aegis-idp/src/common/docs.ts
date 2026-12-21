@@ -101,6 +101,7 @@ const INTEGRATION_TAGS = [
   },
   { name: "Account security", description: "First-party self-service: passkeys, recovery codes, sessions." },
   { name: "Recovery", description: "Account recovery and enrollment flows." },
+  { name: "Settings", description: "Email, sign-in page links and the feedback webhook, set in the console over the env." },
   { name: "Invitations", description: "Redeeming invitations." },
   {
     name: "Provisioning",

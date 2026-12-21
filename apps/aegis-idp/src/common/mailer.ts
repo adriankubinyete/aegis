@@ -11,7 +11,12 @@ export interface Mailer {
   send(m: Mail): Promise<void>;
   /** connects and signs in without sending anything; throws when that fails */
   verify(): Promise<void>;
+  /** false: no SMTP is set now (a mailer that reads its settings at each send) */
+  enabled?(): Promise<boolean>;
 }
+
+/** whether email goes out now */
+export const mailOn = async (m: Mailer | null) => (m ? ((await m.enabled?.()) ?? true) : false);
 
 export type SmtpOptions = { host: string; port: number; user?: string; password?: string; from: string; requireTls?: boolean };
 
@@ -37,9 +42,9 @@ export type MailLog = { info(o: object, msg: string): void; warn(o: object, msg:
 
 /** At start: says whether email works, instead of finding out at the first invitation. */
 export async function checkMailer(mailer: Mailer | null, log: MailLog) {
-  if (!mailer) return log.info({ ns: "mail" }, "email is off: SMTP_HOST is not set");
+  if (!(await mailOn(mailer))) return log.info({ ns: "mail" }, "email is off: no SMTP is set");
   try {
-    await mailer.verify();
+    await mailer!.verify();
     log.info({ ns: "mail" }, "smtp ready");
   } catch (e) {
     const { code, responseCode, message } = e as Error & { code?: string; responseCode?: number };
@@ -48,9 +53,9 @@ export async function checkMailer(mailer: Mailer | null, log: MailLog) {
 }
 /** Never throws: false when there is no mailer or the send failed. What was in the mail is never logged. */
 export async function deliver(mailer: Mailer | null, log: MailLog, m: Mail) {
-  if (!mailer) return false;
+  if (!(await mailOn(mailer))) return false;
   try {
-    await mailer.send(m);
+    await mailer!.send(m);
     log.info({ ns: "mail" }, "email sent");
     return true;
   } catch (e) {

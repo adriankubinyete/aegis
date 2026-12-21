@@ -9,10 +9,19 @@ import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import { uuid } from "../common/schemas";
 import type { OrganizationsService } from "../organizations";
+import type { SettingsService } from "../settings";
 import { type UsersService, userDto } from "../users";
+import { checkTarget } from "../webhooks";
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
-type Deps = { users: UsersService; orgs: OrganizationsService; authz: AuthorizationService; audit: AuditService; feedbackUrl?: string };
+type Deps = {
+  users: UsersService;
+  orgs: OrganizationsService;
+  authz: AuthorizationService;
+  audit: AuditService;
+  settings: SettingsService;
+  production: boolean;
+};
 
 const myOrg = z.object({
   id: uuid,
@@ -32,7 +41,7 @@ const myOrg = z.object({
   ),
 });
 
-export function meRoutes(app: App, { users, orgs, authz, audit, feedbackUrl }: Deps, g: Guards) {
+export function meRoutes(app: App, { users, orgs, authz, audit, settings, production }: Deps, g: Guards) {
   app.post(
     "/me/feedback",
     {
@@ -57,7 +66,9 @@ export function meRoutes(app: App, { users, orgs, authz, audit, feedbackUrl }: D
       ),
     },
     async (req, reply) => {
-      if (!feedbackUrl) throw new AppError(404, "not_found", "Feedback is off: FEEDBACK_WEBHOOK_URL is not set");
+      const feedbackUrl = (await settings.feedback()).url;
+      if (!feedbackUrl) throw new AppError(404, "not_found", "Feedback is off: no webhook is set");
+      if (await checkTarget(feedbackUrl, production)) throw new AppError(502, "bad_gateway", "The feedback webhook address is not allowed");
       const u = await users.mustGet(actorOf(req).userId);
       const body = {
         type: "aegis.feedback",

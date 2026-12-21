@@ -22394,6 +22394,1034 @@
         }
       }
     },
+    "/admin/settings": {
+      "get": {
+        "summary": "System settings",
+        "tags": [
+          "Settings"
+        ],
+        "description": "What is in use now, and where it comes from.\n\n**Who may call:** Full access to Aegis.\n\n**Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "smtp": {
+                      "nullable": true,
+                      "description": "null: email is off",
+                      "type": "object",
+                      "properties": {
+                        "host": {
+                          "type": "string"
+                        },
+                        "port": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "user": {
+                          "type": "string"
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "passwordSet": {
+                          "type": "boolean",
+                          "description": "the password is never returned"
+                        }
+                      },
+                      "required": [
+                        "host",
+                        "port",
+                        "from",
+                        "passwordSet"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "smtpSource": {
+                      "type": "string",
+                      "enum": [
+                        "console",
+                        "env"
+                      ],
+                      "description": "console: saved here, replaces the env; env: the env values"
+                    },
+                    "links": {
+                      "type": "object",
+                      "properties": {
+                        "helpUrl": {
+                          "type": "string"
+                        },
+                        "privacyUrl": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "console",
+                            "env"
+                          ],
+                          "description": "console: saved here, replaces the env; env: the env values"
+                        }
+                      },
+                      "required": [
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "feedback": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "console",
+                            "env"
+                          ],
+                          "description": "console: saved here, replaces the env; env: the env values"
+                        }
+                      },
+                      "required": [
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "smtp",
+                    "smtpSource",
+                    "links",
+                    "feedback"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/settings/smtp": {
+      "put": {
+        "summary": "Set the email server",
+        "tags": [
+          "Settings"
+        ],
+        "description": "Replaces the SMTP_* and MAIL_FROM env values whole, at the next email. The password is sealed.\n\n**Who may call:** Full access to Aegis.\n\n**Audit event:** `settings.update (the fields, never the password)`\n\n**Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "user": {
+                    "description": "empty: no sign-in",
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "password": {
+                    "description": "omitted: keep the one saved here; null or empty: none",
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "from": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 320,
+                    "description": "\"Name <address>\" or an address"
+                  }
+                },
+                "required": [
+                  "host",
+                  "port",
+                  "from"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "smtp": {
+                      "nullable": true,
+                      "description": "null: email is off",
+                      "type": "object",
+                      "properties": {
+                        "host": {
+                          "type": "string"
+                        },
+                        "port": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "user": {
+                          "type": "string"
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "passwordSet": {
+                          "type": "boolean",
+                          "description": "the password is never returned"
+                        }
+                      },
+                      "required": [
+                        "host",
+                        "port",
+                        "from",
+                        "passwordSet"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "smtpSource": {
+                      "type": "string",
+                      "enum": [
+                        "console",
+                        "env"
+                      ],
+                      "description": "console: saved here, replaces the env; env: the env values"
+                    },
+                    "links": {
+                      "type": "object",
+                      "properties": {
+                        "helpUrl": {
+                          "type": "string"
+                        },
+                        "privacyUrl": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "console",
+                            "env"
+                          ],
+                          "description": "console: saved here, replaces the env; env: the env values"
+                        }
+                      },
+                      "required": [
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "feedback": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "console",
+                            "env"
+                          ],
+                          "description": "console: saved here, replaces the env; env: the env values"
+                        }
+                      },
+                      "required": [
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "smtp",
+                    "smtpSource",
+                    "links",
+                    "feedback"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/settings/links": {
+      "put": {
+        "summary": "Set the sign-in page links",
+        "tags": [
+          "Settings"
+        ],
+        "description": "Replaces HELP_URL and PRIVACY_URL. A link left out does not show.\n\n**Who may call:** Full access to Aegis.\n\n**Audit event:** `settings.update`\n\n**Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "helpUrl": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "format": "uri"
+                  },
+                  "privacyUrl": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "format": "uri"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "smtp": {
+                      "nullable": true,
+                      "description": "null: email is off",
+                      "type": "object",
+                      "properties": {
+                        "host": {
+                          "type": "string"
+                        },
+                        "port": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "user": {
+                          "type": "string"
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "passwordSet": {
+                          "type": "boolean",
+                          "description": "the password is never returned"
+                        }
+                      },
+                      "required": [
+                        "host",
+                        "port",
+                        "from",
+                        "passwordSet"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "smtpSource": {
+                      "type": "string",
+                      "enum": [
+                        "console",
+                        "env"
+                      ],
+                      "description": "console: saved here, replaces the env; env: the env values"
+                    },
+                    "links": {
+                      "type": "object",
+                      "properties": {
+                        "helpUrl": {
+                          "type": "string"
+                        },
+                        "privacyUrl": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "console",
+                            "env"
+                          ],
+                          "description": "console: saved here, replaces the env; env: the env values"
+                        }
+                      },
+                      "required": [
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "feedback": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "console",
+                            "env"
+                          ],
+                          "description": "console: saved here, replaces the env; env: the env values"
+                        }
+                      },
+                      "required": [
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "smtp",
+                    "smtpSource",
+                    "links",
+                    "feedback"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/settings/feedback": {
+      "put": {
+        "summary": "Set the feedback webhook",
+        "tags": [
+          "Settings"
+        ],
+        "description": "Replaces FEEDBACK_WEBHOOK_URL. In production, an outside https address only.\n\n**Who may call:** Full access to Aegis.\n\n**Audit event:** `settings.update`\n\n**Errors:** `400`, `401`, `403`, `422`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "url"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "smtp": {
+                      "nullable": true,
+                      "description": "null: email is off",
+                      "type": "object",
+                      "properties": {
+                        "host": {
+                          "type": "string"
+                        },
+                        "port": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "user": {
+                          "type": "string"
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "passwordSet": {
+                          "type": "boolean",
+                          "description": "the password is never returned"
+                        }
+                      },
+                      "required": [
+                        "host",
+                        "port",
+                        "from",
+                        "passwordSet"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "smtpSource": {
+                      "type": "string",
+                      "enum": [
+                        "console",
+                        "env"
+                      ],
+                      "description": "console: saved here, replaces the env; env: the env values"
+                    },
+                    "links": {
+                      "type": "object",
+                      "properties": {
+                        "helpUrl": {
+                          "type": "string"
+                        },
+                        "privacyUrl": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "console",
+                            "env"
+                          ],
+                          "description": "console: saved here, replaces the env; env: the env values"
+                        }
+                      },
+                      "required": [
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "feedback": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "console",
+                            "env"
+                          ],
+                          "description": "console: saved here, replaces the env; env: the env values"
+                        }
+                      },
+                      "required": [
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "smtp",
+                    "smtpSource",
+                    "links",
+                    "feedback"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/settings/{key}": {
+      "delete": {
+        "summary": "Back to the env",
+        "tags": [
+          "Settings"
+        ],
+        "description": "Forgets what was saved here: the env values count again.\n\n**Who may call:** Full access to Aegis.\n\n**Audit event:** `settings.update (reset)`\n\n**Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "smtp",
+                "links",
+                "feedback"
+              ]
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "smtp": {
+                      "nullable": true,
+                      "description": "null: email is off",
+                      "type": "object",
+                      "properties": {
+                        "host": {
+                          "type": "string"
+                        },
+                        "port": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "user": {
+                          "type": "string"
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "passwordSet": {
+                          "type": "boolean",
+                          "description": "the password is never returned"
+                        }
+                      },
+                      "required": [
+                        "host",
+                        "port",
+                        "from",
+                        "passwordSet"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "smtpSource": {
+                      "type": "string",
+                      "enum": [
+                        "console",
+                        "env"
+                      ],
+                      "description": "console: saved here, replaces the env; env: the env values"
+                    },
+                    "links": {
+                      "type": "object",
+                      "properties": {
+                        "helpUrl": {
+                          "type": "string"
+                        },
+                        "privacyUrl": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "console",
+                            "env"
+                          ],
+                          "description": "console: saved here, replaces the env; env: the env values"
+                        }
+                      },
+                      "required": [
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "feedback": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "console",
+                            "env"
+                          ],
+                          "description": "console: saved here, replaces the env; env: the env values"
+                        }
+                      },
+                      "required": [
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "smtp",
+                    "smtpSource",
+                    "links",
+                    "feedback"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/settings/smtp/test": {
+      "post": {
+        "summary": "Send a test email",
+        "tags": [
+          "Settings"
+        ],
+        "description": "To your own address only. `502` with the server's answer when it fails.\n\n**Who may call:** Full access to Aegis. 5 a minute.\n\n**Errors:** `401`, `403`, `409`, `429`, `502`; all use the uniform error body (`ErrorResponse`).",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "no content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    null
+                  ],
+                  "description": "no content"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (per instance, per client IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Rate limit exceeded (per instance, per client IP).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service outside Aegis (a webhook) did not answer in time or refused.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "A service outside Aegis (a webhook) did not answer in time or refused.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/signing-keys/rotate": {
       "post": {
         "summary": "Rotate the signing key",
@@ -22843,6 +23871,10 @@
     {
       "name": "Recovery",
       "description": "Account recovery and enrollment flows."
+    },
+    {
+      "name": "Settings",
+      "description": "Email, sign-in page links and the feedback webhook, set in the console over the env."
     },
     {
       "name": "Invitations",

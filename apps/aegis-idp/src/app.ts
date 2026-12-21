@@ -38,7 +38,7 @@ import type { Guards, Hook } from "./common/guards";
 import { ipList } from "./common/ip-list";
 import { knownBrowser } from "./common/known-browser";
 import { createLogger } from "./common/logger";
-import { type Mailer, smtpMailer } from "./common/mailer";
+import { type Mailer, mailOn } from "./common/mailer";
 import { trustHops } from "./common/origin";
 import { genReqId } from "./common/request-id";
 import { sealer } from "./common/seal";
@@ -77,6 +77,8 @@ import { type ProvisioningService, provisioningPlugin } from "./provisioning";
 import { PrismaProvisioningService } from "./provisioning/service";
 import { type RecoveryCodesService, recoveryPlugin } from "./recovery";
 import { PrismaRecoveryCodesService } from "./recovery/service";
+import type { SettingsService } from "./settings";
+import { liveMailer, PrismaSettingsService } from "./settings/service";
 import { type TotpService, totpPlugin } from "./totp";
 import { PrismaTotpService } from "./totp/service";
 import { type UsersService, usersPlugin } from "./users";
@@ -138,6 +140,7 @@ export async function buildApp(
     sessionTtl: env.SESSION_TTL,
     known: knownBrowser(env.KEY_ENCRYPTION_KEY),
   });
+  const settings: SettingsService = new PrismaSettingsService(db, cache, sealer(env.KEY_ENCRYPTION_KEY), env);
   const totp: TotpService = new PrismaTotpService(db, { sealer: sealer(env.KEY_ENCRYPTION_KEY), issuer: env.SERVICE_NAME, metrics, cache });
   const recovery: RecoveryCodesService = new PrismaRecoveryCodesService(db, { metrics, cache });
   const clearFactors = async (userId: string, which: readonly ("passkeys" | "totp" | "recovery" | "google")[]) => {
@@ -259,8 +262,18 @@ export async function buildApp(
   await app.register(view, {
     engine: { eta: new Eta({ views: viewsDir }) },
     root: viewsDir,
-    defaultContext: { v: assetVersion, helpUrl: env.HELP_URL, privacyUrl: env.PRIVACY_URL },
+    // the links under the sign-in pages: getters, so each page shows what the console set last
+    defaultContext: {
+      v: assetVersion,
+      get helpUrl() {
+        return settings.linksNow().helpUrl;
+      },
+      get privacyUrl() {
+        return settings.linksNow().privacyUrl;
+      },
+    },
   });
+  await settings.links().catch(() => undefined); // no database (contracts generation): the env's links
 
   const checks: Check[] = [
     { name: "database", run: () => db.$queryRaw`SELECT 1` },
@@ -336,17 +349,8 @@ export async function buildApp(
     const m = await mfaState(s.userId, s.amr);
     return !m.required || m.satisfied ? s.userId : null;
   };
-  const smtp = env.SMTP_HOST
-    ? smtpMailer({
-        host: env.SMTP_HOST,
-        port: env.SMTP_PORT,
-        user: env.SMTP_USER,
-        password: env.SMTP_PASSWORD,
-        from: env.MAIL_FROM!,
-        requireTls: env.NODE_ENV === "production",
-      })
-    : null;
-  const mailer = opts.mailer !== undefined ? opts.mailer : smtp;
+  // the SMTP of the console, else the env's, read at each send; a test may pass its own (null: off)
+  const mailer = opts.mailer !== undefined ? opts.mailer : liveMailer(settings, env.NODE_ENV === "production");
 
   // ---- modules
   /** the app named in an /authorize return_to (null = Aegis itself): its name and icon on the sign-in page */
@@ -374,8 +378,8 @@ export async function buildApp(
       env,
       mfaState,
       appNameFor,
-      mailer !== null,
-      !!env.FEEDBACK_WEBHOOK_URL,
+      () => mailOn(mailer),
+      async () => !!(await settings.feedback()).url,
       {
         enabled: federation.enabled,
         cookie: GOOGLE_COOKIE,
@@ -448,7 +452,8 @@ export async function buildApp(
         clearFactors,
         factorSummary,
         health: () => runChecks(checks),
-        feedbackUrl: env.FEEDBACK_WEBHOOK_URL,
+        settings,
+        production: env.NODE_ENV === "production",
       },
       guards,
     ),

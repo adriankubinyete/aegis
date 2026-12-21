@@ -12,6 +12,8 @@ import { idParam, okSchema, uuid } from "../common/schemas";
 import type { InvitationsService } from "../invitations";
 import type { OidcService } from "../oidc";
 import type { OrganizationsService } from "../organizations";
+import type { SettingsService } from "../settings";
+import { settingsRoutes } from "../settings";
 import { type UsersService, userDto } from "../users";
 import type { WebhooksService } from "../webhooks";
 import { type AccountDeps, accountRoutes } from "./accounts";
@@ -34,8 +36,9 @@ type Deps = UserPageDeps &
     clearFactors: (userId: string, which: readonly Factor[]) => Promise<void>;
     /** readiness checks with their error text (staff only: it can name hosts and users) */
     health: () => Promise<{ ok: boolean; checks: Record<string, { ok: boolean; ms: number; error?: string }> }>;
-    /** where the Feedback button posts (FEEDBACK_WEBHOOK_URL) */
-    feedbackUrl?: string;
+    settings: SettingsService;
+    /** production: outside addresses only (webhooks/target.ts) */
+    production: boolean;
   };
 const memberParams = z.object({ id: uuid, memberId: uuid });
 const FACTORS = ["passkeys", "totp", "recovery", "google"] as const;
@@ -451,6 +454,7 @@ export const managementRoutes =
     );
     imageRoutes(app, d, g);
     meRoutes(app, d, g);
+    settingsRoutes(app, d, g);
 
     app.delete(
       "/admin/orgs/:id/members/:memberId",

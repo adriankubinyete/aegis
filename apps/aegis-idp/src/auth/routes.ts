@@ -92,8 +92,8 @@ export const authRoutes =
     mfaState: (userId: string, amr: readonly string[]) => Promise<MfaState>,
     /** The application a `return_to` leads to (`/authorize?client_id=...`), for "to continue to <app>". */
     appNameFor: (returnTo: string) => Promise<{ name: string; iconUrl: string | null; googleLogin: boolean } | null>,
-    mailEnabled: boolean,
-    feedbackEnabled: boolean,
+    mailEnabled: () => Promise<boolean>,
+    feedbackEnabled: () => Promise<boolean>,
     google: {
       enabled: boolean;
       cookie: string;
@@ -307,8 +307,8 @@ export const authRoutes =
           createdAt: r.user.createdAt,
           emailVerifiedAt: r.user.emailVerifiedAt,
           csrfToken: await reply.generateCsrf(),
-          mailEnabled,
-          feedbackEnabled,
+          mailEnabled: await mailEnabled(),
+          feedbackEnabled: await feedbackEnabled(),
           mfa: await mfaState(r.user.id, AMR.password),
           refusedIp: await refusedIp(r.user.id, req.ip),
         };
@@ -339,8 +339,8 @@ export const authRoutes =
           createdAt: u.createdAt,
           emailVerifiedAt: u.emailVerifiedAt,
           csrfToken: await reply.generateCsrf(),
-          mailEnabled,
-          feedbackEnabled,
+          mailEnabled: await mailEnabled(),
+          feedbackEnabled: await feedbackEnabled(),
           mfa: await mfaState(u.id, a.amr),
           refusedIp: await refusedIp(u.id, req.ip),
         };
