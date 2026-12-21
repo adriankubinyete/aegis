@@ -59,7 +59,7 @@ export default function Aegis() {
   if (!data.data) return <Loading what="acesso ao Aegis" shape="page" />;
   const d = data.data;
   const sections = [
-    { id: "access", group: "", label: "Acesso", n: d.people.length, hint: "Quem pode mexer no Aegis e o que cada um pode." },
+    { id: "access", group: "Sistema", label: "Acesso", n: d.people.length, hint: "Quem pode mexer no Aegis e o que cada um pode." },
     // only full access reads the settings: for anyone else the group does not show
     ...(sys.data
       ? [
