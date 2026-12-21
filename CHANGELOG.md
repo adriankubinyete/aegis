@@ -2,6 +2,12 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.4.1](https://github.com/adriankubinyete/aegis/compare/v0.4.0...v0.4.1) (2026-12-21)
+
+### Correções
+
+- simplifica o aviso de rede nao autorizada ([371dccd](https://github.com/adriankubinyete/aegis/commit/371dccd133eb33d11a5eb69bcfc023e5b4518e17))
+
 ## [0.4.0](https://github.com/adriankubinyete/aegis/compare/v0.3.0...v0.4.0) (2026-12-21)
 
 ### Funcionalidades
