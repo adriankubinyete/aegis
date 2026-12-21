@@ -294,7 +294,7 @@ describe("connecting from the Security page", () => {
     const id = await user("sec@corp.test", { password: true });
     const b = await new Client(c.app).login("sec@corp.test", PASS);
     expect((await b.req("GET", "/me/google")).json()).toEqual({ enabled: true, connected: null });
-    expect(await connect(b, { sub: "g-sec", email: "pessoal@gmail.com" })).toBe("/console/security?google=linked");
+    expect(await connect(b, { sub: "g-sec", email: "pessoal@gmail.com" })).toBe("/console/profile?google=linked");
     expect((await b.req("GET", "/me/google")).json().connected.email).toBe("pessoal@gmail.com");
     expect((await c.services.users.byId(id))!.emailVerifiedAt).toBeNull(); // it proved another address
     expect(await me((await signIn({ sub: "g-sec", email: "pessoal@gmail.com" })).b)).toBe(id);
@@ -308,7 +308,7 @@ describe("connecting from the Security page", () => {
     await signIn({ sub: "g-one", email: "one@gmail.com" });
     const id = await user("two@corp.test", { password: true });
     const b = await new Client(c.app).login("two@corp.test", PASS);
-    expect(await connect(b, { sub: "g-one", email: "one@gmail.com" })).toBe("/console/security?google=taken");
+    expect(await connect(b, { sub: "g-one", email: "one@gmail.com" })).toBe("/console/profile?google=taken");
     expect(await c.services.federation.of(id)).toBeNull();
   });
   test("another person signed in meanwhile: nothing is connected", async () => {
@@ -318,7 +318,7 @@ describe("connecting from the Security page", () => {
     person = { sub: "g-swap", email: "swap@gmail.com" };
     const url = atGoogle((await b.req("POST", "/me/google")).json().redirect);
     await b.login("swap2@corp.test", PASS);
-    expect(await go(b, url)).toBe("/console/security?google=failed");
+    expect(await go(b, url)).toBe("/console/profile?google=failed");
     expect(await c.services.federation.of(id)).toBeNull();
   });
   test("the only way in cannot be removed by the person; staff can", async () => {

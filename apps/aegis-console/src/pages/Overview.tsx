@@ -43,7 +43,7 @@ function MySecurity() {
     <Card
       title="Sua segurança"
       action={
-        <a className="text-xs text-link hover:underline" href={href("security")}>
+        <a className="text-xs text-link hover:underline" href={href("profile")}>
           Abrir
         </a>
       }

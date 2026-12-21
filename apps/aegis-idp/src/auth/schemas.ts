@@ -32,7 +32,7 @@ export const exchangeDto = z.object({
     .describe("how the person signed in, when it was just now; null when they were already signed in"),
 });
 export const addFactorParams = z.object({ factor: z.enum(["passkey", "totp", "google"]) });
-export const addFactorQuery = z.object({ return_to: returnTo.default("/console/security") });
+export const addFactorQuery = z.object({ return_to: returnTo.default("/console/profile") });
 
 export const sessionBody = z.object({ email: z.string().max(254), password: z.string().min(1).max(256) });
 export const sessionDto = z.object({

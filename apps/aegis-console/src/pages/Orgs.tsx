@@ -212,7 +212,7 @@ export default function Orgs() {
     <>
       <PageHeader
         title="Organizações"
-        description="As empresas que usam o Aegis: os membros, os convites e os aplicativos liberados para cada uma."
+        description="As organizações que usam o Aegis: os membros, os convites e os aplicativos liberados para cada uma."
       >
         {can("orgs:create") && (
           <FormDialog

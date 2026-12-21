@@ -24,8 +24,8 @@ export function AppProvisioning({ app: a, onDone }: { app: App; onDone: () => vo
   );
   const toggle = async (on: boolean) => {
     const question = on
-      ? `Deixar ${a.name} gerenciar empresas e usuários? O servidor dele poderá criar empresas e contas, e mudar os acessos ao próprio aplicativo, só nas empresas que ele criar ou que você liberar.`
-      : `Impedir ${a.name} de gerenciar empresas e usuários? As chamadas dele param na hora. Quem já tem acesso continua entrando.`;
+      ? `Deixar ${a.name} gerenciar organizações e usuários? O servidor dele poderá criar organizações e contas, e mudar os acessos ao próprio aplicativo, só nas organizações que ele criar ou que você liberar.`
+      : `Impedir ${a.name} de gerenciar organizações e usuários? As chamadas dele param na hora. Quem já tem acesso continua entrando.`;
     if (!(await askConfirm(question, { actionLabel: on ? "Permitir" : "Impedir", danger: !on }))) return;
     act.run(
       () => unwrap(client.PATCH("/admin/apps/{id}", { params: { path: { id: a.id } }, body: { provisioning: on } })),
@@ -35,13 +35,13 @@ export function AppProvisioning({ app: a, onDone }: { app: App; onDone: () => vo
   const more = (orgs.data?.total ?? 0) - SHOWN;
   return (
     <Card
-      title="Gerenciar empresas e usuários"
+      title="Gerenciar organizações e usuários"
       action={
         <span className="inline-flex items-center gap-1.5">
           <Switch
             checked={a.provisioning}
             disabled={act.busy || !a.confidential}
-            aria-label={`${a.name} pode gerenciar empresas e usuários`}
+            aria-label={`${a.name} pode gerenciar organizações e usuários`}
             onCheckedChange={toggle}
           />
           {!a.confidential && <LockedTip reason="Só um aplicativo confidencial (com client secret) pode se identificar sem uma pessoa." />}
@@ -51,18 +51,18 @@ export function AppProvisioning({ app: a, onDone }: { app: App; onDone: () => vo
       <CardContent className="grid gap-3">
         <ActionError error={act.error} />
         <p className="max-w-3xl text-muted-foreground">
-          O servidor do aplicativo cria empresas e pessoas pela API <code className="font-mono text-xs">/v1</code>, só nas empresas dele e
-          só com os papéis dele. Ele nunca troca a senha de ninguém.
+          O servidor do aplicativo cria organizações e pessoas pela API <code className="font-mono text-xs">/v1</code>, só nas organizações
+          dele e só com os papéis dele. Ele nunca troca a senha de ninguém.
         </p>
         {a.provisioning && (
           <div>
-            <h3 className="mb-2 text-xs font-medium text-muted-foreground">Empresas que ele gerencia</h3>
+            <h3 className="mb-2 text-xs font-medium text-muted-foreground">Organizações que ele gerencia</h3>
             <ErrorBanner error={orgs.error} onRetry={orgs.reload} />
             {orgs.loading ? (
-              <Loading what="empresas" shape="lines" />
+              <Loading what="organizações" shape="lines" />
             ) : !orgs.data?.items.length ? (
               <p className="text-muted-foreground">
-                Nenhuma ainda. As que ele criar aparecem aqui; para passar uma que já existe, abra a empresa e use a aba Aplicativos.
+                Nenhuma ainda. As que ele criar aparecem aqui; para passar uma que já existe, abra a organização e use a aba Aplicativos.
               </p>
             ) : (
               <div className="flex flex-wrap items-center gap-1.5">

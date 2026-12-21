@@ -4,7 +4,6 @@ import {
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
-  ShieldIcon,
   SlidersHorizontalIcon,
   SunIcon,
   SwatchBookIcon,
@@ -82,10 +81,6 @@ export function UserMenu({
             <DropdownMenuItem onSelect={() => navigate(href("profile"))}>
               <UserIcon />
               Perfil
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => navigate(href("security"))}>
-              <ShieldIcon />
-              Segurança
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuSub>

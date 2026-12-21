@@ -25,7 +25,6 @@ export const NAV: readonly NavItem[] = [
   { section: "users", label: "Usuários", group: "Gestão", icon: "users", perm: "users:read" },
   { section: "audit", label: "Auditoria", group: "Registros", icon: "audit", perm: "audit:read" },
   { section: "profile", label: "Perfil", group: "Conta", icon: "profile" },
-  { section: "security", label: "Segurança", group: "Conta", icon: "security" },
   { section: "appearance", label: "Aparência", group: "Conta", icon: "appearance" },
   { section: "aegis", label: "Aegis", group: "Plataforma", icon: "aegis", perm: "permissions:manage" },
   { section: "health", label: "Saúde", group: "Plataforma", icon: "health", perm: "health:read" },

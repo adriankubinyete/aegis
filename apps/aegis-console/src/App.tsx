@@ -26,7 +26,6 @@ import OrgDetail from "./pages/OrgDetail";
 import Orgs from "./pages/Orgs";
 import Overview from "./pages/Overview";
 import Profile from "./pages/Profile";
-import Security from "./pages/Security";
 import UserDetail from "./pages/UserDetail";
 import Users from "./pages/Users";
 import { usePath } from "./router";
@@ -45,7 +44,8 @@ const PAGES: Record<string, (id: string | undefined) => React.ReactNode> = {
   aegis: () => <Aegis />,
   health: () => <Health />,
   profile: () => <Profile />,
-  security: () => <Security />,
+  // the old address (bookmarks, and the sign-in pages until they are deployed): its content is on the profile now
+  security: () => <Profile />,
   appearance: () => <Appearance />,
   componentes: () => (
     <Suspense fallback={<Loading what="componentes" shape="page" />}>

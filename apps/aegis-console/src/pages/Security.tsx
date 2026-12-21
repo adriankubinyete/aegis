@@ -2,7 +2,7 @@ import { LifeBuoyIcon, PlusIcon, SmartphoneIcon, UserRoundKeyIcon } from "lucide
 import { useEffect, useState } from "react";
 import { askConfirm } from "@/components/confirm-host";
 import { GoogleLogo } from "@/components/google-logo";
-import { SettingsGroup, SettingsPage, SettingsRow } from "@/components/settings";
+import { SettingsGroup, SettingsRow } from "@/components/settings";
 import type { Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { notify } from "@/components/ui/sonner";
@@ -10,11 +10,11 @@ import { plural } from "@/lib/chart";
 import { client, type Res, unwrap } from "../api";
 import { authUrl, returnPath } from "../config";
 import { href } from "../layout/nav";
-import { ActionError, ErrorBanner, Loading, useAct, useLoad, when } from "../ui";
+import { ActionError, ErrorBanner, useAct, useLoad, when } from "../ui";
 
 /** A new way to sign in is added on the sign-in address: a passkey belongs to it, and so does the cookie it changes. */
 const addUrl = (factor: "passkey" | "totp" | "google") =>
-  authUrl(`/login/add/${factor}?return_to=${encodeURIComponent(returnPath(href("security")))}`);
+  authUrl(`/login/add/${factor}?return_to=${encodeURIComponent(returnPath(href("profile")))}`);
 
 type Mfa = Res<"/admin/session", "get">["mfa"];
 /** `mfa` is the account's; `reload` reads it again after a change */
@@ -262,30 +262,19 @@ function Google() {
   );
 }
 
-export default function Security() {
+/** How you sign in and how you get back in: shown on the profile. */
+export function SecurityGroups({ mfa, reload }: MethodProps) {
   useResult();
-  const session = useLoad(() => unwrap(client.GET("/admin/session")), []);
-  const mfa = session.data?.mfa;
   return (
-    <SettingsPage title="Segurança">
-      {!mfa ? (
-        session.loading ? (
-          <Loading what="segurança" />
-        ) : (
-          <ErrorBanner error={session.error} onRetry={session.reload} />
-        )
-      ) : (
-        <>
-          <SettingsGroup title="Formas de entrar" description="Como você acessa a sua conta.">
-            <Passkeys mfa={mfa} reload={session.reload} />
-            <Google />
-          </SettingsGroup>
-          <SettingsGroup title="Segundo fator e recuperação" description="Para confirmar que é você, ou voltar se perder o acesso.">
-            <AuthenticatorApp mfa={mfa} reload={session.reload} />
-            <RecoveryCodes mfa={mfa} reload={session.reload} />
-          </SettingsGroup>
-        </>
-      )}
-    </SettingsPage>
+    <>
+      <SettingsGroup title="Formas de entrar" description="Como você acessa a sua conta.">
+        <Passkeys mfa={mfa} reload={reload} />
+        <Google />
+      </SettingsGroup>
+      <SettingsGroup title="Segundo fator e recuperação" description="Para confirmar que é você, ou voltar se perder o acesso.">
+        <AuthenticatorApp mfa={mfa} reload={reload} />
+        <RecoveryCodes mfa={mfa} reload={reload} />
+      </SettingsGroup>
+    </>
   );
 }

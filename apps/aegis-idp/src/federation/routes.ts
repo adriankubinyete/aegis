@@ -23,7 +23,7 @@ const callbackQuery = z.object({
   code: z.string().max(2000).optional().catch(undefined),
   error: z.string().max(200).optional().catch(undefined),
 });
-const SECURITY = "/console/security";
+const SECURITY = "/console/profile";
 const googleDto = z.object({
   enabled: z.boolean().describe("the server has sign-in with Google"),
   connected: z.object({ email: z.string(), createdAt: z.date() }).nullable(),

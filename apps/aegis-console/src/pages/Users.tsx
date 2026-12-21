@@ -322,7 +322,7 @@ export default function Users() {
     <>
       <PageHeader
         title="Usuários"
-        description="As contas de todas as organizações. Cada pessoa tem uma conta só, mesmo estando em várias empresas."
+        description="As contas de todas as organizações. Cada pessoa tem uma conta só, mesmo estando em várias organizações."
       >
         {can("users:create") && <NewUser onDone={() => setTick((t) => t + 1)} />}
       </PageHeader>

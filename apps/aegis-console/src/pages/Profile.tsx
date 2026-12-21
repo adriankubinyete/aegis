@@ -11,12 +11,11 @@ import { Input } from "@/components/ui/input";
 import { notify } from "@/components/ui/sonner";
 import { orgIcon, userAvatar } from "@/lib/avatar";
 import { useMeChanged } from "@/lib/me";
+import { usePermissions } from "@/lib/perms";
 import { cn } from "@/lib/utils";
-import { client, type Res, unwrap } from "../api";
-import { href } from "../layout/nav";
+import { client, unwrap } from "../api";
 import { ActionError, ErrorBanner, Loading, useAct, useLoad } from "../ui";
-
-type Me = Res<"/admin/session", "get">;
+import { SecurityGroups } from "./Security";
 
 type MyApp = MyOrg["apps"][number];
 function AppRow({ a, inside }: { a: MyApp; inside?: boolean }) {
@@ -56,27 +55,34 @@ function OrgGroup({ o }: { o: MyOrg }) {
 
 const FIRST = 10;
 /** Every company with its applications (the ones that have some come first), or only the company picked on the badge. */
-function Access({ orgs, org }: { orgs: MyOrg[]; org: MyOrg | undefined }) {
+function Access({ orgs, org, staff }: { orgs: MyOrg[]; org: MyOrg | undefined; staff?: boolean }) {
   const [all, setAll] = useState(false);
   const one = org ?? (orgs.length === 1 ? orgs[0] : undefined);
   if (one)
     return (
       <SettingsGroup
         title={`Seus acessos em ${one.name}`}
-        description="Os aplicativos que você usa nesta empresa, e o seu papel em cada um."
+        description="Os aplicativos que você usa nesta organização, e o seu papel em cada um."
       >
         {one.apps.length > 0 ? (
           one.apps.map((a) => <AppRow key={a.id} a={a} />)
         ) : (
-          <SettingsRow title="Nenhum aplicativo" hint="Você não tem acesso a nenhum aplicativo nesta empresa ainda." />
+          <SettingsRow title="Nenhum aplicativo" hint="Você não tem acesso a nenhum aplicativo nesta organização ainda." />
         )}
       </SettingsGroup>
     );
   const sorted = [...orgs.filter((o) => o.apps.length > 0), ...orgs.filter((o) => o.apps.length === 0)];
   return (
-    <SettingsGroup title="Seus acessos" description="As empresas em que você está e os aplicativos que usa em cada uma.">
+    <SettingsGroup title="Seus acessos" description="As organizações em que você está e os aplicativos que usa em cada uma.">
       {sorted.length === 0 ? (
-        <SettingsRow title="Nenhuma empresa" hint="Você ainda não está em nenhuma empresa." />
+        <SettingsRow
+          title="Nenhuma organização"
+          hint={
+            staff
+              ? "Você vê as organizações pelo acesso ao Aegis, sem ser membro de nenhuma."
+              : "Você ainda não é membro de nenhuma organização."
+          }
+        />
       ) : (
         <>
           {(all ? sorted : sorted.slice(0, FIRST)).map((o) => (
@@ -85,7 +91,7 @@ function Access({ orgs, org }: { orgs: MyOrg[]; org: MyOrg | undefined }) {
           {!all && sorted.length > FIRST && (
             <li className="settings-row">
               <Button variant="ghost" className="h-11 w-full rounded-none text-muted-foreground" onClick={() => setAll(true)}>
-                Mostrar todas as {sorted.length} empresas
+                Mostrar todas as {sorted.length} organizações
               </Button>
             </li>
           )}
@@ -156,13 +162,6 @@ function NameField({ name, onSaved, big }: { name: string; onSaved: () => void; 
   );
 }
 
-/** the second factor in a few words */
-function protection(mfa: Me["mfa"]) {
-  if (!(mfa.passkeys > 0 || mfa.totp)) return "Desligado";
-  const n = mfa.recoveryCodes;
-  return `Ligado, ${n ? `${n} ${n === 1 ? "código" : "códigos"} de recuperação` : "sem códigos de recuperação"}`;
-}
-
 /**
  * Who you are in Aegis: your data and everything you can use, in every company. The badge can narrow it to one company;
  * the one chosen in the top bar does not matter here, since the profile is the person's.
@@ -171,6 +170,7 @@ export default function Profile() {
   const session = useLoad(() => unwrap(client.GET("/admin/session")), []);
   const orgs = useLoad(() => unwrap(client.GET("/me/orgs")), []);
   const meChanged = useMeChanged();
+  const staff = usePermissions(null).any;
   const [picked, setPicked] = useState<string>();
   const me = session.data;
   if ((session.loading && !me) || (orgs.loading && !orgs.data)) return <Loading what="perfil" shape="page" />;
@@ -181,7 +181,7 @@ export default function Profile() {
   const name = me.name || me.email;
   return (
     <div className={cn(accountColumn, "grid items-start gap-x-6 gap-y-10 md:grid-cols-[minmax(0,1fr)_22rem]")}>
-      {/* the badge shares the top with "Seus dados"; on a phone it comes first (its company picker filters the list) */}
+      {/* the badge on the right of the settings, at the top; on a phone it comes first (its company picker filters the list) */}
       <div className="w-full sm:max-w-88 md:col-start-2 md:row-start-1">
         <PersonBadge
           id={me.userId}
@@ -205,7 +205,7 @@ export default function Profile() {
           }
         />
       </div>
-      <div className="md:col-start-1 md:row-start-1">
+      <div className="md:col-start-1 md:row-start-1 md:row-span-2">
         <SettingsGroup title="Seus dados">
           <SettingsRow title="Nome" action={<NameField name={name} onSaved={changed} />} />
           {/* the first owner may sign in with a plain name (root) */}
@@ -213,20 +213,9 @@ export default function Profile() {
             title={me.email.includes("@") ? "E-mail" : "Usuário"}
             action={<CopyField className="mx-0" value={me.email} done="Copiado." />}
           />
-          <SettingsRow
-            title="Segundo fator"
-            tone={me.mfa.passkeys > 0 || me.mfa.totp ? (me.mfa.recoveryCodes > 0 ? "success" : "warning") : "warning"}
-            hint={protection(me.mfa)}
-            action={
-              <a className="text-sm text-link hover:underline" href={href("security")}>
-                Gerenciar
-              </a>
-            }
-          />
         </SettingsGroup>
-      </div>
-      <div className="md:col-span-2">
-        {orgs.error ? <ErrorBanner error={orgs.error} onRetry={orgs.reload} /> : <Access orgs={mine} org={org} />}
+        <SecurityGroups mfa={me.mfa} reload={session.reload} />
+        {orgs.error ? <ErrorBanner error={orgs.error} onRetry={orgs.reload} /> : <Access orgs={mine} org={org} staff={staff} />}
       </div>
     </div>
   );

@@ -32,9 +32,9 @@ function OrgLine({ org, count }: { org: MyOrg | undefined; count: number }) {
     <span key={org?.id ?? ALL} className="flex min-w-0 flex-1 animate-enter items-center gap-3">
       {org ? <Avatar url={orgIcon(org)} name={org.name} seed={org.id} size={36} /> : <AllIcon size={36} />}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{org ? org.name : "Todas as empresas"}</span>
+        <span className="block truncate text-sm font-medium">{org ? org.name : "Todas as organizações"}</span>
         <span className="block text-xs text-muted-foreground">
-          {org ? `desde ${day(org.since)}` : plural(count, "empresa", "empresas")}
+          {org ? `desde ${day(org.since)}` : plural(count, "organização", "organizações")}
         </span>
       </span>
       {org && !org.active && <Badge tone="error">Suspenso</Badge>}
@@ -59,7 +59,7 @@ function OrgPicker({ orgs, org, onPick }: Pick) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        title="Escolher a empresa"
+        title="Escolher a organização"
         className={cn(
           line,
           "transition-colors duration-100 hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-[state=open]:bg-surface-2",
@@ -70,12 +70,12 @@ function OrgPicker({ orgs, org, onPick }: Pick) {
       </PopoverTrigger>
       <PopoverContent className="w-(--radix-popover-trigger-width) p-0">
         <Command defaultValue={org?.id ?? ALL}>
-          <CommandInput placeholder="Buscar empresa..." maxLength={100} className="h-10 text-sm" />
+          <CommandInput placeholder="Buscar organização..." maxLength={100} className="h-10 text-sm" />
           <CommandList className="max-h-72">
-            <CommandEmpty>Nenhuma empresa com esse nome.</CommandEmpty>
-            <CommandItem value={ALL} keywords={["Todas as empresas"]} onSelect={() => pick()}>
+            <CommandEmpty>Nenhuma organização com esse nome.</CommandEmpty>
+            <CommandItem value={ALL} keywords={["Todas as organizações"]} onSelect={() => pick()}>
               <AllIcon size={22} />
-              <span className="flex-1">Todas as empresas</span>
+              <span className="flex-1">Todas as organizações</span>
               {!org && <CheckIcon aria-label="atual" />}
             </CommandItem>
             {orgs.map((o) => (
