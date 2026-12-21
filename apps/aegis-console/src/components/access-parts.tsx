@@ -44,37 +44,6 @@ export function Pill({
   );
 }
 
-/** Two columns in one frame as tall as the screen: the list scrolls in its column, with its action at the bottom. */
-export function ListFrame({ list, action, children }: { list: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="grid overflow-hidden rounded-[12px] border lg:h-[calc(100dvh-18rem)] lg:min-h-[26rem] lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <div className="flex min-h-0 min-w-0 flex-col border-b lg:border-r lg:border-b-0">
-        <ul className="grid min-h-0 flex-1 content-start gap-0.5 overflow-y-auto p-3 max-lg:max-h-72">{list}</ul>
-        {action && <div className="shrink-0 border-t p-3">{action}</div>}
-      </div>
-      <div className="min-h-0 min-w-0 overflow-y-auto">{children}</div>
-    </div>
-  );
-}
-
-export function ListRow({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <li>
-      <button
-        type="button"
-        aria-current={on}
-        onClick={onClick}
-        className={cn(
-          "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-100 hover:bg-surface-2",
-          on && "bg-surface-2",
-        )}
-      >
-        {children}
-      </button>
-    </li>
-  );
-}
-
 /** the name of a row and the line under it */
 export const RowText = ({ title, sub }: { title: string; sub: string }) => (
   <span className="min-w-0 flex-1">

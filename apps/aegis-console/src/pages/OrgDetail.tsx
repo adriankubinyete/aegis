@@ -8,36 +8,36 @@ import {
   PlayCircleIcon,
   ShieldIcon,
   Trash2Icon,
-  UserIcon,
-  UserMinusIcon,
   UsersIcon,
 } from "lucide-react";
 import type * as React from "react";
 import { useEffect, useId, useState } from "react";
-import { SmallTitle } from "@/components/access-parts";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
 import { Stat } from "@/components/cards";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { askConfirm } from "@/components/confirm-host";
 import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
+import { WIDE_MODAL } from "@/components/group-parts";
 import { type Delivery, DeliveryField, INVITE_LINK, useInviteActions } from "@/components/link-actions";
 import { announceLink } from "@/components/link-host";
 import { ListCount, LoadMore } from "@/components/load-more";
 import { type Attention, activeFilters, type MemberFilter, MemberFilters } from "@/components/member-filters";
 import { OrgDeleteDialog } from "@/components/org-delete";
-import { type AppChoice, InviteGroups, MemberGroups, type OrgGroup, OrgGroups } from "@/components/org-groups";
+import { type AppChoice, GroupPills, InviteGroups, MemberGroups, type OrgGroup, OrgGroups } from "@/components/org-groups";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { PendingBar } from "@/components/pending-bar";
 import { type RowAction, RowActions } from "@/components/row-actions";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cardClass } from "@/components/ui/card";
+import { Dialog, DialogBody, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { notify } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tip } from "@/components/ui/tooltip";
 import { orgIcon, userAvatar } from "@/lib/avatar";
 import { useMail } from "@/lib/mail";
@@ -510,17 +510,7 @@ function InviteAppRoles({
 /**
  * Who may invite and see every user in Aegis links an existing account to this org right away: no invitation, no wait.
  */
-function AddExisting({
-  orgId,
-  memberUserIds,
-  onDone,
-  wide,
-}: {
-  orgId: string;
-  memberUserIds: Set<string>;
-  onDone: () => void;
-  wide?: boolean;
-}) {
+function AddExisting({ orgId, memberUserIds, onDone }: { orgId: string; memberUserIds: Set<string>; onDone: () => void }) {
   const [q, setQ] = useState("");
   const [userId, setUserId] = useState("");
   const [orgRole, setOrgRole] = useState<OrgRole>("MEMBER");
@@ -535,7 +525,6 @@ function AddExisting({
   return (
     <FormDialog
       trigger="Adicionar existente"
-      triggerClassName={wide ? "w-full" : undefined}
       title="Adicionar usuário existente"
       description="Vincula agora uma conta que já existe, sem convite."
       submitLabel="Adicionar"
@@ -595,7 +584,6 @@ function Invite({
   roles,
   groups,
   onDone,
-  wide,
 }: {
   orgId: string;
   appIds: string[];
@@ -603,7 +591,6 @@ function Invite({
   roles: RolesByApp;
   groups: OrgGroup[];
   onDone: () => void;
-  wide?: boolean;
 }) {
   const [email, setEmail] = useState("");
   const [orgRole, setOrgRole] = useState<OrgRole>("MEMBER");
@@ -615,7 +602,6 @@ function Invite({
   return (
     <FormDialog
       trigger="Convidar membro"
-      triggerClassName={wide ? "w-full" : undefined}
       create
       title="Convidar membro"
       submitLabel={delivery === "email" ? "Enviar convite" : "Criar convite"}
@@ -990,149 +976,141 @@ function Invitations({
 }
 
 /** See the person, suspend or reactivate, remove: one "⋯" in the member's header; the destructive ones ask first. */
-function MemberActions({
+/** One member, in a modal: their role and suspension, their access to each app and their groups; remove at the bottom. */
+function MemberModal({
   orgId,
   m,
-  act,
-  reload,
-  canManage,
-  seesUsers,
-}: {
-  orgId: string;
-  m: Member;
-  act: ReturnType<typeof useAct>;
-  reload: () => void;
-  canManage: boolean;
-  seesUsers: boolean;
-}) {
-  const mp = { params: { path: { id: orgId, memberId: m.id } } };
-  const active = m.status === "ACTIVE";
-  const who = m.name || m.email;
-  const [asking, setAsking] = useState<"suspend" | "remove" | null>(null);
-  const unsuspend = () => act.run(() => unwrap(client.POST("/admin/orgs/{id}/members/{memberId}/unsuspend", mp)), reload);
-  const actions: RowAction[] = [
-    ...(seesUsers ? [{ label: "Ver usuário", icon: <UserIcon />, onSelect: () => navigate(href("users", m.userId)) }] : []),
-    ...(canManage
-      ? [
-          active
-            ? { label: "Suspender", icon: <PauseCircleIcon />, onSelect: () => setAsking("suspend"), danger: true }
-            : { label: "Reativar", icon: <PlayCircleIcon />, onSelect: unsuspend },
-          { label: "Remover da organização", icon: <UserMinusIcon />, onSelect: () => setAsking("remove"), danger: true },
-        ]
-      : []),
-  ];
-  return (
-    <>
-      {actions.length > 0 && <RowActions label={`Ações de ${who}`} actions={actions} disabled={act.busy} className="size-8" />}
-      <ConfirmDialog
-        open={asking === "suspend"}
-        onOpenChange={(o) => setAsking(o ? "suspend" : null)}
-        icon={<PauseCircleIcon />}
-        title={`Suspender ${who}?`}
-        description="A pessoa deixa de entrar nos aplicativos desta organização até ser reativada."
-        actionLabel="Suspender"
-        onConfirm={() => act.run(() => unwrap(client.POST("/admin/orgs/{id}/members/{memberId}/suspend", mp)), reload)}
-      />
-      <ConfirmDialog
-        open={asking === "remove"}
-        onOpenChange={(o) => setAsking(o ? "remove" : null)}
-        icon={<UserMinusIcon />}
-        title={`Remover ${who} da organização?`}
-        description="A pessoa perde o acesso aos aplicativos desta organização e só volta com um novo convite."
-        actionLabel="Remover"
-        onConfirm={() => act.run(() => unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}", mp)), reload)}
-      />
-    </>
-  );
-}
-
-/** One member, on the right of the list: who, their role in the org, the actions and their access to each app. */
-function MemberDetail({
-  orgId,
-  m,
-  act,
   reload,
   onAccess,
+  onGone,
   appIds,
   appName,
   roles,
-  seesUsers,
 }: {
   orgId: string;
   m: Member;
-  act: ReturnType<typeof useAct>;
   reload: () => void;
   /** their groups or their own access changed */
   onAccess: () => void;
+  onGone: () => void;
   appIds: string[];
   appName: (id: string) => string;
   roles: RolesByApp;
-  /** may open the person's own page */
-  seesUsers: boolean;
 }) {
   const can = useCan();
+  const act = useAct();
   const mp = { params: { path: { id: orgId, memberId: m.id } } };
-  // the panel itself is the access editor: the menu keeps the rest (see the user, suspend, remove)
   const canAccess = can("access:assign") && (can("access:assign_all") || m.orgRole !== "OWNER");
   const canManage = can("members:manage") && (can("members.roles:manage") || m.orgRole === "MEMBER");
   const active = m.status === "ACTIVE";
   const who = m.name || m.email;
+  const suspend = async (on: boolean) => {
+    if (on && !(await askConfirm(`Suspender ${who}? A pessoa deixa de entrar nos aplicativos desta organização até ser reativada.`)))
+      return;
+    act.run(
+      () =>
+        unwrap(
+          on
+            ? client.POST("/admin/orgs/{id}/members/{memberId}/suspend", mp)
+            : client.POST("/admin/orgs/{id}/members/{memberId}/unsuspend", mp),
+        ),
+      reload,
+    );
+  };
+  const remove = async () =>
+    (await askConfirm(
+      `Remover ${who} da organização? A pessoa perde o acesso aos aplicativos desta organização e só volta com um novo convite.`,
+    )) &&
+    act.run(
+      () => unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}", mp)),
+      () => (notify("success", `${who} saiu da organização.`), onGone(), reload()),
+    );
   return (
-    <section className="min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar url={userAvatar(m.userId, m.avatarUpdatedAt)} name={who} seed={m.userId} size={40} round />
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate font-semibold">{who}</span>
-              <Badge tone={active ? "success" : "warning"}>{MEMBER_STATUS_LABEL[m.status] ?? m.status}</Badge>
-            </div>
-            <div className="truncate text-sm text-muted-foreground">{m.email}</div>
+    <div className="grid gap-4">
+      <ActionError error={act.error} />
+      <Tabs defaultValue="role">
+        <TabsList className="-mx-5 px-5">
+          <TabsTrigger value="role">Papel</TabsTrigger>
+          <TabsTrigger value="apps">Aplicativos</TabsTrigger>
+          <TabsTrigger value="groups">Grupos</TabsTrigger>
+        </TabsList>
+        <TabsContent value="role" className="grid gap-4">
+          <div className="flex items-center gap-3 text-sm">
+            <span className="text-muted-foreground">Papel na organização</span>
+            {can("members.roles:manage") ? (
+              <Select
+                value={m.orgRole}
+                disabled={act.busy}
+                onValueChange={(v) =>
+                  act.run(
+                    () => unwrap(client.PATCH("/admin/orgs/{id}/members/{memberId}", { ...mp, body: { orgRole: v as OrgRole } })),
+                    reload,
+                  )
+                }
+              >
+                <SelectTrigger aria-label={`Papel de ${m.email}`} className="h-8 w-44">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ORG_ROLES.map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {ORG_ROLE_LABEL[r]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <span className="inline-flex items-center gap-2 font-medium">
+                {ORG_ROLE_LABEL[m.orgRole as OrgRole] ?? m.orgRole}
+                <LockedTip reason="Você não tem a permissão de mudar papéis (members.roles:manage)." />
+              </span>
+            )}
           </div>
-        </div>
-        <MemberActions orgId={orgId} m={m} act={act} reload={reload} canManage={canManage} seesUsers={seesUsers} />
-      </div>
-      {/* the role sits right after its label, not across the panel */}
-      <div className="flex items-center gap-3 px-5 py-3 text-sm">
-        <span className="text-muted-foreground">Papel na organização</span>
-        {can("members.roles:manage") ? (
-          <Select
-            value={m.orgRole}
+          {canManage && (
+            // biome-ignore lint/a11y/noLabelWithoutControl: the Switch inside is the control
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3">
+              <PauseCircleIcon className="size-5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">Suspenso</span>
+                <span className="block text-xs text-muted-foreground">Não entra em nenhum aplicativo desta organização.</span>
+              </span>
+              <Switch checked={!active} disabled={act.busy} onCheckedChange={suspend} aria-label={`Suspender ${who}`} />
+            </label>
+          )}
+        </TabsContent>
+        <TabsContent value="apps">
+          {canAccess ? (
+            <MemberAccess orgId={orgId} member={m} appIds={appIds} appName={appName} roles={roles} pickGroups={false} onChange={onAccess} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Você não tem a permissão de mudar o acesso desta pessoa (access:assign).</p>
+          )}
+        </TabsContent>
+        <TabsContent value="groups">
+          {canAccess ? (
+            <GroupPills orgId={orgId} memberId={m.id} onChange={onAccess} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Você não tem a permissão de mudar o acesso desta pessoa (access:assign).</p>
+          )}
+        </TabsContent>
+      </Tabs>
+      <div className="-mx-5 -mb-4.5 flex justify-between border-t px-5 py-3">
+        {canManage ? (
+          <Button
+            variant="destructive"
+            className="border border-destructive/30 hover:border-destructive/50"
             disabled={act.busy}
-            onValueChange={(v) =>
-              act.run(() => unwrap(client.PATCH("/admin/orgs/{id}/members/{memberId}", { ...mp, body: { orgRole: v as OrgRole } })), reload)
-            }
+            onClick={remove}
           >
-            <SelectTrigger aria-label={`Papel de ${m.email}`} className="h-8 w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ORG_ROLES.map((r) => (
-                <SelectItem key={r} value={r}>
-                  {ORG_ROLE_LABEL[r]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            Remover da organização
+          </Button>
         ) : (
-          <span className="inline-flex items-center gap-2 font-medium">
-            {ORG_ROLE_LABEL[m.orgRole as OrgRole] ?? m.orgRole}
-            <LockedTip reason="Você não tem a permissão de mudar papéis (members.roles:manage)." />
-          </span>
+          <span />
         )}
+        <DialogClose asChild>
+          <Button variant="outline">Fechar</Button>
+        </DialogClose>
       </div>
-      {!canAccess && (
-        <div className="grid gap-1 px-5 pb-5">
-          <SmallTitle>Acesso aos aplicativos</SmallTitle>
-          <p className="text-sm text-muted-foreground">Você não tem a permissão de mudar o acesso desta pessoa (access:assign).</p>
-        </div>
-      )}
-      {canAccess && (
-        <div className="px-5 pb-5">
-          <MemberAccess orgId={orgId} member={m} appIds={appIds} appName={appName} roles={roles} onChange={onAccess} />
-        </div>
-      )}
-    </section>
+    </div>
   );
 }
 
@@ -1140,13 +1118,11 @@ function Members({
   orgId,
   onChanged,
   rolesError,
-  act,
   appIds,
   appName,
   roles,
   groups,
   onGroups,
-  seesUsers,
   addsExisting,
   attention,
 }: {
@@ -1154,8 +1130,6 @@ function Members({
   groups: OrgGroup[];
   /** someone entered or left a group: the counts are read again */
   onGroups: () => void;
-  /** may open a person's own page (users:read in Aegis) */
-  seesUsers: boolean;
   /** may add an account without an invitation (members:invite in Aegis, and the list of users) */
   addsExisting: boolean;
   /** the filter on when the page opens */
@@ -1163,7 +1137,6 @@ function Members({
   /** a member joined or left: the tab's count is read again */
   onChanged: () => void;
   rolesError: unknown;
-  act: ReturnType<typeof useAct>;
   appIds: string[];
   appName: (id: string) => string;
   roles: RolesByApp;
@@ -1193,114 +1166,97 @@ function Members({
       ),
     [orgId, members.total],
   );
-  // the person on the right: the one clicked, else the first of the page
-  const current = shown?.find((m) => m.id === openMember) ?? shown?.[0];
+  const current = shown?.find((m) => m.id === openMember);
   const customCount = customTotal.data ?? 0;
-  const id = orgId;
   return (
-    <div>
+    <div className="grid gap-3">
       <ErrorBanner error={members.error} onRetry={members.reload} />
       <ErrorBanner error={rolesError} />
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar" label="Buscar membros" className="w-64 max-sm:flex-1" />
+        <MemberFilters
+          value={filter}
+          onChange={setFilter}
+          apps={appIds.map((a) => ({ id: a, name: appName(a) }))}
+          groups={groups}
+          customCount={customCount}
+          canManage={can("members:manage")}
+        />
+        <span className="flex-1" />
+        {addsExisting && <AddExisting orgId={orgId} memberUserIds={new Set((members.data ?? []).map((m) => m.userId))} onDone={reload} />}
+        {can("members:invite") && (
+          <Invite orgId={orgId} appIds={appIds} appName={appName} roles={roles} groups={groups} onDone={() => {}} />
+        )}
+      </div>
       <ListState
         loading={members.loading}
         empty={members.data?.length === 0 && !q.trim() && !activeFilters(filter) && "Nenhum membro."}
         what="membros"
       >
-        <div>
-          {/*
-            one frame as tall as the screen: the list scrolls inside its column, so the search stays on top and the ways
-            in (invite, add existing) stay at the bottom however many members there are; the person scrolls on its own
-          */}
-          <div className="grid overflow-hidden rounded-[12px] border lg:h-[calc(100dvh-15rem)] lg:min-h-[30rem] lg:grid-cols-[20rem_minmax(0,1fr)]">
-            <div className="flex min-h-0 min-w-0 flex-col border-b lg:border-r lg:border-b-0">
-              <div className="flex shrink-0 items-center gap-2 p-3 pb-2">
-                <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar" label="Buscar membros" className="min-w-0 flex-1" />
-                <MemberFilters
-                  value={filter}
-                  onChange={setFilter}
-                  apps={appIds.map((a) => ({ id: a, name: appName(a) }))}
-                  groups={groups}
-                  customCount={customCount}
-                  canManage={can("members:manage")}
-                />
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto px-3 max-lg:max-h-96">
-                <ul className="grid gap-0.5">
-                  {(shown ?? []).map((m) => (
-                    <li key={m.id}>
-                      <button
-                        type="button"
-                        onClick={() => setOpenMember(m.id)}
-                        aria-current={current?.id === m.id}
-                        className={cn(
-                          "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-100 hover:bg-surface-2",
-                          current?.id === m.id && "bg-surface-2 font-medium",
-                        )}
-                      >
-                        <Avatar url={userAvatar(m.userId, m.avatarUpdatedAt)} name={m.name || m.email} seed={m.userId} size={28} round />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">{m.name || m.email}</span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {[
-                              ORG_ROLE_LABEL[m.orgRole as OrgRole],
-                              ...groups.filter((g) => m.groupIds?.includes(g.id)).map((g) => g.name),
-                            ].join(" · ")}
-                          </span>
-                        </span>
-                        {m.status !== "ACTIVE" && <Badge tone="warning">{MEMBER_STATUS_LABEL[m.status] ?? m.status}</Badge>}
-                        {m.customAccess && (
-                          <Badge tone="warning" dot={false}>
-                            exceções
-                          </Badge>
-                        )}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <LoadMore
-                  shown={members.items.length}
-                  total={members.total}
-                  noun="membros"
-                  hasMore={members.hasMore}
-                  busy={members.loadingMore}
-                  onMore={members.loadMore}
-                />
-              </div>
-              {(can("members:invite") || addsExisting) && (
-                <div className="grid shrink-0 gap-2 border-t p-3">
-                  {can("members:invite") && (
-                    <Invite orgId={orgId} appIds={appIds} appName={appName} roles={roles} groups={groups} onDone={() => {}} wide />
+        <ul className={cn(cardClass, "overflow-hidden")}>
+          {(shown ?? []).map((m) => (
+            <SettingsRow
+              key={m.id}
+              avatar={<Avatar url={userAvatar(m.userId, m.avatarUpdatedAt)} name={m.name || m.email} seed={m.userId} size={36} round />}
+              title={m.name || m.email}
+              hint={m.status === "ACTIVE" ? m.email : `${MEMBER_STATUS_LABEL[m.status] ?? m.status} · ${m.email}`}
+              tone={m.status === "ACTIVE" ? undefined : "warning"}
+              action={
+                <span className="flex items-center gap-2">
+                  {m.customAccess && (
+                    <Badge tone="warning" dot={false}>
+                      exceções
+                    </Badge>
                   )}
-                  {addsExisting && (
-                    <AddExisting orgId={orgId} memberUserIds={new Set((members.data ?? []).map((m) => m.userId))} onDone={reload} wide />
-                  )}
-                </div>
-              )}
-            </div>
-            {!shown?.length && (
-              <p className="p-6 text-sm text-muted-foreground">
-                {q.trim() ? <>Nenhum resultado para “{q}”.</> : "Ninguém com esses filtros."}
-              </p>
-            )}
-            {current && (
-              <div className="min-h-0 min-w-0 overflow-y-auto">
-                <MemberDetail
-                  key={current.id}
-                  orgId={id}
-                  m={current}
-                  act={act}
-                  reload={reload}
-                  appIds={appIds}
-                  appName={appName}
-                  roles={roles}
-                  seesUsers={seesUsers}
-                  onAccess={() => (members.reload(), onGroups())}
-                />
-              </div>
-            )}
-          </div>
-        </div>
+                  <span className="text-[13px] text-muted-foreground">{ORG_ROLE_LABEL[m.orgRole as OrgRole]}</span>
+                </span>
+              }
+              onToggle={() => setOpenMember(m.id)}
+            />
+          ))}
+          {!shown?.length && <SettingsRow title={q.trim() ? `Nenhum resultado para “${q}”.` : "Ninguém com esses filtros."} />}
+        </ul>
+        <LoadMore
+          shown={members.items.length}
+          total={members.total}
+          noun="membros"
+          hasMore={members.hasMore}
+          busy={members.loadingMore}
+          onMore={members.loadMore}
+        />
       </ListState>
+      <Dialog open={!!current} onOpenChange={(o) => !o && setOpenMember(undefined)}>
+        {current && (
+          <DialogContent
+            icon={
+              <Avatar
+                url={userAvatar(current.userId, current.avatarUpdatedAt)}
+                name={current.name || current.email}
+                seed={current.userId}
+                size={36}
+                round
+              />
+            }
+            title={current.name || current.email}
+            description={current.email}
+            className={WIDE_MODAL}
+          >
+            <DialogBody>
+              <MemberModal
+                key={current.id}
+                orgId={orgId}
+                m={current}
+                reload={reload}
+                onGone={() => setOpenMember(undefined)}
+                appIds={appIds}
+                appName={appName}
+                roles={roles}
+                onAccess={() => (members.reload(), onGroups())}
+              />
+            </DialogBody>
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 }
@@ -1587,13 +1543,11 @@ export default function OrgDetail({ id }: { id: string }) {
               orgId={id}
               onChanged={memberCount.reload}
               rolesError={roles.error}
-              act={act}
               appIds={appIds}
               appName={appName}
               roles={roles.data ?? {}}
               groups={groups.data ?? []}
               onGroups={groups.reload}
-              seesUsers={inAegis("users:read")}
               addsExisting={inAegis("members:invite") && inAegis("users:read")}
               attention={landing.attention}
             />

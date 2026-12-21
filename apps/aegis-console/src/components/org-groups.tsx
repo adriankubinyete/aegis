@@ -1,18 +1,23 @@
 // The access groups of a company: each one opens its own applications, with the roles in each, for the people in it.
-import { CheckIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, PlusIcon, UsersIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { count, GROUP_NAME_MAX, ListFrame, ListRow, Pill, RowText, SmallTitle } from "@/components/access-parts";
+import { count, GROUP_NAME_MAX, Pill, SmallTitle } from "@/components/access-parts";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
+import { Faces, GroupName, WIDE_MODAL } from "@/components/group-parts";
+import { usePage } from "@/components/list-pager";
 import { PendingBar } from "@/components/pending-bar";
+import { SettingsRow } from "@/components/settings";
 import { Button } from "@/components/ui/button";
+import { cardClass } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
 import { notify } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { flip } from "@/lib/aegis-perms";
 import { userAvatar } from "@/lib/avatar";
 import { useCan } from "@/lib/perms";
@@ -20,7 +25,7 @@ import { useDebounced } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { useLeaveGuard } from "../router";
-import { ActionError, Empty, ErrorBanner, FormDialog, FormErrorLine, Loading, TextField, useAct, useLoad } from "../ui";
+import { ActionError, Empty, ErrorBanner, FormErrorLine, Loading, useAct, useLoad } from "../ui";
 
 export type OrgGroup = Res<"/admin/orgs/{id}/groups", "get">[number];
 type Apps = OrgGroup["apps"];
@@ -203,7 +208,7 @@ function NewGroup({ orgId, apps, onSaved }: { orgId: string; apps: AppChoice[]; 
     });
   return (
     <>
-      <Button variant="default" className="w-full" onClick={start}>
+      <Button size="sm" variant="default" onClick={start}>
         <PlusIcon />
         Novo grupo
       </Button>
@@ -250,7 +255,7 @@ function NewGroup({ orgId, apps, onSaved }: { orgId: string; apps: AppChoice[]; 
   );
 }
 
-/** The "Grupos de acesso" tab of a company. */
+/** The "Grupos de acesso" tab of a company: one row per group with its first faces; a click opens it in a modal. */
 export function OrgGroups({
   orgId,
   groups,
@@ -266,56 +271,68 @@ export function OrgGroups({
 }) {
   const can = useCan();
   const manages = can("access:assign");
-  const [picked, setPicked] = useState<string>();
+  const [open, setOpen] = useState<string>();
+  // ponytail: the faces come from the first 100 members; "e mais N" still counts everyone
+  const people = useLoad(
+    () => unwrap(client.GET("/admin/orgs/{id}/members", { params: { path: { id: orgId }, query: { limit: 100 } } })),
+    [orgId, groups],
+  );
   if (!can("members:read")) return null;
   if (error) return <ErrorBanner error={error} onRetry={reload} />;
   if (!groups) return <Loading what="grupos de acesso" shape="lines" />;
-  const g = groups.find((x) => x.id === picked) ?? groups[0];
-  if (!manages && !g) return <Empty>Esta organização ainda não tem grupos de acesso.</Empty>;
+  if (!manages && !groups.length) return <Empty>Esta organização ainda não tem grupos de acesso.</Empty>;
+  const g = groups.find((x) => x.id === open);
   return (
-    <ListFrame
-      list={
-        groups.length ? (
-          groups.map((x) => (
-            <ListRow key={x.id} on={x.id === g?.id} onClick={() => setPicked(x.id)}>
-              <RowText
-                title={x.name}
-                sub={`${count(x.members, "pessoa", "pessoas")}, ${count(x.apps.length, "aplicativo", "aplicativos")}`}
-              />
-            </ListRow>
-          ))
-        ) : (
-          <li className="px-2.5 py-2 text-sm text-muted-foreground">Nenhum grupo ainda.</li>
-        )
-      }
-      action={manages ? <NewGroup orgId={orgId} apps={apps} onSaved={(id) => (setPicked(id), reload())} /> : undefined}
-    >
-      <div className="p-5">
-        {g ? (
-          <Detail key={g.id} orgId={orgId} g={g} apps={apps} reload={reload} manages={manages} />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Crie um grupo para cada time da organização, como Suporte, Comercial e Financeiro.
-          </p>
+    <div className="grid gap-3">
+      {manages && (
+        <div className="flex justify-end">
+          <NewGroup orgId={orgId} apps={apps} onSaved={(id) => (setOpen(id), reload())} />
+        </div>
+      )}
+      <ul className={cn(cardClass, "overflow-hidden")}>
+        {groups.length === 0 && (
+          <SettingsRow title="Nenhum grupo" hint="Crie um para cada time da organização, como Suporte, Comercial e Financeiro." />
         )}
-      </div>
-    </ListFrame>
-  );
-}
-
-function Rename({ orgId, g, onDone }: { orgId: string; g: OrgGroup; onDone: () => void }) {
-  const [name, setName] = useState(g.name);
-  return (
-    <FormDialog
-      trigger="Renomear"
-      title="Renomear o grupo"
-      submit={() =>
-        unwrap(client.PATCH("/admin/orgs/{id}/groups/{groupId}", { params: { path: { id: orgId, groupId: g.id } }, body: { name } }))
-      }
-      onDone={onDone}
-    >
-      <TextField label="Nome" name="name" required maxLength={GROUP_NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
-    </FormDialog>
+        {groups.map((x) => (
+          <SettingsRow
+            key={x.id}
+            icon={<UsersIcon />}
+            title={x.name}
+            hint={count(x.apps.length, "aplicativo", "aplicativos")}
+            action={<Faces people={(people.data?.items ?? []).filter((m) => m.groupIds?.includes(x.id))} total={x.members} />}
+            onToggle={() => setOpen(x.id)}
+          />
+        ))}
+      </ul>
+      <Dialog open={!!g} onOpenChange={(o) => !o && setOpen(undefined)}>
+        {g && (
+          <DialogContent
+            icon={<UsersIcon />}
+            title={
+              manages ? (
+                <GroupName
+                  key={g.id}
+                  name={g.name}
+                  save={(name) =>
+                    unwrap(
+                      client.PATCH("/admin/orgs/{id}/groups/{groupId}", { params: { path: { id: orgId, groupId: g.id } }, body: { name } }),
+                    )
+                  }
+                  onDone={reload}
+                />
+              ) : (
+                g.name
+              )
+            }
+            className={WIDE_MODAL}
+          >
+            <DialogBody>
+              <Detail key={g.id} orgId={orgId} g={g} apps={apps} reload={reload} manages={manages} onGone={() => setOpen(undefined)} />
+            </DialogBody>
+          </DialogContent>
+        )}
+      </Dialog>
+    </div>
   );
 }
 
@@ -325,74 +342,173 @@ function Detail({
   apps,
   reload,
   manages,
+  onGone,
 }: {
   orgId: string;
   g: OrgGroup;
   apps: AppChoice[];
   reload: () => void;
   manages: boolean;
+  onGone: () => void;
 }) {
   const [value, setValue] = useState(g.apps);
   const key = keyOf(g.apps);
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the content
   useEffect(() => setValue(g.apps), [key]);
-  const [tick, setTick] = useState(0);
   const act = useAct();
   const changed = keyOf(value) !== key;
   useLeaveGuard(changed);
   const path = { params: { path: { id: orgId, groupId: g.id } } };
-  const toggle = (m: { id: string; on: boolean }) => {
-    const p = { params: { path: { id: orgId, groupId: g.id, memberId: m.id } } };
-    act.run(
-      () =>
-        unwrap(
-          m.on
-            ? client.PUT("/admin/orgs/{id}/groups/{groupId}/members/{memberId}", p)
-            : client.DELETE("/admin/orgs/{id}/groups/{groupId}/members/{memberId}", p),
-        ),
-      () => (setTick((t) => t + 1), reload()),
-    );
-  };
   const remove = async () =>
     (await askConfirm(`Excluir o grupo ${g.name}? Quem está nele perde o acesso que vinha só dele.`)) &&
     act.run(
       () => unwrap(client.DELETE("/admin/orgs/{id}/groups/{groupId}", path)),
-      () => (notify("success", `Grupo ${g.name} excluído.`), reload()),
+      () => (notify("success", `Grupo ${g.name} excluído.`), onGone(), reload()),
     );
   return (
-    <div className="grid max-w-3xl gap-5">
+    <div className="grid gap-4">
       <ActionError error={act.error} />
-      <div className="flex items-center gap-2">
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{g.name}</h2>
+      <Tabs defaultValue="apps">
+        <TabsList className="-mx-5 px-5">
+          <TabsTrigger value="apps">
+            Aplicativos <span className="ml-1 text-muted-foreground tabular-nums">{g.apps.length}</span>
+          </TabsTrigger>
+          <TabsTrigger value="members">
+            Membros <span className="ml-1 text-muted-foreground tabular-nums">{g.members}</span>
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="apps" className="grid gap-3">
+          <PendingBar
+            count={changed ? 1 : 0}
+            busy={act.busy}
+            onDiscard={() => setValue(g.apps)}
+            onApply={() =>
+              act.run(
+                () => unwrap(client.PATCH("/admin/orgs/{id}/groups/{groupId}", { ...path, body: { apps: value } })),
+                () => (notify("success", `Grupo ${g.name} atualizado para todos que estão nele.`), reload()),
+              )
+            }
+          />
+          <AppsEditor apps={apps} value={value} onChange={setValue} disabled={act.busy || !manages} />
+        </TabsContent>
+        <TabsContent value="members">
+          <GroupMembers orgId={orgId} g={g} manages={manages} onChange={reload} />
+        </TabsContent>
+      </Tabs>
+      <div className="-mx-5 -mb-4.5 flex justify-between border-t px-5 py-3">
+        {manages ? (
+          <Button
+            variant="destructive"
+            className="border border-destructive/30 hover:border-destructive/50"
+            disabled={act.busy}
+            onClick={remove}
+          >
+            Excluir o grupo
+          </Button>
+        ) : (
+          <span />
+        )}
+        <DialogClose asChild>
+          <Button variant="outline">Fechar</Button>
+        </DialogClose>
+      </div>
+    </div>
+  );
+}
+
+type Someone = Res<"/admin/orgs/{id}/members", "get">["items"][number];
+
+/** a person in the group's list, with the one button of the moment */
+function MemberLine({ m, action, busy, onClick }: { m: Someone; action: string | false; busy: boolean; onClick: () => void }) {
+  const can = useCan();
+  const name = m.name || m.email;
+  const locked = m.orgRole === "OWNER" && !can("access:assign_all");
+  return (
+    <li className="settings-row flex items-center gap-3 px-4 py-2.5 text-sm">
+      <Avatar url={userAvatar(m.userId, m.avatarUpdatedAt)} name={name} seed={m.userId} size={26} round />
+      <span className="min-w-0 flex-1 truncate">
+        {name} {m.name && <span className="text-muted-foreground">{m.email}</span>}
+      </span>
+      {action && (
+        <Button
+          size="sm"
+          variant={action === "Adicionar" ? "outline" : "ghost"}
+          disabled={busy || locked}
+          title={locked ? "Só um dono muda o acesso de um dono." : undefined}
+          onClick={onClick}
+        >
+          {action}
+        </Button>
+      )}
+    </li>
+  );
+}
+
+/** Who is in the group, searched by the API, six at a time; "Adicionar" turns the list into the members outside it. */
+function GroupMembers({ orgId, g, manages, onChange }: { orgId: string; g: OrgGroup; manages: boolean; onChange: () => void }) {
+  const [q, setQ] = useState("");
+  const search = useDebounced(q.trim());
+  const [adding, setAdding] = useState(false);
+  const act = useAct();
+  const list = useLoad(
+    () =>
+      unwrap(
+        client.GET("/admin/orgs/{id}/members", {
+          params: { path: { id: orgId }, query: { limit: 100, q: search || undefined, groupId: adding ? undefined : g.id } },
+        }),
+      ),
+    [orgId, search, adding, g.members],
+  );
+  const items = list.data?.items ?? [];
+  const pool = adding ? items.filter((m) => !m.groupIds?.includes(g.id)) : items;
+  const page = usePage(pool, 6);
+  const more = (list.data?.total ?? 0) - items.length;
+  const look = adding ? "Buscar quem adicionar" : "Buscar membro";
+  const none = q ? "Ninguém com esse nome." : adding ? "Todo mundo da organização já está no grupo." : "Ninguém no grupo ainda.";
+  const toggle = (m: Someone) => {
+    const p = { params: { path: { id: orgId, groupId: g.id, memberId: m.id } } };
+    const name = m.name || m.email;
+    act.run(
+      () =>
+        unwrap(
+          adding
+            ? client.PUT("/admin/orgs/{id}/groups/{groupId}/members/{memberId}", p)
+            : client.DELETE("/admin/orgs/{id}/groups/{groupId}/members/{memberId}", p),
+        ),
+      () => (notify("success", adding ? `${name} entrou no grupo.` : `${name} saiu do grupo.`), list.reload(), onChange()),
+    );
+  };
+  return (
+    <div className="grid gap-3">
+      <ActionError error={act.error} />
+      <ErrorBanner error={list.error} onRetry={list.reload} />
+      <div className="flex gap-2">
+        <SearchInput value={q} onChange={(v) => (setQ(v), page.reset())} label={look} placeholder={`${look}...`} className="flex-1" />
         {manages && (
-          <>
-            <Rename key={g.name} orgId={orgId} g={g} onDone={reload} />
-            <Button variant="outline" disabled={act.busy} onClick={remove}>
-              <Trash2Icon />
-              Excluir
-            </Button>
-          </>
+          <Button size="sm" variant={adding ? "outline" : "default"} onClick={() => (setAdding(!adding), setQ(""), page.reset())}>
+            {adding ? (
+              "Ver membros"
+            ) : (
+              <>
+                <PlusIcon />
+                Adicionar
+              </>
+            )}
+          </Button>
         )}
       </div>
-      <div className="grid gap-2">
-        <SmallTitle>Quem está no grupo</SmallTitle>
-        <People orgId={orgId} tick={tick} on={(m) => !!m.groupIds?.includes(g.id)} onToggle={toggle} disabled={act.busy || !manages} />
-      </div>
-      <div className="grid gap-2">
-        <SmallTitle>Aplicativos que o grupo libera</SmallTitle>
-        <AppsEditor apps={apps} value={value} onChange={setValue} disabled={act.busy || !manages} />
-        <PendingBar
-          count={changed ? 1 : 0}
-          busy={act.busy}
-          onDiscard={() => setValue(g.apps)}
-          onApply={() =>
-            act.run(
-              () => unwrap(client.PATCH("/admin/orgs/{id}/groups/{groupId}", { ...path, body: { apps: value } })),
-              () => (notify("success", `Grupo ${g.name} atualizado para todos que estão nele.`), reload()),
-            )
-          }
-        />
-      </div>
+      {!list.data && list.loading ? (
+        <Loading what="membros" shape="lines" />
+      ) : (
+        <ul className={cn(cardClass, "overflow-hidden")}>
+          {page.shown.map((m) => (
+            <MemberLine key={m.id} m={m} action={manages && (adding ? "Adicionar" : "Tirar")} busy={act.busy} onClick={() => toggle(m)} />
+          ))}
+          {!pool.length && <li className="settings-row px-4 py-3 text-sm text-muted-foreground">{none}</li>}
+          {page.pager}
+        </ul>
+      )}
+      {more > 0 && <p className="text-xs text-muted-foreground">Mais {count(more, "pessoa", "pessoas")}: use a busca.</p>}
     </div>
   );
 }
@@ -434,6 +550,49 @@ export function InviteGroups({
 }
 
 type Access = Res<"/admin/orgs/{id}/members/{memberId}/apps", "get">;
+/** The groups of the company as pills: on = the person is in it; a click puts them in or takes them out. */
+export function GroupPills({ orgId, memberId, onChange }: { orgId: string; memberId: string; onChange: () => void }) {
+  const act = useAct();
+  const path = { params: { path: { id: orgId } } };
+  const groups = useLoad(async () => {
+    const [all, mine] = await Promise.all([
+      unwrap(client.GET("/admin/orgs/{id}/groups", path)),
+      unwrap(client.GET("/admin/orgs/{id}/groups", { params: { ...path.params, query: { memberId } } })),
+    ]);
+    return { all, mine: mine.map((g) => g.id) };
+  }, [orgId, memberId]);
+  const toggle = (g: OrgGroup, on: boolean) => {
+    const p = { params: { path: { id: orgId, groupId: g.id, memberId } } };
+    act.run(
+      () =>
+        unwrap(
+          on
+            ? client.PUT("/admin/orgs/{id}/groups/{groupId}/members/{memberId}", p)
+            : client.DELETE("/admin/orgs/{id}/groups/{groupId}/members/{memberId}", p),
+        ),
+      () => (groups.reload(), onChange()),
+    );
+  };
+  if (groups.error) return <ErrorBanner error={groups.error} onRetry={groups.reload} />;
+  if (!groups.data) return <Loading what="grupos" shape="lines" />;
+  if (groups.data.all.length === 0) return <p className="text-sm text-muted-foreground">Esta organização ainda não tem grupos.</p>;
+  return (
+    <div className="grid gap-2">
+      <ActionError error={act.error} />
+      <div className="flex flex-wrap gap-1.5">
+        {groups.data.all.map((g) => {
+          const on = !!groups.data?.mine.includes(g.id);
+          return (
+            <Pill key={g.id} on={on} disabled={act.busy} onClick={() => toggle(g, !on)}>
+              {g.name}
+            </Pill>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** In a person's access: their groups in this company and what each one gives. What is only theirs stays below. */
 export function MemberGroups({
   orgId,
@@ -452,53 +611,16 @@ export function MemberGroups({
   pick: boolean;
   onChange: () => void;
 }) {
-  const act = useAct();
-  const path = { params: { path: { id: orgId } } };
-  const groups = useLoad(async () => {
-    if (!pick) return undefined;
-    const [all, mine] = await Promise.all([
-      unwrap(client.GET("/admin/orgs/{id}/groups", path)),
-      unwrap(client.GET("/admin/orgs/{id}/groups", { params: { ...path.params, query: { memberId } } })),
-    ]);
-    return { all, mine: mine.map((g) => g.id) };
-  }, [orgId, memberId, pick]);
-  const toggle = (g: OrgGroup, on: boolean) => {
-    const p = { params: { path: { id: orgId, groupId: g.id, memberId } } };
-    act.run(
-      () =>
-        unwrap(
-          on
-            ? client.PUT("/admin/orgs/{id}/groups/{groupId}/members/{memberId}", p)
-            : client.DELETE("/admin/orgs/{id}/groups/{groupId}/members/{memberId}", p),
-        ),
-      () => (groups.reload(), onChange()),
-    );
-  };
   const gives = access.flatMap((a) => {
     const app = apps.find((x) => x.id === a.applicationId);
     return app ? a.groups.map((g) => ({ app, g })) : [];
   });
   return (
     <div className="mb-1 grid gap-4">
-      <ActionError error={act.error} />
-      <ErrorBanner error={groups.error} onRetry={groups.reload} />
-      {pick && groups.data && (
+      {pick && (
         <div className="grid gap-2">
           <SmallTitle>Grupos de acesso</SmallTitle>
-          {groups.data.all.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Esta organização ainda não tem grupos.</p>
-          ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {groups.data.all.map((g) => {
-                const on = !!groups.data?.mine.includes(g.id);
-                return (
-                  <Pill key={g.id} on={on} disabled={act.busy} onClick={() => toggle(g, !on)}>
-                    {g.name}
-                  </Pill>
-                );
-              })}
-            </div>
-          )}
+          <GroupPills orgId={orgId} memberId={memberId} onChange={onChange} />
         </div>
       )}
       {gives.length > 0 && (

@@ -1,8 +1,8 @@
 // Who may act in Aegis itself: the people, the access groups, and what each role may do inside its own company.
 import type { paths } from "@aegis/contracts";
-import { CrownIcon, PencilIcon, PlusIcon, ShieldCheckIcon, UserIcon, UsersIcon } from "lucide-react";
+import { CrownIcon, PlusIcon, ShieldCheckIcon, UserIcon, UsersIcon } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
-import { count, GROUP_NAME_MAX, RowText } from "@/components/access-parts";
+import { count, RowText } from "@/components/access-parts";
 import {
   AegisAccess,
   type AegisGroup,
@@ -15,6 +15,7 @@ import {
 } from "@/components/aegis-access";
 import { Avatar } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
+import { Faces, GroupName, WIDE_MODAL } from "@/components/group-parts";
 import { usePage } from "@/components/list-pager";
 import { PendingBar } from "@/components/pending-bar";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
@@ -22,7 +23,6 @@ import { SystemEmail, SystemFeedback, SystemLinks, type SystemSettings } from "@
 import { Button } from "@/components/ui/button";
 import { cardClass } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
 import { notify } from "@/components/ui/sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -169,7 +169,6 @@ function AddPerson({ inside, onPick }: { inside: Set<string>; onPick: (p: Someon
 /** the editor under an open row */
 const RowPanel = ({ children }: { children: React.ReactNode }) => <li className="settings-row px-4 pt-2 pb-5">{children}</li>;
 const PER = 8;
-const wide = "w-[min(46rem,calc(100vw-2rem))] max-w-none sm:max-w-none";
 const matches = (p: Someone, q: string) => !q || label(p).toLowerCase().includes(q) || p.email.toLowerCase().includes(q);
 
 function People({ d, reload }: { d: Data; reload: () => void }) {
@@ -237,7 +236,7 @@ function People({ d, reload }: { d: Data; reload: () => void }) {
             icon={<Avatar url={userAvatar(who.userId, who.avatarUpdatedAt)} name={label(who)} seed={who.userId} size={36} round />}
             title={label(who)}
             description={who.email}
-            className={wide}
+            className={WIDE_MODAL}
           >
             <DialogBody>
               <AegisAccess key={who.userId} userId={who.userId} name={label(who)} person={person} groups={d.groups} onSaved={reload} tabs />
@@ -263,28 +262,6 @@ function People({ d, reload }: { d: Data; reload: () => void }) {
         )}
       </Dialog>
     </>
-  );
-}
-
-/** up to five faces and "Ana, Carla, Davi e mais 45": the size of a group at a glance */
-function Faces({ people }: { people: AegisPerson[] }) {
-  if (!people.length) return <span className="text-[13px] text-muted-foreground">Ninguém</span>;
-  const names = people.slice(0, 3).map((p) => label(p).split(/\s+/)[0]);
-  const rest = people.length - names.length;
-  return (
-    <span className="flex items-center gap-2.5">
-      <span className="flex">
-        {people.slice(0, 5).map((p, i) => (
-          <span key={p.userId} className={cn("rounded-full ring-2 ring-card", i > 0 && "-ml-1.5")}>
-            <Avatar url={userAvatar(p.userId, p.avatarUpdatedAt)} name={label(p)} seed={p.userId} size={22} round />
-          </span>
-        ))}
-      </span>
-      <span className="max-w-56 truncate text-[13px] text-muted-foreground">
-        {names.join(", ")}
-        {rest > 0 && ` e mais ${rest}`}
-      </span>
-    </span>
   );
 }
 
@@ -320,66 +297,31 @@ function Groups({ d, reload }: { d: Data; reload: () => void }) {
             icon={<UsersIcon />}
             title={x.name}
             hint={count(x.permissions.length, "permissão", "permissões")}
-            action={<Faces people={membersOf(x, d.people)} />}
+            action={<Faces people={membersOf(x, d.people).map((p) => ({ ...p, name: label(p) }))} />}
             onToggle={() => setOpen(x.id)}
           />
         ))}
       </SettingsGroup>
       <Dialog open={!!g} onOpenChange={(o) => !o && setOpen(undefined)}>
         {g && (
-          <DialogContent icon={<UsersIcon />} title={<GroupName key={g.id} g={g} onDone={reload} />} className={wide}>
+          <DialogContent
+            icon={<UsersIcon />}
+            title={
+              <GroupName
+                key={g.id}
+                name={g.name}
+                save={(name) => unwrap(client.PATCH("/admin/aegis/groups/{id}", { params: { path: { id: g.id } }, body: { name } }))}
+                onDone={reload}
+              />
+            }
+            className={WIDE_MODAL}
+          >
             <DialogBody>
               <GroupDetail key={g.id} g={g} people={d.people} reload={reload} onGone={() => setOpen(undefined)} />
             </DialogBody>
           </DialogContent>
         )}
       </Dialog>
-    </>
-  );
-}
-
-/** the group's name in the modal's title: a click turns it into a field, Enter or leaving it saves, Esc keeps the old one */
-function GroupName({ g, onDone }: { g: AegisGroup; onDone: () => void }) {
-  const [editing, setEditing] = useState(false);
-  const [v, setV] = useState(g.name);
-  const act = useAct();
-  const save = () => {
-    const name = v.trim();
-    if (!name || name === g.name) return (setEditing(false), setV(g.name));
-    act.run(
-      () => unwrap(client.PATCH("/admin/aegis/groups/{id}", { params: { path: { id: g.id } }, body: { name } })),
-      () => (setEditing(false), notify("success", `Grupo renomeado para ${name}.`), onDone()),
-    );
-  };
-  if (!editing)
-    return (
-      <button
-        type="button"
-        title="Renomear"
-        onClick={() => (setV(g.name), setEditing(true))}
-        className="group/name -mx-1.5 flex max-w-full items-center gap-2 rounded-md px-1.5 text-left hover:bg-surface-2"
-      >
-        <span className="truncate">{g.name}</span>
-        <PencilIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/name:opacity-100" />
-      </button>
-    );
-  return (
-    <>
-      <Input
-        autoFocus
-        aria-label="Nome do grupo"
-        className="h-8 text-base font-semibold"
-        maxLength={GROUP_NAME_MAX}
-        value={v}
-        disabled={act.busy}
-        onChange={(e) => setV(e.target.value)}
-        onBlur={save}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
-          if (e.key === "Escape") e.preventDefault(), e.stopPropagation(), setV(g.name), setEditing(false);
-        }}
-      />
-      <ActionError error={act.error} />
     </>
   );
 }
