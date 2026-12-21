@@ -323,14 +323,20 @@ body {
   color: inherit;
 }
 
-/* checkbox and radio: 2px accent border; checked = a filled square inside */
+/* checkbox and radio: 2px border, quiet while off; the accent when on or under the mouse; checked = a filled square inside */
 [data-style="cgit"] [data-slot="checkbox"],
 [data-style="cgit"] [data-slot="radio-group-item"] {
-  border: 2px solid var(--primary);
+  border: 2px solid color-mix(in oklab, var(--muted-foreground) 55%, transparent);
   background: transparent;
+}
+[data-style="cgit"] [data-slot="checkbox"]:hover,
+[data-style="cgit"] [data-slot="radio-group-item"]:hover,
+[data-style="cgit"] [data-slot="radio-group-item"][data-state="checked"] {
+  border-color: var(--primary);
 }
 [data-style="cgit"] [data-slot="checkbox"][data-state="checked"],
 [data-style="cgit"] [data-slot="checkbox"][data-state="indeterminate"] {
+  border-color: var(--primary);
   background: transparent;
 }
 
