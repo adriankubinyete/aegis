@@ -15,7 +15,7 @@ const DOT: Record<Tone, string> = {
 };
 
 /** The pages of "Conta" (profile, security, appearance): one centered column, the same width on all of them. */
-export const accountColumn = "mx-auto w-full max-w-5xl";
+export const accountColumn = "mx-auto w-full max-w-400 lg:w-2/3";
 
 /** A page of settings only, in that column. */
 export const SettingsPage = ({ title, description, children }: { title: string; description?: string; children: ReactNode }) => (
