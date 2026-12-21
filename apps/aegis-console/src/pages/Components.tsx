@@ -10,8 +10,11 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
+  SmartphoneIcon,
+  UserRoundKeyIcon,
 } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
+import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { cardClass } from "@/components/ui/card";
@@ -69,6 +72,61 @@ const Hint = ({ id, error, children }: { id?: string; error?: boolean; children:
     {children}
   </p>
 );
+
+// ---------- settings ----------
+/** What a row takes on its right: nothing (it opens), a button, a select, a switch. */
+function Settings() {
+  const [open, setOpen] = useState(true);
+  const [role, setRole] = useState<string>("MEMBER");
+  const [on, setOn] = useState(true);
+  return (
+    <div className="max-w-3xl">
+      <SettingsGroup title="Título do grupo" description="Fica fora do cartão. Um cartão por assunto, uma linha por opção.">
+        <SettingsRow
+          icon={<UserRoundKeyIcon />}
+          title="Linha que abre"
+          tone="success"
+          hint="Só ela tem hover: a linha inteira é um botão"
+          open={open}
+          onToggle={() => setOpen(!open)}
+        />
+        {open && (
+          <SettingsRow
+            sub
+            title="Linha de dentro"
+            hint="Recuada, sem ícone."
+            action={
+              <Button variant="outline" size="sm">
+                Remover
+              </Button>
+            }
+          />
+        )}
+        <SettingsRow
+          icon={<SmartphoneIcon />}
+          title="Linha com botão"
+          tone="neutral"
+          hint="Desligado"
+          action={
+            <Button variant="outline" size="sm">
+              Configurar
+            </Button>
+          }
+        />
+        <SettingsRow
+          title="Linha com seletor"
+          hint="Sem ícone e sem bolinha."
+          action={<RoleSelect label="Papel" value={role} onChange={setRole} />}
+        />
+        <SettingsRow
+          title="Linha com interruptor"
+          hint="A mudança vale na hora."
+          action={<Switch aria-label="Linha com interruptor" checked={on} onCheckedChange={setOn} />}
+        />
+      </SettingsGroup>
+    </div>
+  );
+}
 
 // ---------- buttons ----------
 function Buttons() {
@@ -135,10 +193,10 @@ const ROLES = [
   { id: "OWNER", label: "Dono" },
 ] as const;
 
-function RoleSelect({ id, value, onChange }: { id?: string; value: string; onChange: (v: string) => void }) {
+function RoleSelect({ id, label, value, onChange }: { id?: string; label?: string; value: string; onChange: (v: string) => void }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger id={id}>
+      <SelectTrigger id={id} aria-label={label}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -780,6 +838,9 @@ export default function Components() {
       </Sect>
       <Sect title="Seleção">
         <Choices />
+      </Sect>
+      <Sect title="Configurações em grupo">
+        <Settings />
       </Sect>
       <Sect title="Badges, vazio e carregando">
         <div className="grid gap-3.5 md:grid-cols-3">

@@ -386,6 +386,29 @@ body {
 [data-page] > :nth-child(7) {
   animation-delay: 240ms;
 }
+/* components/settings.tsx: the line between rows is inset, and goes away around the row under the pointer */
+.settings-row {
+  position: relative;
+}
+.settings-row + .settings-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 1rem auto;
+  border-top: 1px solid var(--border);
+  pointer-events: none;
+  transition: opacity 100ms;
+}
+@media (min-width: 40rem) {
+  .settings-row + .settings-row[data-sub]::before {
+    left: 4rem;
+  }
+}
+@media (hover: hover) {
+  .settings-row:has(> button:hover)::before,
+  .settings-row:has(> button:hover) + .settings-row::before {
+    opacity: 0;
+  }
+}
 /* a skeleton waits a moment before it shows: a fast answer never flashes it */
 .animate-enter-late {
   animation: aegis-enter 180ms cubic-bezier(0.2, 0, 0, 1) 150ms backwards;

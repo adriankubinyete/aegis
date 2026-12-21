@@ -225,7 +225,7 @@ Keep the preset id `aegis`: ids are stored in each browser. The CSS defaults in 
 
 - 4 px base unit; spacing steps in the front matter.
 - IdP pages: one centered card, `min(100%, 360px)` wide, the light or dark logo above it. Each way to sign in has one main action and one link, "Usar outra forma", which leads back to the list of ways. An error shows by its field, not in a toast.
-- Console: a sidebar plus content (see `docs/superpowers/specs/2026-12-14-console-layout-design.md`); content uses the full width; tables scroll horizontally inside their own box on narrow screens.
+- Console: a sidebar plus content (see `docs/superpowers/specs/2026-12-14-console-layout-design.md`); content uses the full width (settings pages: see "Settings group"); tables scroll horizontally inside their own box on narrow screens.
 - Spacing is semantic: things that belong together sit closer. A title and its description: 4 px. A section header and its content: 16 px. Sections: 40 px. A create or edit action sits on its section title row, never on its own line above the content.
 - Touch targets are at least 40 px tall (44 px on the IdP pages at phone width).
 
@@ -260,6 +260,7 @@ Things appear; they do not pop. Motion is short and quiet, and only tells what c
 - **Danger button**: solid, `danger-solid-dark` / `danger-solid-light`, white text. Deleting asks the user to type the name.
 - **Input**: surface fill, 1 px border; focus = border in ring color plus a 3 px ring at 20% opacity. Every text input has a `maxLength` equal to its zod `.max()` (see `CLAUDE.md`).
 - **Card** (`components/ui/card.tsx`, after the shadcn Card): surface fill, 1 px border, `lg` corners, 16 px padding. A line under the title and between rows, edge to edge; a row shows a `surface-2` block on hover. Never build a card by hand: use `Card`, or `cardClass` for a surface with its own layout.
+- **Settings group** (`components/settings.tsx`): for options a person changes, not for data (tables, metrics). The title and description stay outside the box, on the same left edge as the row text; the page is one centered column, up to 768 px. The line between rows is inset 16 px. A row has a hover only when the whole row opens something: a `surface-2` block from edge to edge, and the lines above and below it go away. Otherwise its button, select or switch sits on the right. The state is a dot and a text.
 - **Badge**: pill, tinted background of its status color, text in the status color. The dot means a state (Ativo, Suspenso); a label that is not a state (an event: Criado, Excluído) has no dot (`dot={false}`).
 - **Technical names**: where people trace things (the audit), show the keys as recorded (`auth.login`, `orgRole`) in monospace; translate only the grouping (the kind of resource).
 - **Locked control**: a control the person may not use is hidden when it is an action (a button, a menu item) and shown disabled when it shows a state (a switch, a value), with a padlock whose tooltip names the missing permission ("Você não tem a permissão de mudar papéis (members.roles:manage)."), never a role: roles grant permissions and can change. Never disable without saying why.

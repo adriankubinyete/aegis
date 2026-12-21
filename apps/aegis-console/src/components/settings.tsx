@@ -1,0 +1,97 @@
+// A settings group: the title outside the box, one box per subject, one row per setting (after Linear's settings).
+import { ChevronRightIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import type { Tone } from "@/components/ui/badge";
+import { cardClass } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+
+const DOT: Record<Tone, string> = {
+  neutral: "bg-muted-foreground",
+  info: "bg-link",
+  success: "bg-ok",
+  warning: "bg-warn",
+  error: "bg-destructive",
+};
+
+export const SettingsGroup = ({ title, description, children }: { title: string; description?: string; children: ReactNode }) => (
+  <section className="mt-10 first:mt-0">
+    <div className="mb-4 px-4">
+      <h2 className="text-base font-semibold">{title}</h2>
+      {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
+    </div>
+    <ul className={cn(cardClass, "overflow-hidden")}>{children}</ul>
+  </section>
+);
+
+/**
+ * One setting. With `onToggle` the whole row is a button that opens the rows after it, and only then it has a hover:
+ * a block from edge to edge, with no line above or below (`.settings-row` in styles.css). `sub` is a row inside an
+ * open one.
+ */
+export function SettingsRow({
+  icon,
+  title,
+  hint,
+  tone,
+  action,
+  sub,
+  open = false,
+  onToggle,
+}: {
+  icon?: ReactNode;
+  title: string;
+  hint: ReactNode;
+  /** the dot before the hint; without it, no dot */
+  tone?: Tone;
+  action?: ReactNode;
+  sub?: boolean;
+  open?: boolean;
+  onToggle?: () => void;
+}) {
+  const body = (
+    <>
+      {icon && (
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-foreground/9 text-muted-foreground [&_svg]:size-4.5">
+          {icon}
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium wrap-anywhere">{title}</span>
+        <span className="mt-0.5 flex items-baseline gap-2 text-[13px] text-muted-foreground">
+          {tone && <span aria-hidden className={cn("size-1.5 shrink-0 -translate-y-0.5 rounded-full", DOT[tone])} />}
+          <span className="min-w-0 wrap-anywhere">{hint}</span>
+        </span>
+      </span>
+    </>
+  );
+  const box = "flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm";
+  return (
+    <li className={cn("settings-row", sub && "animate-enter")} data-sub={sub || undefined}>
+      {onToggle ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={onToggle}
+          className={cn(
+            box,
+            "group/row cursor-pointer transition-colors duration-100 hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          )}
+        >
+          {body}
+          <ChevronRightIcon
+            aria-hidden
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-[rotate,color] duration-100 group-hover/row:text-foreground",
+              open && "rotate-90",
+            )}
+          />
+        </button>
+      ) : (
+        <div className={cn(box, sub && "sm:pl-16")}>
+          {body}
+          {action && <span className="shrink-0">{action}</span>}
+        </div>
+      )}
+    </li>
+  );
+}
