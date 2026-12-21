@@ -24,9 +24,9 @@ services:
       aegis-db: { condition: service_healthy, required: false }
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://aegis:${AEGIS_DB_PASSWORD:?set AEGIS_DB_PASSWORD (or DATABASE_URL, for a database of your own)}@aegis-db:5432/aegis}
-      ISSUER: ${ISSUER:?set ISSUER, e.g. https://auth.aegis.falevox.com.br}
+      ISSUER: ${ISSUER:?set ISSUER, e.g. https://auth.example.com}
       SERVICE_NAME: ${SERVICE_NAME:-} # optional: the name in authenticator apps and passkey prompts
-      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-auth.aegis.falevox.com.br}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-}
       WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-}
       REDIS_URL: ${REDIS_URL:-} # optional: external Redis for rate limits shared by replicas
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-} # optional: sign-in with Google

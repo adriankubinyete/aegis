@@ -29,19 +29,15 @@ export interface ApplicationsService {
   list(
     page: PageQuery & Sort & { orgId?: string; status?: "ACTIVE" | "SUSPENDED" },
   ): Promise<{ items: Application[]; nextCursor: string | null; total: number }>;
-  /** 409: provisioning needs a client secret, and is never for the system app */
+  /** 409: provisioning needs a client secret */
   update(id: string, data: ApplicationChanges): Promise<Application>;
   rotateSecret(id: string): Promise<{ app: Application; clientSecret: string }>;
-  /** Suspends (no sign-in, no token) or reactivates the app. 409 for the system app. */
+  /** Suspends (no sign-in, no token) or reactivates the app. */
   setStatus(id: string, status: "ACTIVE" | "SUSPENDED"): Promise<Application>;
-  /** Deletes the app with its roles, permissions and icon. 409 for the system app or while an org is entitled to it. */
+  /** Deletes the app with its roles, permissions and icon. 409 while an org is entitled to it. */
   remove(id: string): Promise<Application>;
-  /** Boot only: the system app (created once, flagged system). */
-  ensureSystem(i: { slug: string; name: string }): Promise<Application>;
   /** stores the icon (the type comes from the bytes: PNG, JPEG or WebP); throws 400 for anything else or over the size */
   setIcon(id: string, data: Buffer): Promise<Application>;
-  /** sets the picture only when the app has none (boot: the Aegis app gets the Aegis logo; a later upload stays) */
-  ensureIcon(id: string, data: Buffer): Promise<void>;
   removeIcon(id: string): Promise<Application>;
   /** the public icon of a client, or null */
   iconByClientId(clientId: string): Promise<{ type: string; data: Uint8Array } | null>;

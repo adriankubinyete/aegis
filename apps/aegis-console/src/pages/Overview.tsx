@@ -12,13 +12,14 @@ import {
   UserXIcon,
 } from "lucide-react";
 import type * as React from "react";
+import { AppIcon } from "@/components/app-icon";
 import { Avatar } from "@/components/avatar";
 import { Card, Stat } from "@/components/cards";
 import { DayBars } from "@/components/day-bars";
 import { Badge } from "@/components/ui/badge";
 import { CardContent, cardListClass, cardRowClass } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { orgIcon } from "@/lib/avatar";
+import { orgIcon, userAvatar } from "@/lib/avatar";
 import { plural } from "@/lib/chart";
 import { actorText, EVENT } from "@/lib/events";
 import { usePermissions } from "@/lib/perms";
@@ -47,7 +48,7 @@ function MySecurity() {
         </a>
       }
     >
-      <CardContent className="flex items-start gap-3">
+      <CardContent className="flex items-center gap-3">
         <span
           className={`grid size-9 shrink-0 place-items-center rounded-lg [&_svg]:size-4.5 ${issues.length ? "bg-warn-bg text-warn" : "bg-ok-bg text-ok"}`}
         >
@@ -61,7 +62,7 @@ function MySecurity() {
               ))}
             </ul>
           ) : (
-            <p>Tudo em ordem: segundo fator ativo e códigos de recuperação disponíveis.</p>
+            <p>Tudo em ordem.</p>
           )}
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Badge tone={f.passkeys ? "success" : "neutral"}>
@@ -104,17 +105,36 @@ function Activity({ scope }: { scope: string | null }) {
       {a.data.items.length === 0 ? (
         <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nenhum evento ainda.</p>
       ) : (
-        <ul className={cardListClass}>
-          {a.data.items.map((e) => (
-            <li key={e.id} className={`flex animate-enter items-baseline justify-between gap-3 ${cardRowClass}`}>
-              <span className="min-w-0 truncate">
-                {EVENT[e.action] ?? e.action}
-                <span className="text-muted-foreground"> · {actorText(e)}</span>
-              </span>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{when(e.at)}</span>
-            </li>
-          ))}
-        </ul>
+        <table className="w-full text-sm">
+          <thead className="border-b text-xs text-muted-foreground">
+            <tr>
+              <th className="h-9 px-4 text-center font-medium">Data</th>
+              <th className="h-9 px-4 text-left font-medium">Evento</th>
+              <th className="h-9 px-4 text-center font-medium">Autor</th>
+            </tr>
+          </thead>
+          <tbody className="[&_tr:last-child]:border-0 [&_tr]:border-b">
+            {a.data.items.map((e) => (
+              <tr key={e.id} className="animate-enter">
+                <td className="h-10 px-4 text-center whitespace-nowrap text-muted-foreground tabular-nums">{when(e.at)}</td>
+                <td className="h-10 px-4">{EVENT[e.action] ?? e.action}</td>
+                <td className="h-10 px-4 text-center text-muted-foreground">
+                  <span className="inline-flex max-w-full items-center gap-2">
+                    {e.actorAppId ? (
+                      <AppIcon id={e.actorAppId} url={null} name={e.actorAppName ?? "?"} size={20} />
+                    ) : (
+                      e.actorId &&
+                      e.actorEmail && (
+                        <Avatar url={userAvatar(e.actorId, e.actorAvatarUpdatedAt)} name={e.actorEmail} seed={e.actorId} size={20} round />
+                      )
+                    )}
+                    <span className="truncate">{actorText(e)}</span>
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </Card>
   );
@@ -253,7 +273,7 @@ function Attention({ data, scope }: { data: Data | null | undefined; scope: stri
   );
 }
 
-export default function Overview({ staff }: { staff: boolean }) {
+export default function Overview() {
   const scope = useOrgScope();
   const perms = usePermissions(scope);
   const me = useLoad(() => unwrap(client.GET("/admin/session")), []);
@@ -282,8 +302,8 @@ export default function Overview({ staff }: { staff: boolean }) {
       <Stats data={now} scope={scope} />
       <div className="flex flex-wrap items-start gap-4">
         <div className="grid min-w-0 flex-[2_1_28rem] grid-cols-1 gap-4 empty:hidden">
-          <Access access={now?.access} loading={data.loading && (staff || perms.can("audit:read"))} />
-          {(staff || perms.can("audit:read")) && <Activity scope={scope} />}
+          <Access access={now?.access} loading={data.loading && perms.can("audit:read")} />
+          {perms.can("audit:read") && <Activity scope={scope} />}
         </div>
         <div className="grid max-w-xl min-w-0 flex-[1_1_20rem] grid-cols-1 gap-4">
           <Attention data={now} scope={scope} />

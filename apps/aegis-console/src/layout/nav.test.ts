@@ -1,35 +1,32 @@
 import { describe, expect, test } from "bun:test";
 import { type Command, canOpen, capKind, crumbs, filterCommands, parseRoute, visibleNav } from "./nav";
 
-describe("staff-only page (Componentes)", () => {
-  test("only platform staff may open it", () => {
+const all = () => true;
+describe("who sees each page", () => {
+  test("the gallery (Componentes) only with access to Aegis; not known yet: hidden", () => {
     expect(canOpen("componentes", true)).toBe(true);
     expect(canOpen("componentes", false)).toBe(false);
-    expect(canOpen("componentes", undefined)).toBe(false); // not known yet: hidden
+    expect(canOpen("componentes", undefined)).toBe(false);
+    expect(visibleNav(undefined).some((n) => n.section === "componentes")).toBe(false);
   });
-  test("other pages stay open to everyone", () => {
+  test("pages about the person stay open to everyone", () => {
     for (const s of ["orgs", "profile", "security", "appearance"]) expect(canOpen(s, false)).toBe(true);
   });
-  test("apps, users, audit and health are staff only (the API refuses them to everyone else)", () => {
-    for (const s of ["apps", "users", "audit", "health"]) {
-      expect(canOpen(s, false)).toBe(false);
-      expect(canOpen(s, true)).toBe(true);
-      expect(visibleNav(false).some((n) => n.section === s)).toBe(false);
+  test("the others by their permission, also with access to Aegis (a group may give only part of it)", () => {
+    const perm = { apps: "catalog:read", users: "users:read", audit: "audit:read", health: "health:read", aegis: "permissions:manage" };
+    for (const [s, p] of Object.entries(perm)) {
+      expect(canOpen(s, true)).toBe(false);
+      expect(canOpen(s, true, (x) => x === p)).toBe(true);
+      expect(visibleNav(true).some((n) => n.section === s)).toBe(false);
     }
+    expect(visibleNav(true, all).map((n) => n.section)).toEqual(expect.arrayContaining(Object.keys(perm)));
     expect(canOpen("nope", false)).toBe(true); // the router answers "Página não encontrada."
   });
-  test("audit and users open to whoever holds the permission in the chosen org (an org owner), never apps or health", () => {
+  test("an org owner, with the permissions of their org: audit and users, never apps, health or Aegis", () => {
     const owner = (p: string) => p === "audit:read" || p === "users:read";
-    expect(canOpen("audit", false, owner)).toBe(true);
-    expect(canOpen("users", false, owner)).toBe(true);
-    expect(canOpen("apps", false, owner)).toBe(false);
-    expect(visibleNav(false, owner).map((n) => n.section)).toEqual(expect.arrayContaining(["audit", "users"]));
-    expect(visibleNav(false, owner).some((n) => n.section === "health")).toBe(false);
-  });
-  test("the menu shows it only to staff", () => {
-    expect(visibleNav(true).some((n) => n.section === "componentes")).toBe(true);
-    expect(visibleNav(false).some((n) => n.section === "componentes")).toBe(false);
-    expect(visibleNav(undefined).some((n) => n.section === "componentes")).toBe(false);
+    const seen = visibleNav(false, owner).map((n) => n.section);
+    expect(seen).toEqual(expect.arrayContaining(["audit", "users"]));
+    for (const s of ["apps", "health", "aegis"]) expect(seen).not.toContain(s);
   });
 });
 
@@ -45,9 +42,9 @@ describe("routes and breadcrumb", () => {
       { label: "Usuários", href: "/console/users" },
       { label: "Adrian" },
     ]);
-    expect(crumbs({ section: "orgs", id: "1" }, { org: "Falevox" })).toEqual([
+    expect(crumbs({ section: "orgs", id: "1" }, { org: "Acme" })).toEqual([
       { label: "Organizações", href: "/console/orgs" },
-      { label: "Falevox" },
+      { label: "Acme" },
     ]);
     expect(crumbs({ section: "apps", id: "1" }, {})[1]).toEqual({ label: "…" });
     expect(crumbs({ section: "nope" }, {})).toEqual([]);

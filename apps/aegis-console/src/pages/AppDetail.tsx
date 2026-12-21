@@ -1,7 +1,7 @@
 import { ChevronRightIcon, ListChecksIcon, PencilIcon, SearchXIcon, Trash2Icon } from "lucide-react";
 import type * as React from "react";
 import { type FormEvent, Fragment, useEffect, useMemo, useState } from "react";
-import { AppIconEditor } from "@/components/app-icon";
+import { AppIcon, AppIconEditor } from "@/components/app-icon";
 import { AppProvisioning } from "@/components/app-provisioning";
 import { AppWebhook } from "@/components/app-webhook";
 import { Card } from "@/components/cards";
@@ -39,6 +39,7 @@ import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { HelpTip } from "@/components/ui/tooltip";
 import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
 import { changedRoles, groupState, resourceTree, setMany } from "@/lib/matrix";
+import { usePermissions } from "@/lib/perms";
 import { matches } from "@/lib/search";
 import { useSelection } from "@/lib/selection";
 import { cn } from "@/lib/utils";
@@ -46,10 +47,12 @@ import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { navigate, useLeaveGuard } from "../router";
 import {
+  ActionError,
   Empty,
   ErrorBanner,
   Field,
   FormDialog,
+  FormErrorLine,
   FormErrors,
   isForbidden,
   ListState,
@@ -156,33 +159,25 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
         checked={mfa}
         onChange={setMfa}
       />
-      {!app.system && (
-        <>
-          <SwitchRow
-            label="Entrar com o Google"
-            help="Mostra o botão do Google no login deste aplicativo. A tela do Google mostra o nome do projeto cadastrado lá, não o deste aplicativo."
-            checked={google}
-            onChange={setGoogle}
-          />
-          <SwitchRow
-            label="Usar a marca do aplicativo no login"
-            help="As telas de entrada e os e-mails passam a mostrar o ícone, o nome e a cor deste aplicativo, sem a marca do Aegis."
-            checked={color !== null}
-            onChange={(on) => setColor(on ? (app.brandColor ?? BRAND_START) : null)}
-          />
-          {color !== null && (
-            <div className="flex items-center gap-3">
-              <ColorPicker
-                label="Cor da marca"
-                value={color}
-                onChange={(c) => setColor(c.length === 4 ? c.replace(/[0-9a-f]/g, "$&$&") : c)}
-              />
-              <span className="text-sm">
-                Cor dos botões <code className="font-mono text-xs text-muted-foreground">{color}</code>
-              </span>
-            </div>
-          )}
-        </>
+      <SwitchRow
+        label="Entrar com o Google"
+        help="Mostra o botão do Google no login deste aplicativo. A tela do Google mostra o nome do projeto cadastrado lá, não o deste aplicativo."
+        checked={google}
+        onChange={setGoogle}
+      />
+      <SwitchRow
+        label="Usar a marca do aplicativo no login"
+        help="As telas de entrada e os e-mails passam a mostrar o ícone, o nome e a cor deste aplicativo, sem a marca do Aegis."
+        checked={color !== null}
+        onChange={(on) => setColor(on ? (app.brandColor ?? BRAND_START) : null)}
+      />
+      {color !== null && (
+        <div className="flex items-center gap-3">
+          <ColorPicker label="Cor da marca" value={color} onChange={(c) => setColor(c.length === 4 ? c.replace(/[0-9a-f]/g, "$&$&") : c)} />
+          <span className="text-sm">
+            Cor dos botões <code className="font-mono text-xs text-muted-foreground">{color}</code>
+          </span>
+        </div>
       )}
     </FormDialog>
   );
@@ -246,7 +241,7 @@ function RoleMatrix({
 
   return (
     <>
-      <ErrorBanner error={act.error} />
+      <ActionError error={act.error} />
       <Table>
         <TableHeader>
           <TableRow>
@@ -463,7 +458,7 @@ function RolePermsSheet({
           />
         </SheetHeader>
         <div className="flex-1 overflow-y-auto px-2 py-3">
-          <ErrorBanner error={act.error} />
+          <FormErrorLine error={act.error} />
           {shown.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Nenhum resultado para “{q}”.</p>}
           {resourceTree(shown).map((n) => {
             const st = groupState(draft, n.ids);
@@ -567,7 +562,6 @@ function EditRole({
         <form className="contents" onSubmit={save}>
           <FormErrors.Provider value={{ error: act.error, claimed }}>
             <DialogBody>
-              <ErrorBanner error={act.error} />
               <TextField
                 label="Nome"
                 name="name"
@@ -579,10 +573,11 @@ function EditRole({
               />
               <SwitchRow
                 label="Delegável"
-                help="Administradores da organização podem dar e tirar este papel dos membros. Sem isso, só o dono da organização e a equipe da plataforma."
+                help="Administradores da organização podem dar e tirar este papel dos membros. Sem isso, só o dono da organização e quem tem essa permissão no Aegis."
                 checked={delegable}
                 onChange={setDelegable}
               />
+              <FormErrorLine error={act.error} />
             </DialogBody>
           </FormErrors.Provider>
           <DialogFooter>
@@ -622,6 +617,7 @@ function AppHeader({
   busy,
   onIconChanged,
   onToggleStatus,
+  manage,
 }: {
   app: App;
   secret?: string;
@@ -631,26 +627,31 @@ function AppHeader({
   busy: boolean;
   onIconChanged: () => void;
   onToggleStatus: () => void;
+  /** catalog:manage: without it the page only shows */
+  manage: boolean;
 }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <AppIconEditor appId={a.id} url={a.iconUrl} name={a.name} onDone={onIconChanged} />
+          {manage ? (
+            <AppIconEditor appId={a.id} url={a.iconUrl} name={a.name} onDone={onIconChanged} />
+          ) : (
+            <AppIcon id={a.id} url={a.iconUrl} name={a.name} size={44} />
+          )}
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-2">
               <h1 className="truncate text-xl font-semibold">{a.name}</h1>
               {a.status === "SUSPENDED" && <Badge tone="error">Suspenso</Badge>}
-              {a.system && <Badge tone="info">Sistema</Badge>}
               <Badge tone={a.confidential ? "info" : "neutral"}>{a.confidential ? "Confidencial" : "Público"}</Badge>
               {a.requireMfa && <Badge tone="warning">Exige segundo fator</Badge>}
             </div>
             <CopyField value={a.clientId} done="Client ID copiado." label="Copiar o client ID" className="mt-0.5 text-muted-foreground" />
           </div>
         </div>
-        <div className="flex gap-2">
-          {edit}
-          {!a.system && (
+        {manage && (
+          <div className="flex gap-2">
+            {edit}
             <Button
               variant={a.status === "SUSPENDED" ? "default" : "outline"}
               className={a.status === "SUSPENDED" ? undefined : "text-destructive hover:bg-destructive/10 hover:text-destructive"}
@@ -659,14 +660,14 @@ function AppHeader({
             >
               {a.status === "SUSPENDED" ? "Reativar" : "Suspender"}
             </Button>
-          )}
-          {/* only confidential apps have a secret: the button is an action, so it is not shown at all for public ones */}
-          {a.confidential && (
-            <Button onClick={rotate} disabled={busy}>
-              Gerar novo secret
-            </Button>
-          )}
-        </div>
+            {/* only confidential apps have a secret: the button is an action, so it is not shown at all for public ones */}
+            {a.confidential && (
+              <Button onClick={rotate} disabled={busy}>
+                Gerar novo secret
+              </Button>
+            )}
+          </div>
+        )}
       </div>
       {secret && <Secret label="Novo client secret." value={secret} onDismiss={onDismissSecret} />}
     </>
@@ -757,23 +758,17 @@ function DangerZone({ app: a }: { app: App }) {
 /** The overview tab: every setting of the app, in one list. */
 function AppDetails({
   items,
-  system,
   app,
   onChanged,
+  manage,
 }: {
   items: [string, React.ReactNode][];
-  system: boolean;
   app: App;
   onChanged: () => void;
+  manage: boolean;
 }) {
   return (
     <div className="grid gap-4">
-      {system && (
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          Este é o próprio Aegis: os papéis e a matriz daqui decidem o que cada pessoa pode fazer no console. Ele não pode ser apagado e as
-          permissões dele são fixas.
-        </p>
-      )}
       <Card title="Detalhes">
         <dl className={cardListClass}>
           {items.map(([k, v]) => (
@@ -784,9 +779,13 @@ function AppDetails({
           ))}
         </dl>
       </Card>
-      {!system && <AppProvisioning app={app} onDone={onChanged} />}
-      {!system && <AppWebhook app={app} />}
-      {!system && <DangerZone app={app} />}
+      {manage && (
+        <>
+          <AppProvisioning app={app} onDone={onChanged} />
+          <AppWebhook app={app} />
+          <DangerZone app={app} />
+        </>
+      )}
     </div>
   );
 }
@@ -803,26 +802,22 @@ function appItems(a: App): [string, React.ReactNode][] {
     ],
     ["Tipo", a.confidential ? "Confidencial (com client secret)" : "Público (só PKCE)"],
     ["Segundo fator", a.requireMfa ? "Exigido em toda entrada" : "Não exigido"],
-    ...(a.system
-      ? []
-      : ([
-          [
-            "Tela de login",
-            <span key="b" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {a.brandColor ? (
-                <span className="inline-flex items-center gap-2">
-                  <span className="size-4 rounded border" style={{ background: a.brandColor }} />
-                  Com a marca do aplicativo
-                </span>
-              ) : (
-                "Com a marca do Aegis"
-              )}
-              <a href={previewUrl(a)} target="_blank" rel="noreferrer" className="text-link hover:underline">
-                Ver a tela
-              </a>
-            </span>,
-          ],
-        ] as [string, React.ReactNode][])),
+    [
+      "Tela de login",
+      <span key="b" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {a.brandColor ? (
+          <span className="inline-flex items-center gap-2">
+            <span className="size-4 rounded border" style={{ background: a.brandColor }} />
+            Com a marca do aplicativo
+          </span>
+        ) : (
+          "Com a marca do Aegis"
+        )}
+        <a href={previewUrl(a)} target="_blank" rel="noreferrer" className="text-link hover:underline">
+          Ver a tela
+        </a>
+      </span>,
+    ],
     ["URIs de redirecionamento", <UriList key="r" uris={a.redirectUris} empty="nenhuma" />],
     ["URIs pós-logout", <UriList key="l" uris={a.postLogoutRedirectUris} empty="nenhuma" />],
   ];
@@ -855,7 +850,6 @@ function useAppActions({
       () => (notify("success", suspend ? `${a0.name} suspenso.` : `${a0.name} reativado.`), app.reload()),
     );
   };
-  // system roles and the aegis app's permissions cannot be deleted, so the caller leaves them out
   const selRoles = useSelection(roleIds);
   const selPerms = useSelection(permIds);
   const bulkDelete = async (kind: "roles" | "perms") => {
@@ -875,6 +869,7 @@ function useAppActions({
 }
 
 export default function AppDetail({ id }: { id: string }) {
+  const manage = usePermissions(null).can("catalog:manage");
   const params = { params: { path: { id } } };
   const app = useLoad(() => unwrap(client.GET("/admin/apps/{id}", params)), [id]);
   const roles = useLoad(() => unwrap(client.GET("/admin/apps/{id}/roles", params)), [id]);
@@ -902,8 +897,8 @@ export default function AppDetail({ id }: { id: string }) {
     params,
     app,
     act,
-    roleIds: pagedRoles.items.filter((r) => !r.systemKey).map((r) => r.id),
-    permIds: app.data?.system ? [] : pagedPerms.items.map((p) => p.id),
+    roleIds: manage ? pagedRoles.items.map((r) => r.id) : [],
+    permIds: manage ? pagedPerms.items.map((p) => p.id) : [],
     reloadAll,
   });
   const rotate = async () => {
@@ -916,7 +911,7 @@ export default function AppDetail({ id }: { id: string }) {
   if (isForbidden(app.error)) return <NoAccess what="este aplicativo" />;
   return (
     <>
-      <ErrorBanner error={app.error} />
+      <ErrorBanner error={app.error} onRetry={app.reload} />
       {app.loading && <Loading what="aplicativo" shape="page" />}
       {a && (
         <Tabs value={tab} onValueChange={setTab}>
@@ -931,6 +926,7 @@ export default function AppDetail({ id }: { id: string }) {
                 busy={act.busy}
                 onIconChanged={app.reload}
                 onToggleStatus={toggleStatus}
+                manage={manage}
               />
             }
           >
@@ -950,44 +946,46 @@ export default function AppDetail({ id }: { id: string }) {
               Auditoria
             </TabsTrigger>
           </PageBand>
-          <ErrorBanner error={act.error} />
+          <ActionError error={act.error} />
           <TabsContent value="overview">
-            <AppDetails items={appItems(a)} system={a.system} app={a} onChanged={app.reload} />
+            <AppDetails items={appItems(a)} app={a} onChanged={app.reload} manage={manage} />
           </TabsContent>
           <TabsContent value="roles">
             <TableToolbar
               className="mb-2"
               pager={pagerIfAny(pagedRoles, "papéis")}
               end={
-                <FormDialog
-                  trigger="Novo papel"
-                  create
-                  title="Criar papel"
-                  submitLabel="Criar"
-                  submit={() => unwrap(client.POST("/admin/apps/{id}/roles", { ...params, body: { name: roleName, delegable } }))}
-                  onDone={() => (setRoleName(""), roles.reload())}
-                >
-                  <TextField
-                    label="Nome"
-                    name="name"
-                    required
-                    maxLength={64}
-                    pattern="[a-z][a-z0-9_\-]*"
-                    value={roleName}
-                    onChange={(e) => setRoleName(e.target.value)}
-                  />
-                  <SwitchRow
-                    label="Delegável"
-                    help="Administradores da organização podem dar e tirar este papel dos membros. Sem isso, só o dono da organização e a equipe da plataforma."
-                    checked={delegable}
-                    onChange={setDelegable}
-                  />
-                </FormDialog>
+                manage && (
+                  <FormDialog
+                    trigger="Novo papel"
+                    create
+                    title="Criar papel"
+                    submitLabel="Criar"
+                    submit={() => unwrap(client.POST("/admin/apps/{id}/roles", { ...params, body: { name: roleName, delegable } }))}
+                    onDone={() => (setRoleName(""), roles.reload())}
+                  >
+                    <TextField
+                      label="Nome"
+                      name="name"
+                      required
+                      maxLength={64}
+                      pattern="[a-z][a-z0-9_\-]*"
+                      value={roleName}
+                      onChange={(e) => setRoleName(e.target.value)}
+                    />
+                    <SwitchRow
+                      label="Delegável"
+                      help="Administradores da organização podem dar e tirar este papel dos membros. Sem isso, só o dono da organização e quem tem essa permissão no Aegis."
+                      checked={delegable}
+                      onChange={setDelegable}
+                    />
+                  </FormDialog>
+                )
               }
             >
               <SearchInput value={qRoles} onChange={setQRoles} shortcut label="Buscar papéis" placeholder="Buscar papéis..." />
             </TableToolbar>
-            <ErrorBanner error={roles.error} />
+            <ErrorBanner error={roles.error} onRetry={roles.reload} />
             <ListState loading={roles.loading} empty={roles.data?.length === 0 && "Nenhum papel."} what="papéis">
               <SelectionBar sel={selRoles} noun={["papel", "papéis"]}>
                 <Button size="sm" variant="destructive" disabled={act.busy} onClick={() => bulkDelete("roles")}>
@@ -1007,7 +1005,7 @@ export default function AppDetail({ id }: { id: string }) {
                         Delegável{" "}
                         <HelpTip
                           small
-                          text="Administradores da organização podem dar e tirar este papel dos membros. Sem isso, só o dono da organização e a equipe da plataforma."
+                          text="Administradores da organização podem dar e tirar este papel dos membros. Sem isso, só o dono da organização e quem tem essa permissão no Aegis."
                           label="Ajuda: Delegável"
                         />
                       </TableHead>
@@ -1023,34 +1021,38 @@ export default function AppDetail({ id }: { id: string }) {
                         className="cursor-pointer"
                         onClick={(e) => !(e.target as Element).closest("button, a, [role=menuitem]") && setPermsOf(r)}
                       >
-                        <TableCell>{!r.systemKey && <SelectBox sel={selRoles} id={r.id} label={`Selecionar ${r.name}`} />}</TableCell>
+                        <TableCell>{manage && <SelectBox sel={selRoles} id={r.id} label={`Selecionar ${r.name}`} />}</TableCell>
                         <TableCell className="font-medium">{r.name}</TableCell>
                         <TableCell className="text-muted-foreground tabular-nums">
                           {r.permissionIds.length} de {perms.data?.length ?? 0}
                         </TableCell>
                         <TableCell>{r.delegable ? "sim" : "não"}</TableCell>
                         <TableCell>
-                          <RowActions
-                            label={`Ações do papel ${r.name}`}
-                            disabled={act.busy}
-                            actions={[
-                              { label: "Editar permissões", icon: <ListChecksIcon />, onSelect: () => setPermsOf(r) },
-                              { label: "Editar", icon: <PencilIcon />, onSelect: () => setEditing(r) },
-                              {
-                                label: "Excluir",
-                                icon: <Trash2Icon />,
-                                danger: true,
-                                onSelect: () =>
-                                  void askConfirm(`Excluir o papel ${r.name}? Quem tem esse papel perde as permissões dele.`).then((ok) => {
-                                    if (ok)
-                                      act.run(
-                                        () => unwrap(client.DELETE("/admin/roles/{id}", { params: { path: { id: r.id } } })),
-                                        reloadAll,
-                                      );
-                                  }),
-                              },
-                            ]}
-                          />
+                          {manage && (
+                            <RowActions
+                              label={`Ações do papel ${r.name}`}
+                              disabled={act.busy}
+                              actions={[
+                                { label: "Editar permissões", icon: <ListChecksIcon />, onSelect: () => setPermsOf(r) },
+                                { label: "Editar", icon: <PencilIcon />, onSelect: () => setEditing(r) },
+                                {
+                                  label: "Excluir",
+                                  icon: <Trash2Icon />,
+                                  danger: true,
+                                  onSelect: () =>
+                                    void askConfirm(`Excluir o papel ${r.name}? Quem tem esse papel perde as permissões dele.`).then(
+                                      (ok) => {
+                                        if (ok)
+                                          act.run(
+                                            () => unwrap(client.DELETE("/admin/roles/{id}", { params: { path: { id: r.id } } })),
+                                            reloadAll,
+                                          );
+                                      },
+                                    ),
+                                },
+                              ]}
+                            />
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -1067,7 +1069,7 @@ export default function AppDetail({ id }: { id: string }) {
               className="mb-2"
               pager={pagerIfAny(pagedPerms, "permissões")}
               end={
-                !a.system && (
+                manage && (
                   <>
                     <FormDialog
                       trigger="Nova permissão"
@@ -1105,7 +1107,7 @@ export default function AppDetail({ id }: { id: string }) {
             >
               <SearchInput value={qPerms} onChange={setQPerms} shortcut label="Buscar permissões" placeholder="Buscar permissões..." />
             </TableToolbar>
-            <ErrorBanner error={perms.error} />
+            <ErrorBanner error={perms.error} onRetry={perms.reload} />
             <ListState loading={perms.loading} empty={perms.data?.length === 0 && "Nenhuma permissão."} what="permissões">
               <SelectionBar sel={selPerms} noun={["permissão", "permissões"]}>
                 <Button size="sm" variant="destructive" disabled={act.busy} onClick={() => bulkDelete("perms")}>
@@ -1116,11 +1118,9 @@ export default function AppDetail({ id }: { id: string }) {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      {!a.system && (
-                        <TableHead className="w-10">
-                          <SelectAllBox sel={selPerms} label="Selecionar as permissões da página" />
-                        </TableHead>
-                      )}
+                      <TableHead className="w-10">
+                        <SelectAllBox sel={selPerms} label="Selecionar as permissões da página" />
+                      </TableHead>
                       <TableHead>Chave</TableHead>
                       <TableHead>Recurso</TableHead>
                       <TableHead>Ação</TableHead>
@@ -1132,34 +1132,32 @@ export default function AppDetail({ id }: { id: string }) {
                   <TableBody>
                     {pagedPerms.items.map((p) => (
                       <TableRow key={p.id}>
-                        {!a.system && (
-                          <TableCell>
-                            <SelectBox sel={selPerms} id={p.id} label={`Selecionar ${p.key}`} />
-                          </TableCell>
-                        )}
+                        <TableCell>{manage && <SelectBox sel={selPerms} id={p.id} label={`Selecionar ${p.key}`} />}</TableCell>
                         <TableCell className="font-mono text-xs">{p.key}</TableCell>
                         <TableCell>{p.resource}</TableCell>
                         <TableCell>{p.action}</TableCell>
                         <TableCell>
-                          <RowActions
-                            label={`Ações da permissão ${p.key}`}
-                            disabled={act.busy}
-                            actions={[
-                              {
-                                label: "Excluir",
-                                icon: <Trash2Icon />,
-                                danger: true,
-                                onSelect: () =>
-                                  void askConfirm(`Excluir a permissão ${p.key}? Os papéis perdem essa permissão.`).then((ok) => {
-                                    if (ok)
-                                      act.run(
-                                        () => unwrap(client.DELETE("/admin/permissions/{id}", { params: { path: { id: p.id } } })),
-                                        reloadAll,
-                                      );
-                                  }),
-                              },
-                            ]}
-                          />
+                          {manage && (
+                            <RowActions
+                              label={`Ações da permissão ${p.key}`}
+                              disabled={act.busy}
+                              actions={[
+                                {
+                                  label: "Excluir",
+                                  icon: <Trash2Icon />,
+                                  danger: true,
+                                  onSelect: () =>
+                                    void askConfirm(`Excluir a permissão ${p.key}? Os papéis perdem essa permissão.`).then((ok) => {
+                                      if (ok)
+                                        act.run(
+                                          () => unwrap(client.DELETE("/admin/permissions/{id}", { params: { path: { id: p.id } } })),
+                                          reloadAll,
+                                        );
+                                    }),
+                                },
+                              ]}
+                            />
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

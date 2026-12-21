@@ -44,7 +44,7 @@ export const webhooksRoutes =
   async (app) => {
     const tag = "Applications";
     const write = { preHandler: g.can("catalog:manage") };
-    const who = "catalog:manage at platform scope.";
+    const who = "catalog:manage in Aegis.";
     const params = idParam;
     const record = (req: FastifyRequest, action: string, id: string, metadata = {}) =>
       audit.recordFrom(req, { action, targetType: "application", targetId: id, metadata });
@@ -58,7 +58,7 @@ export const webhooksRoutes =
             tag,
             summary: "The application's webhook",
             description: "Its address, how many events wait or failed, and the newest ones.",
-            who: "catalog:read at platform scope.",
+            who: "catalog:read in Aegis.",
             errors: [404],
           },
           { params, response: { 200: status } },

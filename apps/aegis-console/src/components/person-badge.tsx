@@ -102,8 +102,16 @@ export function PersonBadge({
   name,
   login,
   photo,
+  title,
   ...pick
-}: { id: string; name: string; login: string; photo: React.ReactNode } & Pick) {
+}: {
+  id: string;
+  name: string;
+  login: string;
+  photo: React.ReactNode;
+  /** in place of the plain name (the profile puts its editable name here) */
+  title?: React.ReactNode;
+} & Pick) {
   const org = pick.orgs.length === 1 ? pick.orgs[0] : pick.org;
   return (
     <div className={cn(cardClass, "w-full overflow-hidden")}>
@@ -116,7 +124,9 @@ export function PersonBadge({
       </div>
       <div className="-mt-12 px-5 pb-5">
         <div className="-ml-1 inline-flex rounded-full border-4 border-card bg-card">{photo}</div>
-        <h1 className="mt-3 text-2xl leading-tight font-semibold tracking-tight text-balance break-words">{name}</h1>
+        <div className="mt-3">
+          {title ?? <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance break-words">{name}</h1>}
+        </div>
         <p key={org?.id ?? ALL} className="mt-1 animate-enter truncate text-sm text-muted-foreground">
           {org ? ORG_ROLE_LABEL[org.orgRole] : login}
         </p>

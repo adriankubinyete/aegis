@@ -1,4 +1,4 @@
-import { ShieldAlertIcon, ShieldCheckIcon } from "lucide-react";
+import { ShieldAlertIcon, ShieldCheckIcon, SquarePenIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
@@ -15,7 +15,7 @@ import { useMeChanged } from "@/lib/me";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
-import { ErrorBanner, Loading, useAct, useLoad } from "../ui";
+import { ActionError, ErrorBanner, Loading, useAct, useLoad } from "../ui";
 
 type Me = Res<"/admin/session", "get">;
 
@@ -106,8 +106,11 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 
-/** The name, changed in place. */
-function NameField({ name, onSaved }: { name: string; onSaved: () => void }) {
+/**
+ * The name, changed in place where it is clicked. `big` is the badge's title. The pencil has no block of its own on
+ * hover: it only gets brighter.
+ */
+function NameField({ name, onSaved, big }: { name: string; onSaved: () => void; big?: boolean }) {
   const act = useAct();
   const [draft, setDraft] = useState<string | null>(null);
   const save = (e: FormEvent) => {
@@ -121,15 +124,27 @@ function NameField({ name, onSaved }: { name: string; onSaved: () => void }) {
   };
   if (draft === null)
     return (
-      <div className="flex items-center justify-between gap-3">
-        <span className="min-w-0 truncate">{name}</span>
-        <Button size="sm" variant="outline" onClick={() => setDraft(name)}>
-          Editar
-        </Button>
+      <div className="flex min-w-0 items-center gap-2">
+        {big ? (
+          <h1 className="min-w-0 text-2xl leading-tight font-semibold tracking-tight text-balance break-words">{name}</h1>
+        ) : (
+          <span className="min-w-0 truncate">{name}</span>
+        )}
+        <button
+          type="button"
+          aria-label="Editar nome"
+          title="Editar nome"
+          className="shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          onClick={() => setDraft(name)}
+        >
+          <SquarePenIcon aria-hidden className={big ? "size-4.5" : "size-4"} />
+        </button>
       </div>
     );
+  const size = big ? "sm" : "default";
+  // on the narrow badge the field takes the whole line and the buttons go under it, on the right
   return (
-    <form className="flex flex-wrap gap-2" onSubmit={save} onKeyDown={(e) => e.key === "Escape" && setDraft(null)}>
+    <form className={big ? "grid gap-2" : "flex flex-wrap gap-2"} onSubmit={save} onKeyDown={(e) => e.key === "Escape" && setDraft(null)}>
       <Input
         autoFocus
         aria-label="Nome"
@@ -139,13 +154,15 @@ function NameField({ name, onSaved }: { name: string; onSaved: () => void }) {
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
       />
-      <Button type="submit" variant="default" disabled={act.busy}>
-        Salvar
-      </Button>
-      <Button type="button" variant="ghost" disabled={act.busy} onClick={() => setDraft(null)}>
-        Cancelar
-      </Button>
-      <ErrorBanner error={act.error} />
+      <div className={big ? "flex justify-end gap-2" : "contents"}>
+        <Button type="button" variant="ghost" size={size} disabled={act.busy} onClick={() => setDraft(null)}>
+          Cancelar
+        </Button>
+        <Button type="submit" variant="default" size={size} disabled={act.busy}>
+          Salvar
+        </Button>
+      </div>
+      <ActionError error={act.error} />
     </form>
   );
 }
@@ -197,6 +214,7 @@ export default function Profile() {
           orgs={mine}
           org={org}
           onPick={setPicked}
+          title={<NameField big name={name} onSaved={changed} />}
           photo={
             <AvatarEditor
               round

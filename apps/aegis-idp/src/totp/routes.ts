@@ -94,7 +94,7 @@ export const totpRoutes =
             tag,
             summary: "Remove the authenticator app",
             description: "Deletes the user's authenticator app.",
-            who: "The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). Platform members, and members of an org that requires it, cannot remove their last second factor (`409`).",
+            who: "The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). People with access to Aegis, and members of an org that requires it, cannot remove their last second factor (`409`).",
             audit: "totp.delete",
             errors: [404, 409],
           },

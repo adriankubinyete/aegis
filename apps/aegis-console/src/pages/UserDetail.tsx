@@ -5,6 +5,7 @@ import {
   LinkIcon,
   ListOrderedIcon,
   PauseCircleIcon,
+  PencilIcon,
   PlayCircleIcon,
   PlusIcon,
   ShieldOffIcon,
@@ -14,23 +15,17 @@ import {
 } from "lucide-react";
 import type * as React from "react";
 import { type FormEvent, useState } from "react";
+import { AegisAccess, useAegis } from "@/components/aegis-access";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
 import { usePasswordLinks } from "@/components/link-actions";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
-import { ActionLabel, RowActions } from "@/components/row-actions";
+import { type RowAction, RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, cardClass, cardListClass, cardRowClass } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { notify } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -44,7 +39,21 @@ import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { navigate } from "../router";
-import { Empty, ErrorBanner, Field, isForbidden, Loading, NoAccess, useAct, useLoad, when } from "../ui";
+import {
+  ActionError,
+  Empty,
+  ErrorBanner,
+  Field,
+  FormDialog,
+  FormErrorLine,
+  isForbidden,
+  Loading,
+  NoAccess,
+  TextField,
+  useAct,
+  useLoad,
+  when,
+} from "../ui";
 import { MemberAccess, type RolesByApp } from "./OrgDetail";
 
 type Overview = Res<"/admin/users/{id}/overview", "get">;
@@ -60,12 +69,13 @@ const secondFactor = (f: Overview["factors"]) =>
 /** Tabs on the header's bottom line: the active one gets a 2px bar in the brand color (like a GitHub repo header). */
 
 /**
- * One person across every organization (staff only): the account, its organizations with app access, factors and
+ * One person across every organization (users:read in Aegis): the account, its organizations with app access, factors and
  * activity. Org owners and admins keep using the organization's members table.
  */
 export default function UserDetail({ id }: { id: string }) {
   const o = useLoad(() => unwrap(client.GET("/admin/users/{id}/overview", { params: { path: { id } } })), [id]);
   const [tab, setTab] = useState("overview");
+  const { can } = usePermissions(null);
   if (o.loading) return <Loading what="usuário" shape="page" />;
   if (isForbidden(o.error)) return <NoAccess what="este usuário" />;
   if (o.error || !o.data) return <ErrorBanner error={o.error} onRetry={o.reload} />;
@@ -76,15 +86,7 @@ export default function UserDetail({ id }: { id: string }) {
         header={
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <AvatarEditor
-                round
-                url={userAvatar(d.user.id, d.user.avatarUpdatedAt)}
-                name={d.user.name || d.user.email}
-                seed={d.user.id}
-                upload={(image) => unwrap(client.PUT("/admin/users/{id}/avatar", { params: { path: { id: d.user.id } }, body: { image } }))}
-                remove={() => unwrap(client.DELETE("/admin/users/{id}/avatar", { params: { path: { id: d.user.id } } }))}
-                onDone={o.reload}
-              />
+              <UserPicture user={d.user} canChange={can("users.avatar:manage")} onDone={o.reload} />
               <div className="min-w-0">
                 {/* the status next to the name; the email alone on the line below */}
                 <div className="flex min-w-0 items-center gap-2">
@@ -113,6 +115,11 @@ export default function UserDetail({ id }: { id: string }) {
         <TabsTrigger value="access" className={bandTab}>
           Acessos
         </TabsTrigger>
+        {can("permissions:manage") && (
+          <TabsTrigger value="aegis" className={bandTab}>
+            Aegis
+          </TabsTrigger>
+        )}
         <TabsTrigger value="security" className={bandTab}>
           Segurança
         </TabsTrigger>
@@ -130,6 +137,11 @@ export default function UserDetail({ id }: { id: string }) {
       <TabsContent value="access">
         <AccessTab d={d} />
       </TabsContent>
+      {can("permissions:manage") && (
+        <TabsContent value="aegis">
+          <AegisTab user={d.user} />
+        </TabsContent>
+      )}
       <TabsContent value="security">
         <SecurityTab d={d} onChanged={o.reload} />
       </TabsContent>
@@ -137,6 +149,36 @@ export default function UserDetail({ id }: { id: string }) {
         <ActivityTab id={id} />
       </TabsContent>
     </Tabs>
+  );
+}
+
+function UserPicture({ user: u, canChange, onDone }: { user: Overview["user"]; canChange: boolean; onDone: () => void }) {
+  const look = { url: userAvatar(u.id, u.avatarUpdatedAt), name: u.name || u.email, seed: u.id, round: true };
+  const p = { params: { path: { id: u.id } } };
+  if (!canChange) return <Avatar {...look} size={44} />;
+  return (
+    <AvatarEditor
+      {...look}
+      upload={(image) => unwrap(client.PUT("/admin/users/{id}/avatar", { ...p, body: { image } }))}
+      remove={() => unwrap(client.DELETE("/admin/users/{id}/avatar", p))}
+      onDone={onDone}
+    />
+  );
+}
+
+/** The same access as on the Aegis screen, from the person's side. */
+function AegisTab({ user }: { user: Overview["user"] }) {
+  const a = useAegis();
+  if (a.error) return <ErrorBanner error={a.error} onRetry={a.reload} />;
+  if (!a.data) return <Loading what="acesso ao Aegis" shape="lines" />;
+  return (
+    <AegisAccess
+      userId={user.id}
+      name={user.name || user.email}
+      person={a.data.people.find((p) => p.userId === user.id)}
+      groups={a.data.groups}
+      onSaved={a.reload}
+    />
   );
 }
 
@@ -215,7 +257,7 @@ function OrgAccess({ m }: { m: Membership }) {
   return (
     <>
       <DrillColumn title="Aplicativo">
-        <ErrorBanner error={entitled.error ?? access.error} />
+        <ErrorBanner error={entitled.error ?? access.error} onRetry={() => (entitled.reload(), access.reload())} />
         {entitled.loading || access.loading ? (
           <Loading what="aplicativos" shape="lines" />
         ) : appIds.length === 0 ? (
@@ -243,7 +285,7 @@ function OrgAccess({ m }: { m: Membership }) {
               <ChevronRightIcon className="size-3.5 shrink-0" />
               <span className="truncate font-medium text-foreground">{app(current)?.name ?? current}</span>
             </div>
-            <ErrorBanner error={roles.error} />
+            <ErrorBanner error={roles.error} onRetry={roles.reload} />
             {roles.loading ? (
               <Loading what="papéis" shape="lines" />
             ) : (
@@ -254,6 +296,7 @@ function OrgAccess({ m }: { m: Membership }) {
                 appIds={[current]}
                 appName={(a) => app(a)?.name ?? a}
                 roles={roles.data ?? {}}
+                pickGroups={false}
                 onChange={access.reload}
               />
             )}
@@ -266,13 +309,32 @@ function OrgAccess({ m }: { m: Membership }) {
   );
 }
 
+/** Someone else's name (one's own is changed on the Profile page). Mounted while open: it starts from the current name. */
+function RenameUser({ user, onOpenChange, onDone }: { user: Overview["user"]; onOpenChange: (open: boolean) => void; onDone: () => void }) {
+  const [name, setName] = useState(user.name);
+  return (
+    <FormDialog
+      open
+      onOpenChange={onOpenChange}
+      title={`Renomear ${user.email}`}
+      description="O nome que as pessoas e os aplicativos veem. Os aplicativos recebem o novo no próximo login."
+      submit={() => unwrap(client.PATCH("/admin/users/{id}", { params: { path: { id: user.id } }, body: { name } }))}
+      onDone={() => (notify("success", "Nome alterado."), onDone())}
+    >
+      <TextField label="Nome" name="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+    </FormDialog>
+  );
+}
+
 /** Suspend / reactivate and reset factors: rare and heavy, so behind one menu in the header. */
 function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () => void }) {
   const act = useAct();
   const links = usePasswordLinks();
   const { can } = usePermissions(null);
   const [deleting, setDeleting] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const linkItems = can("users.password:reset") ? links.actions(user) : [];
+  const canRename = can("users:update");
   const suspended = user.status === "SUSPENDED";
   const p = { params: { path: { id: user.id } } };
   const toggle = async () => {
@@ -300,40 +362,26 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
       () => (notify("success", "Fatores redefinidos."), onDone()),
     );
   };
+  // the safe ones first; the heavy ones after a separator, in red (reactivating is not heavy)
+  const actions: RowAction[] = [
+    ...(canRename ? [{ label: "Editar dados", icon: <PencilIcon />, onSelect: () => setRenaming(true) }] : []),
+    ...linkItems,
+    ...(can("users.factors:reset") ? [{ label: "Redefinir fatores", icon: <ShieldOffIcon />, onSelect: reset, danger: true }] : []),
+    ...(can("users:suspend")
+      ? [
+          suspended
+            ? { label: "Reativar conta", icon: <PlayCircleIcon />, onSelect: toggle }
+            : { label: "Suspender conta", icon: <PauseCircleIcon />, onSelect: toggle, danger: true },
+        ]
+      : []),
+    ...(can("users:delete") ? [{ label: "Excluir usuário…", icon: <Trash2Icon />, onSelect: () => setDeleting(true), danger: true }] : []),
+  ];
+  if (!actions.length) return null; // only looks
   return (
     <>
-      {act.error || links.act.error ? <ErrorBanner error={act.error ?? links.act.error} /> : null}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" disabled={act.busy || links.act.busy}>
-            Ações
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {linkItems.map((a) => (
-            <DropdownMenuItem key={a.label} disabled={!!a.locked} onSelect={a.onSelect}>
-              {a.icon}
-              <ActionLabel {...a} />
-            </DropdownMenuItem>
-          ))}
-          {linkItems.length > 0 && <DropdownMenuSeparator />}
-          <DropdownMenuItem onSelect={reset} variant="destructive">
-            <ShieldOffIcon />
-            Redefinir fatores
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={toggle} variant={suspended ? "default" : "destructive"}>
-            {suspended ? <PlayCircleIcon /> : <PauseCircleIcon />}
-            {suspended ? "Reativar conta" : "Suspender conta"}
-          </DropdownMenuItem>
-          {can("users:delete") && (
-            <DropdownMenuItem onSelect={() => setDeleting(true)} variant="destructive">
-              <Trash2Icon />
-              Excluir usuário…
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <ActionError error={act.error ?? links.act.error} />
+      <RowActions label={`Ações de ${user.email}`} actions={actions} disabled={act.busy || links.act.busy} className="size-9" />
+      {renaming && <RenameUser user={user} onOpenChange={setRenaming} onDone={onDone} />}
       <UserDeleteDialog user={user} open={deleting} onOpenChange={setDeleting} act={act} onDone={() => navigate(href("users"))} />
     </>
   );
@@ -395,11 +443,14 @@ function OverviewTab({ d, onOpenOrgs }: { d: Overview; onOpenOrgs: () => void })
 
 /** One card per organization: role and status in the header, the app access editor (draft + Aplicar) below. */
 function OrgsTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
+  const { can } = usePermissions(null);
   return (
     <div className="grid gap-4">
-      <div className="flex justify-end">
-        <AddToOrg userId={d.user.id} memberOf={d.memberships.map((m) => m.orgId)} onDone={onChanged} />
-      </div>
+      {can("members:invite") && (
+        <div className="flex justify-end">
+          <AddToOrg userId={d.user.id} memberOf={d.memberships.map((m) => m.orgId)} onDone={onChanged} />
+        </div>
+      )}
       {d.memberships.length === 0 && <Empty>Não está em nenhuma organização.</Empty>}
       {d.memberships.map((m) => (
         <OrgCard key={m.memberId} m={m} email={d.user.email} onChanged={onChanged} />
@@ -442,12 +493,13 @@ function OrgCard({ m, email, onChanged }: { m: Membership; email: string; onChan
           disabled={act.busy}
           actions={[
             { label: "Abrir organização", icon: <ExternalLinkIcon />, onSelect: () => navigate(href("orgs", m.orgId)) },
-            ...(m.platform ? [] : [{ label: "Remover da organização", icon: <UserMinusIcon />, danger: true, onSelect: remove }]),
+            { label: "Remover da organização", icon: <UserMinusIcon />, danger: true, onSelect: remove },
           ]}
         />
       </CardHeader>
       <CardContent>
-        <ErrorBanner error={act.error ?? entitled.error ?? roles.error} />
+        <ActionError error={act.error} />
+        <ErrorBanner error={entitled.error ?? roles.error} onRetry={() => (entitled.reload(), roles.reload())} />
         {entitled.loading || roles.loading ? (
           <Loading what="acesso" shape="lines" />
         ) : (
@@ -464,7 +516,7 @@ function OrgCard({ m, email, onChanged }: { m: Membership; email: string; onChan
   );
 }
 
-/** Staff add the person to another org directly (audited); never into the platform org, which takes invitations. */
+/** Adds the person to another org directly (audited), without an invitation. */
 function AddToOrg({ userId, memberOf, onDone }: { userId: string; memberOf: string[]; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [orgId, setOrgId] = useState("");
@@ -475,7 +527,7 @@ function AddToOrg({ userId, memberOf, onDone }: { userId: string; memberOf: stri
       open ? unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200 } } })).then((p) => p.items) : Promise.resolve(undefined),
     [open],
   );
-  const choices = (orgs.data ?? []).filter((o) => o.kind !== "PLATFORM" && !memberOf.includes(o.id));
+  const choices = (orgs.data ?? []).filter((o) => !memberOf.includes(o.id));
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!orgId) return;
@@ -496,7 +548,6 @@ function AddToOrg({ userId, memberOf, onDone }: { userId: string; memberOf: stri
       >
         <form className="contents" onSubmit={submit}>
           <DialogBody>
-            <ErrorBanner error={act.error ?? orgs.error} />
             <Field label="Organização">
               {(id) => (
                 <Select value={orgId} onValueChange={setOrgId}>
@@ -530,6 +581,7 @@ function AddToOrg({ userId, memberOf, onDone }: { userId: string; memberOf: stri
               )}
             </Field>
             <p className="text-xs text-muted-foreground">O acesso aos aplicativos se configura depois, no cartão da organização.</p>
+            <FormErrorLine error={act.error ?? orgs.error} />
           </DialogBody>
           <DialogFooter>
             <DialogClose asChild>
@@ -599,7 +651,7 @@ function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
   );
   return (
     <div className="grid gap-6">
-      <ErrorBanner error={act.error} />
+      <ActionError error={act.error} />
       <section>
         <h2 className="mb-2 text-sm font-semibold">Fatores de autenticação</h2>
         <div className={cn(cardListClass, cardClass, "[&>:first-child]:rounded-t-[11px]")}>
@@ -688,22 +740,34 @@ function ActivityTab({ id }: { id: string }) {
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead className="w-44">Data</TableHead>
+          <TableHead className="w-44 text-center">Data</TableHead>
           <TableHead>Evento</TableHead>
           <TableHead>Origem</TableHead>
-          <TableHead>Autor</TableHead>
+          <TableHead className="text-center">Autor</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {items.map((e) => (
           <TableRow key={e.id}>
-            <TableCell className="whitespace-nowrap text-muted-foreground">{when(e.at)}</TableCell>
-            <TableCell>
-              <div>{EVENT[e.action] ?? e.action}</div>
-              {EVENT[e.action] && <div className="font-mono text-[11px] text-muted-foreground">{e.action}</div>}
+            <TableCell className="text-center whitespace-nowrap text-muted-foreground tabular-nums">{when(e.at)}</TableCell>
+            <TableCell className="whitespace-nowrap">
+              {EVENT[e.action] ?? e.action}
+              {EVENT[e.action] && <code className="ml-2 font-mono text-[11px] text-muted-foreground">{e.action}</code>}
             </TableCell>
             <TableCell className="text-muted-foreground">{originText(e.metadata) ?? "—"}</TableCell>
-            <TableCell className="text-muted-foreground">{actorText(e)}</TableCell>
+            <TableCell className="text-center text-muted-foreground">
+              <span className="inline-flex items-center gap-2">
+                {e.actorAppId ? (
+                  <AppIcon id={e.actorAppId} url={null} name={e.actorAppName ?? "?"} size={20} />
+                ) : (
+                  e.actorId &&
+                  e.actorEmail && (
+                    <Avatar url={userAvatar(e.actorId, e.actorAvatarUpdatedAt)} name={e.actorEmail} seed={e.actorId} size={20} round />
+                  )
+                )}
+                {actorText(e)}
+              </span>
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>

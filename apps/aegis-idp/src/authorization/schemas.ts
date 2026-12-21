@@ -7,7 +7,6 @@ export const roleDto = z.object({
   applicationId: uuid,
   name: z.string(),
   delegable: z.boolean(),
-  systemKey: z.string().nullable().describe("a role the code knows (aegis: OWNER, ADMIN, MEMBER, STAFF); cannot be deleted"),
   permissionIds: z.array(uuid),
 });
 export const createRoleBody = ex(
@@ -49,8 +48,12 @@ export const setAccessBody = ex(
 );
 export const accessDto = z.object({
   applicationId: uuid,
-  roleIds: z.array(uuid),
+  direct: z.boolean().describe("given to this person, outside the groups; false: only the groups open it"),
+  roleIds: z.array(uuid).describe("the roles given to this person"),
   permissionIds: z.array(uuid).describe("direct grants to this member, on top of the roles"),
+  groups: z
+    .array(z.object({ id: uuid, name: z.string(), roleIds: z.array(uuid) }))
+    .describe("the access groups of the organization that open it for this person; everything is summed"),
   suspendedByApp: z.boolean().describe("the application itself stopped this person (through /v1): no sign-in to it, whatever the roles"),
 });
 export const setGrantsBody = ex(

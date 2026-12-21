@@ -42,7 +42,7 @@ test("errors raised in the browser keep their own text, except network failures 
       "Sem conexão com o servidor. Confira sua rede e tente de novo.",
     );
   expect(browserErrorText(new DOMException("The operation either timed out or was not allowed.", "NotAllowedError"))).toBe(
-    "A chave de acesso foi cancelada ou o tempo acabou.",
+    "A chave de acesso foi cancelada, o tempo acabou ou outro pedido já estava aberto.",
   );
 });
 

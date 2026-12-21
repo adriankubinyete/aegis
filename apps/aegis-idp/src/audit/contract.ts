@@ -37,4 +37,6 @@ export interface AuditService {
   recordFrom(req: FastifyRequest, e: Omit<AuditInput, "actorId" | "requestId">): Promise<void>;
   /** Newest first. `cursor` is the previous page's `nextCursor` (null when there is no more). */
   list(q: AuditFilter): Promise<{ items: (AuditEvent & { actorAppName: string | null })[]; nextCursor: string | null; total: number }>;
+  /** how many of each action in each of the last `hours` hours (hours with none are left out) */
+  perHour(actions: string[], hours: number): Promise<{ hour: Date; action: string; count: number }[]>;
 }

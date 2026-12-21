@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createLocalJWKSet, jwtVerify } from "jose";
-import { authenticators, Client, type Ctx, newAuthenticator, pkce, setup } from "./helpers";
+import { authenticators, Client, type Ctx, giveAegis, newAuthenticator, pkce, setup } from "./helpers";
 
 let c: Ctx, owner: Client;
 const PW = "correct-horse-battery-1",
   CB = "http://localhost:4000/cb";
-const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
+const OWNER = ["owner@example.com", "owner-password-123"] as const;
 const f: Record<string, string> = {};
 const ok = (r: { statusCode: number; body: string }, code = 200) => {
   expect(r.statusCode, r.body).toBe(code);
@@ -80,20 +80,19 @@ afterAll(async () => {
   await c.app.close();
 });
 
-describe("platform members need a second factor", () => {
+describe("people with access to Aegis need a second factor", () => {
   test("a password-only staff session is restricted until a passkey is enrolled", async () => {
-    const email = "staff@falevox.com.br";
+    const email = "staff@example.com";
     const u = await c.services.users.create({ email, name: "staff" });
     await c.services.credentials.setPassword(u.id, PW);
-    const platform = (await c.services.db.organization.findFirst({ where: { kind: "PLATFORM" } }))!;
-    await c.services.orgs.addMember(platform.id, u.id, "MEMBER"); // MEMBER role is enough to require MFA
+    await giveAegis(c, u.id, ["health:read"]); // any access is enough to require MFA
 
     const cl = newClient();
     const s = await cl.req("POST", "/admin/session", { json: { email, password: PW } });
     ok(s);
     expect(s.json().mfa).toEqual({ required: true, satisfied: false, passkeys: 0, totp: false, recoveryCodes: 0 });
     cl.csrf = s.json().csrfToken;
-    const blocked = await cl.req("GET", `/admin/orgs/${platform.id}`);
+    const blocked = await cl.req("GET", "/admin/health");
     expect(blocked.statusCode).toBe(401);
     expect(errCode(blocked)).toBe("mfa_required");
     ok(await cl.req("GET", "/admin/session")); // own session still readable
@@ -103,7 +102,7 @@ describe("platform members need a second factor", () => {
     const me = await cl.req("GET", "/admin/session");
     ok(me);
     expect(me.json().mfa).toEqual({ required: true, satisfied: true, passkeys: 1, totp: false, recoveryCodes: 0 });
-    ok(await cl.req("GET", `/admin/orgs/${platform.id}`));
+    ok(await cl.req("GET", "/admin/health"));
 
     // from now on the password alone gives a restricted session that must confirm with the passkey (it cannot enroll another)
     const again = newClient();
@@ -111,7 +110,7 @@ describe("platform members need a second factor", () => {
     ok(s2);
     expect(s2.json().mfa).toMatchObject({ required: true, satisfied: false, passkeys: 1 });
     again.csrf = s2.json().csrfToken;
-    expect(errCode(await again.req("GET", `/admin/orgs/${platform.id}`))).toBe("mfa_required");
+    expect(errCode(await again.req("GET", "/admin/health"))).toBe("mfa_required");
     expect((await again.req("POST", "/auth/stepup/options")).json().mode).toBe("authenticate");
     expect(errCode(await again.req("POST", "/me/passkeys/options"))).toBe("mfa_required");
     expect(errCode(await again.req("POST", "/me/totp/setup"))).toBe("mfa_required");

@@ -1,31 +1,34 @@
 // Navigation model: menu items, route visibility, breadcrumb and the command palette filter. Pure: no DOM, no React.
 import { BASE } from "../router";
 
-export type Section = "overview" | "orgs" | "apps" | "users" | "audit" | "health" | "profile" | "security" | "appearance" | "componentes";
+export type Section =
+  "aegis" | "overview" | "orgs" | "apps" | "users" | "audit" | "health" | "profile" | "security" | "appearance" | "componentes";
 export type Group = "Gestão" | "Registros" | "Conta" | "Plataforma";
-export type Icon = "overview" | "orgs" | "apps" | "users" | "audit" | "health" | "profile" | "security" | "appearance" | "components";
+export type Icon =
+  "aegis" | "overview" | "orgs" | "apps" | "users" | "audit" | "health" | "profile" | "security" | "appearance" | "components";
 
 export interface NavItem {
   section: Section;
   label: string;
   group: Group;
   icon: Icon;
-  /** shown and reachable only for platform staff */
+  /** shown and reachable only for who has access to Aegis */
   staffOnly?: boolean;
-  /** shown and reachable for staff, or for whoever holds this Aegis permission in the org chosen in "Ver como" */
+  /** shown and reachable for whoever holds this Aegis permission, in Aegis or in the org chosen in "Ver como" */
   perm?: string;
 }
 
 export const NAV: readonly NavItem[] = [
   { section: "overview", label: "Visão geral", group: "Gestão", icon: "overview" },
   { section: "orgs", label: "Organizações", group: "Gestão", icon: "orgs" },
-  { section: "apps", label: "Aplicativos", group: "Gestão", icon: "apps", staffOnly: true },
+  { section: "apps", label: "Aplicativos", group: "Gestão", icon: "apps", perm: "catalog:read" },
   { section: "users", label: "Usuários", group: "Gestão", icon: "users", perm: "users:read" },
   { section: "audit", label: "Auditoria", group: "Registros", icon: "audit", perm: "audit:read" },
-  { section: "health", label: "Saúde", group: "Registros", icon: "health", staffOnly: true },
   { section: "profile", label: "Perfil", group: "Conta", icon: "profile" },
   { section: "security", label: "Segurança", group: "Conta", icon: "security" },
   { section: "appearance", label: "Aparência", group: "Conta", icon: "appearance" },
+  { section: "aegis", label: "Aegis", group: "Plataforma", icon: "aegis", perm: "permissions:manage" },
+  { section: "health", label: "Saúde", group: "Plataforma", icon: "health", perm: "health:read" },
   { section: "componentes", label: "Componentes", group: "Plataforma", icon: "components", staffOnly: true },
 ];
 export const GROUPS: readonly Group[] = ["Gestão", "Registros", "Conta", "Plataforma"];
@@ -51,9 +54,9 @@ function safeDecode(s: string) {
 }
 
 const none = () => false;
-/** may this session see the item: staff see everything; a permission item also opens to whoever holds it */
+/** may this session see the item: by its permission, or by having any access to Aegis (`staff`) */
 const allowed = (n: NavItem, staff: boolean | undefined, can: (p: string) => boolean) =>
-  staff === true || (n.perm ? can(n.perm) : !n.staffOnly);
+  n.perm ? can(n.perm) : !n.staffOnly || staff === true;
 
 /** Menu items for this session. `staff` is undefined while unknown: staff-only items stay hidden until it is known. */
 export const visibleNav = (staff: boolean | undefined, can: (p: string) => boolean = none) => NAV.filter((n) => allowed(n, staff, can));

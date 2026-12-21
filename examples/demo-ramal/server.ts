@@ -1,8 +1,8 @@
-// A barebones product ("Sofon") on top of Aegis. It shows, in one small file, the three things a real one does:
-//   1. sign in with Aegis, with Sofon's own name and color on the page;
+// A barebones product ("Ramal") on top of Aegis. It shows, in one small file, the three things a real one does:
+//   1. sign in with Aegis, with Ramal's own name and color on the page;
 //   2. manage its companies and people from its own screens, through /v1 (no Aegis console);
 //   3. end sessions at once when Aegis says access changed (webhook).
-// Who may do what INSIDE Sofon is Sofon's rule (the `roles` checks below). Aegis only limits what Sofon can reach.
+// Who may do what INSIDE Ramal is Ramal's rule (the `roles` checks below). Aegis only limits what Ramal can reach.
 // Sessions and the webhook log live in memory: a demo. Set up and run: `bun run demo` (from the repo root).
 import { AegisApiError, type AppMember, createAegis, createProvisioning, verifyWebhook, type WebhookEvent } from "@aegis/sdk";
 import { type Flash, type Html, html, page } from "./html";
@@ -38,7 +38,7 @@ type Pending = { state: string; nonce: string; verifier: string; authAfter?: num
 const pending = new Map<string, Pending>();
 const log: { at: Date; event: WebhookEvent; ended: number }[] = [];
 
-const sid = (req: Request) => /(?:^|; )sofon_sid=([^;]+)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? "";
+const sid = (req: Request) => /(?:^|; )ramal_sid=([^;]+)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? "";
 const go = (to: string, headers: Record<string, string> = {}) => new Response(null, { status: 303, headers: { location: to, ...headers } });
 /** back to a page with a message; it waits in the session, so an activation link never lands in a URL */
 const say = (s: Session, to: string, text: string, link?: string | null) => {
@@ -62,7 +62,7 @@ async function callback(req: Request, url: URL) {
     return page(
       null,
       "Sem acesso",
-      html`<p>Sua conta não tem acesso ao Sofon, ou ele foi suspenso.</p><a class="btn" href="/login">Tentar de novo</a>`,
+      html`<p>Sua conta não tem acesso ao Ramal, ou ele foi suspenso.</p><a class="btn" href="/login">Tentar de novo</a>`,
     );
   const tokens = await aegis.handleCallback(url.searchParams, saved);
   const c = await aegis.verifyAccessToken(tokens.access_token);
@@ -78,7 +78,7 @@ async function callback(req: Request, url: URL) {
     authTime: c.auth_time,
     idToken: tokens.id_token!,
   });
-  return go("/", { "set-cookie": `sofon_sid=${id}; HttpOnly; SameSite=Lax; Path=/` });
+  return go("/", { "set-cookie": `ramal_sid=${id}; HttpOnly; SameSite=Lax; Path=/` });
 }
 /** Back from "Confirme que é você": only now the person is removed. */
 async function confirmed(req: Request, url: URL, saved: Pending, remove: { sid: string; userId: string }) {
@@ -199,7 +199,7 @@ const notices = () => html`<h2>Avisos do Aegis</h2><p><small>O que chegou em /we
 
 const home = (s: Session): Html => html`<h2>Olá, ${s.name}</h2>
   <p>Você entrou em <b>${s.orgName}</b> como <b>${s.roles.join(", ") || "sem papel"}</b>.</p>
-  <p><small>Se alguém suspender você no Sofon ou no Aegis, esta página sai sozinha em poucos segundos.</small></p>`;
+  <p><small>Se alguém suspender você no Ramal ou no Aegis, esta página sai sozinha em poucos segundos.</small></p>`;
 
 /** who may open each section: the product's own rule */
 const SECTIONS: Record<string, string[]> = { equipe: ["admin", "master"], empresas: ["master"], avisos: ["master"] };
@@ -219,7 +219,7 @@ async function act(req: Request, s: Session, [section, id, action]: string[]) {
 async function signedIn(req: Request, url: URL, s: Session): Promise<Response> {
   const path = url.pathname.split("/").slice(1);
   const need = SECTIONS[path[0] ?? ""];
-  if (need && !s.roles.some((r) => need.includes(r))) return page(s, "Sem permissão", html`<p>Seu papel no Sofon não permite isso.</p>`);
+  if (need && !s.roles.some((r) => need.includes(r))) return page(s, "Sem permissão", html`<p>Seu papel no Ramal não permite isso.</p>`);
   return req.method === "POST" ? act(req, s, path) : show(s, path[0] ?? "");
 }
 function signOut(req: Request, s?: Session) {
@@ -240,7 +240,7 @@ async function route(req: Request, url: URL) {
     case "/sair":
       return signOut(req, s);
   }
-  return s ? signedIn(req, url, s) : page(null, "Sofon", html`<p>Telefonia para a sua empresa.</p><a class="btn" href="/login">Entrar</a>`);
+  return s ? signedIn(req, url, s) : page(null, "Ramal", html`<p>Telefonia para a sua empresa.</p><a class="btn" href="/login">Entrar</a>`);
 }
 
 Bun.serve({
@@ -255,4 +255,4 @@ Bun.serve({
     }
   },
 });
-console.log(`Sofon (demo) em ${ORIGIN}`);
+console.log(`Ramal (demo) em ${ORIGIN}`);

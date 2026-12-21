@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { Client, type Ctx, pkce, setup } from "./helpers";
+import { Client, type Ctx, giveAegis, pkce, setup } from "./helpers";
 
 // Finding the accounts nobody uses, and deleting them together.
 let c: Ctx, owner: Client;
@@ -26,7 +26,7 @@ const names = async (usage: string, cl = owner, more = "") => {
 
 beforeAll(async () => {
   c = await setup();
-  owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+  owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
   f.org = (await owner.req("POST", "/admin/orgs", { json: { slug: "unorg", name: "Un" } })).json().id;
   const app = (await owner.req("POST", "/admin/apps", { json: { slug: "unapp", name: "Un", redirectUris: [CB] } })).json();
   f.client = app.clientId;
@@ -41,9 +41,8 @@ beforeAll(async () => {
   await c.services.orgs.addMember(f.org!, f.boss!, "OWNER");
   const m = await c.services.orgs.addMember(f.org!, f.user!, "MEMBER");
   ok(await owner.req("PUT", `/admin/orgs/${f.org}/members/${m.id}/apps/${app.id}`, { json: { roleIds: [] } }));
-  // a platform member who has not come for long, and a service account: never left over
-  const platform = (await owner.req("GET", "/admin/orgs?kind=PLATFORM")).json().items[0].id;
-  await c.services.orgs.addMember(platform, await person("staff", { createdAt: ago(300), lastSeenAt: ago(300) }), "MEMBER");
+  // someone with access to Aegis who has not come for long, and a service account: never left over
+  await giveAegis(c, await person("staff", { createdAt: ago(300), lastSeenAt: ago(300) }), ["users:read"]);
   await c.services.users.create({ email: "svc@un.test", name: "svc", kind: "SERVICE" });
 });
 afterAll(() => c.app.close());

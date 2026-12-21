@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client, type Ctx, setup } from "./helpers";
 
 let c: Ctx, owner: Client;
-const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
+const OWNER = ["owner@example.com", "owner-password-123"] as const;
 const f: Record<string, string> = {};
 // smallest valid images: only the magic bytes matter to the server
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);

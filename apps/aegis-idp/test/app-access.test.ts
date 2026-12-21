@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { Client, type Ctx, setup } from "./helpers";
 
 let c: Ctx, owner: Client;
-const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
+const OWNER = ["owner@example.com", "owner-password-123"] as const;
 const ok = (r: { statusCode: number; body: string }, code = 200) => expect(r.statusCode, r.body).toBe(code);
 
 beforeAll(async () => {
@@ -51,9 +51,8 @@ test("org scope: apps entitled to an org, users who are members of it", async ()
   const inApp = await mk("scopein");
   await mk("scopeout");
   ok(await owner.req("PUT", `/admin/orgs/${org}/apps/${inApp}`));
-  // every org also has the system app (aegis); the hand-entitled ones come with it
-  const scoped = (await owner.req("GET", `/admin/apps?orgId=${org}`)).json().items as { id: string; system: boolean }[];
-  expect(scoped.filter((a) => !a.system).map((a) => a.id)).toEqual([inApp]);
+  const scoped = (await owner.req("GET", `/admin/apps?orgId=${org}`)).json().items as { id: string }[];
+  expect(scoped.map((a) => a.id)).toEqual([inApp]);
 
   const member = await c.services.users.create({ email: "inside@scope.test", name: "Inside" });
   await c.services.users.create({ email: "outside@scope.test", name: "Outside" });

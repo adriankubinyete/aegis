@@ -43,7 +43,7 @@ export const auditRoutes =
             summary: "List audit events",
             description:
               "Business events recorded in the database (not application logs), newest first. Filters: `orgId`, `actor` (email), `action` (prefix), `from`/`to` (ISO dates). Pages: pass `nextCursor` back as `cursor`. Metadata never contains secrets or tokens.",
-            who: "audit:read at platform scope; with `orgId`, audit:read in that org (its own events only).",
+            who: "audit:read in Aegis; with `orgId`, audit:read in that org (its own events only).",
             errors: [400, 403],
           },
           { querystring: auditQuery, response: { 200: auditPage } },
@@ -62,7 +62,7 @@ export const auditRoutes =
             summary: "List one application's audit events",
             description:
               "The events about this application only (the app itself, its roles and permissions, members' access to it, sign-ins to it), newest first. The application is fixed by the server: the filters (`orgId`, `actor`, `action`, `from`/`to`) narrow inside it and never widen it. Pages: pass `nextCursor` back as `cursor`.",
-            who: "audit:read at platform scope (later: whoever manages this application).",
+            who: "audit:read in Aegis (later: whoever manages this application).",
             errors: [400, 404],
           },
           { params: idParam, querystring: auditQuery, response: { 200: auditPage } },

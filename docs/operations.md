@@ -30,7 +30,7 @@ Aegis has not been deployed yet. The image was tested on its own (healthy, not r
 
 Decide first, because it is hard to change later:
 
-- **The domain** (`ISSUER`, `WEBAUTHN_RP_ID`). Passkeys are tied to it forever. `docker-compose.yml` presets `auth.aegis.falevox.com.br`; browsers show the domain when a passkey is used, so white label needs a neutral one.
+- **The domain** (`ISSUER`, `WEBAUTHN_RP_ID`). Passkeys are tied to it forever. Without `WEBAUTHN_RP_ID` it is the hostname of `ISSUER`; browsers show the domain when a passkey is used, so white label needs a neutral one.
 - **The migrations.** There are two (`init` and `user_last_seen`). They can still become one; after the first deploy every change is a new migration.
 
 Then, in this order:
@@ -38,7 +38,7 @@ Then, in this order:
 1. Set the variables (above) and back up `KEY_ENCRYPTION_KEY` outside the server.
 2. Deploy with `STAFF_ALLOWED_IPS` empty. Sign in as `root`, enroll a second factor and keep the recovery codes.
 3. Open your own user page, Activity tab, and check that the IP is yours. If it is a private one (`10.x`, `172.x`), fix `TRUST_PROXY`. Only then set `STAFF_ALLOWED_IPS`, if you want it.
-4. Make a second platform owner with a real email: `root` has none, so "forgot my password" does not work for it.
+4. Give full access to a second person with a real email (Aegis, Pessoas, "Administrador total"): `root` has none, so "forgot my password" does not work for it.
 5. Send an invitation to check the email, and enroll a passkey on the final domain.
 6. Google, if used: publish the consent screen and add the production redirect URI.
 
@@ -59,7 +59,7 @@ Google never creates an account. A person is found by the Google id; the first t
 - Each audit event also writes one `[audit]` line (`auth.login`, `org.create`...), with ids, and the IP of a sign-in: emails, names and user agents stay in the table. `*_failed` events are `warn`. At start, `[mail]` says `smtp ready`, why the SMTP sign-in failed, or that email is off; later it says when an email was sent or failed, and why a "forgot my password" request sent nothing.
 - `GET /metrics` (bearer `METRICS_TOKEN`, or private network when unset; required in production): `http_request_duration_seconds` (5 ms to 5 s buckets), `http_requests_total{status_class,status}`, `aegis_logins_total{method,result}`, `aegis_tokens_issued_total`, `aegis_refresh_token_reuse_total`, `aegis_rate_limit_hits_total`, `aegis_passkey_ceremonies_total` (Phase 2), `aegis_authz_denied_total{rule}`, `aegis_db_query_duration_seconds`, `aegis_db_pool_connections`, `aegis_readiness{check}`, default process metrics. Percentiles come from `histogram_quantile`.
 - `GET /healthz` (liveness, no deps) and `GET /readyz` (database, migrations applied, active signing key; per-check status and latency). The image HEALTHCHECK uses `/readyz`.
-- Business audit log is a DB table (`AuditEvent`), separate from logs. Staff read it in the console (Audit page) or with `GET /admin/audit`: every sign-in and failed one keeps its IP and user agent (the IP is right only with the right `TRUST_PROXY`), also shown in the Activity tab of the user page. Filters by organization, actor email, action prefix and dates; cursor pages of up to 200 (`{ items, nextCursor }`).
+- Business audit log is a DB table (`AuditEvent`), separate from logs. Who holds `audit:read` reads it in the console (Audit page) or with `GET /admin/audit`: every sign-in and failed one keeps its IP and user agent (the IP is right only with the right `TRUST_PROXY`), also shown in the Activity tab of the user page. Filters by organization, actor email, action prefix and dates; cursor pages of up to 200 (`{ items, nextCursor }`).
 - Optional stack: `AEGIS_GRAFANA_PASSWORD=... docker compose -f docker-compose.observability.yml up -d` (Prometheus :9090, Grafana :3001, dashboard "Aegis Overview" provisioned, 3 alert rules in `observability/alerts.yml`: down/not-ready, 5xx rate, refresh-token reuse).
 
 ## Known limits
@@ -69,7 +69,8 @@ Google never creates an account. A person is found by the Google id; the first t
 - `bun audit` reports 6 alerts (1 high, 5 moderate, on 2026-12-16) in indirect dependencies that wait for a fix upstream. Look again before the deploy.
 - On a narrow screen (400 px) the tab bar of the detail pages is wider than the screen.
 - dependency-cruiser does not support TypeScript 7.0 yet: `bun run lint:deps` says so at the end.
-- A user who lost every factor and every recovery code needs the staff reset. If no platform staff can sign in at all, the escape hatch is SQL (then sign in with the password and enroll again): `DELETE FROM "PasskeyCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "TotpCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "RecoveryCode" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>');`
+- The migration `20261219120000_access_groups` removes the Aegis organization and application: back up the database before the release that brings it. It stops, with nothing changed, if no platform owner is active (`P3018`). Then make one active in the database, run `bunx prisma migrate resolve --rolled-back 20261219120000_access_groups` in `apps/aegis-idp`, and deploy again.
+- A user who lost every factor and every recovery code needs someone to reset them. If nobody with full access to Aegis can sign in, the escape hatch is SQL (then sign in with the password and enroll again): `DELETE FROM "PasskeyCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "TotpCredential" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>'); DELETE FROM "RecoveryCode" WHERE "userId" = (SELECT id FROM "User" WHERE email = '<email>');`
 
 ## Local development notes
 

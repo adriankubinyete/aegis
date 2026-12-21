@@ -28,7 +28,6 @@ export const appDto = z.object({
   googleLogin: z.boolean().describe("its sign-in page offers Google, when the server has it"),
   provisioning: z.boolean().describe("its server may manage organizations and members through /v1"),
   status: z.enum(["ACTIVE", "SUSPENDED"]).describe("SUSPENDED: no sign-in and no token until reactivated"),
-  system: z.boolean().describe("Aegis itself: cannot be deleted, renamed or lose its permissions"),
   createdAt: z.date(),
   iconUrl: z.string().nullable().describe("public URL of the icon (same origin as the API), or null"),
 });
@@ -46,8 +45,8 @@ export const createAppBody = ex(
     slug: "uoe",
     name: "UOE",
     confidential: true,
-    redirectUris: ["https://uoe.falevox.com.br/callback"],
-    postLogoutRedirectUris: ["https://uoe.falevox.com.br/"],
+    redirectUris: ["https://app.example.com/callback"],
+    postLogoutRedirectUris: ["https://app.example.com/"],
     requireMfa: false,
   },
 );

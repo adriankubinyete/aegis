@@ -15,10 +15,6 @@ enum Status {
   ACTIVE
   SUSPENDED
 }
-enum OrgKind {
-  PLATFORM
-  CLIENT
-}
 enum OrgRole {
   OWNER
   ADMIN
@@ -45,6 +41,7 @@ model User {
   tokens      OneTimeToken[]
   recoveryCodes RecoveryCode[]
   federated   FederatedIdentity[]
+  aegis       AegisMember?
 }
 
 model PasswordCredential {
@@ -58,7 +55,6 @@ model Organization {
   id        String   @id @default(uuid()) @db.Uuid
   slug      String   @unique
   name      String
-  kind      OrgKind  @default(CLIENT)
   status    Status   @default(ACTIVE)
   requireMfa Boolean  @default(false)
   createdAt DateTime @default(now())
@@ -68,7 +64,7 @@ model Organization {
   members   OrgMember[]
   apps      OrgApplication[]
   invitations Invitation[]
-  // partial unique index (one PLATFORM org) is in the migration SQL
+  groups    OrgGroup[]
 }
 
 model OrgMember {
@@ -82,6 +78,8 @@ model OrgMember {
   org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   access    AppAccess[]
+  groups    OrgGroupMember[]
+  suspensions AppSuspension[]
 
   @@unique([orgId, userId])
   @@unique([id, orgId])
@@ -97,7 +95,6 @@ model Application {
   postLogoutRedirectUris String[]
   requireMfa       Boolean  @default(false)
   provisioning     Boolean  @default(false) // its server may manage orgs and members through /v1 (client credentials)
-  system           Boolean  @default(false) // the aegis app itself: no delete, no slug or permission changes
   brandColor       String? // #rrggbb: the sign-in pages and emails take the app's icon, name and this color; null = Aegis look
   googleLogin      Boolean  @default(true) // false: its sign-in page has no Google button
   status           Status   @default(ACTIVE) // SUSPENDED: no sign-in, no token (a compromised client)
@@ -144,6 +141,8 @@ model OrgApplication {
   org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   application   Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
   access        AppAccess[]
+  groups        OrgGroupApp[]
+  suspensions   AppSuspension[]
 
   @@id([orgId, applicationId])
   @@unique([applicationId, externalRef])
@@ -154,13 +153,12 @@ model Role {
   applicationId String  @db.Uuid
   name          String
   delegable     Boolean @default(false)
-  systemKey     String? // OWNER, ADMIN, MEMBER, STAFF in the aegis app: the code maps org roles to them
   application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   permissions   RolePermission[]
   grants        AppAccessRole[]
+  groups        OrgGroupRole[]
 
   @@unique([applicationId, name])
-  @@unique([applicationId, systemKey])
   @@unique([id, applicationId])
 }
 
@@ -188,6 +186,7 @@ model RolePermission {
   @@id([roleId, permissionId])
 }
 
+// Access given to one person directly, outside the groups of their organization (see OrgGroup).
 // (orgId, applicationId) -> OrgApplication: cannot exist for a non-entitled app
 // (orgMemberId, orgId)   -> OrgMember: member must belong to that org
 model AppAccess {
@@ -195,7 +194,6 @@ model AppAccess {
   orgMemberId   String @db.Uuid
   orgId         String @db.Uuid
   applicationId String @db.Uuid
-  suspendedAt   DateTime? // the application stopped this person for itself: no token for this app
   member        OrgMember      @relation(fields: [orgMemberId, orgId], references: [id, orgId], onDelete: Cascade)
   entitlement   OrgApplication @relation(fields: [orgId, applicationId], references: [orgId, applicationId], onDelete: Cascade)
   roles         AppAccessRole[]
@@ -227,12 +225,108 @@ model AppAccessPermission {
   @@id([appAccessId, permissionId])
 }
 
+/// The application stopped this person for itself: no token for it here, whatever gives the access. A row of its own,
+/// because someone whose access comes from a group has no AppAccess.
+model AppSuspension {
+  orgMemberId   String   @db.Uuid
+  orgId         String   @db.Uuid
+  applicationId String   @db.Uuid
+  createdAt     DateTime @default(now())
+  member        OrgMember      @relation(fields: [orgMemberId, orgId], references: [id, orgId], onDelete: Cascade)
+  entitlement   OrgApplication @relation(fields: [orgId, applicationId], references: [orgId, applicationId], onDelete: Cascade)
+
+  @@id([orgMemberId, applicationId])
+}
+
+/// An access group of one organization (Suporte, Comercial): its members get its applications, with its roles in each.
+model OrgGroup {
+  id        String   @id @default(uuid()) @db.Uuid
+  orgId     String   @db.Uuid
+  name      String
+  createdAt DateTime @default(now())
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  apps      OrgGroupApp[]
+  members   OrgGroupMember[]
+
+  @@unique([orgId, name])
+  @@unique([id, orgId])
+}
+
+// orgId and applicationId are carried so a group only opens applications of its own org, with roles of that application
+model OrgGroupApp {
+  groupId       String @db.Uuid
+  orgId         String @db.Uuid
+  applicationId String @db.Uuid
+  group         OrgGroup       @relation(fields: [groupId, orgId], references: [id, orgId], onDelete: Cascade)
+  entitlement   OrgApplication @relation(fields: [orgId, applicationId], references: [orgId, applicationId], onDelete: Cascade)
+  roles         OrgGroupRole[]
+
+  @@id([groupId, applicationId])
+}
+
+model OrgGroupRole {
+  groupId       String @db.Uuid
+  roleId        String @db.Uuid
+  applicationId String @db.Uuid
+  app           OrgGroupApp @relation(fields: [groupId, applicationId], references: [groupId, applicationId], onDelete: Cascade)
+  role          Role        @relation(fields: [roleId, applicationId], references: [id, applicationId], onDelete: Cascade)
+
+  @@id([groupId, roleId])
+}
+
+model OrgGroupMember {
+  groupId     String   @db.Uuid
+  orgMemberId String   @db.Uuid
+  orgId       String   @db.Uuid
+  createdAt   DateTime @default(now())
+  group       OrgGroup  @relation(fields: [groupId, orgId], references: [id, orgId], onDelete: Cascade)
+  member      OrgMember @relation(fields: [orgMemberId, orgId], references: [id, orgId], onDelete: Cascade)
+
+  @@id([groupId, orgMemberId])
+  @@index([orgMemberId])
+}
+
+/// Who may act in Aegis itself: an admin, or someone in at least one AegisGroup. No row, no access.
+model AegisMember {
+  userId    String   @id @db.Uuid
+  admin     Boolean  @default(false) // everything, in every organization
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  groups    AegisGroupMember[]
+}
+
+/// A name and the Aegis permissions it gives (keys of authorization/aegis-catalog.ts).
+model AegisGroup {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  permissions String[]
+  createdAt   DateTime @default(now())
+  members     AegisGroupMember[]
+}
+
+model AegisGroupMember {
+  groupId String      @db.Uuid
+  userId  String      @db.Uuid
+  group   AegisGroup  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  member  AegisMember @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId])
+}
+
+/// What OWNER, ADMIN and MEMBER may do inside their own organization: the same in every one.
+model CompanyRole {
+  role        OrgRole  @id
+  permissions String[]
+}
+
 model Invitation {
   id          String    @id @default(uuid()) @db.Uuid
   orgId       String    @db.Uuid
   email       String
   orgRole     OrgRole   @default(MEMBER)
   roleIds     String[]  @db.Uuid
+  groupIds    String[]  @default([]) @db.Uuid // access groups of the org the person joins on accepting
   invitedById String?   @db.Uuid // null: an application invited
   applicationId String? @db.Uuid // the application that invited, through /v1
   expiresAt   DateTime

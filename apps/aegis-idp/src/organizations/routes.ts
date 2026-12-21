@@ -9,7 +9,7 @@ import { idParam, okSchema, uuid } from "../common/schemas";
 import type { OrganizationsService } from "./contract";
 import { changeRoleBody, createOrgBody, entitlementParams, memberDto, memberParams, orgDto, updateOrgBody } from "./schemas";
 
-const staff = "Platform OWNER or ADMIN.";
+const holder = "Who holds the permission in Aegis: orgs:create, or orgs.entitlements:manage for applications.";
 
 /** the entitlement routes' docs: on (PUT) and off (DELETE) */
 const ENTITLE = {
@@ -22,11 +22,10 @@ const ENTITLE = {
   },
   off: {
     summary: "Remove an application entitlement",
-    description:
-      "Idempotent. Removing the entitlement also deletes every member's access to that application in this org (cascade). The Aegis application itself cannot be removed from any org (409).",
-    effects: "Deletes all AppAccess rows of the org for that application. Refresh tokens fail on next use.",
+    description: "Idempotent. Removing the entitlement also deletes every member's access to that application in this org (cascade).",
+    effects: "Deletes the access of every person and group of the org to that application. Refresh tokens fail on next use.",
     audit: "org.entitlement.remove",
-    errors: [404, 409],
+    errors: [404],
   },
 };
 
@@ -42,10 +41,9 @@ export const organizationsRoutes =
         schema: op(
           {
             tag: "Organizations",
-            summary: "Create a client organization",
-            description:
-              "Creates a CLIENT organization. There is exactly one PLATFORM organization (Falevox); it is created at bootstrap and cannot be duplicated. The new org has no members, no entitlements and `requireMfa=false`.",
-            who: staff,
+            summary: "Create an organization",
+            description: "Creates an organization (a company). It has no members, no entitlements and `requireMfa=false`.",
+            who: holder,
             audit: "org.create",
             errors: [409],
           },
@@ -74,7 +72,7 @@ export const organizationsRoutes =
             tag: "Organizations",
             summary: "List organizations",
             description:
-              "Platform staff see every organization; everyone else sees only the organizations where they are an active member. By slug, keyset paged (`limit`, `cursor`); `q` searches slug and name.",
+              "Who holds in Aegis a permission about organizations sees every one; everyone else sees only the organizations where they are an active member. By slug, keyset paged (`limit`, `cursor`); `q` searches slug and name.",
             who: "Any authenticated user (scoped to their memberships).",
             errors: [400],
           },
@@ -82,7 +80,6 @@ export const organizationsRoutes =
             querystring: pageQuery.extend({
               ...sortQuery(["slug", "name", "createdAt"] as const, "slug", "asc").shape,
               status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
-              kind: z.enum(["PLATFORM", "CLIENT"]).optional(),
               managedBy: uuid.optional().describe("only organizations this application manages through /v1"),
             }),
             response: { 200: pageOf(orgDto) },
@@ -101,7 +98,7 @@ export const organizationsRoutes =
             tag: "Organizations",
             summary: "Get an organization",
             description: "Returns one organization.",
-            who: "Platform staff, or an active member of that organization. Others get `404`.",
+            who: "Who sees every organization in Aegis, or an active member of that organization. Others get `404`.",
             errors: [404],
           },
           { params: idParam, response: { 200: orgDto } },
@@ -123,7 +120,7 @@ export const organizationsRoutes =
             summary: "Update an organization",
             description:
               "Changes `name` and/or the organization MFA policy `requireMfa`. With `requireMfa=true`, every member needs a second factor, for the tokens of this org and for the console.",
-            who: "The organization's OWNER, or platform OWNER/ADMIN. Org ADMINs cannot.",
+            who: "orgs:update there: by default the organization's OWNER. Org ADMINs cannot.",
             effects: "MFA policy applies to new authorizations immediately.",
             audit: "org.update",
             errors: [404],
@@ -147,7 +144,7 @@ export const organizationsRoutes =
             tag: "Members",
             summary: "List members of an organization",
             description:
-              "Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application), `attention` (no second factor, or no application).",
+              "Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application, directly or by a group), `groupId` (in that access group), `attention` (no second factor, or no application).",
             who: "members:read in that org. `attention` needs members:manage there.",
             errors: [400, 403, 404],
           },
@@ -158,6 +155,7 @@ export const organizationsRoutes =
               orgRole: z.enum(["OWNER", "ADMIN", "MEMBER"]).optional().describe("only this role in the organization"),
               status: z.enum(["ACTIVE", "SUSPENDED"]).optional().describe("only this membership status"),
               appId: uuid.optional().describe("only members with access to this application"),
+              groupId: uuid.optional().describe("only members in this access group"),
               attention: z
                 .enum(["no_factor", "no_app"])
                 .optional()
@@ -180,7 +178,7 @@ export const organizationsRoutes =
             summary: "Change a member's organization role",
             description:
               "Sets the member's `orgRole` (OWNER, ADMIN, MEMBER). Last-owner protection: the only active OWNER cannot be demoted (`403`).",
-            who: "Org OWNER, or platform staff for client orgs. Org ADMINs cannot change organization roles.",
+            who: "members.roles:manage there: by default the org OWNER. Org ADMINs cannot change organization roles.",
             audit: "org.member.role_change",
             errors: [404],
           },
@@ -209,8 +207,8 @@ export const organizationsRoutes =
             tag: "Entitlements",
             summary: "List the applications an organization is entitled to",
             description:
-              "The entitled applications, by name, with what a member needs to show them (the catalog itself is staff-only). A member can only receive app roles for entitled applications (enforced by composite foreign keys).",
-            who: "Platform staff, or an active member of that organization.",
+              "The entitled applications, by name, with what a member needs to show them (the catalog itself is not theirs to read). A member can only receive app roles for entitled applications (enforced by composite foreign keys).",
+            who: "Who sees every organization in Aegis, or an active member of that organization.",
             errors: [404],
           },
           {
@@ -222,7 +220,7 @@ export const organizationsRoutes =
                   slug: z.string(),
                   name: z.string(),
                   iconUrl: z.string().nullable(),
-                  provisioning: z.boolean().describe("the application can manage organizations (staff switched it on)"),
+                  provisioning: z.boolean().describe("the application can manage organizations (switched on in the catalog)"),
                   managed: z.boolean().describe("it manages this one"),
                   suspendedByApp: z.boolean().describe("the application closed this organization for itself"),
                 }),
@@ -243,8 +241,8 @@ export const organizationsRoutes =
             tag: "Entitlements",
             summary: "Let an application manage an organization",
             description:
-              "With `managed: true` the application's server adds, changes and removes this organization's people through `/v1` (its own roles only). The application must have provisioning on. Never the platform org.",
-            who: staff,
+              "With `managed: true` the application's server adds, changes and removes this organization's people through `/v1` (its own roles only). The application must have provisioning on.",
+            who: holder,
             effects: "Turning it off stops the application at once, and its pending invitations here no longer work.",
             audit: "org.app.managed, org.app.unmanaged",
             errors: [404, 409],
@@ -276,7 +274,7 @@ export const organizationsRoutes =
             {
               tag: "Entitlements",
               ...doc,
-              who: staff,
+              who: holder,
             },
             { params: entitlementParams, response: { 200: okSchema } },
           ),

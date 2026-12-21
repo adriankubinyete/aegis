@@ -1,10 +1,10 @@
 # App provisioning: an application manages its organizations and members
 
-Status: approved and built (2026-12-15). Org admins of typevox do not enter the Aegis console. Step 1 of 4 (then: webhooks, sign-in branding, typevox rollout).
+Status: approved and built (2026-12-15). Org admins of helpdesk do not enter the Aegis console. Step 1 of 4 (then: webhooks, sign-in branding, helpdesk rollout).
 
 ## Why
 
-Typevox (phonevox/typevox) creates companies and users from its own screens, under its own rules: a tree of
+Helpdesk creates companies and users from its own screens, under its own rules: a tree of
 organizations (platform, white label, tenant, call center), fixed roles, seat limits, billing. Aegis will hold the
 people, their passwords and who may enter. Today an application can only sign people in, so every company and user
 would have to be created twice.
@@ -18,8 +18,8 @@ would have to be created twice.
 
 ## Non-goals
 
-- The organization tree, seats, plans, departments and fine permissions (`always_sign`, `can_support`...): they stay in typevox.
-- Deciding whether Maria may create João: typevox decides. Aegis limits the application, not its users.
+- The organization tree, seats, plans, departments and fine permissions (`always_sign`, `can_support`...): they stay in helpdesk.
+- Deciding whether Maria may create João: helpdesk decides. Aegis limits the application, not its users.
 - Webhooks, sign-in branding, bulk import, SCIM.
 
 ## Anti-goals (a failure even if it "works")
@@ -34,7 +34,7 @@ would have to be created twice.
    protects its Management API the same way. Aegis adds the boundary: managed orgs and own roles only.
 2. A service user with Aegis permissions on `/admin/*`. No new API, but those permissions are per org or for the whole
    platform: the credential would be as strong as staff. Rejected.
-3. The admin's own token on each call. The best audit, but typevox keeps a Supabase session, not a fresh Aegis token,
+3. The admin's own token on each call. The best audit, but helpdesk keeps a Supabase session, not a fresh Aegis token,
    and jobs (billing, invite queue) have no person. Rejected.
 
 ## Design
@@ -84,7 +84,7 @@ Adding a member has four results, in `status`:
 | In this org, no access to the app | `member`  | access with the roles at once (the person already accepted the company)                                     |
 | Already has access                | `member`  | nothing changes; roles change only through `PATCH`                                                          |
 
-- Everyone enters as `MEMBER` of the org in Aegis. Typevox's `admin` is a typevox role and gives no power in the Aegis
+- Everyone enters as `MEMBER` of the org in Aegis. Helpdesk's `admin` is a helpdesk role and gives no power in the Aegis
   console. Staff name an owner there if the company needs one.
 - Removing drops the membership too only when this application created it and no other application is in use. The
   account always stays. Aegis never lets an application delete an org.
@@ -93,7 +93,7 @@ Adding a member has four results, in `status`:
 ### Audit
 
 - `AuditEvent` gains `actorAppId`. `Aegis-On-Behalf-Of: <user id>` names the person who asked; they must have access to
-  this application, or `422`. The console shows "typevox, a pedido de Maria". Aegis cannot prove it: the application
+  this application, or `422`. The console shows "helpdesk, a pedido de Maria". Aegis cannot prove it: the application
   vouches for it, and the API docs say so.
 - Events keep their names (`org.create`, `org.member.add`, `app_access.set`...), so the app's audit page shows them already.
 
@@ -118,13 +118,13 @@ Adding a member has four results, in `status`:
 - Suspended or switched off: the token already issued stops working.
 - Existing account: never a link to set its password, never a membership before accepting.
 - The same `external_ref` or email sent twice at the same time: one org, one member.
-- Removing a person from typevox keeps their access to another application.
+- Removing a person from helpdesk keeps their access to another application.
 - Suspending in one application leaves sign-in to the others working.
 
-## Typevox, later (so this step fits it)
+## Helpdesk, later (so this step fits it)
 
 - Sign-in: Supabase Auth takes a custom OIDC provider (`signInWithOAuth` with `custom:aegis`), so `auth.users`,
   `auth.uid()` and RLS stay. To confirm in a spike: accounts that exist are linked by email, and what Supabase does
   with an unverified one.
-- Mapping: `admin`, `supervisor`, `agent`, `operador` become roles of the typevox application. `god` and
-  `white_label_admin` reach other orgs through the tree, so they stay decided in typevox.
+- Mapping: `admin`, `supervisor`, `agent`, `operador` become roles of the helpdesk application. `god` and
+  `white_label_admin` reach other orgs through the tree, so they stay decided in helpdesk.

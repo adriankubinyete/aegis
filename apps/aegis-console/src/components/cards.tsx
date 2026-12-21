@@ -4,17 +4,21 @@ import { ArrowRightIcon } from "lucide-react";
 import type * as React from "react";
 import { CardHeader, CardTitle, cardClass, Card as UiCard } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HelpTip } from "@/components/ui/tooltip";
 
 export function Stat({
   icon,
   label,
   value,
   to,
+  help,
 }: {
   icon: React.ReactNode;
   label: string;
   value: number | string | undefined;
   to?: string;
+  /** what the number means: a (?) beside the label */
+  help?: string;
 }) {
   const body = (
     <>
@@ -22,7 +26,10 @@ export function Stat({
         {icon}
       </span>
       <span className="min-w-0">
-        <span className="block text-xs text-muted-foreground">{label}</span>
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+          {label}
+          {help && <HelpTip small text={help} label={`O que é: ${label}`} />}
+        </span>
         {value === undefined ? (
           <Skeleton className="mt-1.5 h-5 w-10" />
         ) : (

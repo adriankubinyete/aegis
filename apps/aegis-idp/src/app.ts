@@ -15,8 +15,17 @@ import { type AuditService, auditPlugin } from "./audit";
 import { PrismaAuditService } from "./audit/service";
 import { type AuthService, authPlugin, SID_COOKIE } from "./auth";
 import { PrismaAuthService } from "./auth/service";
-import { type AegisPermissionsService, type AuthorizationService, authorizationPlugin, type PolicyService } from "./authorization";
+import {
+  type AegisPermissionsService,
+  type AuthorizationService,
+  aegisPlugin,
+  authorizationPlugin,
+  type OrgGroupsService,
+  orgGroupsPlugin,
+  type PolicyService,
+} from "./authorization";
 import { PrismaAegisPermissionsService } from "./authorization/aegis-permissions";
+import { PrismaOrgGroupsService } from "./authorization/org-groups";
 import { RulesPolicyService } from "./authorization/policy";
 import { PrismaAuthorizationService } from "./authorization/service";
 import { atLeast, canManageFactors, type Factors, hasFactor } from "./common/acr";
@@ -45,8 +54,16 @@ import { type InvitationsService, invitationsPlugin } from "./invitations";
 import { PrismaInvitationsService } from "./invitations/service";
 import type { MaintenanceService } from "./maintenance";
 import { PrismaMaintenanceService } from "./maintenance/service";
-import { managementPlugin } from "./management";
-import { type Check, countMigrationsOnDisk, createMetrics, type Metrics, observabilityPlugin, runChecks } from "./observability";
+import { healthPagePlugin, managementPlugin } from "./management";
+import {
+  type Check,
+  countMigrationsOnDisk,
+  createHistory,
+  createMetrics,
+  type Metrics,
+  observabilityPlugin,
+  runChecks,
+} from "./observability";
 import { type OidcService, oidcPlugin } from "./oidc";
 import { PrismaOidcService } from "./oidc/service";
 import { type OrganizationsService, organizationsPlugin } from "./organizations";
@@ -88,7 +105,7 @@ export async function buildApp(
 
   // ---- services
   const policy: PolicyService = new RulesPolicyService((rule) => metrics.authzDenied.inc({ rule }));
-  const aegisPerms: AegisPermissionsService = new PrismaAegisPermissionsService(db);
+  const aegisPerms: AegisPermissionsService = new PrismaAegisPermissionsService(db, policy, env.SEED_OWNER_LOGIN);
   const users: UsersService = new PrismaUsersService(db);
   const credentials: CredentialsService = new PrismaCredentialsService(db);
   const audit: AuditService = new PrismaAuditService(db, {
@@ -96,7 +113,8 @@ export async function buildApp(
     warn: (o, msg) => app.log.warn(o, msg),
   });
   const apps: ApplicationsService = new PrismaApplicationsService(db, cache);
-  const orgs: OrganizationsService = new PrismaOrganizationsService(db, policy, cache, aegisPerms);
+  const orgs: OrganizationsService = new PrismaOrganizationsService(db, policy, aegisPerms);
+  const groups: OrgGroupsService = new PrismaOrgGroupsService(db, { orgs, policy });
   const authz: AuthorizationService = new PrismaAuthorizationService(db, { orgs, apps, policy });
   const issuer = new URL(env.ISSUER);
   const passkeys: PasskeysService = new PrismaPasskeysService(db, {
@@ -132,9 +150,10 @@ export async function buildApp(
     passkeys: await passkeys.count(userId),
     totp: await totp.enabled(userId),
   });
+  const hasAegisAccess = (userId: string) => aegisPerms.hasAccess(userId);
   const hasSecondFactor = async (userId: string) => hasFactor(await factors(userId));
-  const oidc: OidcService = new PrismaOidcService(db, { env, users, orgs, apps, authz, auth, metrics, hasSecondFactor });
-  const invitations: InvitationsService = new PrismaInvitationsService(db, { orgs, authz, users, credentials, policy });
+  const oidc: OidcService = new PrismaOidcService(db, { env, users, orgs, apps, authz, auth, metrics, hasSecondFactor, hasAegisAccess });
+  const invitations: InvitationsService = new PrismaInvitationsService(db, { orgs, authz, groups, users, credentials, policy });
   const provisioning: ProvisioningService = new PrismaProvisioningService(db, { invitations });
   const webhooks: WebhooksService = new PrismaWebhooksService(db, {
     apps,
@@ -177,6 +196,7 @@ export async function buildApp(
     apps,
     orgs,
     authz,
+    groups,
     auth,
     oidc,
     invitations,
@@ -215,7 +235,7 @@ export async function buildApp(
     cookieOpts: { path: "/", secure: true, httpOnly: true, sameSite: "strict" },
     getToken: (req) => (req.headers["x-csrf-token"] as string | undefined) ?? (req.body as { _csrf?: string } | undefined)?._csrf,
   });
-  await registerStatic(app);
+  await registerStatic(app, env.NODE_ENV === "development");
   if (redis) {
     redis.on("error", (e) =>
       app.log.warn({ ns: "redis", err: e.message }, "redis unavailable: rate limiting and cache are off until it is back"),
@@ -260,10 +280,10 @@ export async function buildApp(
     if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return Promise.resolve();
     return new Promise<void>((ok, fail) => app.csrfProtection(req, reply, ((e?: Error) => (e ? fail(e) : ok())) as never));
   };
-  // platform members, members of an org that demands it and users with a second factor need a session at level mfa or above, except for their own session and step-up
+  // who has access to Aegis, members of an org that demands it and users with a second factor need a session at level mfa or above, except for their own session and step-up
   const staffIps = env.STAFF_ALLOWED_IPS ? ipList(env.STAFF_ALLOWED_IPS) : null;
-  /** STAFF_ALLOWED_IPS: the address it refuses, or null. Only platform members: the owners of client orgs come from anywhere. */
-  const refusedIp = async (userId: string, ip: string) => (staffIps && !staffIps(ip) && (await orgs.isPlatformMember(userId)) ? ip : null);
+  /** STAFF_ALLOWED_IPS: the address it refuses, or null. Only who has access to Aegis: the owners of companies come from anywhere. */
+  const refusedIp = async (userId: string, ip: string) => (staffIps && !staffIps(ip) && (await hasAegisAccess(userId)) ? ip : null);
   const mfaGate: Hook = async (req) => {
     const a = req.actor!;
     const refused = await refusedIp(a.userId, req.ip);
@@ -366,8 +386,8 @@ export async function buildApp(
         await Promise.all([auth.revokeUserSessions(userId), oidc.revoke({ userId }), webhooks.signedOut(userId)]);
       },
       async (userId) => {
-        // a platform member's factors go only by hand (POST /admin/users/:id/reset-factors): a mailbox is not enough
-        if (!(await orgs.isPlatformMember(userId))) await clearFactors(userId, ["passkeys", "totp", "recovery", "google"]);
+        // the factors of who has access to Aegis go only by hand (POST /admin/users/:id/reset-factors): a mailbox is not enough
+        if (!(await hasAegisAccess(userId))) await clearFactors(userId, ["passkeys", "totp", "recovery", "google"]);
       },
       brandOf,
     ),
@@ -381,6 +401,8 @@ export async function buildApp(
   await app.register(organizationsPlugin(orgs, audit, guards));
   await app.register(overviewPlugin(new PrismaOverviewService(db, aegisPerms), orgs, guards));
   await app.register(authorizationPlugin(authz, audit, guards));
+  await app.register(orgGroupsPlugin(groups, audit, guards));
+  await app.register(aegisPlugin(aegisPerms, audit, guards, (userId) => credentials.revokeLinks(userId)));
   await app.register(invitationsPlugin(invitations, audit, guards, sessionUser, env, mailer));
   await app.register(
     provisioningPlugin({ prov: provisioning, oidc, audit, credentials, invitations, mailer, issuer: env.ISSUER, brandOf }),
@@ -417,7 +439,23 @@ export async function buildApp(
     ),
   );
 
+  const history = createHistory(metrics);
+  await app.register(
+    healthPagePlugin(
+      {
+        history,
+        webhooks,
+        audit,
+        oidc,
+        redis: !!redis,
+        pool: () => ({ total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount }),
+      },
+      guards,
+    ),
+  );
+
   app.addHook("onClose", async () => {
+    history.stop();
     await maintenance.stop();
     await webhooks.stop(); // what is on its way finishes before the database closes
     await close();
@@ -440,6 +478,7 @@ export type Services = {
   apps: ApplicationsService;
   orgs: OrganizationsService;
   authz: AuthorizationService;
+  groups: OrgGroupsService;
   auth: AuthService;
   oidc: OidcService;
   invitations: InvitationsService;

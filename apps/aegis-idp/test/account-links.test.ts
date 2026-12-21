@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { fakeMailer } from "../src/common/mailer";
-import { Client, type Ctx, setup } from "./helpers";
+import { Client, type Ctx, giveAegis, setup } from "./helpers";
 
 // Accounts made without an organization, the links that set a password (activation, reset) and "forgot my password".
 // Whoever holds such a link owns the account, so who may make one is the point of these tests.
 let c: Ctx, owner: Client, staff: Client;
 const mail = fakeMailer();
-const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
+const OWNER = ["owner@example.com", "owner-password-123"] as const;
 const PASS = "a-good-password-1";
-const f = { org: "", platform: "", aegis: "", staffId: "" };
+const f = { org: "", staffId: "" };
 const ok = (r: { statusCode: number; body: string }, code = 200) => expect(r.statusCode, r.body).toBe(code);
 const tokenOf = (link: string) => link.split("#")[1]!;
 const create = async (email: string, extra: object = {}, by = owner) => {
@@ -40,11 +40,9 @@ beforeAll(async () => {
   c = await setup({}, undefined, { mailer: mail.mailer });
   owner = await new Client(c.app).login(...OWNER);
   f.org = (await owner.req("POST", "/admin/orgs", { json: { slug: "links", name: "Links" } })).json().id;
-  f.platform = (await c.services.db.organization.findFirstOrThrow({ where: { kind: "PLATFORM" } })).id;
-  f.aegis = (await c.services.db.application.findFirstOrThrow({ where: { system: true } })).id;
   const s = await c.services.users.create({ email: "staff@links.test", name: "Staff" });
   await c.services.credentials.setPassword(s.id, PASS);
-  await c.services.orgs.addMember(f.platform, s.id, "ADMIN");
+  await giveAegis(c, s.id);
   f.staffId = s.id;
   staff = await new Client(c.app).login("staff@links.test", PASS);
 });
@@ -82,14 +80,12 @@ describe("creating an account", () => {
     ok(await redeem(tokenOf(linkIn(m.text))));
     expect(await verified(u.id)).toBe(true);
   });
-  test("with an organization: a member at once, one link, no invitation; never the platform org", async () => {
+  test("with an organization: a member at once, one link, no invitation", async () => {
     const u = await create("member@links.test", { org: { id: f.org, role: "ADMIN" }, delivery: "link" });
     expect((await c.services.orgs.getMember(f.org, u.id))?.orgRole).toBe("ADMIN");
     expect((await owner.req("GET", `/admin/orgs/${f.org}/invitations?q=member@links`)).json().total).toBe(0);
-    ok(
-      await owner.req("POST", "/admin/users", { json: { email: "p@links.test", name: "P", org: { id: f.platform, role: "ADMIN" } } }),
-      403,
-    );
+    const nowhere = { id: crypto.randomUUID(), role: "ADMIN" };
+    ok(await owner.req("POST", "/admin/users", { json: { email: "p@links.test", name: "P", org: nowhere } }), 404);
     expect(await c.services.users.byEmail("p@links.test")).toBeNull(); // nothing half made
   });
   test("an org owner cannot create accounts or links", async () => {
@@ -139,7 +135,7 @@ describe("links made later", () => {
     });
     staff = await new Client(c.app).login("staff@links.test", "staff-new-password");
   });
-  test("staff make links for people, never for platform staff; nobody for themselves or a suspended account", async () => {
+  test("staff make links for people, never for people with access to Aegis; nobody for themselves or a suspended account", async () => {
     const u = await create("person@links.test");
     ok(await linkFor(u.id, "link", staff));
     const root = (await c.services.users.byEmail(OWNER[0]))!;
@@ -211,21 +207,5 @@ describe("without SMTP", () => {
     await b.pageCsrf();
     ok(await b.req("POST", "/password/forgot", { json: { email: "x@nomail.test" } }), 409);
     await d.app.close();
-  });
-});
-
-describe("the new permissions reach a database that already had the roles", () => {
-  test("a key created now joins the roles meant to hold it; one removed by hand stays removed", async () => {
-    const { db, authz } = c.services;
-    const role = await db.role.findFirstOrThrow({ where: { applicationId: f.aegis, systemKey: "STAFF" } });
-    const find = () => db.permission.findFirst({ where: { applicationId: f.aegis, resource: "users", action: "create" } });
-    const held = async () => (await db.rolePermission.count({ where: { roleId: role.id, permissionId: (await find())!.id } })) === 1;
-    await db.permission.delete({ where: { id: (await find())!.id } });
-    await authz.ensureSystemCatalog(f.aegis);
-    expect(await held()).toBe(true);
-    await db.rolePermission.deleteMany({ where: { roleId: role.id, permissionId: (await find())!.id } });
-    await authz.ensureSystemCatalog(f.aegis);
-    expect(await held()).toBe(false);
-    await db.rolePermission.create({ data: { roleId: role.id, permissionId: (await find())!.id, applicationId: f.aegis } });
   });
 });

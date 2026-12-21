@@ -16,12 +16,12 @@ const seen = (b: string) => b.replace(/<style[\s\S]*?<\/style>/g, "").replace(/\
 
 beforeAll(async () => {
   c = await setup({}, undefined, { mailer: mail.mailer });
-  owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+  owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
   const make = async (slug: string, name: string) =>
     (
-      await owner.req("POST", "/admin/apps", { json: { slug, name, confidential: true, redirectUris: ["http://sofon.test:4100/cb"] } })
+      await owner.req("POST", "/admin/apps", { json: { slug, name, confidential: true, redirectUris: ["http://ramal.test:4100/cb"] } })
     ).json();
-  const a = await make("sofon", "Sofon <i>");
+  const a = await make("ramal", "Ramal <i>");
   Object.assign(f, { id: a.id, clientId: a.clientId, secret: a.clientSecret, plain: (await make("plain", "Plain")).clientId });
   ok(await owner.req("PATCH", `/admin/apps/${a.id}`, { json: { brandColor: "#f97316", provisioning: true } }));
 });
@@ -43,8 +43,8 @@ describe("the pages", () => {
       const b = await html(p);
       expect(b, p).toContain("--accent:#f97316");
       expect(b, p).toContain("--accent-text:#000000");
-      expect(b, p).toContain("Sofon &lt;i&gt;");
-      expect(b, p).not.toContain("Sofon <i>");
+      expect(b, p).toContain("Ramal &lt;i&gt;");
+      expect(b, p).not.toContain("Ramal <i>");
       expect(seen(b), p).not.toContain("Aegis");
       expect(b, p).not.toContain('src="/static/theme.js'); // the console's own appearance stays out
     }
@@ -96,12 +96,12 @@ describe("the links and emails", () => {
     const org = (await v1("/orgs", { name: "Acme", external_ref: "1" })).json().id;
     ok(await v1(`/orgs/${org}/members`, { email: "new@brand.test", name: "N", roles: ["agent"], delivery: "email" }), 201);
     const m = mail.sent.at(-1)!;
-    expect(m.fromName).toBe("Sofon <i>");
+    expect(m.fromName).toBe("Ramal <i>");
     expect(`${m.subject}${m.text}`).not.toContain("Aegis");
     expect(m.text).toContain(`https://auth.test/password?app=${f.clientId}#aegis_pwd_`);
-    expect(await html(`/password?app=${f.clientId}`)).toContain('href="http://sofon.test:4100"');
+    expect(await html(`/password?app=${f.clientId}`)).toContain('href="http://ramal.test:4100"');
     ok(await v1(`/orgs/${org}/members`, { email: "s@brand.test", name: "S", roles: ["agent"], delivery: "email" }), 202);
-    expect(mail.sent.at(-1)!).toMatchObject({ to: "s@brand.test", fromName: "Sofon <i>" });
+    expect(mail.sent.at(-1)!).toMatchObject({ to: "s@brand.test", fromName: "Ramal <i>" });
     expect(mail.sent.at(-1)!.text).toContain(`https://auth.test/invite?app=${f.clientId}#aegis_inv_`);
   });
   test("forgot my password from the app's page", async () => {
@@ -110,7 +110,7 @@ describe("the links and emails", () => {
     await cl.pageCsrf();
     ok(await cl.req("POST", "/password/forgot", { json: { email: "s@brand.test", app: f.clientId } }));
     for (let i = 0; i < 100 && mail.sent.length === n; i++) await Bun.sleep(20);
-    expect(mail.sent.at(-1)!).toMatchObject({ to: "s@brand.test", fromName: "Sofon <i>" });
+    expect(mail.sent.at(-1)!).toMatchObject({ to: "s@brand.test", fromName: "Ramal <i>" });
     expect(mail.sent.at(-1)!.text).not.toContain("Aegis");
     expect(mail.sent.at(-1)!.text).toContain(`?app=${f.clientId}#`);
   });

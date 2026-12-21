@@ -111,7 +111,7 @@ const issue = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyRequest, r
   });
   return reply.redirect(withParams(q.redirect_uri!, { code, state: q.state, iss: d.oidc.issuer }), 303);
 };
-/** The level the session lacks, or null: the RP asks for it (`acr_values`) or the app/org/platform/user policy needs mfa. */
+/** The level the session lacks, or null: the RP asks for it (`acr_values`) or the app/org/Aegis/user policy needs mfa. */
 const stepUpLevel = async (d: AuthorizeDeps, q: AuthorizeQuery, g: Grant): Promise<Level | null> => {
   const policy = (await d.oidc.mfaRequired(g.session.userId, g.client, g.orgId)) ? "mfa" : "password";
   const need = maxLevel(requestedLevel(q.acr_values), policy);

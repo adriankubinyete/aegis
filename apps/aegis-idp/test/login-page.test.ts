@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client, type Ctx, setup } from "./helpers";
 
 let c: Ctx, owner: Client;
-const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
+const OWNER = ["owner@example.com", "owner-password-123"] as const;
 const f: Record<string, string> = {};
 const page = async (returnTo?: string) =>
   (await new Client(c.app).req("GET", returnTo ? `/login?return_to=${encodeURIComponent(returnTo)}` : "/login")).body;

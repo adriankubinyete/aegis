@@ -33,14 +33,16 @@ export interface OidcService {
   rotateKey(): Promise<string>;
   /** Throws when there is no active signing key (readiness check). */
   hasActiveKey(): Promise<void>;
+  /** when the key that signs now was made; null: none */
+  activeKeySince(): Promise<Date | null>;
   jwks(): Promise<{ keys: JWK[] }>;
   discovery(): { issuer: string } & Record<string, unknown>;
   /** A second factor (level mfa) is required: the application or the organization requires it, the user belongs to the
-   *  platform org, or the user has enrolled one (a password alone never signs in a user who has a factor). */
+   *  organization or access to Aegis, or the user has enrolled one (a password alone never signs in a user who has a factor). */
   mfaRequired(userId: string, app: Application, orgId: string): Promise<boolean>;
   /** The client, only when the redirect URI matches one registered exactly. */
   clientForAuthorize(clientId: string | undefined, redirectUri: string | undefined): Promise<Application | null>;
-  /** Orgs the user may sign in to for this app: active membership + AppAccess. */
+  /** Orgs the user may sign in to for this app: active membership + access to it (directly or by a group). */
   eligibleOrgs(userId: string, app: Application): Promise<Membership[]>;
   issueCode(i: Grant & { applicationId: string; redirectUri: string; nonce?: string; codeChallenge: string }): Promise<string>;
   authenticateClient(
@@ -49,7 +51,7 @@ export interface OidcService {
   ): Promise<Application>;
   exchangeCode(app: Application, p: { code?: string; redirect_uri?: string; code_verifier?: string }): Promise<TokenResult>;
   refresh(app: Application, p: { refresh_token?: string }): Promise<TokenResult>;
-  /** client_credentials: the application's own token, only for /v1. `unauthorized_client` unless staff switched provisioning on. */
+  /** client_credentials: the application's own token, only for /v1. `unauthorized_client` unless provisioning is on. */
   clientCredentials(app: Application): Promise<TokenBody>;
   /** The application behind a /v1 token, read again on every call; null when the token or the application is not good (any more). */
   provisioningClient(token: string): Promise<Application | null>;

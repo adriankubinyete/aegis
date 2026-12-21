@@ -4,7 +4,7 @@ import { createLocalJWKSet, jwtVerify } from "jose";
 import { Client, pkce, setup } from "../test/helpers";
 
 const c = await setup();
-const owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+const owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
 const cb = "http://localhost:4000/cb";
 const app = (await owner.req("POST", "/admin/apps", { json: { slug: "spike", name: "Spike", redirectUris: [cb] } })).json();
 const org = (await owner.req("POST", "/admin/orgs", { json: { slug: "spikeorg", name: "S" } })).json();

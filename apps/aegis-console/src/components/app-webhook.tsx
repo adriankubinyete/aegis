@@ -9,7 +9,7 @@ import { CardContent } from "@/components/ui/card";
 import { notify } from "@/components/ui/sonner";
 import { EVENT } from "@/lib/events";
 import { client, type Res, unwrap } from "../api";
-import { ErrorBanner, FormDialog, Loading, TextField, URI_MAX, useAct, useLoad, when } from "../ui";
+import { ActionError, ErrorBanner, FormDialog, Loading, TextField, URI_MAX, useAct, useLoad, when } from "../ui";
 
 type App = Res<"/admin/apps/{id}", "get">;
 type Delivery = Res<"/admin/apps/{id}/webhook", "get">["recent"][number];
@@ -114,8 +114,8 @@ export function AppWebhook({ app: a }: { app: App }) {
       }
     >
       <CardContent className="grid gap-3">
-        <ErrorBanner error={hook.error} />
-        <ErrorBanner error={act.error} />
+        <ErrorBanner error={hook.error} onRetry={hook.reload} />
+        <ActionError error={act.error} />
         <p className="max-w-3xl text-muted-foreground">
           O Aegis avisa na hora quando alguém é suspenso, removido ou muda de papel, para o aplicativo encerrar a sessão dessa pessoa.
         </p>

@@ -1,10 +1,11 @@
 import type { ApplicationsService } from "../applications";
+import { opensApp } from "../common/app-access";
 import { AppError, conflict, notFound, unprocessable } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
 import { appIconUrl } from "../common/images";
 import type { Db } from "../database";
 import type { OrganizationsService } from "../organizations";
-import { AEGIS_PERMISSIONS, ALL_PERMISSIONS, parsePermission, SYSTEM_ROLES } from "./aegis-catalog";
+import { NEEDS_CATALOG } from "./aegis-catalog";
 import type { AccessChange, AuthorizationService, GrantChange, MatrixChange, PolicyService } from "./contract";
 import type { OrgRole } from "./policy";
 
@@ -20,82 +21,19 @@ export class PrismaAuthorizationService implements AuthorizationService {
     private d: { orgs: OrganizationsService; apps: ApplicationsService; policy: PolicyService },
   ) {}
 
-  // ---- catalog (platform staff write; org owners/admins + staff read)
-  private async staff(userId: string) {
+  // ---- catalog (catalog:manage writes; who works with it or runs a company reads)
+  private async catalogManager(userId: string) {
     this.d.policy.assert(this.d.policy.manageCatalog(await this.d.orgs.platformFacts(userId)));
   }
-  /** editing an app's roles: the catalog right; for the Aegis app itself, also the right to manage permissions */
-  private async rolesEditor(userId: string, appId: string) {
-    const facts = await this.d.orgs.platformFacts(userId);
-    this.d.policy.assert(this.d.policy.manageCatalog(facts));
-    if ((await this.db.application.findUnique({ where: { id: appId }, select: { system: true } }))?.system)
-      this.d.policy.assert(this.d.policy.manageAegisRoles(facts));
-  }
-  /** the org-scope Aegis permissions (`resource:action`) that these roles or permissions carry; only those take effect */
-  private async aegisKeys(q: { roleIds?: string[]; permissionIds?: string[] }) {
-    const perms = q.roleIds
-      ? (await this.db.rolePermission.findMany({ where: { roleId: { in: q.roleIds } }, select: { permission: true } })).map(
-          (x) => x.permission,
-        )
-      : await this.db.permission.findMany({ where: { id: { in: q.permissionIds ?? [] } } });
-    return uniq(perms.map((p) => `${p.resource}:${p.action}`)).filter(
-      (k) => AEGIS_PERMISSIONS[k as keyof typeof AEGIS_PERMISSIONS] === "org",
-    );
-  }
-  private isSystemApp = async (appId: string) =>
-    !!(await this.db.application.findUnique({ where: { id: appId }, select: { system: true } }))?.system;
   async assertCanReadCatalog(userId: string) {
-    if (await this.d.orgs.isStaff(userId)) return;
+    const { perms } = await this.d.orgs.platformFacts(userId);
+    if (NEEDS_CATALOG.some((p) => perms.has(p))) return;
     if ((await this.d.orgs.activeMemberships(userId)).some((m) => m.orgRole !== "MEMBER")) return;
     throw new AppError(403, "forbidden", "Forbidden");
   }
 
-  /** A permission new to this database also joins the existing system roles meant to hold it. One that was already here
-   *  is left alone: staff may have taken it away from a role. */
-  private async addNewPermissions(appId: string) {
-    const have = new Set((await this.db.permission.findMany({ where: { applicationId: appId } })).map((p) => `${p.resource}:${p.action}`));
-    const fresh = ALL_PERMISSIONS.filter((p) => !have.has(p));
-    if (!fresh.length) return;
-    await this.db.$transaction(async (tx) => {
-      await tx.permission.createMany({
-        data: fresh.map((p) => ({ applicationId: appId, ...parsePermission(p) })),
-        skipDuplicates: true,
-      });
-      const rows = await tx.permission.findMany({ where: { applicationId: appId } });
-      const roles = await tx.role.findMany({ where: { applicationId: appId, systemKey: { not: null } } });
-      await tx.rolePermission.createMany({
-        data: roles.flatMap((role) => {
-          const seed = SYSTEM_ROLES[role.systemKey as keyof typeof SYSTEM_ROLES]?.perms ?? [];
-          return rows
-            .filter((p) => fresh.some((k) => k === `${p.resource}:${p.action}` && seed.includes(k)))
-            .map((p) => ({ roleId: role.id, permissionId: p.id, applicationId: appId }));
-        }),
-        skipDuplicates: true,
-      });
-    });
-  }
-  async ensureSystemCatalog(appId: string) {
-    await this.addNewPermissions(appId);
-    const perms = await this.db.permission.findMany({ where: { applicationId: appId } });
-    const idOf = new Map(perms.map((p) => [`${p.resource}:${p.action}`, p.id]));
-    for (const [systemKey, seed] of Object.entries(SYSTEM_ROLES)) {
-      if (await this.db.role.findFirst({ where: { applicationId: appId, systemKey } })) continue;
-      // a role with that name made by hand is adopted, with its permissions as they are
-      const byName = await this.db.role.findFirst({ where: { applicationId: appId, name: seed.name } });
-      if (byName) {
-        await this.db.role.update({ where: { id: byName.id }, data: { systemKey } });
-        continue;
-      }
-      await this.db.$transaction(async (tx) => {
-        const role = await tx.role.create({ data: { applicationId: appId, name: seed.name, systemKey } });
-        await tx.rolePermission.createMany({
-          data: seed.perms.map((p) => ({ roleId: role.id, permissionId: idOf.get(p)!, applicationId: appId })),
-        });
-      });
-    }
-  }
   async createRole(userId: string, appId: string, i: { name: string; delegable: boolean }) {
-    await this.rolesEditor(userId, appId);
+    await this.catalogManager(userId);
     await this.d.apps.mustGet(appId);
     if ((await this.db.role.count({ where: { applicationId: appId } })) >= MAX_ROLES)
       throw conflict(`An application has at most ${MAX_ROLES} roles`);
@@ -111,9 +49,7 @@ export class PrismaAuthorizationService implements AuthorizationService {
     return this.db.role.findMany({ where: { applicationId: appId }, include: { permissions: true }, orderBy: { name: "asc" } });
   }
   async updateRole(userId: string, roleId: string, data: { name?: string; delegable?: boolean }) {
-    const target = await this.db.role.findUnique({ where: { id: roleId }, select: { applicationId: true } });
-    if (target) await this.rolesEditor(userId, target.applicationId);
-    else await this.staff(userId);
+    await this.catalogManager(userId);
     try {
       return await this.db.role.update({ where: { id: roleId }, data, include: { permissions: true } });
     } catch (e) {
@@ -121,25 +57,22 @@ export class PrismaAuthorizationService implements AuthorizationService {
     }
   }
   async deleteRole(userId: string, roleId: string) {
+    await this.catalogManager(userId);
     const role = await this.db.role.findUnique({ where: { id: roleId } });
-    if (role) await this.rolesEditor(userId, role.applicationId);
-    else await this.staff(userId);
-    if (role?.systemKey) throw conflict("System roles cannot be deleted");
     await this.db.role.delete({ where: { id: roleId } });
     return { applicationId: role?.applicationId ?? null };
   }
   async deleteRoles(userId: string, appId: string, roleIds: string[]) {
-    await this.rolesEditor(userId, appId);
+    await this.catalogManager(userId);
     await this.d.apps.mustGet(appId);
     const roles = await this.db.role.findMany({ where: { id: { in: uniq(roleIds) }, applicationId: appId } });
     if (roles.length !== uniq(roleIds).length) throw unprocessable("Unknown role or role of another application");
-    if (roles.some((x) => x.systemKey)) throw conflict("System roles cannot be deleted");
     await this.db.role.deleteMany({ where: { id: { in: roles.map((x) => x.id) } } });
     return roles.map((x) => x.name).sort();
   }
 
   async createPermission(userId: string, appId: string, i: { resource: string; action: string }) {
-    await this.staff(userId);
+    await this.catalogManager(userId);
     const app = await this.d.apps.mustGet(appId);
     if ((await this.db.permission.count({ where: { applicationId: appId } })) >= MAX_PERMISSIONS)
       throw conflict(`An application has at most ${MAX_PERMISSIONS} permissions`);
@@ -157,16 +90,14 @@ export class PrismaAuthorizationService implements AuthorizationService {
     );
   }
   async deletePermission(userId: string, permId: string) {
-    await this.staff(userId);
-    const p = await this.db.permission.findUnique({ where: { id: permId }, include: { application: true } });
-    if (p?.application.system) throw conflict("The permissions of the system app are fixed");
+    await this.catalogManager(userId);
+    const p = await this.db.permission.findUnique({ where: { id: permId } });
     await this.db.permission.delete({ where: { id: permId } });
     return { applicationId: p?.applicationId ?? null };
   }
   async deletePermissions(userId: string, appId: string, by: { permissionIds?: string[]; resource?: string }) {
-    await this.staff(userId);
+    await this.catalogManager(userId);
     const app = await this.d.apps.mustGet(appId);
-    if (app.system) throw conflict("The permissions of the system app are fixed");
     const or = [
       ...(by.permissionIds ? [{ id: { in: uniq(by.permissionIds) } }] : []),
       ...(by.resource ? [{ resource: by.resource }, { resource: { startsWith: `${by.resource}.` } }] : []),
@@ -179,9 +110,8 @@ export class PrismaAuthorizationService implements AuthorizationService {
   }
 
   async setRolePermission(userId: string, roleId: string, permissionId: string, on: boolean) {
+    await this.catalogManager(userId);
     const role = await this.db.role.findUnique({ where: { id: roleId } });
-    if (role) await this.rolesEditor(userId, role.applicationId);
-    else await this.staff(userId);
     if (!role) throw notFound("Role");
     if (!on) {
       await this.db.rolePermission.deleteMany({ where: { roleId, permissionId } });
@@ -198,7 +128,7 @@ export class PrismaAuthorizationService implements AuthorizationService {
   }
 
   async setMatrix(userId: string, appId: string, roles: { roleId: string; permissionIds: string[] }[]): Promise<MatrixChange[]> {
-    await this.rolesEditor(userId, appId);
+    await this.catalogManager(userId);
     const app = await this.d.apps.mustGet(appId);
     const ids = uniq(roles.map((r) => r.roleId));
     if (ids.length !== roles.length) throw unprocessable("A role is listed twice");
@@ -238,61 +168,108 @@ export class PrismaAuthorizationService implements AuthorizationService {
   // ---- app access
   /** Claims for a token: roles + full permission keys of ONE app, or null when the member has no access. */
   async claimsFor(orgMemberId: string, app: { id: string; slug: string }) {
-    const access = await this.db.appAccess.findUnique({
-      where: { orgMemberId_applicationId: { orgMemberId, applicationId: app.id } },
-      include: {
-        roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
-        permissions: { include: { permission: true } },
-        entitlement: { select: { suspendedAt: true } },
-      },
-    });
-    // the application itself may have stopped this person, or the whole org, for itself
-    if (!access || access.suspendedAt || access.entitlement.suspendedAt) return null;
-    const roles = access.roles.map((r) => r.role);
+    const applicationId = app.id;
+    const roleRows = { include: { role: { include: { permissions: { include: { permission: true } } } } } } as const;
+    const [link, access, groups] = await Promise.all([
+      // the application itself may have stopped this person, or the whole org, for itself
+      this.db.orgApplication.findFirst({
+        where: {
+          applicationId,
+          suspendedAt: null,
+          org: { members: { some: { id: orgMemberId } } },
+          suspensions: { none: { orgMemberId } },
+        },
+        select: { orgId: true },
+      }),
+      this.db.appAccess.findUnique({
+        where: { orgMemberId_applicationId: { orgMemberId, applicationId } },
+        include: { roles: roleRows, permissions: { include: { permission: true } } },
+      }),
+      this.db.orgGroupApp.findMany({
+        where: { applicationId, group: { members: { some: { orgMemberId } } } },
+        include: { roles: roleRows },
+      }),
+    ]);
+    if (!link || (!access && !groups.length)) return null;
+    const roles = [...(access?.roles ?? []), ...groups.flatMap((g) => g.roles)].map((r) => r.role);
     // the roles' permissions plus the member's direct grants (exceptions; never removals)
     const fromRoles = roles.flatMap((r) => r.permissions.map((rp) => permKey(app.slug, rp.permission)));
-    const direct = access.permissions.map((g) => permKey(app.slug, g.permission));
+    const direct = (access?.permissions ?? []).map((g) => permKey(app.slug, g.permission));
     return {
       roles: uniq(roles.map((r) => r.name)).sort(),
       permissions: uniq([...fromRoles, ...direct]).sort(),
     };
   }
   async appsOf(memberIds: string[]) {
-    const rows = await this.db.appAccess.findMany({
-      where: { orgMemberId: { in: memberIds }, entitlement: { application: { system: false } } },
+    const roles = { select: { role: { select: { name: true } } } } as const;
+    const way = { applicationId: true, roles } as const;
+    const of = { orgMemberId: { in: memberIds } };
+    const [direct, viaGroup, stopped] = await Promise.all([
+      this.db.appAccess.findMany({ where: of, select: { orgMemberId: true, orgId: true, ...way } }),
+      this.db.orgGroupMember.findMany({
+        where: of,
+        select: { orgMemberId: true, orgId: true, group: { select: { apps: { select: way } } } },
+      }),
+      this.db.appSuspension.findMany({ where: of, select: { orgMemberId: true, applicationId: true } }),
+    ]);
+    const key = (m: string, a: string) => `${m}.${a}`;
+    const ways = [...direct, ...viaGroup.flatMap((m) => m.group.apps.map((a) => ({ ...a, orgMemberId: m.orgMemberId, orgId: m.orgId })))];
+    const links = await this.db.orgApplication.findMany({
+      where: { orgId: { in: uniq(ways.map((w) => w.orgId)) }, applicationId: { in: uniq(ways.map((w) => w.applicationId)) } },
       select: {
-        orgMemberId: true,
+        orgId: true,
+        applicationId: true,
         suspendedAt: true,
-        entitlement: {
-          select: {
-            suspendedAt: true,
-            application: { select: { id: true, name: true, clientId: true, iconUpdatedAt: true, status: true } },
-          },
-        },
-        roles: { select: { role: { select: { name: true } } } },
+        application: { select: { name: true, clientId: true, iconUpdatedAt: true, status: true } },
       },
-      orderBy: { entitlement: { application: { name: "asc" } } },
     });
-    return rows.map(({ entitlement: { application: a, suspendedAt }, ...r }) => ({
-      memberId: r.orgMemberId,
-      id: a.id,
-      name: a.name,
-      iconUrl: appIconUrl(a),
-      roles: r.roles.map((x) => x.role.name).sort(),
-      open: !r.suspendedAt && !suspendedAt && a.status === "ACTIVE",
-    }));
+    const linkOf = new Map(links.map((l) => [key(l.orgId, l.applicationId), l]));
+    const off = new Set(stopped.map((s) => key(s.orgMemberId, s.applicationId)));
+    return [...Map.groupBy(ways, (w) => key(w.orgMemberId, w.applicationId)).entries()]
+      .map(([k, all]) => {
+        const { orgMemberId, orgId, applicationId } = all[0]!;
+        const { application: a, suspendedAt } = linkOf.get(key(orgId, applicationId))!;
+        return {
+          memberId: orgMemberId,
+          id: applicationId,
+          name: a.name,
+          iconUrl: appIconUrl(a),
+          roles: uniq(all.flatMap((w) => w.roles.map((r) => r.role.name))).sort(),
+          open: !off.has(k) && !suspendedAt && a.status === "ACTIVE",
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
   async listAccess(userId: string, orgId: string, memberId: string) {
     const facts = await this.d.orgs.assertCanRead(userId, orgId);
     const member = await this.d.orgs.getMemberById(orgId, memberId);
     if (member.userId !== userId) this.d.policy.assert(this.d.policy.readMembers(facts)); // your own is always yours to see
-    const rows = await this.db.appAccess.findMany({ where: { orgMemberId: memberId, orgId }, include: { roles: true, permissions: true } });
-    return rows.map((a) => ({
-      applicationId: a.applicationId,
-      suspendedByApp: a.suspendedAt !== null,
-      roleIds: a.roles.map((r) => r.roleId),
-      permissionIds: a.permissions.map((p) => p.permissionId),
-    }));
+    const [direct, viaGroup, stopped] = await Promise.all([
+      this.db.appAccess.findMany({ where: { orgMemberId: memberId, orgId }, include: { roles: true, permissions: true } }),
+      this.db.orgGroup.findMany({
+        where: { orgId, members: { some: { orgMemberId: memberId } } },
+        include: { apps: { include: { roles: true } } },
+        orderBy: { name: "asc" },
+      }),
+      this.db.appSuspension.findMany({ where: { orgMemberId: memberId }, select: { applicationId: true } }),
+    ]);
+    const appIds = uniq([...direct, ...viaGroup.flatMap((g) => g.apps)].map((a) => a.applicationId));
+    return appIds.map((applicationId) => {
+      const mine = direct.find((x) => x.applicationId === applicationId);
+      const ids = (g: (typeof viaGroup)[number]) =>
+        g.apps.find((x) => x.applicationId === applicationId)?.roles.map((r) => r.roleId) ?? null;
+      return {
+        applicationId,
+        suspendedByApp: stopped.some((s) => s.applicationId === applicationId),
+        direct: !!mine,
+        roleIds: mine?.roles.map((r) => r.roleId) ?? [],
+        permissionIds: mine?.permissions.map((p) => p.permissionId) ?? [],
+        groups: viaGroup.flatMap((g) => {
+          const roleIds = ids(g);
+          return roleIds ? [{ id: g.id, name: g.name, roleIds }] : [];
+        }),
+      };
+    });
   }
 
   /** Replaces the member's role set for one app. The policy is evaluated on the diff. */
@@ -319,9 +296,6 @@ export class PrismaAuthorizationService implements AuthorizationService {
       ),
     );
     const app = await this.d.apps.mustGet(appId);
-    // Aegis roles: only powers the actor holds may be given
-    if (app.system)
-      policy.assert(policy.giveAegis(facts, await this.aegisKeys({ roleIds: roles.filter((x) => !have.has(x.id)).map((x) => x.id) })));
     const change: AccessChange = {
       app: app.slug,
       member: await this.emailOf(member.userId),
@@ -346,10 +320,15 @@ export class PrismaAuthorizationService implements AuthorizationService {
       where: { orgMemberId_applicationId: { orgMemberId: memberId, applicationId: appId } },
       include: { permissions: { include: { permission: true } } },
     });
-    // direct grants go with the access record: only an OWNER / staff may drop them
+    // direct grants go with the access record: dropping them needs the right to give them
     if (access?.permissions.length) this.d.policy.assert(this.d.policy.grantPermissions(await this.d.orgs.actorFacts(userId, orgId), true));
     change.grantsRemoved = (access?.permissions ?? []).map((g) => permKey(change.app, g.permission)).sort();
-    await this.db.appAccess.deleteMany({ where: { orgMemberId: memberId, orgId, applicationId: appId } });
+    await this.db.$transaction(async (tx) => {
+      await tx.appAccess.deleteMany({ where: { orgMemberId: memberId, orgId, applicationId: appId } });
+      // what the application itself suspended goes with the last way in; while a group still opens it, it stays
+      if (!(await tx.orgMember.count({ where: { id: memberId, ...opensApp(appId) } })))
+        await tx.appSuspension.deleteMany({ where: { orgMemberId: memberId, applicationId: appId } });
+    });
     return change;
   }
 
@@ -375,7 +354,6 @@ export class PrismaAuthorizationService implements AuthorizationService {
     const have = new Map((current?.permissions ?? []).map((g) => [g.permissionId, g.permission]));
     const key = (p: { resource: string; action: string }) => permKey(app.slug, p);
     const added = perms.filter((p) => !have.has(p.id));
-    if (app.system) policy.assert(policy.giveAegis(facts, await this.aegisKeys({ permissionIds: added.map((p) => p.id) })));
     const removed = [...have.entries()].filter(([id]) => !wanted.includes(id));
     if (added.length || removed.length)
       await this.db.$transaction(async (tx) => {
@@ -432,9 +410,6 @@ export class PrismaAuthorizationService implements AuthorizationService {
         roles.map((r) => ({ delegable: r.delegable, entitled: ent.get(r.applicationId)! })),
       ),
     );
-    const aegisRoles = [];
-    for (const x of roles) if (await this.isSystemApp(x.applicationId)) aegisRoles.push(x.id);
-    if (aegisRoles.length) policy.assert(policy.giveAegis(facts, await this.aegisKeys({ roleIds: aegisRoles })));
     return roles;
   }
   /** Applies already-approved roles (invitation accept). Entitlement is still enforced by the DB. */

@@ -3,10 +3,10 @@ import { fakeMailer } from "../src/common/mailer";
 import { Client, type Ctx, setup } from "./helpers";
 
 // An application's own server manages organizations and members through /v1. What it must never reach is the point here:
-// other apps, orgs nobody handed to it, accounts it did not make, the platform org.
+// other apps, orgs nobody handed to it, accounts it did not make.
 let c: Ctx, owner: Client;
 const mail = fakeMailer();
-const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
+const OWNER = ["owner@example.com", "owner-password-123"] as const;
 const PASS = "a-good-password-1";
 type App = { id: string; clientId: string; clientSecret: string; token: string };
 type Res = { statusCode: number; body: string; json(): any };
@@ -52,7 +52,7 @@ const claims = async (a: App, org: string, userId: string) => {
 beforeAll(async () => {
   c = await setup({}, undefined, { mailer: mail.mailer });
   owner = await new Client(c.app).login(...OWNER);
-  tv = await makeApp("typevox", ["admin", "supervisor", "agent"]);
+  tv = await makeApp("helpdesk", ["admin", "supervisor", "agent"]);
   other = await makeApp("otherapp", ["agent", "boss"]);
   acme = await newOrg(tv, "acme");
 });
@@ -61,7 +61,7 @@ afterAll(async () => {
 });
 
 describe("the credential", () => {
-  test("only a confidential app that staff switched on gets a token; never the Aegis app", async () => {
+  test("only a confidential app that staff switched on gets a token", async () => {
     const off = await makeApp("offapp", [], false);
     expect((await grant(off)).json().error).toBe("unauthorized_client");
     expect((await grant({ clientId: tv.clientId, clientSecret: "wrong" })).json().error).toBe("invalid_client");
@@ -70,8 +70,6 @@ describe("the credential", () => {
     ).json();
     ok(await owner.req("PATCH", `/admin/apps/${pub.id}`, { json: { provisioning: true } }), 409);
     expect((await grant(pub)).json().error).toBe("unauthorized_client");
-    const aegis = await c.services.db.application.findFirstOrThrow({ where: { system: true } });
-    ok(await owner.req("PATCH", `/admin/apps/${aegis.id}`, { json: { provisioning: true } }), 409);
     const t = (await grant(tv)).json();
     expect(t).toMatchObject({ token_type: "Bearer", scope: "provisioning" });
     expect(t.refresh_token).toBeUndefined();
@@ -106,9 +104,8 @@ describe("the boundary", () => {
   test("only its own organizations exist for it", async () => {
     const foreign = await newOrg(other, "foreign");
     const staffOrg = (await owner.req("POST", "/admin/orgs", { json: { slug: "stafforg", name: "Staff Org" } })).json().id;
-    const platform = (await c.services.db.organization.findFirstOrThrow({ where: { kind: "PLATFORM" } })).id;
     ok(await owner.req("PUT", `/admin/orgs/${staffOrg}/apps/${tv.id}`)); // may use it, may not manage it
-    for (const id of [foreign, staffOrg, platform, crypto.randomUUID()]) {
+    for (const id of [foreign, staffOrg, crypto.randomUUID()]) {
       ok(await v1(tv, "GET", `/orgs/${id}`), 404);
       ok(await v1(tv, "PATCH", `/orgs/${id}`, { active: false }), 404);
       ok(await v1(tv, "GET", `/orgs/${id}/members`), 404);
@@ -117,18 +114,15 @@ describe("the boundary", () => {
     const ids = (await v1(tv, "GET", "/orgs?limit=200")).json().items.map((o: { id: string }) => o.id);
     expect(ids).toContain(acme);
     expect(ids).not.toContain(foreign);
-    // staff hand it over; never the platform org
+    // handed over, and taken back
     ok(await owner.req("PUT", `/admin/orgs/${staffOrg}/apps/${tv.id}/management`, { json: { managed: true } }));
     ok(await v1(tv, "GET", `/orgs/${staffOrg}`));
     ok(await v1(tv, "PATCH", `/orgs/${staffOrg}`, { name: "Renamed" }), 403); // it did not create this one
     ok(await owner.req("PUT", `/admin/orgs/${staffOrg}/apps/${tv.id}/management`, { json: { managed: false } }));
     ok(await v1(tv, "GET", `/orgs/${staffOrg}`), 404);
-    ok(await owner.req("PUT", `/admin/orgs/${platform}/apps/${tv.id}`));
-    ok(await owner.req("PUT", `/admin/orgs/${platform}/apps/${tv.id}/management`, { json: { managed: true } }), 409);
   });
   test("only its own roles", async () => {
     ok(await add(tv, acme, "r@x.test", { roles: ["boss"] }), 422); // another app's
-    ok(await add(tv, acme, "r@x.test", { roles: ["Dono"] }), 422); // Aegis's
     ok(await add(tv, acme, "r@x.test", { roles: [] }), 400);
     expect(await c.services.users.byEmail("r@x.test")).toBeNull();
     expect((await v1(tv, "GET", "/roles")).json().items.map((r: { name: string }) => r.name)).toEqual(["admin", "agent", "supervisor"]);
@@ -308,7 +302,7 @@ describe("links", () => {
     ).json();
     ok(await v1(tv, "DELETE", `/orgs/${acme}/invitations/${byStaff.id}`), 404);
     const preview = () => new Client(c.app).req("POST", "/invitations/preview", { json: { token: tokenOf(second.json().link) } });
-    ok(await preview());
+    expect((await preview()).json().fromApp).toBe(true); // the invite page sends the person back to the app
     ok(await owner.req("PUT", `/admin/orgs/${acme}/apps/${tv.id}/management`, { json: { managed: false } }));
     ok(await preview(), 410);
     ok(await owner.req("PUT", `/admin/orgs/${acme}/apps/${tv.id}/management`, { json: { managed: true } }));
@@ -325,7 +319,7 @@ describe("audit and input", () => {
     ok(r, 201);
     const items = (await owner.req("GET", `/admin/apps/${tv.id}/audit?action=user.create&limit=200`)).json().items;
     const e = items.find((x: { targetId: string }) => x.targetId === r.json().user_id);
-    expect(e).toMatchObject({ actorEmail: "asks@acme.test", actorAppId: tv.id, actorAppName: "typevox" });
+    expect(e).toMatchObject({ actorEmail: "asks@acme.test", actorAppId: tv.id, actorAppName: "helpdesk" });
     const stranger = await person("stranger@x.test");
     for (const bad of [stranger, "not-an-id", crypto.randomUUID()])
       ok(await v1(tv, "PATCH", `/orgs/${acme}`, { name: "Acme" }, { "aegis-on-behalf-of": bad }), 422);

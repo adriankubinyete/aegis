@@ -111,7 +111,7 @@ export const credentialsRoutes =
               "Single use; the person's other links stop working. Does not sign in, and a second factor is still asked at the next sign-in.",
             who: "Public; the token is the credential.",
             effects:
-              "Revokes every browser session and refresh-token family of the person. An emailed link also verifies the email; the first time, it removes the second factors and the Google account connected before (never for platform members).",
+              "Revokes every browser session and refresh-token family of the person. An emailed link also verifies the email; the first time, it removes the second factors and the Google account connected before (never for people with access to Aegis).",
             audit: "user.activate / user.password_reset",
             auth: "none",
             errors: [410, 429],

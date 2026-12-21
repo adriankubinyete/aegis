@@ -13,7 +13,7 @@ const invite = async (email: string, delivery: "email" | "link" = "link") => {
 
 beforeAll(async () => {
   c = await setup({}, undefined, { mailer: mail.mailer });
-  owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+  owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
   const o = await owner.req("POST", "/admin/orgs", { json: { slug: "invcorp", name: "Inv Corp" } });
   ok(o, 201);
   orgId = o.json().id;
@@ -37,7 +37,7 @@ describe("invitations", () => {
 
   test("a failed send still creates the invitation (emailed: false, link to deliver by hand)", async () => {
     const down = await setup({}, undefined, { mailer: fakeMailer({ fail: true }).mailer });
-    const o = await new Client(down.app).login("owner@falevox.com.br", "owner-password-123");
+    const o = await new Client(down.app).login("owner@example.com", "owner-password-123");
     const org = (await o.req("POST", "/admin/orgs", { json: { slug: "down", name: "Down" } })).json();
     const r = await o.req("POST", `/admin/orgs/${org.id}/invitations`, { json: { email: "x@down.test" } });
     ok(r, 201);
@@ -58,6 +58,7 @@ describe("invitations", () => {
       hasAccount: false,
       needsActivation: false,
       signedInAs: null,
+      fromApp: false, // from the console: the page then opens the console
     });
     ok(await anon.req("POST", "/invitations/accept", { json: { token: i.token, name: "Fresh", password: "fresh-password-123" } }));
     ok(await anon.req("POST", "/invitations/preview", { json: { token: i.token } }), 410);
@@ -79,9 +80,9 @@ describe("invitations", () => {
 
   test("a session still waiting for its second factor cannot accept", async () => {
     // owner is a platform member: a password-only session is restricted
-    const i = await invite("owner@falevox.com.br");
+    const i = await invite("owner@example.com");
     const half = new Client(c.app);
-    const s = await half.req("POST", "/admin/session", { json: { email: "owner@falevox.com.br", password: "owner-password-123" } });
+    const s = await half.req("POST", "/admin/session", { json: { email: "owner@example.com", password: "owner-password-123" } });
     ok(s);
     half.csrf = s.json().csrfToken;
     expect(s.json().mfa.satisfied).toBe(false);

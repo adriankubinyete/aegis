@@ -11,7 +11,7 @@ import type { ApplicationsService } from "./contract";
 import { appDto, createAppBody, iconBody, secretResponse, updateAppBody } from "./schemas";
 import { toDto } from "./service";
 
-const who = "Platform OWNER or ADMIN only.";
+const who = "catalog:manage (reading: catalog:read).";
 
 export const applicationsRoutes =
   (apps: ApplicationsService, audit: AuditService, g: Guards, revokeApp: (applicationId: string) => Promise<void>): FastifyPluginAsyncZod =>

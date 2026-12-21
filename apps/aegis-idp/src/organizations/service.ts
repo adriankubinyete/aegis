@@ -1,9 +1,9 @@
 import type { AegisPermissionsService, OrgRole, PolicyActor, PolicyService } from "../authorization";
+import { opensApp } from "../common/app-access";
 import { activePerson, noApp, noFactor } from "../common/attention";
-import { type Cache, cached } from "../common/cache";
 import { conflict, forbidden, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
-import { checkImage, appIconUrl as iconUrl } from "../common/images";
+import { appIconUrl as iconUrl } from "../common/images";
 import { afterCursor, cursorOf, orderOf, type PageQuery, type Sort, sorted, toPage } from "../common/paging";
 import type { Db } from "../database";
 import type { OrganizationsService } from "./contract";
@@ -28,102 +28,51 @@ export const memberView = (m: {
 });
 const withUser = { user: { select: { email: true, name: true, avatarUpdatedAt: true } } } as const;
 
-const platformKey = (userId: string) => `orgs:platform-role:${userId}`;
-
 export class PrismaOrganizationsService implements OrganizationsService {
   constructor(
     private db: Db,
     private policy: PolicyService,
-    private cache: Cache,
     /** what the actor may do, read from the database (the policy decides with it) */
     private aegisPerms: AegisPermissionsService,
   ) {}
 
   // ---- facts for the PolicyService
-  /** Actor relative to one org; null orgId = facts about platform only (e.g. "is staff?"). */
-  async facts(userId: string, org: { id: string; kind: string }): Promise<PolicyActor> {
-    const rows = await this.db.orgMember.findMany({
-      where: {
-        userId,
-        status: "ACTIVE",
-        org: { status: "ACTIVE", OR: [{ kind: "PLATFORM" }, { id: org.id }] },
-        user: { status: "ACTIVE" },
-      },
-      include: { org: { select: { kind: true } } },
-    });
-    return {
-      platformRole: rows.find((r) => r.org.kind === "PLATFORM")?.orgRole ?? null,
-      orgRole: rows.find((r) => r.orgId === org.id)?.orgRole ?? null,
-      targetIsPlatform: org.kind === "PLATFORM",
-      perms: await this.aegisPerms.scope(userId, org.id),
-    };
+  async actorFacts(userId: string, orgId: string): Promise<PolicyActor> {
+    await this.mustGet(orgId);
+    const [actor, m] = await Promise.all([
+      this.aegisPerms.actor(userId, orgId),
+      this.db.orgMember.findFirst({
+        where: { orgId, userId, status: "ACTIVE", org: { status: "ACTIVE" }, user: { status: "ACTIVE" } },
+        select: { orgRole: true },
+      }),
+    ]);
+    return { ...actor, orgRole: m?.orgRole ?? null };
   }
-  async actorFacts(userId: string, orgId: string) {
-    return this.facts(userId, await this.mustGet(orgId));
-  }
-  /** Facts for platform-wide actions (no target org). */
+  /** Facts about Aegis as a whole (no target org). */
   async platformFacts(userId: string): Promise<PolicyActor> {
-    return {
-      platformRole: await this.readPlatformRole(userId),
-      orgRole: null,
-      targetIsPlatform: false,
-      perms: await this.aegisPerms.scope(userId, null),
-    };
+    return { ...(await this.aegisPerms.actor(userId, null)), orgRole: null };
   }
-  private async readPlatformRole(userId: string) {
-    const m = await this.db.orgMember.findFirst({
-      where: { userId, status: "ACTIVE", org: { kind: "PLATFORM", status: "ACTIVE" }, user: { status: "ACTIVE" } },
-    });
-    return m?.orgRole ?? null;
-  }
-  /** The gates' hot path. Only a platform role is cached, never "none": joining or reactivation counts at once. Member
-   *  writes below forget the key; a suspended user's stale role is harmless (suspension revokes every session). */
-  private platformRole(userId: string) {
-    return cached(this.cache, platformKey(userId), () => this.readPlatformRole(userId));
-  }
-  async isStaff(userId: string) {
-    return this.policy.isStaff({ platformRole: await this.platformRole(userId), orgRole: null, targetIsPlatform: false });
-  }
-  /** Any active role in the PLATFORM org (MEMBER included): these users need a second factor. */
-  async isPlatformMember(userId: string) {
-    return (await this.platformRole(userId)) !== null;
-  }
-  /** Platform members, and whoever belongs to an org that demands it: a password alone is not a session for them. */
+  /** Who has access to Aegis, and whoever belongs to an org that demands it: a password alone is not a session for them. */
   async needsSecondFactor(userId: string) {
-    if (await this.isPlatformMember(userId)) return true;
+    if (await this.aegisPerms.hasAccess(userId)) return true;
     const strict = { userId, status: "ACTIVE" as const, org: { status: "ACTIVE" as const, requireMfa: true } };
     return (await this.db.orgMember.count({ where: strict })) > 0;
   }
-  /** Reads: staff or active member, else 404 (don't reveal other tenants). */
+  /** Reads: who sees every org through Aegis, or an active member, else 404 (don't reveal other tenants). */
   async assertCanRead(userId: string, orgId: string) {
     const f = await this.actorFacts(userId, orgId);
-    if (!this.policy.isStaff(f) && !f.orgRole) throw notFound("Organization");
+    if (!f.everyOrg && !f.orgRole) throw notFound("Organization");
     return f;
   }
 
   // ---- orgs
-  async entitleAll(applicationId: string) {
-    const orgs = await this.db.organization.findMany({ select: { id: true } });
-    await this.db.orgApplication.createMany({ data: orgs.map((o) => ({ orgId: o.id, applicationId })), skipDuplicates: true });
-  }
   async create(userId: string, i: { slug: string; name: string }) {
     this.policy.assert(this.policy.createOrg(await this.platformFacts(userId)));
     try {
-      // a new org can use Aegis itself at once (its roles decide who manages it)
-      const system = await this.db.application.findFirst({ where: { system: true }, select: { id: true } });
-      return await this.db.organization.create({
-        data: { ...i, kind: "CLIENT", ...(system ? { apps: { create: { applicationId: system.id } } } : {}) },
-      });
+      return await this.db.organization.create({ data: i });
     } catch (e) {
       throw isUniqueViolation(e) ? conflict("Organization slug already exists") : e;
     }
-  }
-  /** Seed-only: the single PLATFORM org. */
-  async ensurePlatform(i: { slug: string; name: string }) {
-    return (
-      (await this.db.organization.findFirst({ where: { kind: "PLATFORM" } })) ??
-      this.db.organization.create({ data: { ...i, kind: "PLATFORM" } })
-    );
   }
   getById(id: string) {
     return this.db.organization.findUnique({ where: { id } });
@@ -136,12 +85,9 @@ export class PrismaOrganizationsService implements OrganizationsService {
       })()
     );
   }
-  async list(
-    userId: string,
-    page: PageQuery & Sort & { status?: "ACTIVE" | "SUSPENDED"; kind?: "PLATFORM" | "CLIENT"; managedBy?: string },
-  ) {
+  async list(userId: string, page: PageQuery & Sort & { status?: "ACTIVE" | "SUSPENDED"; managedBy?: string }) {
     const where = {
-      ...((await this.isStaff(userId)) ? {} : { members: { some: { userId, status: "ACTIVE" as const } } }),
+      ...((await this.platformFacts(userId)).everyOrg ? {} : { members: { some: { userId, status: "ACTIVE" as const } } }),
       ...(page.q
         ? {
             OR: [
@@ -151,7 +97,6 @@ export class PrismaOrganizationsService implements OrganizationsService {
           }
         : {}),
       ...(page.status ? { status: page.status } : {}),
-      ...(page.kind ? { kind: page.kind } : {}),
       ...(page.managedBy ? { apps: { some: { applicationId: page.managedBy, managed: true } } } : {}),
     };
     const o = sorted(page, cursorOf(page));
@@ -173,14 +118,6 @@ export class PrismaOrganizationsService implements OrganizationsService {
     ]);
     return org;
   }
-  async ensureIcon(orgId: string, data: Buffer) {
-    if ((await this.mustGet(orgId)).iconUpdatedAt) return;
-    const img = checkImage(data);
-    await this.db.$transaction([
-      this.db.orgIcon.upsert({ where: { orgId }, create: { orgId, ...img }, update: img }),
-      this.db.organization.update({ where: { id: orgId }, data: { iconUpdatedAt: new Date() } }),
-    ]);
-  }
   async removeIcon(userId: string, orgId: string) {
     this.policy.assert(this.policy.updateOrg(await this.actorFacts(userId, orgId)));
     const [, org] = await this.db.$transaction([
@@ -194,15 +131,12 @@ export class PrismaOrganizationsService implements OrganizationsService {
   }
   async setStatus(userId: string, orgId: string, status: Status) {
     this.policy.assert(this.policy.suspendOrg(await this.actorFacts(userId, orgId)));
-    const org = await this.mustGet(orgId);
-    if (org.kind === "PLATFORM" && status === "SUSPENDED") throw conflict("The platform organization cannot be suspended");
     return this.db.organization.update({ where: { id: orgId }, data: { status } });
   }
 
   async remove(userId: string, orgId: string) {
     this.policy.assert(this.policy.deleteOrg(await this.actorFacts(userId, orgId)));
     const org = await this.mustGet(orgId);
-    if (org.kind === "PLATFORM") throw conflict("The platform organization cannot be deleted");
     // members, invitations, entitlements, access and the icon go with it (cascades); the people keep their accounts
     await this.db.organization.delete({ where: { id: orgId } });
     return { slug: org.slug, name: org.name };
@@ -217,6 +151,7 @@ export class PrismaOrganizationsService implements OrganizationsService {
       orgRole?: OrgRole;
       status?: "ACTIVE" | "SUSPENDED";
       appId?: string;
+      groupId?: string;
       attention?: "no_factor" | "no_app";
     },
   ) {
@@ -239,7 +174,8 @@ export class PrismaOrganizationsService implements OrganizationsService {
       ...(page.orgRole ? { orgRole: page.orgRole } : {}),
       ...(page.status ? { status: page.status } : {}),
       AND: [
-        page.appId ? { access: { some: { applicationId: page.appId } } } : {},
+        page.appId ? opensApp(page.appId) : {},
+        page.groupId ? { groups: { some: { groupId: page.groupId } } } : {},
         page.attention ? { status: "ACTIVE" as const, user: activePerson } : {},
         page.attention === "no_factor" ? { user: noFactor } : {},
         page.attention === "no_app" ? noApp : {},
@@ -248,7 +184,7 @@ export class PrismaOrganizationsService implements OrganizationsService {
     const [rows, total] = await Promise.all([
       this.db.orgMember.findMany({
         where: { AND: [where, afterCursor("createdAt", "asc", cursorOf(page), (k) => new Date(k))] },
-        include: withUser,
+        include: { ...withUser, groups: { select: { groupId: true } } },
         orderBy: orderOf("createdAt", "asc"),
         skip: page.offset,
         take: page.limit + 1,
@@ -262,7 +198,10 @@ export class PrismaOrganizationsService implements OrganizationsService {
       select: { access: { select: { orgMemberId: true } } },
     });
     const custom = new Set(grants.map((g) => g.access.orgMemberId));
-    return { ...p, items: p.items.map((m) => ({ ...memberView(m), customAccess: custom.has(m.id) })) };
+    return {
+      ...p,
+      items: p.items.map((m) => ({ ...memberView(m), customAccess: custom.has(m.id), groupIds: m.groups.map((g) => g.groupId) })),
+    };
   }
   /** Locks the org row so concurrent owner changes serialize (last-owner protection). */
   private locked<T>(orgId: string, fn: (tx: Parameters<Parameters<Db["$transaction"]>[0]>[0]) => Promise<T>) {
@@ -284,19 +223,17 @@ export class PrismaOrganizationsService implements OrganizationsService {
   }
   async changeRole(userId: string, orgId: string, memberId: string, next: OrgRole) {
     const f = await this.actorFacts(userId, orgId);
-    const r = await this.locked(orgId, async (tx) => {
+    return this.locked(orgId, async (tx) => {
       const { m, t } = await this.target(tx, orgId, memberId);
       this.policy.assert(this.policy.changeOrgRole(f, t, next));
       await this.assertGivesRoles(f, [next, t.orgRole]);
       return memberView(await tx.orgMember.update({ where: { id: m.id }, data: { orgRole: next }, include: withUser }));
     });
-    await this.cache.del(platformKey(r.userId)); // after the commit, so a concurrent read cannot re-cache the old role
-    return r;
   }
   /** suspend / unsuspend (`status`) or delete (`"REMOVED"`). Caller revokes tokens afterwards (management). */
   async disableMember(userId: string, orgId: string, memberId: string, action: "SUSPENDED" | "ACTIVE" | "REMOVED") {
     const f = await this.actorFacts(userId, orgId);
-    const r = await this.locked(orgId, async (tx) => {
+    return this.locked(orgId, async (tx) => {
       const { m, t } = await this.target(tx, orgId, memberId);
       if (action !== "ACTIVE") this.policy.assert(this.policy.disableMember(f, t));
       else this.policy.assert(this.policy.inviteMember(f, m.orgRole)); // re-activating needs the power to grant that role
@@ -307,15 +244,11 @@ export class PrismaOrganizationsService implements OrganizationsService {
       }
       return memberView(await tx.orgMember.update({ where: { id: m.id }, data: { status: action }, include: withUser }));
     });
-    await this.cache.del(platformKey(r.userId));
-    return r;
   }
   /** Used by invitations after policy was checked at invite time. */
   async addMember(orgId: string, userId: string, orgRole: OrgRole, byAppId: string | null = null) {
     try {
-      const m = await this.db.orgMember.create({ data: { orgId, userId, orgRole, createdByAppId: byAppId } });
-      await this.cache.del(platformKey(userId));
-      return m;
+      return await this.db.orgMember.create({ data: { orgId, userId, orgRole, createdByAppId: byAppId } });
     } catch (e) {
       throw isUniqueViolation(e) ? conflict("Already a member") : e;
     }
@@ -324,9 +257,6 @@ export class PrismaOrganizationsService implements OrganizationsService {
     const other = { orgRole: "OWNER" as const, status: "ACTIVE" as const, userId: { not: userId }, user: { status: "ACTIVE" as const } };
     const alone = await this.db.orgMember.count({ where: { userId, orgRole: "OWNER", org: { members: { none: other } } } });
     if (alone) throw conflict("This person is the only owner of an organization; give it another owner or delete it first");
-  }
-  async forgetPerson(userId: string) {
-    await this.cache.del(platformKey(userId));
   }
   getMember(orgId: string, userId: string) {
     return this.db.orgMember.findUnique({ where: { orgId_userId: { orgId, userId } } });
@@ -350,7 +280,6 @@ export class PrismaOrganizationsService implements OrganizationsService {
       orgIconUpdatedAt: m.org.iconUpdatedAt,
       orgRole: m.orgRole as OrgRole,
       requireMfa: m.org.requireMfa,
-      platform: m.org.kind === "PLATFORM",
     }));
   }
 
@@ -362,7 +291,6 @@ export class PrismaOrganizationsService implements OrganizationsService {
       orgSlug: m.org.slug,
       orgName: m.org.name,
       orgIconUpdatedAt: m.org.iconUpdatedAt,
-      platform: m.org.kind === "PLATFORM",
       orgRole: m.orgRole as OrgRole,
       status: m.status,
       orgStatus: m.org.status,
@@ -395,7 +323,6 @@ export class PrismaOrganizationsService implements OrganizationsService {
   async setManaged(userId: string, orgId: string, applicationId: string, managed: boolean) {
     const facts = await this.actorFacts(userId, orgId);
     this.policy.assert(this.policy.manageEntitlements(facts));
-    if (facts.targetIsPlatform) throw conflict("No application manages the platform organization");
     const l = await this.db.orgApplication.findUnique({
       where: { orgId_applicationId: { orgId, applicationId } },
       include: { application: { select: { provisioning: true } } },
@@ -415,11 +342,6 @@ export class PrismaOrganizationsService implements OrganizationsService {
         create: { orgId, applicationId },
         update: {},
       });
-    else {
-      // Aegis itself decides who may do what in the console: no org is ever cut off from it
-      const app = await this.db.application.findUnique({ where: { id: applicationId }, select: { system: true } });
-      if (app?.system) throw conflict("Every organization keeps the Aegis application");
-      await this.db.orgApplication.deleteMany({ where: { orgId, applicationId } }); // cascades AppAccess
-    }
+    else await this.db.orgApplication.deleteMany({ where: { orgId, applicationId } }); // cascades to the access and the groups
   }
 }

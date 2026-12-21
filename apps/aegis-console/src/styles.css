@@ -188,7 +188,7 @@ body {
 }
 
 /*
-  Style "cgit" (look of phonevox/upload-only-api, after cgit): monospace, square corners, flat, no motion,
+  Style "cgit" (look of an earlier internal app, after cgit): monospace, square corners, flat, no motion,
   zebra tables, hover = a block in the strong secondary color (--hover is c30 in cgit) with underlined text.
   "modern" is the default look and needs no rules. Colors come from the same tokens.
   These rules are unlayered on purpose: they beat Tailwind utilities (in @layer). !important only where
@@ -279,7 +279,11 @@ body {
 [data-style="cgit"] :where([data-slot="button"][data-variant="danger"]:hover:not(:disabled)) {
   background: var(--danger-solid);
 }
-[data-style="cgit"] :where([data-slot="dropdown-menu-item"][data-variant="destructive"][data-highlighted]) {
+[data-style="cgit"]
+  :where(
+    [data-slot="dropdown-menu-item"][data-variant="destructive"][data-highlighted],
+    [data-slot="button"][data-variant="destructive"]:hover:not(:disabled)
+  ) {
   background: var(--danger-solid);
   color: var(--danger-solid-foreground);
 }

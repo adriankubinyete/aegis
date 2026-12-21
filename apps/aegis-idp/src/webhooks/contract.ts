@@ -15,9 +15,21 @@ export type WebhookStatus = {
   }[];
 };
 
+/** Every application's queue at a glance, for the health page. */
+export type WebhooksOverview = {
+  /** waiting to be sent, or to be tried again */
+  pending: number;
+  oldestPendingAt: Date | null;
+  /** gave up in the last 24 hours */
+  failed24h: number;
+  /** the applications with those, most first (at most 5) */
+  failing: { applicationId: string; name: string; failed: number; lastError: string | null }[];
+};
+
 /** Tells applications that access to them changed. Database triggers queue the events; this sends them. */
 export interface WebhooksService {
   status(applicationId: string): Promise<WebhookStatus>;
+  overview(): Promise<WebhooksOverview>;
   /** `secret` only for a first endpoint: shown once. 409 for the system app. */
   setUrl(applicationId: string, url: string): Promise<{ url: string; secret: string | null }>;
   /** The old secret also signs for 24 hours. */

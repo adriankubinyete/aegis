@@ -10,26 +10,27 @@ const ADMIN_INTRO = `
 The Management API administers organizations, members, applications, roles, permissions and entitlements. It is what the Aegis console uses.
 
 ## Authentication
-1. \`POST /admin/session\` with \`{ email, password }\` sets the \`__Host-aegis_sid\` cookie and returns a \`csrfToken\`. **Platform members** (Falevox staff, any role) and every user who enrolled a second factor get a restricted session from the password alone: it must step up at \`/login/stepup\` (passkey, a code from the authenticator app, or a recovery code). A platform member without any factor enrolls the first one there. Every other management route answers \`401 mfa_required\` to a restricted session.
+1. \`POST /admin/session\` with \`{ email, password }\` sets the \`__Host-aegis_sid\` cookie and returns a \`csrfToken\`. **People with access to Aegis** and every user who enrolled a second factor get a restricted session from the password alone: it must step up at \`/login/stepup\` (passkey, a code from the authenticator app, or a recovery code). Someone with access to Aegis and no factor enrolls the first one there. Every other management route answers \`401 mfa_required\` to a restricted session.
 2. Send the cookie on every request, and the CSRF token in the **\`x-csrf-token\`** header on every POST, PUT, PATCH and DELETE (the matching \`__Host-aegis_csrf\` cookie is set when the token is issued).
 3. Do not send \`content-type: application/json\` on requests without a body.
 
 ## Delegation rules (enforced by one PolicyService)
 | Actor | May |
 |---|---|
-| **Platform OWNER / ADMIN** | manage any organization, entitlements, and the application/role/permission catalog; owner-level power over client orgs. Inside the platform org itself their real role applies. Only a platform OWNER may suspend or recover platform OWNER/ADMIN accounts. |
-| **Org OWNER** | full control of their org: members, org roles, app roles, MFA policy. |
-| **Org ADMIN** | invite and suspend **MEMBERs** only; assign only roles flagged \`delegable\` of applications the org is entitled to; never touch OWNERs. |
+| **Full access to Aegis** | everything, in every organization. Only they give or take full access, and only they suspend, delete or recover an account that has access to Aegis. |
+| **In an access group of Aegis** | what their groups allow (the sum), in Aegis and in every organization. With \`permissions:manage\`, they give only permissions they hold. |
+| **Org OWNER** | full control of their org: members, org roles, app roles, access groups, MFA policy. |
+| **Org ADMIN** | invite and suspend **MEMBERs** only; assign only roles flagged \`delegable\` of applications the org is entitled to; never touch OWNERs. The same limits apply to the access groups they manage. |
 | **Org MEMBER** | read their own org. |
 
-No privilege escalation: role assignment is checked on the difference (added/removed roles). The last active OWNER of an org cannot be demoted, suspended or removed. Other tenants' data answers \`404\`. Platform admins get **no automatic access** inside client applications: tokens depend only on explicit AppAccess.
+No privilege escalation: role assignment is checked on the difference (added/removed roles). The last active OWNER of an org cannot be demoted, suspended or removed. Other tenants' data answers \`404\`. What an org role allows is data, edited on the Aegis screen; the table shows the start. Access to Aegis gives **no access** to the applications: tokens depend only on the access given in the organization, to the person or through its access groups.
 
 ## Errors
 Every non-OAuth error has the same body, \`ErrorResponse\`: \`{ "error": { "code", "message", "details?", "requestId" } }\`. Stack traces are never returned.
 `;
 
 const INTEGRATION_INTRO = `
-OpenID Connect provider for Falevox applications: **Authorization Code + PKCE (S256)**, implemented with \`jose\`. Discovery: \`/.well-known/openid-configuration\`.
+OpenID Connect provider for your applications: **Authorization Code + PKCE (S256)**, implemented with \`jose\`. Discovery: \`/.well-known/openid-configuration\`.
 
 ## Token claims (access token, \`typ: at+jwt\`, RS256)
 | claim | meaning |
@@ -46,7 +47,7 @@ The ID token carries the same identity/org/amr/acr/auth_time/nonce claims, witho
 
 ## authorize behaviour
 - \`prompt=login\` forces re-authentication; \`prompt=none\` never shows UI (\`login_required\` / \`interaction_required\`); \`max_age\` (seconds) forces re-authentication when \`auth_time\` is older. Both travel through the browser: check \`auth_time\` in the ID token; \`acr_values\` containing \`urn:aegis:acr:mfa\` requires a passkey.
-- MFA (passkey) is required when the application or the organization sets \`requireMfa\`, or the user belongs to the platform org.
+- MFA (passkey) is required when the application or the organization sets \`requireMfa\`, or the user has access to Aegis.
 - A bad \`client_id\` or \`redirect_uri\` renders an error page and **never redirects**. Redirect URIs match exactly.
 
 ## Error codes
@@ -57,8 +58,8 @@ Token (RFC 6749 §5.2, \`Cache-Control: no-store\`): \`invalid_request\`, \`inva
 Implicit and hybrid flows, \`response_mode\` other than \`query\`, \`plain\` PKCE, \`prompt=consent|select_account\`, request objects (\`request\`, \`request_uri\`), dynamic client registration, introspection and revocation endpoints, \`client_secret_jwt\`/\`private_key_jwt\`, device/password grants, front/back-channel logout, \`at_hash\`/\`c_hash\`, claims parameter, pairwise subjects, encrypted tokens, algorithms other than RS256, SCIM. Unknown scopes are ignored; \`email_verified\` mirrors Aegis verification.
 
 ## Provisioning (\`/v1\`)
-A confidential application that platform staff switched on gets its own token with \`grant_type=client_credentials\` and manages organizations and people from its server.
-- **Boundary:** only organizations it created or that staff handed to it, and only its own roles. Anything else is \`404\` or \`422\`.
+A confidential application with management switched on gets its own token with \`grant_type=client_credentials\` and manages organizations and people from its server.
+- **Boundary:** only organizations it created or that were handed to it, and only its own roles. Anything else is \`404\` or \`422\`.
 - **People:** a new email gets an account that waits for activation; someone who already has an account is invited and must accept. The application never sets or resets a password.
 - **Suspending** an organization or a person affects your application only.
 - **\`Aegis-On-Behalf-Of: <user id>\`** on a write names the person who asked, for the audit. The person must have access to your application. Aegis records what your application says; it cannot prove it.
@@ -71,9 +72,17 @@ A confidential application that platform staff switched on gets its own token wi
 const ADMIN_TAGS = [
   {
     name: "Session",
-    description: "Create, inspect and end a management session (cookie + CSRF token). Platform members must use a passkey.",
+    description: "Create, inspect and end a management session (cookie + CSRF token). People with access to Aegis need a second factor.",
   },
-  { name: "Organizations", description: "Client organizations (and the single PLATFORM org). Suspension, MFA policy." },
+  {
+    name: "Aegis access",
+    description: "Who may act in Aegis itself: full access, access groups, and what each role may do in its company.",
+  },
+  { name: "Organizations", description: "The companies. Suspension, MFA policy." },
+  {
+    name: "Access groups",
+    description: "Groups of a company (Suporte, Comercial): each opens applications, with roles, for the people in it.",
+  },
   { name: "Members", description: "Memberships, organization roles, per-application access, suspension, invitations." },
   { name: "Users", description: "Global user identities (one identity, many organizations). Global suspension." },
   { name: "Applications", description: "OIDC clients: redirect URIs, client secret, MFA policy. The slug is immutable." },

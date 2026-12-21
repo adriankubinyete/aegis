@@ -1,6 +1,17 @@
-import { ArrowLeftIcon, InboxIcon, LockIcon, NetworkIcon, PlusIcon, RotateCwIcon, SearchXIcon, ShieldXIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  CircleAlertIcon,
+  CodeXmlIcon,
+  InboxIcon,
+  LockIcon,
+  NetworkIcon,
+  PlusIcon,
+  RotateCwIcon,
+  SearchXIcon,
+  ShieldXIcon,
+} from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useState } from "react";
-import { Alert, AlertDetails, alertButtonClass } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cardClass } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -35,11 +46,6 @@ const NEXT: Record<string, string> = {
   unauthorized: "Entre de novo para continuar.",
 };
 
-/**
- * Error banner. Title in Portuguese (apiErrorText), the next step, field details, and the code, status and
- * request id inside "Detalhes técnicos". A 5xx with no API body, or a network failure, shows the yellow
- * "O servidor não respondeu." variant; pass `onRetry` to offer "Tentar de novo".
- */
 /** The page's main load was refused (403): the whole page becomes this, with a toast. */
 export const isForbidden = (e: unknown) => e instanceof ApiError && e.status === 403;
 
@@ -92,8 +98,8 @@ export const NetworkRefused = ({ ip, onSignOut, busy }: { ip: string; onSignOut:
       </EmptyMedia>
       <EmptyTitle className="text-lg">Rede não permitida</EmptyTitle>
       <EmptyDescription>
-        A equipe da plataforma só usa o console a partir de redes autorizadas, e o seu endereço, {ip}, não é uma delas. Conecte-se à rede ou
-        à VPN da empresa e recarregue a página.
+        Quem mexe no Aegis só usa o console a partir de redes autorizadas, e o seu endereço, {ip}, não é uma delas. Conecte-se à rede ou à
+        VPN da empresa e recarregue a página.
       </EmptyDescription>
     </EmptyHeader>
     <EmptyContent>
@@ -117,51 +123,77 @@ function ErrorToast({ error, title, down }: { error: unknown; title: string; dow
   return null;
 }
 
+/**
+ * What could not LOAD (a page, a section): the place stays empty, so the banner stays until a reload works.
+ * A failed ACTION is a toast (ActionError); inside a modal, FormErrorLine. Never a banner in a modal.
+ */
 export function ErrorBanner({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  if (!error) return null;
+  const e = toErr(error);
+  const down = noResponse(e);
   // a passing outage (the IdP restarting) is a toast only; the page keeps what it shows. On screen only where nothing
   // could load at all: that place gets onRetry
-  if (error && !onRetry && noResponse(toErr(error))) return <ErrorToast error={error} title="O servidor não respondeu." down />;
-  return <ErrorAlert error={error} onRetry={onRetry} />;
-}
-
-function ErrorAlert({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
-  const [dismissed, setDismissed] = useState<unknown>(null);
-  const fe = useContext(FormErrors);
-  if (!error || dismissed === error) return null;
-  const e = toErr(error);
-  const parsed = fieldErrors(e.details);
-  const claimed = [...parsed.byField.keys()].filter((k) => fe?.claimed.has(k));
-  const leftover = [...[...parsed.byField].filter(([k]) => !fe?.claimed.has(k)).map(([, m]) => m), ...parsed.rest];
-  const down = noResponse(e);
-  const title = down ? "O servidor não respondeu." : claimed.length > 0 ? "Confira os campos destacados." : apiErrorText(e);
+  if (!onRetry && down) return <ErrorToast error={error} title="O servidor não respondeu." down />;
   return (
-    <>
-      {/* toast + screen: the toast only when the error is not already on a form field */}
-      {claimed.length === 0 && <ErrorToast error={error} title={title} down={down} />}
-      <Alert tone={down ? "warning" : "error"} title={title} onClose={down ? undefined : () => setDismissed(error)}>
-        {down ? (
-          <p className="mt-0.5">{e.status === 0 ? apiErrorText(e) : "Servidor indisponível. Tente de novo em instantes."}</p>
-        ) : (
-          NEXT[e.code] && <p className="mt-0.5">{NEXT[e.code]}</p>
-        )}
-        {leftover.length > 0 && (
-          <ul className="mt-1 list-disc pl-5">
-            {leftover.map((m, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: static list from one error, never reordered
-              <li key={i}>{m}</li>
-            ))}
-          </ul>
-        )}
-        {down && onRetry && (
-          <div className="mt-2.5">
-            <Button variant="outline" size="sm" className={alertButtonClass} onClick={onRetry}>
+    <Alert
+      tone={down ? "warning" : "error"}
+      title={down ? "O servidor não respondeu." : apiErrorText(e)}
+      actions={
+        <>
+          {onRetry && (
+            <Button variant="outline" size="sm" onClick={onRetry}>
               <RotateCwIcon />
               Tentar de novo
             </Button>
-          </div>
-        )}
-        <TechDetails e={e} down={down} />
-      </Alert>
+          )}
+          <Tip text="Detalhes técnicos">
+            <Button variant="outline" size="icon-sm" className="size-8" aria-label="Detalhes técnicos" onClick={() => showDetails?.(e)}>
+              <CodeXmlIcon />
+            </Button>
+          </Tip>
+        </>
+      }
+    >
+      {down ? (e.status === 0 ? apiErrorText(e) : "Servidor indisponível. Tente de novo em instantes.") : NEXT[e.code]}
+    </Alert>
+  );
+}
+
+/** A failed action: a toast (with "Ver detalhes"); the content on screen is still right. */
+export function ActionError({ error }: { error: unknown }) {
+  if (!error) return null;
+  return (
+    <ErrorToast
+      error={error}
+      title={noResponse(toErr(error)) ? "O servidor não respondeu." : apiErrorText(toErr(error))}
+      down={noResponse(toErr(error))}
+    />
+  );
+}
+
+/**
+ * The error inside a modal, above its buttons: one line. Messages a field shows (FormErrors) stay on the field and
+ * then nothing shows here, no toast either; anything else is this line plus the toast.
+ */
+export function FormErrorLine({ error }: { error: unknown }) {
+  const fe = useContext(FormErrors);
+  if (!error) return null;
+  const e = toErr(error);
+  const parsed = fieldErrors(e.details);
+  const leftover = [...[...parsed.byField].filter(([k]) => !fe?.claimed.has(k)).map(([, m]) => m), ...parsed.rest];
+  if (parsed.byField.size > 0 && leftover.length === 0) return null;
+  const down = noResponse(e);
+  const title = down ? "O servidor não respondeu." : apiErrorText(e);
+  return (
+    <>
+      <ErrorToast error={error} title={title} down={down} />
+      <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
+        <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <span className="min-w-0">
+          {title}
+          {leftover.length > 0 && <span className="text-muted-foreground"> {leftover.join(" ")}</span>}
+        </span>
+      </p>
     </>
   );
 }
@@ -220,14 +252,6 @@ export function ErrorDetailsHost() {
         </DialogContent>
       )}
     </Dialog>
-  );
-}
-
-function TechDetails({ e, down }: { e: ApiError; down: boolean }) {
-  return (
-    <AlertDetails>
-      <TechRows e={e} down={down} />
-    </AlertDetails>
   );
 }
 
@@ -398,6 +422,30 @@ export function Empty({ children, icon, hint, action }: { children: ReactNode; i
   );
 }
 
+/** A list's body: loading, nothing at all (`none`), nothing for this search or these filters, or the rows. */
+export function ListBody({
+  loading,
+  what,
+  none,
+  count,
+  q,
+  filtered,
+  children,
+}: {
+  loading: boolean;
+  what: string;
+  none: string;
+  count: number | undefined;
+  q: string;
+  filtered: boolean;
+  children: ReactNode;
+}) {
+  if (loading) return <Loading what={what} />;
+  if (count) return children;
+  if (!q.trim() && !filtered) return <Empty>{none}</Empty>;
+  return <Empty icon={<SearchXIcon />}>{q.trim() ? <>Nenhum resultado para “{q}”.</> : "Nada com esses filtros."}</Empty>;
+}
+
 export const PageTitle = ({ children }: { children: ReactNode }) => <h1 className="mb-4 text-xl font-semibold">{children}</h1>;
 
 /**
@@ -563,8 +611,11 @@ export function FormDialog({
   submit,
   onDone,
   children,
+  open: openOutside,
+  onOpenChange,
 }: {
-  trigger: string;
+  /** the button that opens it; without one, `open` and `onOpenChange` drive it (e.g. from a menu item) */
+  trigger?: string;
   title: string;
   description?: string;
   submitLabel?: string;
@@ -575,18 +626,24 @@ export function FormDialog({
   submit: () => Promise<unknown>;
   onDone?: () => void;
   children: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openInside, setOpenInside] = useState(false);
+  const open = openOutside ?? openInside;
+  const setOpen = onOpenChange ?? setOpenInside;
   const act = useAct();
   const [claimed] = useState(() => new Set<string>());
   return (
     <Dialog open={open} onOpenChange={(o) => (setOpen(o), act.run(async () => undefined))}>
-      <DialogTrigger asChild>
-        <Button variant={create ? "default" : "outline"} className={triggerClassName}>
-          {create && <PlusIcon />}
-          {trigger}
-        </Button>
-      </DialogTrigger>
+      {trigger && (
+        <DialogTrigger asChild>
+          <Button variant={create ? "default" : "outline"} className={triggerClassName}>
+            {create && <PlusIcon />}
+            {trigger}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent title={title} description={description}>
         <form
           className="contents"
@@ -597,8 +654,8 @@ export function FormDialog({
         >
           <FormErrors.Provider value={{ error: act.error, claimed }}>
             <DialogBody>
-              <ErrorBanner error={act.error} />
               {children}
+              <FormErrorLine error={act.error} />
             </DialogBody>
           </FormErrors.Provider>
           <DialogFooter>

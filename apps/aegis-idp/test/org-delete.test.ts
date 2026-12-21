@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client, type Ctx, setup } from "./helpers";
 
 let c: Ctx, owner: Client;
-const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
+const OWNER = ["owner@example.com", "owner-password-123"] as const;
 const ok = (r: { statusCode: number; body: string }, code = 200) => expect(r.statusCode, r.body).toBe(code);
 
 beforeAll(async () => {
@@ -30,9 +30,7 @@ describe("deleting an organization", () => {
     expect(ev.orgId).toBe(org.id);
   });
 
-  test("the platform org cannot be deleted; an unknown org is a 404; a non-staff person is refused", async () => {
-    const platform = (await owner.req("GET", "/admin/orgs?kind=PLATFORM")).json().items[0];
-    ok(await owner.req("DELETE", `/admin/orgs/${platform.id}`), 409);
+  test("an unknown org is a 404; a non-staff person is refused", async () => {
     ok(await owner.req("DELETE", "/admin/orgs/00000000-0000-4000-8000-000000000000"), 404);
 
     const org = (await owner.req("POST", "/admin/orgs", { json: { slug: "keptorg", name: "Kept" } })).json();

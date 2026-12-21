@@ -18,6 +18,7 @@
   <a class="btn" data-invite-signin href="/login?return_to=<%= encodeURIComponent("/invite" + (it.brand ? "?app=" + it.brand.clientId : "")) %>" hidden>Entrar para aceitar</a>
   <a class="btn" data-invite-forgot href="/forgot<%= it.brand ? "?app=" + it.brand.clientId : "" %>" hidden>Esqueci minha senha</a>
   <button type="button" class="secondary" data-invite-switch hidden>Sair e continuar</button>
+  <a class="btn" data-invite-next hidden></a>
 
   <p class="err" role="alert" data-invite-error hidden></p>
 </div>

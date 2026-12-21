@@ -8,6 +8,7 @@ import { loadEnv } from "../src/env";
 
 const base = {
   DATABASE_URL: "postgresql://x@localhost/x",
+  ISSUER: "https://auth.example.com",
   KEY_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
 };
 const settle = () => new Promise((r) => setTimeout(r, 200));

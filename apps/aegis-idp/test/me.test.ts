@@ -9,7 +9,7 @@ const ok = (r: { statusCode: number; body: string }, code = 200) => expect(r.sta
 
 beforeAll(async () => {
   c = await setup();
-  owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+  owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
   for (const [slug, name] of [
     ["zeta", "Zeta"],
     ["acme", "Acme"],
@@ -17,7 +17,7 @@ beforeAll(async () => {
   ] as const)
     f[slug] = (await owner.req("POST", "/admin/orgs", { json: { slug, name } })).json().id;
   f.app = (
-    await owner.req("POST", "/admin/apps", { json: { slug: "sofon", name: "Sofon", redirectUris: ["http://localhost/cb"] } })
+    await owner.req("POST", "/admin/apps", { json: { slug: "ramal", name: "Ramal", redirectUris: ["http://localhost/cb"] } })
   ).json().id;
   f.role = (await owner.req("POST", `/admin/apps/${f.app}/roles`, { json: { name: "agente" } })).json().id;
   for (const o of ["zeta", "acme", "none"]) ok(await owner.req("PUT", `/admin/orgs/${f[o]}/apps/${f.app}`));
@@ -40,7 +40,7 @@ const mine = async () => {
 test("my organizations by name, with my role and only the applications I can use", async () => {
   const [acme, zeta, ...rest] = await mine();
   expect(rest).toEqual([]);
-  expect(acme).toMatchObject({ name: "Acme", orgRole: "ADMIN", active: true, apps: [{ name: "Sofon", roles: ["agente"], open: true }] });
+  expect(acme).toMatchObject({ name: "Acme", orgRole: "ADMIN", active: true, apps: [{ name: "Ramal", roles: ["agente"], open: true }] });
   expect(zeta).toMatchObject({ name: "Zeta", orgRole: "MEMBER", apps: [] }); // entitled there, but not given to her
   ok(await new Client(c.app).req("GET", "/me/orgs"), 401);
 });

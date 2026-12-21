@@ -48,10 +48,10 @@ export interface paths {
                             csrfToken: string;
                             /** @description the server can send email (SMTP_HOST is set) */
                             mailEnabled: boolean;
-                            /** @description not null: a platform member outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed` */
+                            /** @description not null: someone with access to Aegis, outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed` */
                             refusedIp: string | null;
                             mfa: {
-                                /** @description a password-only session is restricted: the user is a platform member or has enrolled a second factor */
+                                /** @description a password-only session is restricted: the user has access to Aegis or has enrolled a second factor */
                                 required: boolean;
                                 /** @description this session proved a second factor (level mfa or phr: amr contains otp or hwk) */
                                 satisfied: boolean;
@@ -88,7 +88,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in (email + password)
-         * @description Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when a platform member has none; every other route answers `401 mfa_required`. This applies to platform members and to every user who has enrolled a second factor.
+         * @description Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when a person with access to Aegis has none; every other route answers `401 mfa_required`. This applies to person with access to Aegiss and to every user who has enrolled a second factor.
          *
          *     **Who may call:** Anyone with valid credentials. Rate limited by address. After 10 wrong passwords for one email there is also a growing wait, up to 5 minutes (`429 login_wait`), except in a browser where the person signed in before. The response is identical for unknown accounts and wrong passwords. JSON only (`415`).
          *
@@ -131,10 +131,10 @@ export interface paths {
                             csrfToken: string;
                             /** @description the server can send email (SMTP_HOST is set) */
                             mailEnabled: boolean;
-                            /** @description not null: a platform member outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed` */
+                            /** @description not null: someone with access to Aegis, outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed` */
                             refusedIp: string | null;
                             mfa: {
-                                /** @description a password-only session is restricted: the user is a platform member or has enrolled a second factor */
+                                /** @description a password-only session is restricted: the user has access to Aegis or has enrolled a second factor */
                                 required: boolean;
                                 /** @description this session proved a second factor (level mfa or phr: amr contains otp or hwk) */
                                 satisfied: boolean;
@@ -349,7 +349,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -415,7 +415,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -489,7 +489,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -614,7 +614,7 @@ export interface paths {
          *
          *     **Who may call:** Public; the token is the credential.
          *
-         *     **Side effects:** Revokes every browser session and refresh-token family of the person. An emailed link also verifies the email; the first time, it removes the second factors and the Google account connected before (never for platform members).
+         *     **Side effects:** Revokes every browser session and refresh-token family of the person. An emailed link also verifies the email; the first time, it removes the second factors and the Google account connected before (never for people with access to Aegis).
          *
          *     **Audit event:** `user.activate / user.password_reset`
          *
@@ -999,7 +999,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1178,7 +1178,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1281,7 +1281,7 @@ export interface paths {
          * Remove a passkey
          * @description Deletes one of the user's passkeys. Requires a session authenticated with a passkey.
          *
-         *     **Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Platform members, and members of an org that requires it, cannot remove their last second factor (`409`).
+         *     **Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). People with access to Aegis, and members of an org that requires it, cannot remove their last second factor (`409`).
          *
          *     **Audit event:** `passkey.delete`
          *
@@ -1343,7 +1343,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1501,7 +1501,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1625,7 +1625,7 @@ export interface paths {
          * Remove the authenticator app
          * @description Deletes the user's authenticator app.
          *
-         *     **Who may call:** The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). Platform members, and members of an org that requires it, cannot remove their last second factor (`409`).
+         *     **Who may call:** The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). People with access to Aegis, and members of an org that requires it, cannot remove their last second factor (`409`).
          *
          *     **Audit event:** `totp.delete`
          *
@@ -1676,7 +1676,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1797,7 +1797,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2437,7 +2437,7 @@ export interface paths {
          * List users
          * @description Lists global user identities, newest first. A user is one identity that can belong to many organizations. `q` searches email and name (contains, any case) over every user; `orgId` keeps only members of that organization. Keyset paged (`limit`, `cursor`).
          *
-         *     **Who may call:** users:read at platform scope; with `orgId`, users:read in that org (then each person shows that org only).
+         *     **Who may call:** users:read in Aegis; with `orgId`, users:read in that org (then each person shows that org only).
          *
          *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
@@ -2460,7 +2460,7 @@ export interface paths {
                     /** @description PENDING: active, but waits for activation (no password) */
                     status?: "ACTIVE" | "SUSPENDED" | "PENDING";
                     kind?: "HUMAN" | "SERVICE";
-                    /** @description accounts that may be left over, platform members never: `no_org` (in no organization), `no_app` (no application anywhere, and manages no organization), `unused` (no sign-in nor token for 90 days, and not newer than that). Needs users:read at platform scope */
+                    /** @description accounts that may be left over, people with access to Aegis never: `no_org` (in no organization), `no_app` (no application anywhere, and manages no organization), `unused` (no sign-in nor token for 90 days, and not newer than that). Needs users:read in Aegis */
                     usage?: "no_org" | "no_app" | "unused";
                 };
                 header?: never;
@@ -2559,7 +2559,7 @@ export interface paths {
          * Create an account
          * @description Creates the account without a password: it waits for activation until the person opens an activation link and chooses one. An organization is optional. With `delivery: email` and no SMTP (or a failed send), the link comes back instead.
          *
-         *     **Who may call:** users:create at platform scope; with `org`, also members:invite there and every power of the role.
+         *     **Who may call:** users:create; with `org`, also members:invite there and every power of the role.
          *
          *     **Audit event:** `user.create, org.member.add, user.password_link`
          *
@@ -2578,7 +2578,7 @@ export interface paths {
                         /** Format: email */
                         email: string;
                         name: string;
-                        /** @description join this organization at once; never the platform org */
+                        /** @description join this organization at once */
                         org?: {
                             /** Format: uuid */
                             id: string;
@@ -2651,7 +2651,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2679,7 +2679,7 @@ export interface paths {
          * Get a user
          * @description Returns one user by id.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** users:read.
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -2766,9 +2766,9 @@ export interface paths {
         post?: never;
         /**
          * Delete a user
-         * @description Deletes the account with its password, second factors, Google connection, picture, sessions, memberships and application access, and withdraws the open invitations to its email. There is no way back: the same email can have a new account, with another id. To stop someone for a while, suspend instead. `409` while the person is the only active OWNER of an organization.
+         * @description Deletes the account with its password, second factors, Google connection, picture, sessions, memberships and application access, and withdraws the open invitations to its email. There is no way back: the same email can have a new account, with another id. To stop someone for a while, suspend instead. `409` while the person is the only active OWNER of an organization, or the last one with full access to Aegis.
          *
-         *     **Who may call:** Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be deleted by a platform OWNER. Not yourself.
+         *     **Who may call:** users:delete. People with access to Aegis can only be deleted by someone with full access. Not yourself.
          *
          *     **Side effects:** Ends every session and revokes every refresh-token family; access tokens die by TTL. Applications the person could use get `member.updated` (`access: false`) and `user.deleted`.
          *
@@ -2835,7 +2835,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2848,7 +2848,101 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change a user's name
+         * @description The name people and applications see. Applications get the new one at the next sign-in or token refresh.
+         *
+         *     **Who may call:** users:update. People with access to Aegis can only be renamed by someone with full access.
+         *
+         *     **Audit event:** `user.update (the name before and after)`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "HUMAN" | "SERVICE";
+                            email: string;
+                            name: string;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** Format: date-time */
+                            createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description last sign-in, or last token for an application, to the hour; null: never, or not yours to see (read through one org)
+                             */
+                            lastSeenAt: string | null;
+                            /**
+                             * Format: date-time
+                             * @description when the picture last changed, null = none; it is at /users/{id}/avatar?v=<epoch ms>
+                             */
+                            avatarUpdatedAt: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/admin/apps": {
@@ -2862,7 +2956,7 @@ export interface paths {
          * List applications
          * @description Lists all registered applications (client secrets are never returned). With `orgId`, only the ones entitled to that organization. By slug, keyset paged (`limit`, `cursor`); `q` searches slug, name and client id.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** catalog:manage (reading: catalog:read).
          *
          *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
@@ -2917,8 +3011,6 @@ export interface paths {
                                  * @enum {string}
                                  */
                                 status: "ACTIVE" | "SUSPENDED";
-                                /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
-                                system: boolean;
                                 /** Format: date-time */
                                 createdAt: string;
                                 /** @description public URL of the icon (same origin as the API), or null */
@@ -2965,7 +3057,7 @@ export interface paths {
          * Register an application
          * @description Registers an OIDC client. `slug` is permanent and becomes the first segment of every permission key (`<slug>:<resource>:<action>`). Confidential clients receive a `clientSecret`, shown exactly once. Redirect URIs are matched exactly.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** catalog:manage (reading: catalog:read).
          *
          *     **Side effects:** Creates the application; no organization is entitled to it yet.
          *
@@ -2988,10 +3080,10 @@ export interface paths {
                      *       "name": "UOE",
                      *       "confidential": true,
                      *       "redirectUris": [
-                     *         "https://uoe.falevox.com.br/callback"
+                     *         "https://app.example.com/callback"
                      *       ],
                      *       "postLogoutRedirectUris": [
-                     *         "https://uoe.falevox.com.br/"
+                     *         "https://app.example.com/"
                      *       ],
                      *       "requireMfa": false
                      *     }
@@ -3040,8 +3132,6 @@ export interface paths {
                              * @enum {string}
                              */
                             status: "ACTIVE" | "SUSPENDED";
-                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
-                            system: boolean;
                             /** Format: date-time */
                             createdAt: string;
                             /** @description public URL of the icon (same origin as the API), or null */
@@ -3078,7 +3168,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3106,7 +3196,7 @@ export interface paths {
          * Get an application
          * @description Returns one application.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** catalog:manage (reading: catalog:read).
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -3148,8 +3238,6 @@ export interface paths {
                              * @enum {string}
                              */
                             status: "ACTIVE" | "SUSPENDED";
-                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
-                            system: boolean;
                             /** Format: date-time */
                             createdAt: string;
                             /** @description public URL of the icon (same origin as the API), or null */
@@ -3201,7 +3289,7 @@ export interface paths {
          * Delete an application
          * @description Deletes the app with its roles, permissions and icon. Refused (`409`) while any organization is entitled to it (the message names them) and for the aegis system app.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** catalog:manage (reading: catalog:read).
          *
          *     **Side effects:** Sign-ins to it stop at once; issued access tokens die by TTL.
          *
@@ -3268,7 +3356,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3285,7 +3373,7 @@ export interface paths {
          * Update an application
          * @description Changes `name`, `redirectUris`, `postLogoutRedirectUris` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** catalog:manage (reading: catalog:read).
          *
          *     **Side effects:** Takes effect for new authorizations immediately. `requireMfa=true` makes every sign-in to this application require a passkey.
          *
@@ -3346,8 +3434,6 @@ export interface paths {
                              * @enum {string}
                              */
                             status: "ACTIVE" | "SUSPENDED";
-                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
-                            system: boolean;
                             /** Format: date-time */
                             createdAt: string;
                             /** @description public URL of the icon (same origin as the API), or null */
@@ -3407,7 +3493,7 @@ export interface paths {
          * Set the application icon
          * @description Stores the icon shown on the sign-in page and in the console. PNG, JPEG or WebP, at most 256 KiB; the type is read from the bytes. SVG is refused (it can carry script).
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** catalog:manage (reading: catalog:read).
          *
          *     **Side effects:** The icon is served publicly at `iconUrl`; a new icon gets a new URL.
          *
@@ -3460,8 +3546,6 @@ export interface paths {
                              * @enum {string}
                              */
                             status: "ACTIVE" | "SUSPENDED";
-                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
-                            system: boolean;
                             /** Format: date-time */
                             createdAt: string;
                             /** @description public URL of the icon (same origin as the API), or null */
@@ -3512,7 +3596,7 @@ export interface paths {
          * Remove the application icon
          * @description Removes the icon.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** catalog:manage (reading: catalog:read).
          *
          *     **Audit event:** `application.icon_remove`
          *
@@ -3556,8 +3640,6 @@ export interface paths {
                              * @enum {string}
                              */
                             status: "ACTIVE" | "SUSPENDED";
-                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
-                            system: boolean;
                             /** Format: date-time */
                             createdAt: string;
                             /** @description public URL of the icon (same origin as the API), or null */
@@ -3695,7 +3777,7 @@ export interface paths {
          * Suspend an application
          * @description For a client thought compromised: sign-ins (`/authorize`) and token calls (`/token`) are refused at once and its refresh tokens are revoked. Access tokens already issued die by TTL. Not the aegis system app (`409`).
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** catalog:manage (reading: catalog:read).
          *
          *     **Audit event:** `application.suspend`
          *
@@ -3739,8 +3821,6 @@ export interface paths {
                              * @enum {string}
                              */
                             status: "ACTIVE" | "SUSPENDED";
-                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
-                            system: boolean;
                             /** Format: date-time */
                             createdAt: string;
                             /** @description public URL of the icon (same origin as the API), or null */
@@ -3784,7 +3864,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3814,7 +3894,7 @@ export interface paths {
          * Reactivate an application
          * @description Sign-ins and token calls work again. Revoked refresh tokens stay revoked: people sign in again.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** catalog:manage (reading: catalog:read).
          *
          *     **Audit event:** `application.unsuspend`
          *
@@ -3858,8 +3938,6 @@ export interface paths {
                              * @enum {string}
                              */
                             status: "ACTIVE" | "SUSPENDED";
-                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
-                            system: boolean;
                             /** Format: date-time */
                             createdAt: string;
                             /** @description public URL of the icon (same origin as the API), or null */
@@ -3903,7 +3981,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3933,7 +4011,7 @@ export interface paths {
          * Rotate the client secret
          * @description Issues a new client secret (shown once) and invalidates the old one immediately. Only for confidential clients.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** catalog:manage (reading: catalog:read).
          *
          *     **Side effects:** The previous secret stops working at once; existing tokens stay valid.
          *
@@ -3979,8 +4057,6 @@ export interface paths {
                              * @enum {string}
                              */
                             status: "ACTIVE" | "SUSPENDED";
-                            /** @description Aegis itself: cannot be deleted, renamed or lose its permissions */
-                            system: boolean;
                             /** Format: date-time */
                             createdAt: string;
                             /** @description public URL of the icon (same origin as the API), or null */
@@ -4026,7 +4102,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4052,7 +4128,7 @@ export interface paths {
         };
         /**
          * List organizations
-         * @description Platform staff see every organization; everyone else sees only the organizations where they are an active member. By slug, keyset paged (`limit`, `cursor`); `q` searches slug and name.
+         * @description Who holds in Aegis a permission about organizations sees every one; everyone else sees only the organizations where they are an active member. By slug, keyset paged (`limit`, `cursor`); `q` searches slug and name.
          *
          *     **Who may call:** Any authenticated user (scoped to their memberships).
          *
@@ -4073,7 +4149,6 @@ export interface paths {
                     /** @description sort direction */
                     dir?: "asc" | "desc";
                     status?: "ACTIVE" | "SUSPENDED";
-                    kind?: "PLATFORM" | "CLIENT";
                     /** @description only organizations this application manages through /v1 */
                     managedBy?: string;
                 };
@@ -4095,8 +4170,6 @@ export interface paths {
                                 id: string;
                                 slug: string;
                                 name: string;
-                                /** @enum {string} */
-                                kind: "PLATFORM" | "CLIENT";
                                 /** @enum {string} */
                                 status: "ACTIVE" | "SUSPENDED";
                                 requireMfa: boolean;
@@ -4146,10 +4219,10 @@ export interface paths {
         };
         put?: never;
         /**
-         * Create a client organization
-         * @description Creates a CLIENT organization. There is exactly one PLATFORM organization (Falevox); it is created at bootstrap and cannot be duplicated. The new org has no members, no entitlements and `requireMfa=false`.
+         * Create an organization
+         * @description Creates an organization (a company). It has no members, no entitlements and `requireMfa=false`.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** Who holds the permission in Aegis: orgs:create, or orgs.entitlements:manage for applications.
          *
          *     **Audit event:** `org.create`
          *
@@ -4188,8 +4261,6 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
-                            /** @enum {string} */
-                            kind: "PLATFORM" | "CLIENT";
                             /** @enum {string} */
                             status: "ACTIVE" | "SUSPENDED";
                             requireMfa: boolean;
@@ -4230,7 +4301,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4258,7 +4329,7 @@ export interface paths {
          * Get an organization
          * @description Returns one organization.
          *
-         *     **Who may call:** Platform staff, or an active member of that organization. Others get `404`.
+         *     **Who may call:** Who sees every organization in Aegis, or an active member of that organization. Others get `404`.
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -4284,8 +4355,6 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
-                            /** @enum {string} */
-                            kind: "PLATFORM" | "CLIENT";
                             /** @enum {string} */
                             status: "ACTIVE" | "SUSPENDED";
                             requireMfa: boolean;
@@ -4341,9 +4410,9 @@ export interface paths {
         post?: never;
         /**
          * Delete an organization
-         * @description Deletes a client organization with its memberships, invitations, entitlements and app access. The people keep their accounts (and their other organizations). The PLATFORM org cannot be deleted.
+         * @description Deletes an organization with its memberships, access groups, invitations, entitlements and app access. The people keep their accounts (and their other organizations).
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** orgs:suspend.
          *
          *     **Side effects:** Revokes every refresh-token family of the org.
          *
@@ -4410,7 +4479,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4427,7 +4496,7 @@ export interface paths {
          * Update an organization
          * @description Changes `name` and/or the organization MFA policy `requireMfa`. With `requireMfa=true`, every member needs a second factor, for the tokens of this org and for the console.
          *
-         *     **Who may call:** The organization's OWNER, or platform OWNER/ADMIN. Org ADMINs cannot.
+         *     **Who may call:** orgs:update there: by default the organization's OWNER. Org ADMINs cannot.
          *
          *     **Side effects:** MFA policy applies to new authorizations immediately.
          *
@@ -4471,8 +4540,6 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
-                            /** @enum {string} */
-                            kind: "PLATFORM" | "CLIENT";
                             /** @enum {string} */
                             status: "ACTIVE" | "SUSPENDED";
                             requireMfa: boolean;
@@ -4535,7 +4602,7 @@ export interface paths {
         };
         /**
          * List members of an organization
-         * @description Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application), `attention` (no second factor, or no application).
+         * @description Lists memberships with the user's email and name, by join date, keyset paged (`limit`, `cursor`). `q` searches email and name. Filters, combined: `custom=true` (direct permission grants), `orgRole`, `status`, `appId` (access to that application, directly or by a group), `groupId` (in that access group), `attention` (no second factor, or no application).
          *
          *     **Who may call:** members:read in that org. `attention` needs members:manage there.
          *
@@ -4559,6 +4626,8 @@ export interface paths {
                     status?: "ACTIVE" | "SUSPENDED";
                     /** @description only members with access to this application */
                     appId?: string;
+                    /** @description only members in this access group */
+                    groupId?: string;
                     /** @description only active people with no second factor, or with no application; needs members:manage */
                     attention?: "no_factor" | "no_app";
                 };
@@ -4597,6 +4666,8 @@ export interface paths {
                                 status: "ACTIVE" | "SUSPENDED";
                                 /** @description has direct permission grants in some app (exceptions to the roles) */
                                 customAccess?: boolean;
+                                /** @description the access groups the person is in (only in the list) */
+                                groupIds?: string[];
                             }[];
                             /** @description pass it as cursor for the next page; null = no more */
                             nextCursor: string | null;
@@ -4646,9 +4717,9 @@ export interface paths {
         put?: never;
         /**
          * Add an existing user to an organization
-         * @description Adds the user directly, without an invitation. Never into the platform org (that would grant platform powers): use an invitation there. App access is set afterwards, like for any member.
+         * @description Adds the user directly, without an invitation. App access is set afterwards, like for any member.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only. Org owners and admins invite instead.
+         *     **Who may call:** members:invite in Aegis. Org owners and admins invite instead.
          *
          *     **Audit event:** `org.member.add (member email and org role)`
          *
@@ -4732,7 +4803,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4763,7 +4834,7 @@ export interface paths {
          * Remove a member
          * @description Deletes the membership and all of its application access. The user account remains.
          *
-         *     **Who may call:** Org OWNER (not the last owner), org ADMIN (MEMBERs only), platform staff.
+         *     **Who may call:** Org OWNER (not the last owner), org ADMIN (MEMBERs only), or who holds the permission in Aegis.
          *
          *     **Side effects:** Revokes the user's refresh-token families for this org.
          *
@@ -4839,7 +4910,7 @@ export interface paths {
          * Change a member's organization role
          * @description Sets the member's `orgRole` (OWNER, ADMIN, MEMBER). Last-owner protection: the only active OWNER cannot be demoted (`403`).
          *
-         *     **Who may call:** Org OWNER, or platform staff for client orgs. Org ADMINs cannot change organization roles.
+         *     **Who may call:** members.roles:manage there: by default the org OWNER. Org ADMINs cannot change organization roles.
          *
          *     **Audit event:** `org.member.role_change`
          *
@@ -4895,6 +4966,8 @@ export interface paths {
                             status: "ACTIVE" | "SUSPENDED";
                             /** @description has direct permission grants in some app (exceptions to the roles) */
                             customAccess?: boolean;
+                            /** @description the access groups the person is in (only in the list) */
+                            groupIds?: string[];
                         };
                     };
                 };
@@ -4947,9 +5020,9 @@ export interface paths {
         };
         /**
          * List the applications an organization is entitled to
-         * @description The entitled applications, by name, with what a member needs to show them (the catalog itself is staff-only). A member can only receive app roles for entitled applications (enforced by composite foreign keys).
+         * @description The entitled applications, by name, with what a member needs to show them (the catalog itself is not theirs to read). A member can only receive app roles for entitled applications (enforced by composite foreign keys).
          *
-         *     **Who may call:** Platform staff, or an active member of that organization.
+         *     **Who may call:** Who sees every organization in Aegis, or an active member of that organization.
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -4976,7 +5049,7 @@ export interface paths {
                             slug: string;
                             name: string;
                             iconUrl: string | null;
-                            /** @description the application can manage organizations (staff switched it on) */
+                            /** @description the application can manage organizations (switched on in the catalog) */
                             provisioning: boolean;
                             /** @description it manages this one */
                             managed: boolean;
@@ -5041,9 +5114,9 @@ export interface paths {
         get?: never;
         /**
          * Let an application manage an organization
-         * @description With `managed: true` the application's server adds, changes and removes this organization's people through `/v1` (its own roles only). The application must have provisioning on. Never the platform org.
+         * @description With `managed: true` the application's server adds, changes and removes this organization's people through `/v1` (its own roles only). The application must have provisioning on.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** Who holds the permission in Aegis: orgs:create, or orgs.entitlements:manage for applications.
          *
          *     **Side effects:** Turning it off stops the application at once, and its pending invitations here no longer work.
          *
@@ -5117,7 +5190,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5147,7 +5220,7 @@ export interface paths {
          * Entitle an organization to an application
          * @description Idempotent. After this, org OWNERs/ADMINs can assign the application's roles to members.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** Who holds the permission in Aegis: orgs:create, or orgs.entitlements:manage for applications.
          *
          *     **Audit event:** `org.entitlement.add`
          *
@@ -5218,15 +5291,15 @@ export interface paths {
         post?: never;
         /**
          * Remove an application entitlement
-         * @description Idempotent. Removing the entitlement also deletes every member's access to that application in this org (cascade). The Aegis application itself cannot be removed from any org (409).
+         * @description Idempotent. Removing the entitlement also deletes every member's access to that application in this org (cascade).
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** Who holds the permission in Aegis: orgs:create, or orgs.entitlements:manage for applications.
          *
-         *     **Side effects:** Deletes all AppAccess rows of the org for that application. Refresh tokens fail on next use.
+         *     **Side effects:** Deletes the access of every person and group of the org to that application. Refresh tokens fail on next use.
          *
          *     **Audit event:** `org.entitlement.remove`
          *
-         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
         delete: {
             parameters: {
@@ -5288,15 +5361,6 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
             };
         };
         options?: never;
@@ -5313,9 +5377,9 @@ export interface paths {
         };
         /**
          * Numbers for the console's home
-         * @description Counts and daily sign-ins of one organization (`orgId`) or, without it, of the whole platform. Each part is null when the caller lacks its permission: `members:read` (members, apps), `members:invite` (invites), `members:manage` (factors, noApp), `audit:read` (access); at platform scope also `users:read` (users, noOrg) and `catalog:read`.
+         * @description Counts and daily sign-ins of one organization (`orgId`) or, without it, of the whole of Aegis. Each part is null when the caller lacks its permission: `members:read` (members, apps), `members:invite` (invites), `members:manage` (factors, noApp), `audit:read` (access); without an organization also `users:read` (users, noOrg) and `catalog:read`.
          *
-         *     **Who may call:** Signed in. With `orgId`: platform staff or a member of that org (others get `404`).
+         *     **Who may call:** Signed in. With `orgId`: who sees every organization in Aegis, or a member of that org (others get `404`).
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -5432,7 +5496,7 @@ export interface paths {
          * List an application's roles
          * @description Returns roles with their permission ids.
          *
-         *     **Who may call:** Platform staff, or an org OWNER/ADMIN (they need the catalog to assign roles).
+         *     **Who may call:** Who works with applications or with access in Aegis, or an org OWNER/ADMIN (they need the catalog to assign roles).
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -5460,8 +5524,6 @@ export interface paths {
                             applicationId: string;
                             name: string;
                             delegable: boolean;
-                            /** @description a role the code knows (aegis: OWNER, ADMIN, MEMBER, STAFF); cannot be deleted */
-                            systemKey: string | null;
                             permissionIds: string[];
                         }[];
                     };
@@ -5507,9 +5569,9 @@ export interface paths {
         put?: never;
         /**
          * Create a role
-         * @description Roles are defined per application (global to the app, not per org). `delegable=true` lets org ADMINs assign the role; otherwise only org OWNERs and platform staff can.
+         * @description Roles are defined per application (global to the app, not per org). `delegable=true` lets org ADMINs assign the role; otherwise only org OWNERs can.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Audit event:** `role.create`
          *
@@ -5556,8 +5618,6 @@ export interface paths {
                             applicationId: string;
                             name: string;
                             delegable: boolean;
-                            /** @description a role the code knows (aegis: OWNER, ADMIN, MEMBER, STAFF); cannot be deleted */
-                            systemKey: string | null;
                             permissionIds: string[];
                         };
                     };
@@ -5598,7 +5658,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5629,7 +5689,7 @@ export interface paths {
          * Delete a role
          * @description Deletes the role and removes it from every member that held it.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Side effects:** Cascades to role-permission and member-role links.
          *
@@ -5704,7 +5764,7 @@ export interface paths {
          * Update a role
          * @description Renames a role or changes its `delegable` flag.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Side effects:** Takes effect for new tokens; existing tokens keep their claims until refresh.
          *
@@ -5743,8 +5803,6 @@ export interface paths {
                             applicationId: string;
                             name: string;
                             delegable: boolean;
-                            /** @description a role the code knows (aegis: OWNER, ADMIN, MEMBER, STAFF); cannot be deleted */
-                            systemKey: string | null;
                             permissionIds: string[];
                         };
                     };
@@ -5785,7 +5843,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5810,7 +5868,7 @@ export interface paths {
          * Add a permission to a role
          * @description Idempotent. The permission must belong to the same application as the role (`422` otherwise; the database also enforces it).
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Side effects:** Applies to tokens issued or refreshed afterwards.
          *
@@ -5894,7 +5952,7 @@ export interface paths {
          * Remove a permission from a role
          * @description Idempotent.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Side effects:** Applies to tokens issued or refreshed afterwards.
          *
@@ -5981,7 +6039,7 @@ export interface paths {
          * Save the role x permission matrix
          * @description Sets the exact permission set of every listed role of this application, all or nothing, in one transaction. Roles not listed are untouched. A role or permission of another application is `422` and nothing is written.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Side effects:** Applies to tokens issued or refreshed afterwards.
          *
@@ -6105,7 +6163,7 @@ export interface paths {
          * List an application's permissions
          * @description Returns permissions with their full keys.
          *
-         *     **Who may call:** Platform staff, or an org OWNER/ADMIN (they need the catalog to assign roles).
+         *     **Who may call:** Who works with applications or with access in Aegis, or an org OWNER/ADMIN (they need the catalog to assign roles).
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -6181,7 +6239,7 @@ export interface paths {
          * Create a permission
          * @description Permission key is `<app-slug>:<resource>:<action>`, derived from the immutable application slug. `resource` and `action` match `^[a-z][a-z0-9_-]*$`. No wildcards. Aegis never interprets what a permission means.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Audit event:** `permission.create`
          *
@@ -6266,7 +6324,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6297,7 +6355,7 @@ export interface paths {
          * Delete a permission
          * @description Removes the permission from every role that included it.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Audit event:** `permission.delete`
          *
@@ -6380,13 +6438,13 @@ export interface paths {
         put?: never;
         /**
          * Delete permissions in bulk
-         * @description Deletes the listed permissions, or a whole resource branch: `resource: panel` takes `panel` and `panel.alerts` (not `panelx`). In one transaction; roles lose them too. The aegis app's permissions are fixed (`409`).
+         * @description Deletes the listed permissions, or a whole resource branch: `resource: panel` takes `panel` and `panel.alerts` (not `panelx`). In one transaction; roles lose them too.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Audit event:** `permission.delete_many (the keys)`
          *
-         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`; all use the uniform error body (`ErrorResponse`).
+         *     **Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).
          */
         post: {
             parameters: {
@@ -6453,15 +6511,6 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
                 /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
                 422: {
                     headers: {
@@ -6490,13 +6539,13 @@ export interface paths {
         put?: never;
         /**
          * Delete roles in bulk
-         * @description Deletes the listed roles of the app; members lose them. System roles cannot be deleted (`409`).
+         * @description Deletes the listed roles of the app; members and access groups lose them.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Audit event:** `role.delete_many (the names)`
          *
-         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`; all use the uniform error body (`ErrorResponse`).
+         *     **Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).
          */
         post: {
             parameters: {
@@ -6562,15 +6611,6 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
                 /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
                 422: {
                     headers: {
@@ -6597,9 +6637,9 @@ export interface paths {
         };
         /**
          * List a member's application access
-         * @description Returns, per application, the role ids the member holds and their direct permission grants.
+         * @description Per application the member may use: the roles and permissions given to them, and the access groups that open it. The access is the sum.
          *
-         *     **Who may call:** Platform staff, or an active member of that organization.
+         *     **Who may call:** Who sees every organization in Aegis, or an active member of that organization.
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -6624,9 +6664,19 @@ export interface paths {
                         "application/json": {
                             /** Format: uuid */
                             applicationId: string;
+                            /** @description given to this person, outside the groups; false: only the groups open it */
+                            direct: boolean;
+                            /** @description the roles given to this person */
                             roleIds: string[];
                             /** @description direct grants to this member, on top of the roles */
                             permissionIds: string[];
+                            /** @description the access groups of the organization that open it for this person; everything is summed */
+                            groups: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                roleIds: string[];
+                            }[];
                             /** @description the application itself stopped this person (through /v1): no sign-in to it, whatever the roles */
                             suspendedByApp: boolean;
                         }[];
@@ -6688,9 +6738,9 @@ export interface paths {
         get?: never;
         /**
          * Set a member's roles in an application
-         * @description Replaces the member's role set for one application and creates the access record if needed (an empty list grants access without roles). Delegation is evaluated on the **difference**: an org ADMIN may only add or remove `delegable` roles, and may not touch an OWNER's access. The organization must be entitled to the application (`403` otherwise); a role of another application is `422`. Platform admins get no automatic access inside client apps.
+         * @description Replaces the member's role set for one application and creates the access record if needed (an empty list grants access without roles). Delegation is evaluated on the **difference**: an org ADMIN may only add or remove `delegable` roles, and may not touch an OWNER's access. The organization must be entitled to the application (`403` otherwise); a role of another application is `422`. Access to Aegis gives no access to applications.
          *
-         *     **Who may call:** Org OWNER, org ADMIN (delegable roles, not OWNERs' access), platform staff.
+         *     **Who may call:** Org OWNER, org ADMIN (delegable roles, not OWNERs' access), whoever holds the permission in Aegis.
          *
          *     **Side effects:** Changes apply to tokens at the next refresh.
          *
@@ -6787,9 +6837,9 @@ export interface paths {
         post?: never;
         /**
          * Remove a member's access to an application
-         * @description Removes all roles, the direct grants and the access record. Same delegation rules as setting roles; dropping direct grants also needs an org OWNER or platform staff.
+         * @description Removes all roles, the direct grants and the access record. Same delegation rules as setting roles; dropping direct grants also needs an org OWNER or whoever holds the permission in Aegis.
          *
-         *     **Who may call:** Org OWNER, org ADMIN (delegable roles only), platform staff.
+         *     **Who may call:** Org OWNER, org ADMIN (delegable roles only), whoever holds the permission in Aegis.
          *
          *     **Audit event:** `app_access.remove (app slug, member email, roles and direct grants lost)`
          *
@@ -6873,9 +6923,9 @@ export interface paths {
         get?: never;
         /**
          * Set a member's direct permission grants in an application
-         * @description Replaces the member's direct grants for one application: permissions on top of their roles (grants only, never removals). Creates the access record if needed. Only an org OWNER or platform staff: a single permission has no `delegable` flag. The organization must be entitled to the application (`403` otherwise); a permission of another application is `422`.
+         * @description Replaces the member's direct grants for one application: permissions on top of their roles (grants only, never removals). Creates the access record if needed. Only an org OWNER or whoever holds the permission in Aegis: a single permission has no `delegable` flag. The organization must be entitled to the application (`403` otherwise); a permission of another application is `422`.
          *
-         *     **Who may call:** Org OWNER, platform staff.
+         *     **Who may call:** Org OWNER, whoever holds the permission in Aegis.
          *
          *     **Side effects:** Changes apply to tokens at the next refresh.
          *
@@ -6977,6 +7027,1240 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/orgs/{id}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an organization's access groups
+         * @description Each group with the applications it opens and how many people are in it. A person's access is the sum of their groups and of what they were given directly. Who is in a group: `GET /admin/orgs/{id}/members?groupId=`.
+         *
+         *     **Who may call:** members:read in that org.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description only the groups this member is in */
+                    memberId?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @description how many people are in it */
+                            members: number;
+                            apps: {
+                                /** Format: uuid */
+                                applicationId: string;
+                                roleIds: string[];
+                            }[];
+                        }[];
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create an access group
+         * @description At most 100 per organization. The applications must be released to it (`403`), and each role must be of the application it is listed under (`422`).
+         *
+         *     **Who may call:** access:assign in that org. Without access:assign_all (an org ADMIN): only `delegable` roles, and never the access of an OWNER.
+         *
+         *     **Audit event:** `org.group.create`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /**
+                         * @description the applications the group opens, with its roles in each; no role: the person enters without one
+                         * @default []
+                         */
+                        apps?: {
+                            /** Format: uuid */
+                            applicationId: string;
+                            roleIds: string[];
+                        }[];
+                        /** @default [] */
+                        memberIds?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @description how many people are in it */
+                            members: number;
+                            apps: {
+                                /** Format: uuid */
+                                applicationId: string;
+                                roleIds: string[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orgs/{id}/groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an access group
+         * @description The people stay in the organization and lose what only this group gave them.
+         *
+         *     **Who may call:** access:assign in that org. Without access:assign_all (an org ADMIN): only `delegable` roles, and never the access of an OWNER.
+         *
+         *     **Side effects:** Changes apply to tokens at the next refresh.
+         *
+         *     **Audit event:** `org.group.delete`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    groupId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change an access group
+         * @description Its name, or the complete set of applications it opens (with the roles). It counts for everyone in the group.
+         *
+         *     **Who may call:** access:assign in that org. Without access:assign_all (an org ADMIN): only `delegable` roles, and never the access of an OWNER.
+         *
+         *     **Side effects:** Changes apply to tokens at the next refresh. The applications get `member.updated`.
+         *
+         *     **Audit event:** `org.group.update`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`; all use the uniform error body (`ErrorResponse`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    groupId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        /** @description the applications the group opens, with its roles in each; no role: the person enters without one */
+                        apps?: {
+                            /** Format: uuid */
+                            applicationId: string;
+                            roleIds: string[];
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @description how many people are in it */
+                            members: number;
+                            apps: {
+                                /** Format: uuid */
+                                applicationId: string;
+                                roleIds: string[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/admin/orgs/{id}/groups/{groupId}/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a member in an access group
+         * @description Idempotent.
+         *
+         *     **Who may call:** access:assign in that org. Without access:assign_all (an org ADMIN): only `delegable` roles, and never the access of an OWNER.
+         *
+         *     **Side effects:** Changes apply to tokens at the next refresh.
+         *
+         *     **Audit event:** `org.group.member_add`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    groupId: string;
+                    memberId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Take a member out of an access group
+         * @description Idempotent.
+         *
+         *     **Who may call:** access:assign in that org. Without access:assign_all (an org ADMIN): only `delegable` roles, and never the access of an OWNER.
+         *
+         *     **Side effects:** Changes apply to tokens at the next refresh.
+         *
+         *     **Audit event:** `org.group.member_remove`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    groupId: string;
+                    memberId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/aegis/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who has access to Aegis
+         * @description Everyone with full access or in an access group of Aegis. Nobody else acts in Aegis outside their own company.
+         *
+         *     **Who may call:** permissions:manage.
+         *
+         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            userId: string;
+                            email: string;
+                            name: string;
+                            /** Format: date-time */
+                            avatarUpdatedAt: string | null;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "SUSPENDED";
+                            /** @description full access: everything, in every organization */
+                            admin: boolean;
+                            /** @description the first account: its full access cannot be taken */
+                            fixed: boolean;
+                            groupIds: string[];
+                        }[];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/aegis/people/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a person's access to Aegis
+         * @description The complete access: full (`admin`), or the access groups, whose permissions are summed. Neither: the person has no access to Aegis. `409` when it takes full access from the first account or from the last one that has it.
+         *
+         *     **Who may call:** permissions:manage, and every permission the change gives or takes. Full access is given, taken and changed only by who has it.
+         *
+         *     **Side effects:** Counts on the next request. The first access also cancels the person's open password links and asks for a second factor.
+         *
+         *     **Audit event:** `aegis.access.set (member, full access, groups gained and lost); none when nothing changed`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        admin: boolean;
+                        groupIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/aegis/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The access groups of Aegis
+         * @description Each with its permissions and how many people are in it.
+         *
+         *     **Who may call:** permissions:manage.
+         *
+         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @description without the `aegis:` prefix */
+                            permissions: string[];
+                            /** @description how many people are in it */
+                            members: number;
+                        }[];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create an access group of Aegis
+         * @description A name and the permissions it gives, in Aegis and in every organization. At most 50 groups.
+         *
+         *     **Who may call:** permissions:manage, and every permission the change gives or takes.
+         *
+         *     **Audit event:** `aegis.group.create`
+         *
+         *     **Errors:** `400`, `401`, `403`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        permissions: ("orgs:create" | "orgs:suspend" | "orgs.entitlements:manage" | "catalog:read" | "catalog:manage" | "users:create" | "users:update" | "users:suspend" | "users:delete" | "users.password:reset" | "users.factors:reset" | "users.avatar:manage" | "health:read" | "permissions:manage" | "orgs:update" | "members:read" | "members:invite" | "members:manage" | "members.roles:manage" | "access:assign" | "access:assign_all" | "access.grants:manage" | "users:read" | "audit:read")[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @description without the `aegis:` prefix */
+                            permissions: string[];
+                            /** @description how many people are in it */
+                            members: number;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/aegis/groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an access group of Aegis
+         * @description Whoever was only in this group has no access to Aegis any more.
+         *
+         *     **Who may call:** permissions:manage, and every permission the change gives or takes.
+         *
+         *     **Audit event:** `aegis.group.delete`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change an access group of Aegis
+         * @description Its name, or its complete set of permissions. It counts for everyone in it, on the next request.
+         *
+         *     **Who may call:** permissions:manage, and every permission the change gives or takes.
+         *
+         *     **Audit event:** `aegis.group.update`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        permissions?: ("orgs:create" | "orgs:suspend" | "orgs.entitlements:manage" | "catalog:read" | "catalog:manage" | "users:create" | "users:update" | "users:suspend" | "users:delete" | "users.password:reset" | "users.factors:reset" | "users.avatar:manage" | "health:read" | "permissions:manage" | "orgs:update" | "members:read" | "members:invite" | "members:manage" | "members.roles:manage" | "access:assign" | "access:assign_all" | "access.grants:manage" | "users:read" | "audit:read")[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @description without the `aegis:` prefix */
+                            permissions: string[];
+                            /** @description how many people are in it */
+                            members: number;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/admin/aegis/company-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each role may do in its company
+         * @description OWNER, ADMIN and MEMBER, the same in every organization. They give nothing outside it.
+         *
+         *     **Who may call:** permissions:manage.
+         *
+         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            role: "OWNER" | "ADMIN" | "MEMBER";
+                            permissions: string[];
+                        }[];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/aegis/company-roles/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change what a role may do in its company
+         * @description The complete set of permissions of the role, in every organization. Counts on the next request.
+         *
+         *     **Who may call:** permissions:manage, and every permission the change gives or takes.
+         *
+         *     **Audit event:** `aegis.company_role.set; none when nothing changed`
+         *
+         *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    role: "OWNER" | "ADMIN" | "MEMBER";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        permissions: ("orgs:update" | "members:read" | "members:invite" | "members:manage" | "members.roles:manage" | "access:assign" | "access:assign_all" | "access.grants:manage" | "users:read" | "audit:read")[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orgs/{id}/invitations": {
         parameters: {
             query?: never;
@@ -7027,7 +8311,10 @@ export interface paths {
                                 email: string;
                                 /** @enum {string} */
                                 orgRole: "OWNER" | "ADMIN" | "MEMBER";
+                                /** @description roles given to this person, outside the groups */
                                 roleIds: string[];
+                                /** @description the access groups the person joins on accepting */
+                                groupIds: string[];
                                 /** Format: date-time */
                                 expiresAt: string;
                                 /** Format: date-time */
@@ -7093,7 +8380,7 @@ export interface paths {
          * Invite a member
          * @description Creates an invitation and emails the link (`emailed`). With `delivery: link`, without SMTP, or when the send fails, deliver `link` yourself: it is shown once. It works for 1 hour, and only while whoever made it may still invite.
          *
-         *     **Who may call:** Org OWNER, org ADMIN (MEMBER role, delegable app roles only), platform staff.
+         *     **Who may call:** members:invite there. An org ADMIN: the MEMBER role, and delegable app roles only, also through the groups.
          *
          *     **Audit event:** `invitation.create`
          *
@@ -7118,8 +8405,16 @@ export interface paths {
                          * @enum {string}
                          */
                         orgRole?: "OWNER" | "ADMIN" | "MEMBER";
-                        /** @default [] */
+                        /**
+                         * @description extra roles, outside the groups
+                         * @default []
+                         */
                         roleIds?: string[];
+                        /**
+                         * @description access groups of this organization
+                         * @default []
+                         */
+                        groupIds?: string[];
                         /**
                          * @description email: only the inbox gets the link; link: it comes back to hand over
                          * @default email
@@ -7144,7 +8439,10 @@ export interface paths {
                             email: string;
                             /** @enum {string} */
                             orgRole: "OWNER" | "ADMIN" | "MEMBER";
+                            /** @description roles given to this person, outside the groups */
                             roleIds: string[];
+                            /** @description the access groups the person joins on accepting */
+                            groupIds: string[];
                             /** Format: date-time */
                             expiresAt: string;
                             /** Format: date-time */
@@ -7234,7 +8532,7 @@ export interface paths {
          * Send or copy an invitation again
          * @description Makes one more link for an invitation that was not accepted or canceled, valid for 1 hour from now (an expired invitation is open again). Whoever sends it again answers for it from then on, and links made by someone else stop working. Your own earlier links work until they expire or one is used; at most 10.
          *
-         *     **Who may call:** Whoever could create the same invitation now (its org role and app roles).
+         *     **Who may call:** Whoever could create the same invitation now (its org role, app roles and groups).
          *
          *     **Audit event:** `invitation.link`
          *
@@ -7273,7 +8571,10 @@ export interface paths {
                             email: string;
                             /** @enum {string} */
                             orgRole: "OWNER" | "ADMIN" | "MEMBER";
+                            /** @description roles given to this person, outside the groups */
                             roleIds: string[];
+                            /** @description the access groups the person joins on accepting */
+                            groupIds: string[];
                             /** Format: date-time */
                             expiresAt: string;
                             /** Format: date-time */
@@ -7333,7 +8634,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -7436,7 +8737,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -7463,7 +8764,7 @@ export interface paths {
          * List every organization's invitations
          * @description Every organization's invitations with the org's name, newest first, keyset paged (`limit`, `cursor`). `q` searches the email; `orgId` keeps one org; `state` is pending (not accepted, not expired), accepted or expired.
          *
-         *     **Who may call:** Platform staff.
+         *     **Who may call:** members:invite in Aegis; with `orgId`, in that org.
          *
          *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
@@ -7501,7 +8802,10 @@ export interface paths {
                                 email: string;
                                 /** @enum {string} */
                                 orgRole: "OWNER" | "ADMIN" | "MEMBER";
+                                /** @description roles given to this person, outside the groups */
                                 roleIds: string[];
+                                /** @description the access groups the person joins on accepting */
+                                groupIds: string[];
                                 /** Format: date-time */
                                 expiresAt: string;
                                 /** Format: date-time */
@@ -7712,6 +9016,8 @@ export interface paths {
                             needsActivation: boolean;
                             /** @description email of this browser's session (with its second factor done), if any */
                             signedInAs: string | null;
+                            /** @description an application sent it: the person goes on in that app, not in the console */
+                            fromApp: boolean;
                         };
                     };
                 };
@@ -7882,7 +9188,7 @@ export interface paths {
                                 external_ref: string | null;
                                 /** @description false: your application closed this org for itself; other applications are not affected */
                                 active: boolean;
-                                /** @description Aegis staff suspended the org: nobody signs in */
+                                /** @description suspended in Aegis: nobody signs in */
                                 blocked: boolean;
                                 created_by_app: boolean;
                             }[];
@@ -7972,7 +9278,7 @@ export interface paths {
                             external_ref: string | null;
                             /** @description false: your application closed this org for itself; other applications are not affected */
                             active: boolean;
-                            /** @description Aegis staff suspended the org: nobody signs in */
+                            /** @description suspended in Aegis: nobody signs in */
                             blocked: boolean;
                             created_by_app: boolean;
                         };
@@ -7992,7 +9298,7 @@ export interface paths {
                             external_ref: string | null;
                             /** @description false: your application closed this org for itself; other applications are not affected */
                             active: boolean;
-                            /** @description Aegis staff suspended the org: nobody signs in */
+                            /** @description suspended in Aegis: nobody signs in */
                             blocked: boolean;
                             created_by_app: boolean;
                         };
@@ -8025,7 +9331,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -8100,7 +9406,7 @@ export interface paths {
                             external_ref: string | null;
                             /** @description false: your application closed this org for itself; other applications are not affected */
                             active: boolean;
-                            /** @description Aegis staff suspended the org: nobody signs in */
+                            /** @description suspended in Aegis: nobody signs in */
                             blocked: boolean;
                             created_by_app: boolean;
                         };
@@ -8202,7 +9508,7 @@ export interface paths {
                             external_ref: string | null;
                             /** @description false: your application closed this org for itself; other applications are not affected */
                             active: boolean;
-                            /** @description Aegis staff suspended the org: nobody signs in */
+                            /** @description suspended in Aegis: nobody signs in */
                             blocked: boolean;
                             created_by_app: boolean;
                         };
@@ -8523,7 +9829,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -8570,7 +9876,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a person from your application
-         * @description Ends their access to your application in this organization. They also leave the organization if your application added them and no other application is in use. The account always stays.
+         * @description Ends their access to your application in this organization. They also leave the organization if your application added them and no other application is in use. The account always stays. `409`: an access group of the company gives the access; use `active: false`.
          *
          *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
          *
@@ -8578,7 +9884,7 @@ export interface paths {
          *
          *     **Audit event:** `app_access.remove, org.member.remove`
          *
-         *     **Errors:** `400`, `401`, `403`, `404`, `422`, `429`; all use the uniform error body (`ErrorResponse`).
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).
          */
         delete: {
             parameters: {
@@ -8637,6 +9943,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
                 /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
                 422: {
                     headers: {
@@ -8661,7 +9976,7 @@ export interface paths {
         head?: never;
         /**
          * Change a person's roles, or turn their access off and on
-         * @description `roles` replaces the person's roles in your application. `active: false` stops them in your application only.
+         * @description `roles` replaces the person's roles in your application. `active: false` stops them in your application only. `409`: an access group of the company gives a role that `roles` leaves out.
          *
          *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
          *
@@ -8669,7 +9984,7 @@ export interface paths {
          *
          *     **Audit event:** `app_access.set, app_access.suspend, app_access.unsuspend`
          *
-         *     **Errors:** `400`, `401`, `403`, `404`, `422`, `429`; all use the uniform error body (`ErrorResponse`).
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`, `422`, `429`; all use the uniform error body (`ErrorResponse`).
          */
         patch: {
             parameters: {
@@ -8744,6 +10059,15 @@ export interface paths {
                 };
                 /** @description It does not exist, or your application does not manage it (the answer is the same). */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8864,7 +10188,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -8990,7 +10314,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9102,7 +10426,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9147,7 +10471,7 @@ export interface paths {
          * The application's webhook
          * @description Its address, how many events wait or failed, and the newest ones.
          *
-         *     **Who may call:** catalog:read at platform scope.
+         *     **Who may call:** catalog:read in Aegis.
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -9233,7 +10557,7 @@ export interface paths {
          * Set the webhook address
          * @description Aegis calls it when access to the application changes. The first time the answer carries the signing `secret`, once. In production: https, and not an address of this machine or link-local.
          *
-         *     **Who may call:** catalog:manage at platform scope.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Audit event:** `application.webhook_set`
          *
@@ -9305,7 +10629,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9330,7 +10654,7 @@ export interface paths {
          * Remove the webhook
          * @description Events that still wait are dropped.
          *
-         *     **Who may call:** catalog:manage at platform scope.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Audit event:** `application.webhook_remove`
          *
@@ -9412,7 +10736,7 @@ export interface paths {
          * Make a new signing secret
          * @description Both secrets sign for 24 hours, so the application can change without losing events.
          *
-         *     **Who may call:** catalog:manage at platform scope.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Audit event:** `application.webhook_secret`
          *
@@ -9498,7 +10822,7 @@ export interface paths {
          * Send a test call
          * @description Sends a `ping` now and tells what came back.
          *
-         *     **Who may call:** catalog:manage at platform scope.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Errors:** `400`, `401`, `403`, `404`, `429`; all use the uniform error body (`ErrorResponse`).
          */
@@ -9592,7 +10916,7 @@ export interface paths {
          * Send the failed events again
          * @description Each goes out with the state of now.
          *
-         *     **Who may call:** catalog:manage at platform scope.
+         *     **Who may call:** catalog:manage in Aegis.
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -9673,7 +10997,7 @@ export interface paths {
          * List audit events
          * @description Business events recorded in the database (not application logs), newest first. Filters: `orgId`, `actor` (email), `action` (prefix), `from`/`to` (ISO dates). Pages: pass `nextCursor` back as `cursor`. Metadata never contains secrets or tokens.
          *
-         *     **Who may call:** audit:read at platform scope; with `orgId`, audit:read in that org (its own events only).
+         *     **Who may call:** audit:read in Aegis; with `orgId`, audit:read in that org (its own events only).
          *
          *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
@@ -9785,7 +11109,7 @@ export interface paths {
          * List one application's audit events
          * @description The events about this application only (the app itself, its roles and permissions, members' access to it, sign-ins to it), newest first. The application is fixed by the server: the filters (`orgId`, `actor`, `action`, `from`/`to`) narrow inside it and never widen it. Pages: pass `nextCursor` back as `cursor`.
          *
-         *     **Who may call:** audit:read at platform scope (later: whoever manages this application).
+         *     **Who may call:** audit:read in Aegis (later: whoever manages this application).
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -9910,7 +11234,7 @@ export interface paths {
          * Suspend a user
          * @description Globally disables the account in every organization.
          *
-         *     **Who may call:** Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be touched by a platform OWNER. You cannot suspend yourself.
+         *     **Who may call:** users:suspend. People with access to Aegis can only be touched by someone with full access. You cannot suspend yourself.
          *
          *     **Side effects:** Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.
          *
@@ -9977,7 +11301,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10005,9 +11329,9 @@ export interface paths {
         put?: never;
         /**
          * Suspend an organization
-         * @description Blocks the organization: its members can no longer obtain tokens for it, and org OWNERs lose management rights over it. The PLATFORM org cannot be suspended.
+         * @description Blocks the organization: its members can no longer obtain tokens for it, and org OWNERs lose management rights over it.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** orgs:suspend.
          *
          *     **Side effects:** Revokes every refresh-token family of the org and blocks /authorize for it. Sessions are user-level, so members' sessions for other orgs are unaffected.
          *
@@ -10074,7 +11398,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10104,7 +11428,7 @@ export interface paths {
          * Suspend a member
          * @description Disables one membership. The user keeps their account and other memberships.
          *
-         *     **Who may call:** Org OWNER (not the last owner), org ADMIN (MEMBERs only), platform staff.
+         *     **Who may call:** Org OWNER (not the last owner), org ADMIN (MEMBERs only), or who holds the permission in Aegis.
          *
          *     **Side effects:** Revokes the user's refresh-token families for this org.
          *
@@ -10193,7 +11517,7 @@ export interface paths {
          * Unsuspend a user
          * @description Re-enables a suspended account. Revoked sessions and tokens are not restored.
          *
-         *     **Who may call:** Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be touched by a platform OWNER. You cannot suspend yourself.
+         *     **Who may call:** users:suspend. People with access to Aegis can only be touched by someone with full access. You cannot suspend yourself.
          *
          *     **Audit event:** `user.unsuspend`
          *
@@ -10258,7 +11582,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10288,7 +11612,7 @@ export interface paths {
          * Unsuspend an organization
          * @description Re-enables the organization. Previously revoked refresh families stay revoked.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** orgs:suspend.
          *
          *     **Audit event:** `org.unsuspend`
          *
@@ -10353,7 +11677,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10383,7 +11707,7 @@ export interface paths {
          * Unsuspend a member
          * @description Re-enables a suspended membership.
          *
-         *     **Who may call:** Org OWNER (not the last owner), org ADMIN (MEMBERs only), platform staff.
+         *     **Who may call:** Org OWNER (not the last owner), org ADMIN (MEMBERs only), or who holds the permission in Aegis.
          *
          *     **Audit event:** `org.member.unsuspend`
          *
@@ -10468,9 +11792,9 @@ export interface paths {
         put?: never;
         /**
          * Reset a user's second factors
-         * @description Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`, `google`), or all of them when the body is empty: the user's passkeys, authenticator app, recovery codes and the connection to a Google account. The user then signs in with the password and enrolls a new factor at `/login/stepup` (a platform member must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.
+         * @description Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`, `google`), or all of them when the body is empty: the user's passkeys, authenticator app, recovery codes and the connection to a Google account. The user then signs in with the password and enrolls a new factor at `/login/stepup` (who has access to Aegis must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.
          *
-         *     **Who may call:** Platform OWNER or ADMIN. Platform OWNER/ADMIN accounts can only be reset by a platform OWNER. Not yourself: use the Security page.
+         *     **Who may call:** users.factors:reset. People with access to Aegis can only be reset by someone with full access. Not yourself: use the Security page.
          *
          *     **Side effects:** Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.
          *
@@ -10544,7 +11868,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10574,7 +11898,7 @@ export interface paths {
          * Delete users in bulk
          * @description Deletes each listed account as `DELETE /admin/users/{id}` does, with the same rules. One that cannot be deleted does not stop the others: it comes back in `refused` with the reason. There is no way back.
          *
-         *     **Who may call:** As for one user: platform OWNER or ADMIN; platform OWNER/ADMIN accounts only by a platform OWNER; not yourself.
+         *     **Who may call:** As for one user: users:delete; people with access to Aegis only by someone with full access; not yourself.
          *
          *     **Side effects:** The same as deleting each one.
          *
@@ -10663,7 +11987,7 @@ export interface paths {
          * Make an activation or password link
          * @description For an account that waits for activation (7 days), or to reset the password of an active one (24 hours). Emailed, or returned to hand over: whoever opens it sets the password, so confirm who is asking. Earlier links keep working until one is used; at most 10 live ones.
          *
-         *     **Who may call:** users.password:reset at platform scope. Platform OWNER/ADMIN accounts: a platform OWNER only. Not yourself.
+         *     **Who may call:** users.password:reset. People with access to Aegis: only by someone with full access. Not yourself.
          *
          *     **Audit event:** `user.password_link (kind and delivery, never the link)`
          *
@@ -10741,7 +12065,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend the platform org or yourself, and similar. */
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10767,9 +12091,9 @@ export interface paths {
         };
         /**
          * A user across every organization
-         * @description The person (name, email, status), their factor counts, the last sign-in, and every membership with its app access (roles and direct grants). For the console's user page.
+         * @description The person (name, email, status), their factor counts, the last sign-in, and every membership with its app access (roles, direct grants and access groups). For the console's user page.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only. Org owners and admins use the organization's members.
+         *     **Who may call:** users:read in Aegis. Org owners and admins use the organization's members.
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -10828,15 +12152,22 @@ export interface paths {
                                 orgName: string;
                                 /** Format: date-time */
                                 orgIconUpdatedAt: string | null;
-                                platform: boolean;
                                 /** @enum {string} */
                                 orgRole: "OWNER" | "ADMIN" | "MEMBER";
                                 status: string;
                                 apps: {
                                     /** Format: uuid */
                                     applicationId: string;
+                                    /** @description false: only the access groups open it */
+                                    direct: boolean;
                                     roleIds: string[];
                                     permissionIds: string[];
+                                    groups: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                        roleIds: string[];
+                                    }[];
                                 }[];
                             }[];
                         };
@@ -10899,7 +12230,7 @@ export interface paths {
          * A user's recent activity
          * @description Audit events where the user acted, or was the target (as a user or as a member of any organization), newest first.
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** users:read in Aegis.
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -10935,6 +12266,11 @@ export interface paths {
                                 actorId: string | null;
                                 /** @description null with an `actorId`: that account was deleted */
                                 actorEmail: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description the actor's picture: /users/{actorId}/avatar; null = none
+                                 */
+                                actorAvatarUpdatedAt: string | null;
                                 /**
                                  * Format: uuid
                                  * @description the application that acted through /v1
@@ -11001,9 +12337,9 @@ export interface paths {
         };
         /**
          * My Aegis permissions
-         * @description The `aegis:*` permissions the signed-in person holds in `orgId`, or at platform scope without it. The console shows only what they allow; the API checks them again on every call.
+         * @description The `aegis:*` permissions the signed-in person holds in `orgId`, or in Aegis as a whole without it. The console shows only what they allow; the API checks them again on every call.
          *
-         *     **Who may call:** Signed in. With `orgId`: platform staff or a member of that org (others get `404`).
+         *     **Who may call:** Signed in. With `orgId`: who sees every organization in Aegis, or a member of that org (others get `404`).
          *
          *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
          */
@@ -11086,7 +12422,7 @@ export interface paths {
          * Readiness checks with their errors
          * @description The same checks as `/readyz`, with the error text (which can name hosts and users). The public `/readyz` hides it.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** health:read.
          *
          *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
@@ -11157,7 +12493,7 @@ export interface paths {
          * Set the organization icon
          * @description PNG, JPEG or WebP, at most 256 KiB; the type is read from the bytes. SVG is refused (it can carry script).
          *
-         *     **Who may call:** The organization's OWNER, or platform OWNER/ADMIN (the same rule as updating the org).
+         *     **Who may call:** orgs:update there (the same rule as updating the org).
          *
          *     **Audit event:** `org.icon_update`
          *
@@ -11192,8 +12528,6 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
-                            /** @enum {string} */
-                            kind: "PLATFORM" | "CLIENT";
                             /** @enum {string} */
                             status: "ACTIVE" | "SUSPENDED";
                             requireMfa: boolean;
@@ -11250,7 +12584,7 @@ export interface paths {
          * Remove the organization icon
          * @description Removes the icon.
          *
-         *     **Who may call:** The organization's OWNER, or platform OWNER/ADMIN (the same rule as updating the org).
+         *     **Who may call:** orgs:update there (the same rule as updating the org).
          *
          *     **Audit event:** `org.icon_remove`
          *
@@ -11278,8 +12612,6 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
-                            /** @enum {string} */
-                            kind: "PLATFORM" | "CLIENT";
                             /** @enum {string} */
                             status: "ACTIVE" | "SUSPENDED";
                             requireMfa: boolean;
@@ -11345,7 +12677,7 @@ export interface paths {
         };
         /**
          * Get an organization icon
-         * @description Platform staff or a member of the org.
+         * @description Who sees every organization in Aegis, or a member of the org.
          *
          *     **Who may call:** Signed in, with read access to the org.
          *
@@ -11591,7 +12923,7 @@ export interface paths {
          * Set a user's picture
          * @description PNG, JPEG or WebP, at most 256 KiB; the type is read from the bytes. SVG is refused (it can carry script).
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** users.avatar:manage.
          *
          *     **Audit event:** `user.avatar_update`
          *
@@ -11688,7 +13020,7 @@ export interface paths {
          * Remove a user's picture
          * @description Removes the picture.
          *
-         *     **Who may call:** Platform OWNER or ADMIN.
+         *     **Who may call:** users.avatar:manage.
          *
          *     **Audit event:** `user.avatar_remove`
          *
@@ -11988,8 +13320,6 @@ export interface paths {
                             name: string;
                             /** Format: date-time */
                             iconUpdatedAt: string | null;
-                            /** @description the organization of the Aegis staff */
-                            platform: boolean;
                             /** @enum {string} */
                             orgRole: "OWNER" | "ADMIN" | "MEMBER";
                             /** Format: date-time */
@@ -12050,7 +13380,7 @@ export interface paths {
          * Rotate the signing key
          * @description Generates a new RS256 key and makes it the active signer. The previous key stays in `/jwks.json` until its tokens expire (`ACCESS_TOKEN_TTL` + 5 min).
          *
-         *     **Who may call:** Platform OWNER or ADMIN only.
+         *     **Who may call:** catalog:manage.
          *
          *     **Audit event:** `signing_key.rotate`
          *
@@ -12096,6 +13426,129 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/health/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the health page shows
+         * @description `instance` and `minutes` (one point a minute, the last hour) and `routes` (since the process started) are of the instance that answered: in memory, gone on restart; for days and every replica, scrape `/metrics`. `logins` (per hour, 24 h), `webhooks` and `signingKeySince` come from the database.
+         *
+         *     **Who may call:** health:read.
+         *
+         *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            instance: {
+                                /** Format: date-time */
+                                startedAt: string;
+                                rssMb: number;
+                                redis: boolean;
+                                pool: {
+                                    total: number;
+                                    idle: number;
+                                    waiting: number;
+                                };
+                            };
+                            minutes: {
+                                /** Format: date-time */
+                                at: string;
+                                requests: number;
+                                errors5xx: number;
+                                errors4xx: number;
+                                p95Ms: number | null;
+                                dbP95Ms: number | null;
+                                loginFailures: number;
+                                rateLimited: number;
+                                authzDenied: number;
+                                refreshReuse: number;
+                                webhookFailures: number;
+                                eventLoopLagMs: number | null;
+                                rssMb: number;
+                                poolWaiting: number;
+                            }[];
+                            routes: {
+                                method: string;
+                                route: string;
+                                count: number;
+                                p50Ms: number | null;
+                                p95Ms: number | null;
+                                p99Ms: number | null;
+                                errors4xx: number;
+                                errors5xx: number;
+                                /** @description 5xx share, 0 to 1 */
+                                errorRate: number;
+                            }[];
+                            logins: {
+                                /** Format: date-time */
+                                hour: string;
+                                ok: number;
+                                failed: number;
+                            }[];
+                            webhooks: {
+                                pending: number;
+                                /** Format: date-time */
+                                oldestPendingAt: string | null;
+                                failed24h: number;
+                                failing: {
+                                    /** Format: uuid */
+                                    applicationId: string;
+                                    name: string;
+                                    failed: number;
+                                    lastError: string | null;
+                                }[];
+                            };
+                            /** Format: date-time */
+                            signingKeySince: string | null;
+                        };
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;

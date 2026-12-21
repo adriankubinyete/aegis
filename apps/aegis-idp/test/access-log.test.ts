@@ -16,11 +16,15 @@ beforeAll(async () => {
 });
 afterAll(() => c.app.close());
 
-/** The lines written while `run` ran (and shortly after: some work is not awaited by the answer). */
-async function during(run: () => Promise<unknown>) {
+/**
+ * The lines written while `run` ran, and after: some work is not awaited by the answer. With `msg`, waits until a line
+ * with that message is written (at most 5 s: a slow CI runner needs more than a fixed pause); without it, 150 ms.
+ */
+async function during(run: () => Promise<unknown>, msg?: string) {
   lines.length = 0;
   await run();
-  await Bun.sleep(150);
+  if (!msg) await Bun.sleep(150);
+  else for (const end = Date.now() + 5000; Date.now() < end && !lines.some((l) => l.msg === msg); ) await Bun.sleep(20);
   return [...lines];
 }
 const access = (ls: Line[]) => ls.find((l) => l.msg === "request")!;
@@ -90,14 +94,16 @@ test("a refused request says why, with emails masked", async () => {
 test("forgot password: says why nothing was sent, or that it was", async () => {
   const cl = new Client(c.app);
   await cl.pageCsrf();
-  const ask = (email: string) => during(() => cl.req("POST", "/password/forgot", { json: { email } }));
-  const unknown = await ask("nobody@example.com");
+  const ask = (email: string, msg: string) => during(() => cl.req("POST", "/password/forgot", { json: { email } }), msg);
+  const unknown = await ask("nobody@example.com", "password link not sent");
   expect(unknown.find((l) => l.msg === "password link not sent")).toMatchObject({ level: INFO, ns: "mail", reason: "no_active_account" });
   expect(JSON.stringify(unknown)).not.toContain("nobody@example.com");
-  const owner = "owner@falevox.com.br";
-  expect((await ask(owner)).map((l) => l.msg)).toContain("email sent");
+  const owner = "owner@example.com";
+  expect((await ask(owner, "email sent")).map((l) => l.msg)).toContain("email sent");
   expect(mail.sent).toHaveLength(1);
-  expect((await ask(owner)).find((l) => l.msg === "password link not sent")).toMatchObject({ reason: "asked_minutes_ago" });
+  expect((await ask(owner, "password link not sent")).find((l) => l.msg === "password link not sent")).toMatchObject({
+    reason: "asked_minutes_ago",
+  });
 });
 
 test("the start check says whether email works, and never throws", async () => {

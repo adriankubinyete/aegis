@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
-import { Client, type Ctx, pkce, setup } from "./helpers";
+import { Client, type Ctx, giveAegis, pkce, setup } from "./helpers";
 
 let c: Ctx;
 const PW = "correct-horse-battery-1";
@@ -75,7 +75,7 @@ const claims = async (token: string) => {
 
 beforeAll(async () => {
   c = await setup();
-  owner = await newClient().login("owner@falevox.com.br", "owner-password-123");
+  owner = await newClient().login("owner@example.com", "owner-password-123");
 
   const app = await owner.req("POST", "/admin/apps", {
     json: { slug: "uoe", name: "UOE", redirectUris: [CB], postLogoutRedirectUris: [BYE] },
@@ -174,7 +174,7 @@ describe("management API: delegation over HTTP", () => {
   test("an org cannot be given roles for an app it is not entitled to", async () => {
     ok(await dave.req("PUT", `/admin/orgs/${f.globex}/members/${f.dave}/apps/${f.appId}`, { json: { roleIds: [f.viewer] } }), 403);
   });
-  test("only platform staff create orgs/apps/roles and entitlements", async () => {
+  test("only people with access to Aegis create orgs/apps/roles and entitlements", async () => {
     ok(await alice.req("POST", "/admin/apps", { json: { slug: "evil", name: "E", redirectUris: [CB] } }), 403);
     ok(await alice.req("PUT", `/admin/orgs/${f.acme}/apps/${f.appId}`), 403);
     ok(await alice.req("POST", `/admin/apps/${f.appId}/roles`, { json: { name: "root" } }), 403);
@@ -204,7 +204,9 @@ describe("management API: delegation over HTTP", () => {
     expect(members.find((m) => m.id === f.gina)?.customAccess).toBe(true);
     expect(members.find((m) => m.id === f.carol)?.customAccess).toBe(false);
     const access = (await alice.req("GET", `/admin/orgs/${f.acme}/members/${f.gina}/apps`)).json();
-    expect(access).toEqual([{ applicationId: f.appId, suspendedByApp: false, roleIds: [], permissionIds: [perm.id] }]);
+    expect(access).toEqual([
+      { applicationId: f.appId, suspendedByApp: false, direct: true, roleIds: [], permissionIds: [perm.id], groups: [] },
+    ]);
 
     ok(await put(alice, [perm.id])); // no change: no event
     ok(await put(alice, []));
@@ -611,17 +613,16 @@ describe("suspension revokes sessions and refresh families", () => {
     ok(await alice.req("GET", `/admin/orgs/${f.acme}/members`), 404); // suspended org: owner loses rights too
     ok(await owner.req("POST", `/admin/orgs/${f.acme}/unsuspend`));
   });
-  test("a platform ADMIN cannot suspend the platform OWNER, but can suspend ordinary users", async () => {
-    const platform = (await owner.req("GET", "/admin/orgs")).json().items.find((o: any) => o.kind === "PLATFORM");
-    const u = await c.services.users.create({ email: "padmin@falevox.test", name: "PA" });
+  test("someone in an Aegis group cannot suspend an admin, but can suspend ordinary users", async () => {
+    const u = await c.services.users.create({ email: "padmin@example.test", name: "PA" });
     await c.services.credentials.setPassword(u.id, PW);
-    await c.services.orgs.addMember(platform.id, u.id, "ADMIN");
-    const padmin = await newClient().login("padmin@falevox.test", PW);
+    await giveAegis(c, u.id);
+    const padmin = await newClient().login("padmin@example.test", PW);
     const ownerId = (await owner.req("GET", "/admin/session")).json().userId;
     ok(await padmin.req("POST", `/admin/users/${ownerId}/suspend`), 403);
     ok(await padmin.req("POST", `/admin/users/${f.daveUser}/suspend`));
     ok(await padmin.req("POST", `/admin/users/${f.daveUser}/unsuspend`));
-    ok(await owner.req("POST", `/admin/users/${u.id}/suspend`)); // platform OWNER may suspend an ADMIN
+    ok(await owner.req("POST", `/admin/users/${u.id}/suspend`)); // an admin may suspend someone with access to Aegis
   });
   test("a globally suspended owner does not count for last-owner protection", async () => {
     const org = (await owner.req("POST", "/admin/orgs", { json: { slug: "twoown", name: "Two" } })).json();
@@ -634,9 +635,7 @@ describe("suspension revokes sessions and refresh families", () => {
     const cl = await newClient().login("o1@two.test", PW);
     ok(await cl.req("PATCH", `/admin/orgs/${org.id}/members/${m1.id}`, { json: { orgRole: "MEMBER" } }), 403);
   });
-  test("the platform org cannot be suspended; staff cannot suspend themselves", async () => {
-    const platform = (await owner.req("GET", "/admin/orgs")).json().items.find((o: any) => o.kind === "PLATFORM");
-    ok(await owner.req("POST", `/admin/orgs/${platform.id}/suspend`), 409);
+  test("nobody suspends themselves", async () => {
     const me = (await owner.req("GET", "/admin/session")).json();
     ok(await owner.req("POST", `/admin/users/${me.userId}/suspend`), 409);
   });
@@ -653,7 +652,7 @@ describe("suspension revokes sessions and refresh families", () => {
     ok(await alice.req("GET", `/admin/users/${f.aliceUser}/overview`), 403); // org owners keep the org page
   });
 
-  test("staff add an existing user to another org directly (audited); never into the platform org", async () => {
+  test("staff add an existing user to another org directly (audited)", async () => {
     const add = (cl: Client, orgId: string, userId: string, orgRole = "MEMBER") =>
       cl.req("POST", `/admin/orgs/${orgId}/members`, { json: { userId, orgRole } });
     ok(await add(alice, f.globex!, f.carolUser!), 403); // an org owner invites instead
@@ -665,8 +664,6 @@ describe("suspension revokes sessions and refresh families", () => {
       .json()
       .memberships.map((m: { orgSlug: string }) => m.orgSlug);
     expect(orgs.sort()).toEqual(["acme", "globex"]);
-    const platform = (await owner.req("GET", "/admin/orgs")).json().items.find((o: any) => o.kind === "PLATFORM");
-    ok(await add(owner, platform.id, f.carolUser!, "ADMIN"), 403);
     const ev = (await owner.req("GET", "/admin/audit?action=org.member.add")).json().items[0];
     expect(ev).toMatchObject({ orgId: f.globex, metadata: { member: "carol@acme.test", orgRole: "MEMBER" } });
 
@@ -806,11 +803,11 @@ describe("observability", () => {
     ok(await alice.req("GET", "/admin/audit"), 403);
   });
   test("audit list: filters by action prefix, actor email and dates, pages with a cursor, shows actor emails", async () => {
-    const logins = (await owner.req("GET", "/admin/audit?action=auth.&actor=owner%40falevox.com.br&limit=200")).json();
+    const logins = (await owner.req("GET", "/admin/audit?action=auth.&actor=owner%40example.com&limit=200")).json();
     expect(logins.items.length).toBeGreaterThan(0);
     for (const e of logins.items) {
       expect(e.action.startsWith("auth.")).toBe(true);
-      expect(e.actorEmail).toBe("owner@falevox.com.br");
+      expect(e.actorEmail).toBe("owner@example.com");
     }
     expect((await owner.req("GET", "/admin/audit?actor=nobody%40x.test")).json()).toEqual({ items: [], nextCursor: null, total: 0 });
 
@@ -868,7 +865,7 @@ describe("leakage: secrets never reach logs or metrics", () => {
       },
     );
     try {
-      const o = await new Client(lc.app).login("owner@falevox.com.br", "owner-password-123");
+      const o = await new Client(lc.app).login("owner@example.com", "owner-password-123");
       const app = (
         await o.req("POST", "/admin/apps", { json: { slug: "leak", name: "L", confidential: true, redirectUris: [CB] } })
       ).json();

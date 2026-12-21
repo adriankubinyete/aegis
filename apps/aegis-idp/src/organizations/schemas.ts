@@ -8,7 +8,6 @@ export const orgDto = z.object({
   id: uuid,
   slug: z.string(),
   name: z.string(),
-  kind: z.enum(["PLATFORM", "CLIENT"]),
   status,
   requireMfa: z.boolean(),
   createdAt: z.date(),
@@ -32,6 +31,7 @@ export const memberDto = z.object({
   orgRole: role,
   status,
   customAccess: z.boolean().optional().describe("has direct permission grants in some app (exceptions to the roles)"),
+  groupIds: z.array(uuid).optional().describe("the access groups the person is in (only in the list)"),
 });
 export const memberParams = z.object({ id: uuid, memberId: uuid });
 export const changeRoleBody = ex(z.object({ orgRole: role }), { orgRole: "ADMIN" });

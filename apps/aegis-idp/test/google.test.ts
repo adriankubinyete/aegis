@@ -49,7 +49,7 @@ beforeAll(async () => {
       endpoints: { authorize: `${base}/auth`, token: `${base}/token`, jwks: `${base}/certs`, issuer: base },
     }),
   });
-  owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+  owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
   const a = (await owner.req("POST", "/admin/apps", { json: { slug: "goo", name: "Goo", redirectUris: ["http://x.test/cb"] } })).json();
   Object.assign(f, { app: a.id, clientId: a.clientId });
 });
@@ -124,8 +124,8 @@ describe("signing in", () => {
     expect(await me(s.b)).toBeNull();
   });
   test("whoever has a second factor is still asked for it", async () => {
-    await c.services.db.user.update({ where: { email: "owner@falevox.com.br" }, data: { emailVerifiedAt: new Date() } });
-    const r = await signIn({ sub: "g-owner", email: "owner@falevox.com.br", hd: "falevox.com.br" });
+    await c.services.db.user.update({ where: { email: "owner@example.com" }, data: { emailVerifiedAt: new Date() } });
+    const r = await signIn({ sub: "g-owner", email: "owner@example.com", hd: "example.com" });
     expect(r.to).toStartWith("/login/stepup?return_to=");
     expect((await r.b.req("GET", "/admin/apps")).json().error.code).toBe("mfa_required");
     await c.services.federation.unlink((await me(r.b))!);

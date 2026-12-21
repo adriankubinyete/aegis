@@ -7,6 +7,7 @@ import { PRIVATE_IP } from "../common/origin";
 import { VERSION } from "../common/version";
 import type { Metrics } from "./metrics";
 
+export { createHistory, type History } from "./history";
 export { createMetrics, type Metrics } from "./metrics";
 
 export type Check = { name: string; run: () => Promise<unknown> };

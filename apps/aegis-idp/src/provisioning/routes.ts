@@ -308,11 +308,12 @@ export const provisioningRoutes =
         schema: op(
           {
             summary: "Change a person's roles, or turn their access off and on",
-            description: "`roles` replaces the person's roles in your application. `active: false` stops them in your application only.",
+            description:
+              "`roles` replaces the person's roles in your application. `active: false` stops them in your application only. `409`: an access group of the company gives a role that `roles` leaves out.",
             effects:
               "Turning off revokes the person's refresh tokens of your application in this org. New roles apply at the next refresh.",
             audit: "app_access.set, app_access.suspend, app_access.unsuspend",
-            errors: [404, 422],
+            errors: [404, 409, 422],
           },
           { params: memberParams, body: updateMemberBody, response: { 200: memberView } },
         ),
@@ -339,10 +340,10 @@ export const provisioningRoutes =
           {
             summary: "Remove a person from your application",
             description:
-              "Ends their access to your application in this organization. They also leave the organization if your application added them and no other application is in use. The account always stays.",
+              "Ends their access to your application in this organization. They also leave the organization if your application added them and no other application is in use. The account always stays. `409`: an access group of the company gives the access; use `active: false`.",
             effects: "Revokes the person's refresh tokens of your application in this org.",
             audit: "app_access.remove, org.member.remove",
-            errors: [404, 422],
+            errors: [404, 409, 422],
           },
           { params: memberParams, response: { 204: z.null().describe("no content") } },
         ),

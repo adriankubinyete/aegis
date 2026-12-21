@@ -13,7 +13,7 @@ import { Client, type Ctx, newAuthenticator, pkce, setup } from "./helpers";
 
 const PW = "correct-horse-battery-1";
 const mail = fakeMailer();
-let c: Ctx, owner: Client, org: string, aegis: string;
+let c: Ctx, owner: Client, org: string;
 const browser = () => new Client(c.app);
 const person = async (email: string, orgId?: string, role: "OWNER" | "ADMIN" | "MEMBER" = "MEMBER") => {
   const u = await c.services.users.create({ email, name: email });
@@ -22,20 +22,13 @@ const person = async (email: string, orgId?: string, role: "OWNER" | "ADMIN" | "
   return { id: u.id, memberId: m?.id ?? "" };
 };
 const newOrg = async (slug: string) => (await owner.req("POST", "/admin/orgs", { json: { slug, name: slug } })).json().id as string;
-const perm = async (key: string) => {
-  const [resource = "", action = ""] = key.split(":");
-  return (await c.services.db.permission.findFirstOrThrow({ where: { applicationId: aegis, resource, action } })).id;
-};
-const systemRole = async (systemKey: string) =>
-  (await c.services.db.role.findFirstOrThrow({ where: { applicationId: aegis, systemKey } })).id;
 const invite = (by: Client, orgId: string, email: string, orgRole = "MEMBER") =>
   by.req("POST", `/admin/orgs/${orgId}/invitations`, { json: { email, orgRole, delivery: "link" } });
 const accept = (token: string) => browser().req("POST", "/invitations/accept", { json: { token, name: "New", password: PW } });
 
 beforeAll(async () => {
   c = await setup({}, undefined, { mailer: mail.mailer });
-  owner = await browser().login("owner@falevox.com.br", "owner-password-123");
-  aegis = (await c.services.db.application.findFirstOrThrow({ where: { system: true } })).id;
+  owner = await browser().login("owner@example.com", "owner-password-123");
   org = await newOrg("acme");
   await person("keep@h.test", org, "OWNER");
 });
@@ -107,25 +100,14 @@ test("the first password set through the inbox takes the account from whoever ma
   expect(await c.services.passkeys.count(id)).toBe(before);
 });
 
-test("a platform member's factors survive the first proof of their address", async () => {
-  const { id } = (await c.services.users.byEmail("owner@falevox.com.br"))!;
+test("the factors of who has access to Aegis survive the first proof of their address", async () => {
+  const { id } = (await c.services.users.byEmail("owner@example.com"))!;
   const l = await c.services.credentials.createLink(id);
   await c.services.credentials.markEmailed(l.id);
   const r = await browser().req("POST", "/password/redeem", { json: { token: l.token, password: "owner-password-123" } });
   expect(r.statusCode).toBe(200);
   expect(await c.services.passkeys.count(id)).toBe(1);
-  owner = await browser().login("owner@falevox.com.br", "owner-password-123");
-});
-
-test("one permission at a time follows the same rule as the matrix", async () => {
-  const platform = await c.services.db.organization.findFirstOrThrow({ where: { kind: "PLATFORM" } });
-  await person("admin@h.test", platform.id, "ADMIN");
-  const url = `/admin/roles/${await systemRole("STAFF")}/permissions/${await perm("permissions:manage")}`;
-  expect((await owner.req("DELETE", url)).statusCode).toBe(200);
-  const admin = await browser().login("admin@h.test", PW);
-  expect((await admin.req("PUT", url)).statusCode).toBe(403);
-  expect((await admin.req("DELETE", url)).statusCode).toBe(403);
-  expect((await owner.req("PUT", url)).statusCode).toBe(200);
+  owner = await browser().login("owner@example.com", "owner-password-123");
 });
 
 test("without members:read nobody lists the members, but each one sees their own access", async () => {
@@ -134,12 +116,12 @@ test("without members:read nobody lists the members, but each one sees their own
   const b = await browser().login("plain@h.test", PW);
   const list = `/admin/orgs/${org}/members`;
   expect((await b.req("GET", list)).statusCode).toBe(200);
-  const url = `/admin/roles/${await systemRole("MEMBER")}/permissions/${await perm("members:read")}`;
-  await owner.req("DELETE", url);
+  const member = (permissions: string[]) => owner.req("PUT", "/admin/aegis/company-roles/MEMBER", { json: { permissions } });
+  expect((await member([])).statusCode).toBe(200);
   expect((await b.req("GET", list)).statusCode).toBe(403);
   expect((await b.req("GET", `${list}/${keep.id}/apps`)).statusCode).toBe(403);
   expect((await b.req("GET", `${list}/${m.memberId}/apps`)).statusCode).toBe(200);
-  await owner.req("PUT", url);
+  expect((await member(["members:read"])).statusCode).toBe(200);
 });
 
 test("an org that demands a second factor demands it in the console too", async () => {
@@ -318,10 +300,10 @@ test("a list of addresses and ranges", () => {
     expect(() => ipList(bad), bad).toThrow();
 });
 
-test("STAFF_ALLOWED_IPS: platform members manage only from there, everyone else from anywhere", async () => {
+test("STAFF_ALLOWED_IPS: people with access to Aegis manage only from there, everyone else from anywhere", async () => {
   const s = await setup({ TRUST_PROXY: "1", STAFF_ALLOWED_IPS: "203.0.113.0/24" });
   const at = (ip: string) => ({ headers: { "x-forwarded-for": ip } });
-  const staff = await new Client(s.app).login("owner@falevox.com.br", "owner-password-123"); // from 127.0.0.1: signing in still works
+  const staff = await new Client(s.app).login("owner@example.com", "owner-password-123"); // from 127.0.0.1: signing in still works
   for (const url of ["/admin/orgs", "/admin/users", "/admin/audit"]) {
     expect((await staff.req("GET", url, at("203.0.113.9"))).statusCode, url).toBe(200);
     const no = await staff.req("GET", url, at("198.51.100.1"));

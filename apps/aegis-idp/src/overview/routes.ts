@@ -44,8 +44,8 @@ export const overviewRoutes =
             tag: "Organizations",
             summary: "Numbers for the console's home",
             description:
-              "Counts and daily sign-ins of one organization (`orgId`) or, without it, of the whole platform. Each part is null when the caller lacks its permission: `members:read` (members, apps), `members:invite` (invites), `members:manage` (factors, noApp), `audit:read` (access); at platform scope also `users:read` (users, noOrg) and `catalog:read`.",
-            who: "Signed in. With `orgId`: platform staff or a member of that org (others get `404`).",
+              "Counts and daily sign-ins of one organization (`orgId`) or, without it, of the whole of Aegis. Each part is null when the caller lacks its permission: `members:read` (members, apps), `members:invite` (invites), `members:manage` (factors, noApp), `audit:read` (access); without an organization also `users:read` (users, noOrg) and `catalog:read`.",
+            who: "Signed in. With `orgId`: who sees every organization in Aegis, or a member of that org (others get `404`).",
             errors: [400, 404],
           },
           { querystring: z.object({ orgId: uuid.optional() }), response: { 200: overviewDto } },

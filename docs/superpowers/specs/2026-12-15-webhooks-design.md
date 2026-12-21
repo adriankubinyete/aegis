@@ -1,10 +1,10 @@
 # Webhooks: an application learns at once that access changed
 
-Status: built (2026-12-15). Step 2 of 4 of the typevox integration.
+Status: built (2026-12-15). Step 2 of 4 of the helpdesk integration.
 
 ## Why
 
-An application keeps its own session (typevox: Supabase). When someone is suspended or removed in Aegis, that session
+An application keeps its own session (helpdesk: Supabase). When someone is suspended or removed in Aegis, that session
 stays open until the application asks again. Aegis has to tell it.
 
 ## Decisions

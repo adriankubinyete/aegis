@@ -25,7 +25,7 @@ export const usersRoutes =
             summary: "List users",
             description:
               "Lists global user identities, newest first. A user is one identity that can belong to many organizations. `q` searches email and name (contains, any case) over every user; `orgId` keeps only members of that organization. Keyset paged (`limit`, `cursor`).",
-            who: "users:read at platform scope; with `orgId`, users:read in that org (then each person shows that org only).",
+            who: "users:read in Aegis; with `orgId`, users:read in that org (then each person shows that org only).",
             errors: [403],
           },
           {
@@ -41,7 +41,7 @@ export const usersRoutes =
                 .enum(USAGES)
                 .optional()
                 .describe(
-                  "accounts that may be left over, platform members never: `no_org` (in no organization), `no_app` (no application anywhere, and manages no organization), `unused` (no sign-in nor token for 90 days, and not newer than that). Needs users:read at platform scope",
+                  "accounts that may be left over, people with access to Aegis never: `no_org` (in no organization), `no_app` (no application anywhere, and manages no organization), `unused` (no sign-in nor token for 90 days, and not newer than that). Needs users:read in Aegis",
                 ),
             }),
             response: {
@@ -85,7 +85,7 @@ export const usersRoutes =
             tag,
             summary: "Get a user",
             description: "Returns one user by id.",
-            who: "Platform OWNER or ADMIN only.",
+            who: "users:read.",
             errors: [404],
           },
           { params: idParam, response: { 200: userDto } },

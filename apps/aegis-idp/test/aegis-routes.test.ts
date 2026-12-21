@@ -3,7 +3,7 @@ import { Client, type Ctx, setup } from "./helpers";
 
 // The routes follow the Aegis permissions: an org owner reads its own company's users and audit, nothing more.
 let c: Ctx, owner: Client, boss: Client, member: Client;
-const OWNER = ["owner@falevox.com.br", "owner-password-123"] as const;
+const OWNER = ["owner@example.com", "owner-password-123"] as const;
 const ok = (r: { statusCode: number; body: string }, code = 200) => expect(r.statusCode, r.body).toBe(code);
 const f = { acme: "", other: "", shared: "" };
 

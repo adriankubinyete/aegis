@@ -7,7 +7,7 @@ const ok = (r: { statusCode: number; body: string }, code = 200) => expect(r.sta
 
 beforeAll(async () => {
   c = await setup();
-  owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+  owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
 });
 afterAll(async () => {
   await c.app.close();
@@ -53,19 +53,5 @@ describe("read cache", () => {
 
     ok(await owner.req("PATCH", `/admin/apps/${id}`, { json: { name: "Renamed" } }));
     expect((await c.services.apps.getById(id))!.name).toBe("Renamed");
-  });
-
-  test("losing the platform role counts at once (gate checks are cached)", async () => {
-    const u = await c.services.users.create({ email: "demote@cache.test", name: "demote" });
-    const platform = (await c.services.db.organization.findFirst({ where: { kind: "PLATFORM" } }))!;
-    expect(await c.services.orgs.isStaff(u.id)).toBe(false); // "no" is never cached
-    const m = await c.services.orgs.addMember(platform.id, u.id, "ADMIN");
-    expect(await c.services.orgs.isStaff(u.id)).toBe(true);
-    expect(await c.cache.get(`orgs:platform-role:${u.id}`)).toBe("ADMIN");
-    ok(await owner.req("PATCH", `/admin/orgs/${platform.id}/members/${m.id}`, { json: { orgRole: "MEMBER" } }));
-    expect(await c.services.orgs.isStaff(u.id)).toBe(false);
-    expect(await c.services.orgs.isPlatformMember(u.id)).toBe(true);
-    ok(await owner.req("DELETE", `/admin/orgs/${platform.id}/members/${m.id}`));
-    expect(await c.services.orgs.isPlatformMember(u.id)).toBe(false);
   });
 });

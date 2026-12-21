@@ -8,7 +8,6 @@ export const BY_MESSAGE: Record<string, string> = {
   "Role name already exists in this application": "Já existe um papel com esse nome neste aplicativo.",
   "Permission already exists": "Essa permissão já existe.",
   "Organization slug already exists": "Já existe uma organização com esse slug.",
-  "The platform organization cannot be suspended": "A organização da plataforma não pode ser suspensa.",
   "Already a member": "Essa pessoa já é membro.",
   "This account must keep a second factor; add another before removing this one":
     "Esta conta precisa manter um segundo fator. Adicione outro antes de remover este.",
@@ -35,9 +34,15 @@ export const BY_MESSAGE: Record<string, string> = {
   "The invitation is no longer pending": "Este convite não está mais pendente. Recarregue a lista.",
   "Only an application with a client secret can manage organizations":
     "Só um aplicativo confidencial (com client secret) pode gerenciar empresas.",
-  "No application manages the platform organization": "Nenhum aplicativo gerencia a organização da plataforma.",
   "This application cannot manage organizations": "Este aplicativo não está liberado para gerenciar empresas.",
+  "An access group with this name already exists": "Já existe um grupo de acesso com esse nome.",
+  "The first account always has full access": "A primeira conta não perde o acesso total.",
+  "Aegis needs at least one person with full access": "O Aegis precisa de pelo menos uma pessoa com acesso total.",
+  "A service account has no access to Aegis": "Contas de serviço não mexem no Aegis.",
+  "This slug is reserved": "Esse slug é reservado.",
   // 422 / 400
+  "Unknown access group": "Grupo de acesso desconhecido. Recarregue a página.",
+  "Unknown member": "Membro desconhecido. Recarregue a página.",
   "Permission belongs to another application": "Essa permissão pertence a outro aplicativo.",
   "Unknown role or role of another application": "Papel desconhecido ou de outro aplicativo.",
   "Unknown role": "Papel desconhecido.",
@@ -56,13 +61,14 @@ export const BY_MESSAGE: Record<string, string> = {
   "Passkey not found": "Chave de acesso não encontrada.",
   "Authenticator app not found": "App autenticador não encontrado.",
   "User not found": "Usuário não encontrado.",
+  "Access group not found": "Grupo de acesso não encontrado.",
 };
 
 const BY_CODE: Record<string, string> = {
   unauthorized: "Sua sessão expirou. Entre de novo.",
   mfa_required: "Confirme com um segundo fator (chave de acesso ou app autenticador) antes.",
   forbidden: "Você não tem permissão para isso.",
-  ip_not_allowed: "A equipe da plataforma não pode usar o console a partir desta rede.",
+  ip_not_allowed: "Quem mexe no Aegis não pode usar o console a partir desta rede.",
   not_found: "Não encontrado.",
   conflict: "Não foi possível concluir: há um conflito com o estado atual.",
   validation_error: "Confira os campos destacados.",
@@ -90,7 +96,7 @@ export function apiErrorText(e: { code: string; message: string; status: number 
 
 /** WebAuthn errors come from the browser in English. */
 const WEBAUTHN: Record<string, string> = {
-  NotAllowedError: "A chave de acesso foi cancelada ou o tempo acabou.",
+  NotAllowedError: "A chave de acesso foi cancelada, o tempo acabou ou outro pedido já estava aberto.",
   InvalidStateError: "Essa chave de acesso já está cadastrada neste dispositivo.",
   SecurityError: "Este endereço não pode usar chaves de acesso.",
   AbortError: "A chave de acesso foi cancelada.",

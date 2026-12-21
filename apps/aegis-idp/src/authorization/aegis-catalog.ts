@@ -1,11 +1,10 @@
-// The Aegis permissions: Aegis is an application of itself (slug `aegis`). Console and management actions are decided
-// by these keys, held through roles and exceptions like any other app's. Spec: 2026-12-15-aegis-permissions-design.
-
-export const AEGIS_SLUG = "aegis";
+// The Aegis permissions: what a person may do in Aegis itself, in the console and the management API. They come from
+// access to Aegis (an admin, or groups) and, inside a company, from the role there. Spec: 2026-12-19-access-groups-design.
+import type { OrgRole } from "./policy";
 
 /**
- * `platform`: counts only when held through the platform org (create orgs, the app catalog, every user).
- * `org`: counts in the org it was held in; held through the platform org, in every client org.
+ * `platform`: about Aegis as a whole (create orgs, the app catalog, every user); never through a company role.
+ * `org`: counts in the company it was held in; held through a group of Aegis, in every one.
  */
 export type Scope = "platform" | "org";
 
@@ -16,6 +15,7 @@ export const AEGIS_PERMISSIONS = {
   "catalog:read": "platform",
   "catalog:manage": "platform",
   "users:create": "platform",
+  "users:update": "platform",
   "users:suspend": "platform",
   "users:delete": "platform",
   "users.password:reset": "platform",
@@ -38,25 +38,21 @@ export const AEGIS_PERMISSIONS = {
 export type AegisPermission = keyof typeof AEGIS_PERMISSIONS;
 export const ALL_PERMISSIONS = Object.keys(AEGIS_PERMISSIONS) as AegisPermission[];
 export const ORG_PERMISSIONS = ALL_PERMISSIONS.filter((p) => AEGIS_PERMISSIONS[p] === "org");
+/** holding one of these in Aegis opens every organization; `health:read` alone does not */
+export const ABOUT_ORGS = ALL_PERMISSIONS.filter((p) => /^(orgs|members|access)[.:]/.test(p));
+/** who works with these needs the applications' roles and permissions by name */
+export const NEEDS_CATALOG: readonly AegisPermission[] = [
+  "catalog:read",
+  "catalog:manage",
+  "orgs.entitlements:manage",
+  "members:invite",
+  "access:assign",
+  "access.grants:manage",
+];
 
-/** The full key, as stored and as tokens carry app permissions: `aegis:<resource>:<action>`. */
-export const aegisKey = (p: AegisPermission) => `${AEGIS_SLUG}:${p}`;
-export const parsePermission = (p: AegisPermission) => {
-  const [resource, action] = p.split(":") as [string, string];
-  return { resource, action };
-};
-
-/** The roles the code knows. Org roles map to the first three; platform ADMINs hold STAFF. */
-export type SystemKey = "OWNER" | "ADMIN" | "MEMBER" | "STAFF";
-
-/**
- * What each system role holds when it is created. After that the role is data: platform staff edit it in the matrix.
- * These are today's fixed rules, so day one changes nothing, plus what the org OWNER was asked to get: their own
- * company's users and audit.
- */
-export const SYSTEM_ROLES: Record<SystemKey, { name: string; perms: readonly AegisPermission[] }> = {
-  OWNER: { name: "Dono", perms: ORG_PERMISSIONS },
-  ADMIN: { name: "Administrador", perms: ["members:read", "members:invite", "members:manage", "access:assign"] },
-  MEMBER: { name: "Membro", perms: ["members:read"] },
-  STAFF: { name: "Equipe da plataforma", perms: ALL_PERMISSIONS },
+/** What each role may do in its company on day one. After that it is data (`CompanyRole`), edited on the Aegis screen. */
+export const COMPANY_ROLES: Record<OrgRole, readonly AegisPermission[]> = {
+  OWNER: ORG_PERMISSIONS,
+  ADMIN: ["members:read", "members:invite", "members:manage", "access:assign"],
+  MEMBER: ["members:read"],
 };

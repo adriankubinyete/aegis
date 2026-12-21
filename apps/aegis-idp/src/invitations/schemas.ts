@@ -7,7 +7,8 @@ export const invitationDto = z.object({
   orgId: uuid,
   email: z.string(),
   orgRole: z.enum(["OWNER", "ADMIN", "MEMBER"]),
-  roleIds: z.array(uuid),
+  roleIds: z.array(uuid).describe("roles given to this person, outside the groups"),
+  groupIds: z.array(uuid).describe("the access groups the person joins on accepting"),
   expiresAt: z.date(),
   acceptedAt: z.date().nullable(),
   revokedAt: z.date().nullable().describe("canceled at"),
@@ -19,7 +20,8 @@ export const newLinkBody = z.object({ delivery });
 export const createInvitationBody = z.object({
   email,
   orgRole: z.enum(["OWNER", "ADMIN", "MEMBER"]).default("MEMBER"),
-  roleIds: z.array(uuid).max(100).default([]),
+  roleIds: z.array(uuid).max(100).default([]).describe("extra roles, outside the groups"),
+  groupIds: z.array(uuid).max(50).default([]).describe("access groups of this organization"),
   delivery: delivery.default("email").describe("email: only the inbox gets the link; link: it comes back to hand over"),
 });
 export const createdInvitation = invitationDto.extend({
@@ -46,4 +48,5 @@ export const previewResponse = z.object({
   hasAccount: z.boolean().describe("the invited email already has an Aegis account: sign in as it to accept"),
   needsActivation: z.boolean().describe("the account has no password yet: it must be activated with its own link first"),
   signedInAs: z.string().nullable().describe("email of this browser's session (with its second factor done), if any"),
+  fromApp: z.boolean().describe("an application sent it: the person goes on in that app, not in the console"),
 });

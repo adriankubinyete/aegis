@@ -2,7 +2,7 @@
 
 # Aegis
 
-**O provedor de identidade central da Falevox: um único login para todos os apps, com acesso por organização.**
+**O provedor de identidade central da empresa: um único login para todos os apps, com acesso por organização.**
 
 ![runtime](https://img.shields.io/badge/runtime-Bun-f9f1e1?logo=bun&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
@@ -24,7 +24,8 @@
 - **Convites**: link de 1 hora, por e-mail (SMTP) ou enviado à mão, com uma página para criar a conta ou aceitar com uma conta existente. Dá para reenviar, copiar outro link ou cancelar.
 - **Contas sem organização**: a equipe cria a conta e envia o link de ativação na hora ou depois. A pessoa escolhe a própria senha, e também pode redefini-la pelo login.
 - **Proteção do login**: espera crescente após senhas erradas, e o histórico guarda o IP e o navegador de cada entrada e de cada falha.
-- **Ciclo de vida das contas**: a equipe da plataforma suspende ou exclui uma conta, encontra as que ninguém usa (sem organização, sem aplicativo ou sem uso há 90 dias) e as exclui em lote.
+- **Grupos de acesso**: cada empresa cria os seus (Suporte, Comercial), e quem está no grupo entra nos aplicativos dele, com os papéis certos. O próprio Aegis também tem grupos, para dizer quem mexe no quê.
+- **Ciclo de vida das contas**: quem tem essa permissão no Aegis suspende ou exclui uma conta, encontra as que ninguém usa (sem organização, sem aplicativo ou sem uso há 90 dias) e as exclui em lote.
 - **Login com Google** (opcional), para quem já tem conta.
 - **Integração por servidor**: um app pode criar empresas e pessoas pela API `/v1` e receber avisos assinados (webhooks) quando um acesso muda.
 - **Console de administração** em `/console/`: visão geral, organizações, aplicativos, papéis, usuários, auditoria, saúde, perfil e segurança de cada pessoa, dois visuais (`modern` e `cgit`) com cores personalizadas.
@@ -65,7 +66,7 @@ O `bun quickstart` pode rodar de novo a qualquer momento: cada etapa pula o que 
 3. Adiciona dados de demonstração: uma organização, o app `demo-a` e um membro `jane@demo.test`.
 4. Sobe o IdP (`http://localhost:3000`) e o console (`http://localhost:5173/console/`).
 
-Entre no console com o usuário `root`. A senha é aleatória: o quickstart a mostra no primeiro uso, e ela fica no `.env` (`SEED_OWNER_PASSWORD`). Donos da plataforma precisam de um segundo fator: o primeiro login pede para você configurar um.
+Entre no console com o usuário `root`. A senha é aleatória: o quickstart a mostra no primeiro uso, e ela fica no `.env` (`SEED_OWNER_PASSWORD`). Quem mexe no Aegis precisa de um segundo fator: o primeiro login pede para você configurar um.
 
 > [!TIP]
 > Use o Chrome para logins locais: o cookie de sessão tem o prefixo `__Host-`, que o Safari recusa em `http://localhost`.
@@ -74,7 +75,7 @@ Entre no console com o usuário `root`. A senha é aleatória: o quickstart a mo
 
 1. No console, crie o **aplicativo** (URIs de redirecionamento exatas), as **permissões** e os **papéis**.
 2. **Libere** o app para uma organização e dê acesso aos membros, ou **convide** pessoas.
-3. No seu app, use qualquer biblioteca OIDC (ou o [`@aegis/sdk`](packages/sdk), ou `jose` puro) apontando para `https://auth.aegis.falevox.com.br`.
+3. No seu app, use qualquer biblioteca OIDC (ou o [`@aegis/sdk`](packages/sdk), ou `jose` puro) apontando para `https://auth.example.com`.
 
 Passo a passo, com código: [manual de integração](docs/manual-de-integracao.md). Ele cobre os sistemas que deixam o acesso com o Aegis e os que já têm usuários próprios e só querem o login. A referência completa é o [guia de integração](docs/integration-guide.md) (em inglês). A referência da API é servida pelo IdP em `/docs` (integração) e `/docs/admin` (gestão), só fora de produção.
 
@@ -86,7 +87,7 @@ Passo a passo, com código: [manual de integração](docs/manual-de-integracao.m
 | `apps/aegis-console` | O console de administração (React, Vite, Tailwind).                                     |
 | `packages/contracts` | Tipos da API, gerados a partir da especificação OpenAPI.                                |
 | `packages/sdk`       | Um helper OIDC pequeno para os apps.                                                    |
-| `examples/`          | Apps de demonstração. `bun run demo` sobe o Sofon: login com marca, equipe e avisos.    |
+| `examples/`          | Apps de demonstração. `bun run demo` sobe o Ramal: login com marca, equipe e avisos.    |
 | `docs/`              | Guia de integração, arquitetura, segurança e operação (em inglês).                      |
 
 ## Configuração
@@ -98,13 +99,13 @@ Há um arquivo só, o `.env` na raiz do repositório, para desenvolvimento. Em p
 | `DATABASE_URL`                             | uma das duas | Conexão com o seu PostgreSQL. É a usada em desenvolvimento                                                     |
 | `AEGIS_DB_PASSWORD`                        | uma das duas | Só em produção: o compose sobe um PostgreSQL com esta senha (letras e números, fixa após criar)                |
 | `KEY_ENCRYPTION_KEY`                       |      ✅      | Cifra as chaves de assinatura e os segredos dos apps autenticadores (32 bytes, base64)                         |
-| `ISSUER`                                   |              | URL pública do IdP. Padrão: `https://auth.aegis.falevox.com.br`                                                |
+| `ISSUER`                                   |      ✅      | URL pública do IdP, por exemplo `https://auth.example.com`                                                     |
 | `METRICS_TOKEN`                            | em produção  | Bearer token do `/metrics`                                                                                     |
 | `SERVICE_NAME`                             |              | Nome no app autenticador e na chave de acesso. Padrão: `Aegis Identity Provider`                               |
 | `WEBAUTHN_RP_ID`                           |              | Domínio das chaves de acesso. Padrão: o host do `ISSUER`                                                       |
 | `WEBAUTHN_ORIGINS`                         |              | Origens que podem usar chaves de acesso, separadas por vírgula. Padrão: a do `ISSUER`                          |
-| `SEED_OWNER_LOGIN`, `SEED_OWNER_PASSWORD`  |              | Primeiro dono da plataforma (ex.: `root`), criado no primeiro boot. Em produção: 12+ caracteres                |
-| `STAFF_ALLOWED_IPS`                        |              | IPs e faixas de onde a equipe da plataforma pode usar o console. Vazio: de qualquer lugar                      |
+| `SEED_OWNER_LOGIN`, `SEED_OWNER_PASSWORD`  |              | Primeira conta, com acesso total (ex.: `root`), criado no primeiro boot. Em produção: 12+ caracteres           |
+| `STAFF_ALLOWED_IPS`                        |              | IPs e faixas de onde quem mexe no Aegis pode usar o console. Vazio: de qualquer lugar                          |
 | `SMTP_HOST`, `MAIL_FROM`                   |              | E-mails de convite, ativação e nova senha. Sem eles, o console mostra o link                                   |
 | `SMTP_PORT`                                |              | Padrão: 587 (STARTTLS). Use 465 para TLS direto. Em produção, o TLS é obrigatório                              |
 | `SMTP_USER`, `SMTP_PASSWORD`               |              | Login no servidor SMTP. No Gmail, use uma senha de app                                                         |
@@ -181,7 +182,7 @@ O manual de integração está em português. Os demais documentos técnicos, em
 - [x] Auditoria de segurança: espera após senhas erradas, convites de 1 hora, IP e navegador no histórico
 - [x] Ícone por app: PNG, JPEG ou WebP (até 256 KB, guardado no Aegis), mostrado na tela de login e no console (o app vem do `return_to`, sem parâmetro novo)
 - [x] Um só `.env` na raiz, banco próprio ou do compose, e senha do `root` gerada no primeiro uso
-- [x] Restrição por IP do console para a equipe da plataforma
+- [x] Restrição por IP do console para quem mexe no Aegis
 - [x] Exclusão de usuário, filtro de contas sem uso e exclusão em lote
 - [x] Avisos com o motivo da falta de acesso (`not_authorized` ou `inactive`) e de conta excluída
 - [x] Manual de integração em português, para sistemas novos e para os que já têm usuários próprios

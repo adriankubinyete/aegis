@@ -29,14 +29,30 @@ import { type Selection, useSelection } from "@/lib/selection";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useOrgScope } from "../org-scope";
-import { Empty, ErrorBanner, Field, FormDialog, isForbidden, Loading, NoAccess, PageHeader, TextField, useAct, useLoad, when } from "../ui";
+import {
+  ActionError,
+  Empty,
+  ErrorBanner,
+  Field,
+  FormDialog,
+  FormErrorLine,
+  isForbidden,
+  Loading,
+  NoAccess,
+  PageHeader,
+  TextField,
+  useAct,
+  useLoad,
+  when,
+} from "../ui";
 
 const STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativo", SUSPENDED: "Suspenso" };
 const KIND_LABEL: Record<string, string> = { HUMAN: "Pessoa", SERVICE: "Serviço" };
 
-/** The row menu of one user: links (activation or new password), suspend or reactivate, reset factors. */
+/** The row menu of one user, with what this person may do: links, suspend or reactivate, reset factors, delete. */
 function userActions(
   u: User,
+  can: (permission: string) => boolean,
   links: RowAction[],
   toggle: (id: string, suspended: boolean) => void,
   resetFactors: (id: string, email: string) => void,
@@ -44,27 +60,28 @@ function userActions(
   /** absent: this person may not delete accounts */
   onDelete?: (u: User) => void,
 ): RowAction[] {
-  const inOrgs = u.orgs.length > 0;
+  const inOrgs = u.orgs.length > 0 && can("members:manage");
   return [
     ...links,
-    {
-      label: u.status === "SUSPENDED" ? "Reativar conta" : "Suspender conta",
-      icon: u.status === "SUSPENDED" ? <PlayCircleIcon /> : <PauseCircleIcon />,
-      danger: u.status !== "SUSPENDED",
-      onSelect: () => toggle(u.id, u.status === "SUSPENDED"),
-    },
+    ...(can("users:suspend")
+      ? [
+          {
+            label: u.status === "SUSPENDED" ? "Reativar conta" : "Suspender conta",
+            icon: u.status === "SUSPENDED" ? <PlayCircleIcon /> : <PauseCircleIcon />,
+            danger: u.status !== "SUSPENDED",
+            onSelect: () => toggle(u.id, u.status === "SUSPENDED"),
+          },
+        ]
+      : []),
     ...(inOrgs
       ? [
           { label: "Suspender em uma organização…", icon: <PauseCircleIcon />, onSelect: () => onOrg(u, "suspend") },
           { label: "Remover de uma organização…", icon: <UserMinusIcon />, danger: true, onSelect: () => onOrg(u, "remove") },
         ]
       : []),
-    {
-      label: "Redefinir fatores",
-      icon: <ShieldOffIcon />,
-      danger: true,
-      onSelect: () => resetFactors(u.id, u.email),
-    },
+    ...(can("users.factors:reset")
+      ? [{ label: "Redefinir fatores", icon: <ShieldOffIcon />, danger: true, onSelect: () => resetFactors(u.id, u.email) }]
+      : []),
     ...(onDelete ? [{ label: "Excluir usuário…", icon: <Trash2Icon />, danger: true, onSelect: () => onDelete(u) }] : []),
   ];
 }
@@ -120,7 +137,6 @@ function OrgMembershipDialog({ u, mode, onClose, onDone }: { u: User; mode: OrgM
         tone="danger"
       >
         <DialogBody>
-          <ErrorBanner error={act.error} />
           <Field label="Organização">
             {(id) => (
               <Select value={orgId} onValueChange={setOrgId}>
@@ -142,6 +158,7 @@ function OrgMembershipDialog({ u, mode, onClose, onDone }: { u: User; mode: OrgM
             )}
           </Field>
           {m && <p className="text-sm text-muted-foreground">{consequence}</p>}
+          <FormErrorLine error={act.error} />
         </DialogBody>
         <DialogFooter>
           <Button onClick={onClose}>Cancelar</Button>
@@ -212,7 +229,7 @@ function NewUser({ onDone }: { onDone: () => void }) {
             <SelectContent>
               <SelectItem value={NO_ORG}>Nenhuma</SelectItem>
               {(orgs.data?.items ?? [])
-                .filter((o) => o.kind !== "PLATFORM" && o.status === "ACTIVE") // the platform org takes invitations only
+                .filter((o) => o.status === "ACTIVE")
                 .map((o) => (
                   <SelectItem key={o.id} value={o.id}>
                     {o.name}
@@ -267,7 +284,7 @@ const USER_FILTERS: FilterField[] = [
   },
 ];
 
-/** accounts that may be left over; about the whole platform, so only its staff filter by it */
+/** accounts that may be left over; about every organization, so only who sees them all filters by it */
 const USAGE_FILTER: FilterField = {
   key: "usage",
   label: "Uso",
@@ -282,8 +299,7 @@ const USAGE_FILTER: FilterField = {
 const landing = (): Filters => (window.location.hash === "#sem-organizacao" ? { usage: "no_org" } : {});
 
 /** The two tabs of the page: the accounts, and the invitations not accepted yet (every org's, or the chosen one's). */
-/** `staff`: the person's page and the account actions are platform-wide (other companies, every session) */
-export default function Users({ staff = true }: { staff?: boolean }) {
+export default function Users() {
   const scope = useOrgScope();
   const [tab, setTab] = useState("users");
   const [tick, setTick] = useState(0);
@@ -299,7 +315,9 @@ export default function Users({ staff = true }: { staff?: boolean }) {
       ),
     [scope, tick],
   );
-  const { can } = usePermissions(null); // accounts are the platform's, whatever org is chosen
+  const { can, loaded } = usePermissions(null); // accounts are not of one org, whatever is chosen
+  // the person's page and the account actions reach every company and session: only with the permission in Aegis
+  const staff = can("users:read");
   return (
     <>
       <PageHeader
@@ -313,12 +331,14 @@ export default function Users({ staff = true }: { staff?: boolean }) {
           <TabsTrigger value="users" className={bandTab}>
             Usuários <TabCount n={total.data} />
           </TabsTrigger>
-          <TabsTrigger value="invites" className={bandTab}>
-            Convites pendentes <TabCount n={pending.data} />
-          </TabsTrigger>
+          {!pending.error && (
+            <TabsTrigger value="invites" className={bandTab}>
+              Convites pendentes <TabCount n={pending.data} />
+            </TabsTrigger>
+          )}
         </TabsList>
         <TabsContent value="users">
-          <UserList scope={scope} tick={tick} staff={staff} onChanged={() => setTick((t) => t + 1)} />
+          {loaded && <UserList scope={scope} tick={tick} staff={staff} onChanged={() => setTick((t) => t + 1)} />}
         </TabsContent>
         <TabsContent value="invites">
           <InviteList scope={scope} tick={tick} onChanged={() => setTick((t) => t + 1)} />
@@ -372,8 +392,8 @@ function InviteList({ scope, tick, onChanged }: { scope: string | null; tick: nu
   const invite = useInviteActions(onChanged);
   return (
     <>
-      <ErrorBanner error={list.error} />
-      <ErrorBanner error={invite.act.error} />
+      <ErrorBanner error={list.error} onRetry={list.reload} />
+      <ActionError error={invite.act.error} />
       <TableToolbar>
         <div className="flex items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por e-mail..." />
@@ -552,7 +572,9 @@ function UserTable({
             </TableCell>
             {staff && <TableCell className="text-muted-foreground">{u.lastSeenAt ? when(u.lastSeenAt) : "nunca"}</TableCell>}
             <TableCell>{when(u.createdAt)}</TableCell>
-            <TableCell>{staff && <RowActions label={`Ações de ${u.email}`} disabled={busy} actions={actions(u)} />}</TableCell>
+            <TableCell>
+              {staff && actions(u).length > 0 && <RowActions label={`Ações de ${u.email}`} disabled={busy} actions={actions(u)} />}
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -560,7 +582,7 @@ function UserTable({
   );
 }
 
-/** The filters of the list: the organization only when none is chosen in the top bar, the usage only for platform staff. */
+/** The filters of the list: the organization only when none is chosen in the top bar, the usage only for who sees every user. */
 function userFilters(staff: boolean, scope: string | null, orgs: { id: string; name: string }[] = []): FilterField[] {
   const common = staff ? [...USER_FILTERS, USAGE_FILTER] : USER_FILTERS;
   if (scope) return common;
@@ -649,11 +671,11 @@ function UserList({
   if (isForbidden(users.error)) return <NoAccess what="os usuários" />;
   return (
     <>
-      <ErrorBanner error={users.error} />
-      <ErrorBanner error={act.error} />
-      <ErrorBanner error={links.act.error} />
+      <ErrorBanner error={users.error} onRetry={users.reload} />
+      <ActionError error={act.error} />
+      <ActionError error={links.act.error} />
       {/* the search and the filters stay while loading, so a new filter never makes them jump */}
-      <TableToolbar>
+      <TableToolbar hidden={sel.count > 0}>
         <div className="flex items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por nome ou e-mail..." />
           <FilterMenu fields={fields} value={filters} onChange={setFilters} />
@@ -678,6 +700,7 @@ function UserList({
             actions={(u) =>
               userActions(
                 u,
+                can,
                 can("users.password:reset") ? links.actions(u) : [],
                 toggle,
                 resetFactors,

@@ -209,9 +209,11 @@ function EventDetails({ e, org, onClose }: { e: Event; org?: string; onClose: ()
       ? ([
           [
             "target",
-            <span key="t" className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <span key="t" className="flex min-w-0 flex-wrap items-center gap-x-2">
               <code className="font-mono text-xs">{e.targetType}</code>
-              {e.targetId && <code className="truncate font-mono text-[11px] text-muted-foreground">{e.targetId}</code>}
+              {e.targetId && (
+                <CopyField value={e.targetId} done="ID copiado." label="Copiar o ID do alvo" className="text-muted-foreground" />
+              )}
             </span>,
           ],
         ] as [string, React.ReactNode][])
@@ -245,7 +247,7 @@ function Row({ e, onOpen }: { e: Event; onOpen: () => void }) {
   const verb = verbOf(e.action);
   return (
     <TableRow className="cursor-pointer" onClick={onOpen}>
-      <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{when(e.at)}</TableCell>
+      <TableCell className="text-center whitespace-nowrap text-muted-foreground tabular-nums">{when(e.at)}</TableCell>
       <TableCell>
         {e.actorAppId ? (
           // an application acted, through /v1; the person it did it for goes below
@@ -276,9 +278,9 @@ function Row({ e, onOpen }: { e: Event; onOpen: () => void }) {
           {verb.label}
         </Badge>
       </TableCell>
-      <TableCell>
-        <div>{resourceOf(e.action)?.[1] ?? e.action}</div>
-        <code className="font-mono text-xs text-muted-foreground">{e.action}</code>
+      <TableCell className="whitespace-nowrap">
+        {resourceOf(e.action)?.[1] ?? e.action}
+        <code className="ml-2 font-mono text-xs text-muted-foreground">{e.action}</code>
       </TableCell>
       {/* the table makes a last cell with a button hug the right (row actions): this one is centered on purpose */}
       <TableCell className="w-28! text-center!">
@@ -304,7 +306,7 @@ function EventList({ list, onOpen }: { list: PagedList<Event>; onOpen: (e: Event
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Data/Hora</TableHead>
+            <TableHead className="text-center">Data/Hora</TableHead>
             <TableHead>Usuário</TableHead>
             <TableHead>Ação</TableHead>
             <TableHead>Recurso</TableHead>
@@ -362,7 +364,7 @@ export function AuditEvents({ appId }: { appId?: string }) {
         <Filters f={f} orgs={orgs.data ?? []} scoped={!!scope} />
         <ListCount shown={list.items.length} total={list.total} noun="eventos" />
       </TableToolbar>
-      <ErrorBanner error={list.error} />
+      <ErrorBanner error={list.error} onRetry={list.reload} />
       <EventList list={list} onOpen={setOpen} />
       {open && <EventDetails e={open} org={open.orgId ? slugs[open.orgId] : undefined} onClose={() => setOpen(null)} />}
     </>

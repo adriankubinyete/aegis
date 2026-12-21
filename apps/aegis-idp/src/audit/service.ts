@@ -44,6 +44,13 @@ export class PrismaAuditService implements AuditService {
   recordFrom(req: FastifyRequest, e: Omit<AuditInput, "actorId" | "requestId">) {
     return this.record({ ...e, actorId: req.actor?.userId, requestId: req.id });
   }
+  async perHour(actions: string[], hours: number) {
+    const rows = await this.db.$queryRaw<{ hour: Date; action: string; count: bigint }[]>`
+      SELECT date_trunc('hour', "at") AS hour, action, count(*) AS count FROM "AuditEvent"
+      WHERE "at" >= now() - make_interval(hours => ${hours}::int) AND action = ANY(${actions}::text[])
+      GROUP BY 1, 2`;
+    return rows.map((r) => ({ hour: r.hour, action: r.action, count: Number(r.count) }));
+  }
   async list(q: AuditFilter) {
     const c = q.cursor ? decodeCursor(q.cursor) : null;
     const where = {

@@ -9,6 +9,7 @@ const env = loadEnv({
   CONSOLE_LOG_LEVEL: "silent", // stdout is the JSON document
   LOG_FILE: "false",
   DATABASE_URL: "postgresql://none:none@localhost:1/none",
+  ISSUER: "https://auth.example.com",
   KEY_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
   METRICS_TOKEN: "x".repeat(16),
 });

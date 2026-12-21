@@ -1,6 +1,6 @@
 ---
 name: Aegis
-description: Visual identity of Aegis, the Falevox identity provider. Mark "Escudo Δ" (a shield with a delta), palette "Azul-noite + Ciano".
+description: Visual identity of Aegis, the company's identity provider. Mark "Escudo Δ" (a shield with a delta), palette "Azul-noite + Ciano".
 colors:
   # brand
   brand: "#1E3A8A"        # azul-noite: shield, hero, app icon, primary button
@@ -139,7 +139,7 @@ components:
 
 # Aegis design
 
-Aegis is the Falevox identity provider. Its look has to earn trust on the login page every user sees, stay out of the way in the admin console, and stay legible as a 16 px favicon. The identity is the **Escudo Δ**: a shield with a delta inside it, in azul-noite (night blue) with ciano (cyan) as the spark.
+Aegis is the company's identity provider. Its look has to earn trust on the login page every user sees, stay out of the way in the admin console, and stay legible as a 16 px favicon. The identity is the **Escudo Δ**: a shield with a delta inside it, in azul-noite (night blue) with ciano (cyan) as the spark.
 
 Tokens live in the front matter above. The prose below explains them and holds the rules that tokens cannot express.
 

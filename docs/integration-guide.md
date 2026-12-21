@@ -4,13 +4,13 @@
 
 For apps outside this monorepo. You need `jose` and nothing else. (Inside the monorepo you can use `@aegis/sdk` via `"workspace:*"`; it is this guide in ~80 lines.)
 
-Issuer: `https://auth.aegis.falevox.com.br` (`ISSUER` env). Discovery: `{issuer}/.well-known/openid-configuration`.
+Issuer: `https://auth.example.com` (`ISSUER` env). Discovery: `{issuer}/.well-known/openid-configuration`.
 
-## 1. Register the app (platform admin)
+## 1. Register the app (in the Aegis console)
 
 Done once, with the Management API (`/docs/admin`). In short: create the app (`POST /admin/apps`, exact redirect URIs: absolute `http` or `https`, no fragment; prefer `https`, the code travels in the URL; `confidential: true` for server-side apps, which returns a `clientSecret` once), create its permissions (`POST /admin/apps/:id/permissions`, `{resource, action}`; the full key is `<slug>:<resource>:<action>`, and the resource may have sub-resources joined by dots, `panel.alerts`), create roles and set the matrix (`PUT /admin/apps/:id/role-permissions`, every role in one call), entitle client orgs (`PUT /admin/orgs/:id/apps/:appId`), then org owners/admins assign roles to members. An org owner can also give one member a permission outside their roles (a direct grant).
 
-A user can only sign in to your app if their org is entitled to it **and** they have an `AppAccess` (roles may be empty). Platform admins get no automatic access.
+A user can only sign in to your app if their org is entitled to it **and** they have access to it, given to them or through an access group of the org (roles may be empty; the token has the sum). Access to Aegis itself gives none.
 
 ## 2. Login: Authorization Code + PKCE (S256 only)
 
@@ -116,7 +116,7 @@ Each response carries a **new** refresh token; store it and discard the old one.
 
 ## 7. Manage organizations and people from your server
 
-For an application that creates its own companies and users. Platform staff switch on "Gerenciar empresas e usuários" on the
+For an application that creates its own companies and users. Someone who manages applications in Aegis switches on "Gerenciar empresas e usuários" on the
 application's page; it needs a client secret.
 
 ```
@@ -134,7 +134,8 @@ PATCH /v1/orgs/{id}/members/{user_id}   { "roles": ["supervisor"] }   or   { "ac
 DELETE /v1/orgs/{id}/members/{user_id}
 ```
 
-- You reach only organizations you created or that staff handed to you (others are `404`), and only your own roles (`422`).
+- You reach only organizations you created or that were handed to you (others are `404`), and only your own roles (`422`).
+- People may also come from an access group of the company. You see them with the roles the group gives. You can add roles and stop the person for yourself (`active: false`), but not take away what the group gives (`409`).
 - Adding a person answers `created` (a new account, waiting for activation), `invited` (they have an account and must accept; there is
   no `user_id` until then) or `member` (already in the organization). `user_id` is the `sub` of their tokens.
 - `delivery: "link"` gives you the link to send yourself. The email then stays unverified.
@@ -144,7 +145,7 @@ DELETE /v1/orgs/{id}/members/{user_id}
 
 ## 8. Webhooks: know at once that access changed
 
-Your own session outlives a suspension in Aegis. Platform staff set an address on the application's page, and Aegis calls it
+Your own session outlives a suspension in Aegis. Someone who manages applications in Aegis sets an address on the application's page, and Aegis calls it
 within seconds of a change:
 
 | `type`            | `data`                                           | What to do                                                                                                                                                                                  |
@@ -172,7 +173,7 @@ const event = verifyWebhook(process.env.AEGIS_WEBHOOK_SECRET!, req.headers, awai
 - Your own `/v1` changes are announced too.
 - As a safety net, compare with `GET /v1/orgs/{id}/members` once a day if you use `/v1`.
 
-A small application that uses all of this is in `examples/demo-sofon`: run it with `bun run demo` while `bun dev` is running.
+A small application that uses all of this is in `examples/demo-ramal`: run it with `bun run demo` while `bun dev` is running.
 
 ## Not supported (v1)
 

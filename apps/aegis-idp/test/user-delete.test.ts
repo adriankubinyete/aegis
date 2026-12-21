@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { Client, type Ctx, setup } from "./helpers";
+import { Client, type Ctx, giveAegis, setup } from "./helpers";
 
 let c: Ctx, owner: Client;
 const PASS = "a-good-password-1";
@@ -10,11 +10,10 @@ const person = async (email: string) => {
   return u;
 };
 const org = async (slug: string) => (await owner.req("POST", "/admin/orgs", { json: { slug, name: slug } })).json().id as string;
-const platform = async () => (await owner.req("GET", "/admin/orgs?kind=PLATFORM")).json().items[0].id as string;
 
 beforeAll(async () => {
   c = await setup();
-  owner = await new Client(c.app).login("owner@falevox.com.br", "owner-password-123");
+  owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
 });
 afterAll(async () => {
   await c.app.close();
@@ -54,18 +53,17 @@ describe("deleting a user", () => {
     expect(await c.services.db.invitation.count({ where: { email: "inv@del.test", acceptedAt: null, revokedAt: null } })).toBe(0);
   });
 
-  test("a deleted platform admin backs no invitation, even with the role cached", async () => {
+  test("someone deleted backs no invitation", async () => {
     const u = await person("staff@del.test");
-    await c.services.orgs.addMember(await platform(), u.id, "ADMIN");
+    await giveAegis(c, u.id);
     const { link } = await c.services.invitations.create(u.id, await org("backedorg"), {
       email: "friend@del.test",
       orgRole: "MEMBER",
       roleIds: [],
+      groupIds: [],
     });
     expect((await c.services.invitations.preview(link.token, null)).email).toBe("friend@del.test");
-    expect(await c.services.orgs.isStaff(u.id)).toBe(true); // cached now
     ok(await owner.req("DELETE", `/admin/users/${u.id}`));
-    expect(await c.services.orgs.isStaff(u.id)).toBe(false);
     await expect(c.services.invitations.preview(link.token, null)).rejects.toThrow(/invalid, expired/);
   });
 
@@ -80,11 +78,11 @@ describe("deleting a user", () => {
     ok(await owner.req("DELETE", `/admin/users/${u.id}`));
   });
 
-  test("not yourself, not without the power, and an admin cannot delete staff", async () => {
+  test("not yourself, not without the power, and only an admin deletes who has access to Aegis", async () => {
     const me = (await owner.req("GET", "/admin/session")).json().userId;
     ok(await owner.req("DELETE", `/admin/users/${me}`), 409);
     const a = await person("admin@del.test");
-    await c.services.orgs.addMember(await platform(), a.id, "ADMIN");
+    await giveAegis(c, a.id);
     const admin = await new Client(c.app).login("admin@del.test", PASS);
     ok(await admin.req("DELETE", `/admin/users/${me}`), 403);
     const v = await person("victim@del.test");
