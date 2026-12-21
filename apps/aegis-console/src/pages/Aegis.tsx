@@ -177,7 +177,7 @@ function AddPerson({ inside, onPick }: { inside: Set<string>; onPick: (p: Someon
 }
 
 /** the editor under an open row */
-const RowPanel = ({ children }: { children: React.ReactNode }) => <li className="settings-row px-4 pt-2 pb-5 sm:pl-16">{children}</li>;
+const RowPanel = ({ children }: { children: React.ReactNode }) => <li className="settings-row px-4 pt-2 pb-5">{children}</li>;
 
 function People({ d, reload }: { d: Data; reload: () => void }) {
   const [open, setOpen] = useState<string>();
