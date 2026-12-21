@@ -141,7 +141,7 @@ export default function Appearance() {
           onToggle={() => setPickOpen(!pickOpen)}
         />
         {pickOpen && (
-          <li className="settings-row animate-enter px-4 pt-1 pb-4 sm:pl-16">
+          <li className="settings-row animate-enter px-4 pt-3 pb-4">
             <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2">
               {PRESETS.map((p) => (
                 <Button
