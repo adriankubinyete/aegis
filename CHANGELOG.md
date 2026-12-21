@@ -2,6 +2,18 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.4.2](https://github.com/adriankubinyete/aegis/compare/v0.4.1...v0.4.2) (2026-12-21)
+
+### Funcionalidades
+
+- agrupa as opcoes da tela de seguranca ([2e4a9da](https://github.com/adriankubinyete/aegis/commit/2e4a9daa2df7094b7c88499e6db65b068fb6380b))
+- refaz as telas de login ([69952e6](https://github.com/adriankubinyete/aegis/commit/69952e6abf87330530753c24e5322d801397ed43))
+- usa as linhas de configuracao em aparencia, usuario e organizacao ([f0e4d58](https://github.com/adriankubinyete/aegis/commit/f0e4d58771340cdf6614cc18980a504dc9270148))
+
+### Correções
+
+- padroniza o termo segundo fator e os avisos do login ([bb92ce9](https://github.com/adriankubinyete/aegis/commit/bb92ce95d0c297c2df1b6878c06b8a9e30e8c79a))
+
 ## [0.4.1](https://github.com/adriankubinyete/aegis/compare/v0.4.0...v0.4.1) (2026-12-21)
 
 ### Correções
