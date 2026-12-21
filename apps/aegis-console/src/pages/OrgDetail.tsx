@@ -2,6 +2,7 @@ import {
   CheckIcon,
   ChevronRightIcon,
   LayoutGridIcon,
+  LockIcon,
   MailIcon,
   PauseCircleIcon,
   PencilIcon,
@@ -73,6 +74,12 @@ type Member = Res<"/admin/orgs/{id}/members", "get">["items"][number];
 type OrgRole = Member["orgRole"];
 const ORG_ROLES: OrgRole[] = ["OWNER", "ADMIN", "MEMBER"];
 const ORG_ROLE_LABEL: Record<OrgRole, string> = { OWNER: "Dono", ADMIN: "Administrador", MEMBER: "Membro" };
+/** what each role may do, in one line */
+const ROLE_HINT: Record<OrgRole, string> = {
+  OWNER: "Pode tudo na organização, inclusive dar qualquer papel.",
+  ADMIN: "Cuida dos membros, dos convites e dos grupos.",
+  MEMBER: "Só entra nos aplicativos que ganhou.",
+};
 const ORG_STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativa", SUSPENDED: "Suspensa" };
 const MEMBER_STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativo", SUSPENDED: "Suspenso" };
 export type RolesByApp = Record<string, Role[]>;
@@ -956,62 +963,72 @@ function MemberModal({
           <TabsTrigger value="apps">Aplicativos</TabsTrigger>
           <TabsTrigger value="groups">Grupos</TabsTrigger>
         </TabsList>
-        <TabsContent value="role" className="grid gap-4">
-          <div className="flex items-center gap-3 text-sm">
-            <span className="text-muted-foreground">Papel na organização</span>
-            {can("members.roles:manage") ? (
-              <Select
-                value={m.orgRole}
-                disabled={act.busy}
-                onValueChange={(v) =>
-                  act.run(
-                    () => unwrap(client.PATCH("/admin/orgs/{id}/members/{memberId}", { ...mp, body: { orgRole: v as OrgRole } })),
-                    reload,
-                  )
-                }
-              >
-                <SelectTrigger aria-label={`Papel de ${m.email}`} className="h-8 w-44">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ORG_ROLES.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {ORG_ROLE_LABEL[r]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <span className="inline-flex items-center gap-2 font-medium">
-                {ORG_ROLE_LABEL[m.orgRole as OrgRole] ?? m.orgRole}
-                <LockedTip reason="Você não tem a permissão de mudar papéis (members.roles:manage)." />
-              </span>
+        <TabsContent value="role">
+          <ul className={cn(cardClass, "overflow-hidden")}>
+            <SettingsRow
+              icon={<ShieldIcon />}
+              title="Papel na organização"
+              labelFor={`role-${m.id}`}
+              hint={ROLE_HINT[m.orgRole as OrgRole]}
+              action={
+                can("members.roles:manage") ? (
+                  <Select
+                    value={m.orgRole}
+                    disabled={act.busy}
+                    onValueChange={(v) =>
+                      act.run(
+                        () => unwrap(client.PATCH("/admin/orgs/{id}/members/{memberId}", { ...mp, body: { orgRole: v as OrgRole } })),
+                        reload,
+                      )
+                    }
+                  >
+                    <SelectTrigger id={`role-${m.id}`} className="h-8 w-40">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ORG_ROLES.map((r) => (
+                        <SelectItem key={r} value={r}>
+                          {ORG_ROLE_LABEL[r]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <span className="inline-flex items-center gap-2 text-sm font-medium">
+                    {ORG_ROLE_LABEL[m.orgRole as OrgRole] ?? m.orgRole}
+                    <LockedTip reason="Você não tem a permissão de mudar papéis (members.roles:manage)." />
+                  </span>
+                )
+              }
+            />
+            {canManage && (
+              <SettingsRow
+                icon={<PauseCircleIcon />}
+                title="Suspenso"
+                labelFor={`susp-${m.id}`}
+                hint="Não entra em nenhum aplicativo desta organização."
+                tone={active ? undefined : "warning"}
+                action={<Switch id={`susp-${m.id}`} checked={!active} disabled={act.busy} onCheckedChange={suspend} />}
+              />
             )}
-          </div>
-          {canManage && (
-            // biome-ignore lint/a11y/noLabelWithoutControl: the Switch inside is the control
-            <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3">
-              <PauseCircleIcon className="size-5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold">Suspenso</span>
-                <span className="block text-xs text-muted-foreground">Não entra em nenhum aplicativo desta organização.</span>
-              </span>
-              <Switch checked={!active} disabled={act.busy} onCheckedChange={suspend} aria-label={`Suspender ${who}`} />
-            </label>
-          )}
+          </ul>
         </TabsContent>
-        <TabsContent value="apps">
+        <TabsContent value="apps" className={canAccess ? undefined : "flex flex-col"}>
           {canAccess ? (
             <MemberAccess orgId={orgId} member={m} appIds={appIds} appName={appName} roles={roles} pickGroups={false} onChange={onAccess} />
           ) : (
-            <p className="text-sm text-muted-foreground">Você não tem a permissão de mudar o acesso desta pessoa (access:assign).</p>
+            <Empty bare icon={<LockIcon />} hint="Falta a permissão access:assign.">
+              Você não pode mudar o acesso desta pessoa
+            </Empty>
           )}
         </TabsContent>
-        <TabsContent value="groups">
+        <TabsContent value="groups" className={canAccess ? undefined : "flex flex-col"}>
           {canAccess ? (
             <GroupPills orgId={orgId} memberId={m.id} onChange={onAccess} />
           ) : (
-            <p className="text-sm text-muted-foreground">Você não tem a permissão de mudar o acesso desta pessoa (access:assign).</p>
+            <Empty bare icon={<LockIcon />} hint="Falta a permissão access:assign.">
+              Você não pode mudar o acesso desta pessoa
+            </Empty>
           )}
         </TabsContent>
       </Tabs>
@@ -1064,7 +1081,8 @@ function Members({
   roles: RolesByApp;
 }) {
   const can = useCan();
-  const [openMember, setOpenMember] = useState<string>();
+  // the member on screen, kept here: a reload empties the list for a moment and must not close the modal
+  const [openMember, setOpenMember] = useState<Member>();
   const [filter, setFilter] = useState<MemberFilter>({ attention });
   const [q, setQ] = useState("");
   // paged by the API, searched there too; "Só com exceções" is a server filter
@@ -1088,7 +1106,7 @@ function Members({
       ),
     [orgId, members.total],
   );
-  const current = shown?.find((m) => m.id === openMember);
+  const current = openMember && (shown?.find((m) => m.id === openMember.id) ?? openMember);
   const customCount = customTotal.data ?? 0;
   return (
     <div className="grid gap-3">
@@ -1133,7 +1151,7 @@ function Members({
                   <span className="text-[13px] text-muted-foreground">{ORG_ROLE_LABEL[m.orgRole as OrgRole]}</span>
                 </span>
               }
-              onToggle={() => setOpenMember(m.id)}
+              onToggle={() => setOpenMember(m)}
             />
           ))}
           {!shown?.length && <SettingsRow title={q.trim() ? `Nenhum resultado para “${q}”.` : "Ninguém com esses filtros."} />}

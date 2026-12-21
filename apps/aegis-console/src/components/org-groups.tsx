@@ -509,20 +509,31 @@ export function GroupPills({ orgId, memberId, onChange }: { orgId: string; membe
   };
   if (groups.error) return <ErrorBanner error={groups.error} onRetry={groups.reload} />;
   if (!groups.data) return <Loading what="grupos" shape="lines" />;
-  if (groups.data.all.length === 0) return <p className="text-sm text-muted-foreground">Esta organização ainda não tem grupos.</p>;
+  if (groups.data.all.length === 0)
+    return (
+      <Empty bare icon={<UsersIcon />}>
+        Esta organização ainda não tem grupos
+      </Empty>
+    );
   return (
     <div className="grid gap-2">
       <ActionError error={act.error} />
-      <div className="flex flex-wrap gap-1.5">
+      <ul className={cn(cardClass, "overflow-hidden")}>
         {groups.data.all.map((g) => {
           const on = !!groups.data?.mine.includes(g.id);
+          const id = `grp-${memberId}-${g.id}`;
           return (
-            <Pill key={g.id} on={on} disabled={act.busy} onClick={() => toggle(g, !on)}>
-              {g.name}
-            </Pill>
+            <SettingsRow
+              key={g.id}
+              icon={<UsersIcon />}
+              title={g.name}
+              labelFor={id}
+              hint={count(g.apps.length, "aplicativo", "aplicativos")}
+              action={<Switch id={id} checked={on} disabled={act.busy} onCheckedChange={(v) => toggle(g, v)} />}
+            />
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 }
