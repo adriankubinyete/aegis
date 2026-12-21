@@ -20,7 +20,15 @@ export function refuseLight() {
   for (const [i, t] of lines.entries()) setTimeout(() => notify("error", corrupt(t)), 300 + 150 * i);
 }
 
-const NOISE = "0123456789abcdef#%&$@▓▒░";
-/** a quarter of the letters become noise: the message arrives broken */
-const corrupt = (t: string) =>
-  [...t].map((c) => (c !== " " && Math.random() < 0.25 ? NOISE[Math.floor(Math.random() * NOISE.length)] : c)).join("");
+const NOISE = "0123456789abcdef";
+const pick = (from: string) => from.charAt(Math.floor(Math.random() * from.length));
+/** a hex error code, and two letters gone wrong: broken, still readable */
+const corrupt = (t: string) => {
+  const c = [...t];
+  for (let n = 0; n < 2; n++) {
+    const i = Math.floor(Math.random() * c.length);
+    if (c[i] !== " ") c[i] = pick(NOISE);
+  }
+  const code = Array.from({ length: 4 }, () => pick(NOISE)).join("");
+  return `0x${code.toUpperCase()} · ${c.join("")}`;
+};
