@@ -70,14 +70,16 @@ export function PermEditor({
               {a.perms.map((p) => (
                 <li key={p.key}>
                   {/* biome-ignore lint/a11y/noLabelWithoutControl: the Checkbox inside is the control */}
-                  <label className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-hover">
+                  <label className="group/perm flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-hover hover:text-hover-foreground">
                     <Checkbox
                       aria-label={p.label}
                       disabled={disabled}
                       checked={value.includes(p.key)}
                       onCheckedChange={() => onChange(flip(value, p.key))}
                     />
-                    <span className={cn(!value.includes(p.key) && "text-muted-foreground")}>{p.label}</span>
+                    <span className={cn(!value.includes(p.key) && "text-muted-foreground group-hover/perm:text-hover-foreground/75")}>
+                      {p.label}
+                    </span>
                     {p.sensitive && (
                       <Badge tone="warning" dot={false} className="ml-auto">
                         sensível
