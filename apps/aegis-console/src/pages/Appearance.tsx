@@ -6,7 +6,7 @@ import { fieldClass } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { loadAppearance, saveAppearance } from "../appearance";
-import { refuseLight } from "../easter";
+import { refuseLight, wantsLight } from "../easter";
 import { type Appearance as A, type Base, DEFAULT_APPEARANCE, isDarkOnly, isHex, type Mode, PRESETS, type Style } from "../theme";
 
 const STYLES: { id: Style; label: string; hint: string }[] = [
@@ -128,9 +128,9 @@ export default function Appearance() {
         <ChoiceRow
           title="Modo"
           hint={isDarkOnly(a) ? "Este tema só tem modo escuro." : "Claro, escuro ou igual ao do sistema."}
-          value={isDarkOnly(a) ? "dark" : a.mode}
+          value={a.mode}
           options={MODES}
-          onChange={(mode) => (isDarkOnly(a) && mode !== "dark" ? refuseLight() : set({ mode }))}
+          onChange={(mode) => (isDarkOnly(a) && wantsLight(mode) ? refuseLight() : set({ mode }))}
         />
       </SettingsGroup>
 

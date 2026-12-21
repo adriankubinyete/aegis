@@ -31,3 +31,6 @@ const corrupt = (t: string) => {
   const code = Array.from({ length: 4 }, () => pick(NOISE)).join("");
   return `0x${code.toUpperCase()} · ${words.join(" ")}`;
 };
+
+/** the mode would show light: "light", or "system" on a light system */
+export const wantsLight = (mode: string) => mode === "light" || (mode === "system" && !matchMedia("(prefers-color-scheme: dark)").matches);
