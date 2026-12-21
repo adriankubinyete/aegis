@@ -27,6 +27,7 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { userAvatar } from "@/lib/avatar";
 import { loadAppearance, saveAppearance } from "../appearance";
+import { refuseLight } from "../easter";
 import { navigate } from "../router";
 import { type Appearance, isDarkOnly, type Mode, PRESETS, type Style } from "../theme";
 import { href } from "./nav";
@@ -121,12 +122,15 @@ export function UserMenu({
               </DropdownMenuSubContent>
             </DropdownMenuSub>
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger disabled={isDarkOnly(a)}>
+              <DropdownMenuSubTrigger>
                 <MoonIcon />
                 Modo
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
-                <DropdownMenuRadioGroup value={a.mode} onValueChange={(v) => apply({ ...a, mode: v as Mode })}>
+                <DropdownMenuRadioGroup
+                  value={isDarkOnly(a) ? "dark" : a.mode}
+                  onValueChange={(v) => (isDarkOnly(a) && v !== "dark" ? refuseLight() : apply({ ...a, mode: v as Mode }))}
+                >
                   {MODES.map(({ id, label, Icon }) => (
                     <DropdownMenuRadioItem key={id} value={id} onSelect={(e) => e.preventDefault()}>
                       <Icon />

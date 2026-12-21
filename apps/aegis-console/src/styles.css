@@ -527,3 +527,107 @@ html[data-modality="pointer"] :focus-visible {
   /* biome-ignore lint/complexity/noImportantStyles: beats every component's focus-visible:outline-* utility */
   outline: none !important;
 }
+
+/* easter egg (easter.ts): leonardo refuses the light mode. A film glitch, always dark: never invert or brighten (no white flash) */
+@keyframes aegis-glitch {
+  0% {
+    transform: none;
+    filter: none;
+    clip-path: none;
+  }
+  6% {
+    transform: translate(-14px, 0) skewX(8deg);
+    filter: drop-shadow(6px 0 #e0101e) drop-shadow(-6px 0 #0ff8) brightness(0.8);
+  }
+  10% {
+    transform: translate(10px, 4px);
+    filter: brightness(0.3) contrast(2);
+    clip-path: inset(0 0 55% 0);
+  }
+  14% {
+    transform: translate(-8px, -6px) skewX(-12deg);
+    filter: drop-shadow(-10px 0 #e0101e) drop-shadow(10px 0 #0ff8) hue-rotate(140deg) brightness(0.7);
+    clip-path: inset(30% 0 20% 0);
+  }
+  18% {
+    transform: none;
+    filter: brightness(0.05);
+    clip-path: none;
+  }
+  24% {
+    transform: translate(20px, 0) scaleX(1.06);
+    filter: drop-shadow(12px 0 #e0101e) saturate(4) brightness(0.8);
+    clip-path: inset(60% 0 5% 0);
+  }
+  30% {
+    transform: translate(-4px, 2px);
+    filter: brightness(0.15);
+    clip-path: inset(10% 0 70% 0);
+  }
+  36% {
+    transform: skewY(2deg) translate(6px, 0);
+    filter: drop-shadow(-8px 0 #0ff8) drop-shadow(8px 0 #e0101e) contrast(3) brightness(0.6);
+    clip-path: none;
+  }
+  42% {
+    transform: none;
+    filter: brightness(0.05);
+  }
+  50% {
+    transform: translate(-10px, 0) skewX(20deg);
+    filter: drop-shadow(14px 0 #e0101e) hue-rotate(-90deg) brightness(0.7);
+    clip-path: inset(40% 0 40% 0);
+  }
+  /* the melt: everything drips down and blurs */
+  60% {
+    transform: translateY(4%) scaleY(1.08) skewX(-3deg);
+    transform-origin: top;
+    filter: blur(2px) drop-shadow(0 10px #e0101e) brightness(0.6);
+    clip-path: none;
+  }
+  75% {
+    transform: translateY(18%) scaleY(1.35) skewX(4deg);
+    transform-origin: top;
+    filter: blur(6px) drop-shadow(0 24px #8b0000) brightness(0.4);
+  }
+  88% {
+    transform: translateY(40%) scaleY(1.7);
+    transform-origin: top;
+    filter: blur(12px) brightness(0.1);
+  }
+  92% {
+    transform: none;
+    filter: brightness(0);
+  }
+  96% {
+    transform: translate(3px, 0);
+    filter: drop-shadow(4px 0 #e0101e) brightness(0.5);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+.glitch body {
+  animation: aegis-glitch 1.8s steps(1, end) both;
+  overflow: hidden;
+}
+.glitch body > * {
+  animation: aegis-glitch 1.8s linear both;
+}
+/* scan lines and grain over it all */
+.glitch::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, #0006 0 2px, transparent 2px 4px);
+  mix-blend-mode: multiply;
+}
+@media (prefers-reduced-motion: reduce) {
+  .glitch body,
+  .glitch body > * {
+    animation: none;
+  }
+}
