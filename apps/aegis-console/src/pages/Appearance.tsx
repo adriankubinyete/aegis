@@ -65,10 +65,11 @@ function ChoiceRow<T extends string>({
 /** a theme's name after its four colors */
 const ThemeName = ({ base, name }: { base: Base; name: string }) => (
   <span className="flex items-center gap-2.5">
-    <span aria-hidden className="flex shrink-0 overflow-hidden rounded-sm outline outline-border">
+    {/* a border, not an outline: the select clips what is drawn outside its value */}
+    <span aria-hidden className="flex shrink-0 overflow-hidden rounded-sm border border-border">
       {[base.bgDark, base.bgLight, base.c30, base.c10].map((c, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: four fixed places; two may hold the same color
-        <span key={i} className="size-3.5" style={{ background: c }} />
+        <span key={i} className="size-3.5 shrink-0" style={{ background: c }} />
       ))}
     </span>
     {name}
@@ -107,6 +108,7 @@ export default function Appearance() {
   const set = (patch: Partial<A>) => update({ ...a, ...patch });
 
   const known = PRESETS.some((p) => p.id === a.preset);
+  const [custom, setCustom] = useState(false);
   const themes = PRESETS.map((p) => ({
     id: p.id,
     label: <ThemeName base={p.base} name={p.id === DEFAULT_APPEARANCE.preset ? `${p.name} (padrão)` : p.name} />,
@@ -144,20 +146,28 @@ export default function Appearance() {
           options={themes}
           onChange={pickTheme}
         />
-        {BASE_FIELDS.map((f) => (
-          <SettingsRow
-            key={f.key}
-            title={f.label}
-            hint={f.hint}
-            action={
-              <ColorInput
-                label={f.label}
-                value={a.base[f.key]}
-                onChange={(hex) => set({ preset: "custom", base: { ...a.base, [f.key]: hex } })}
-              />
-            }
-          />
-        ))}
+        <SettingsRow
+          title="Personalizar cores"
+          hint="Mude cada uma das quatro cores do tema."
+          open={custom}
+          onToggle={() => setCustom(!custom)}
+        />
+        {custom &&
+          BASE_FIELDS.map((f) => (
+            <SettingsRow
+              sub
+              key={f.key}
+              title={f.label}
+              hint={f.hint}
+              action={
+                <ColorInput
+                  label={f.label}
+                  value={a.base[f.key]}
+                  onChange={(hex) => set({ preset: "custom", base: { ...a.base, [f.key]: hex } })}
+                />
+              }
+            />
+          ))}
       </SettingsGroup>
 
       <div className="mt-6 px-4">

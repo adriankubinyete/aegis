@@ -306,7 +306,7 @@ export function ErrorDetailsHost() {
   return (
     <Dialog open={e !== null} onOpenChange={(open) => !open && setE(null)}>
       {e && (
-        <DialogContent title="Detalhes do erro" description={apiErrorText(e)} tone="danger">
+        <DialogContent title="Detalhes do erro" description={apiErrorText(e)} tone="danger" className="sm:max-w-2xl">
           <DialogBody>
             <dl className="grid grid-cols-[auto_1fr_auto] items-start gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 px-3 py-2.5 text-[13px] leading-5 [&_dd:has(>button)]:-my-1">
               <TechRows e={e} down={noResponse(e)} />

@@ -26,10 +26,11 @@ import { usePermissions } from "@/lib/perms";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useOrgScope } from "../org-scope";
-import { useLoad, when } from "../ui";
+import { isForbidden, PageError, useLoad, when } from "../ui";
 
 /** null when the API refuses (403) or fails: the block is just not shown */
-const orNull = <T,>(p: Promise<T>) => p.catch(() => null);
+/** no permission to read it here: null (the card hides); any other error stays one */
+const orNull = <T,>(p: Promise<T>) => p.catch((e) => (isForbidden(e) ? null : Promise.reject(e)));
 
 function MySecurity() {
   const s = useLoad(() => unwrap(client.GET("/admin/session")), []);
@@ -299,17 +300,24 @@ export default function Overview() {
           </div>
         )}
       </div>
-      <Stats data={now} scope={scope} />
-      <div className="flex flex-wrap items-start gap-4">
-        <div className="grid min-w-0 flex-[2_1_28rem] grid-cols-1 gap-4 empty:hidden">
-          <Access access={now?.access} loading={data.loading && perms.can("audit:read")} />
-          {perms.can("audit:read") && <Activity scope={scope} />}
-        </div>
-        <div className="grid max-w-xl min-w-0 flex-[1_1_20rem] grid-cols-1 gap-4">
-          <Attention data={now} scope={scope} />
-          <MySecurity />
-        </div>
-      </div>
+      {/* nothing came (server off): the page error, in place of cards that would stay empty */}
+      {data.error && !data.loading && !now ? (
+        <PageError error={data.error} onRetry={data.reload} />
+      ) : (
+        <>
+          <Stats data={now} scope={scope} />
+          <div className="flex flex-wrap items-start gap-4">
+            <div className="grid min-w-0 flex-[2_1_28rem] grid-cols-1 gap-4 empty:hidden">
+              <Access access={now?.access} loading={data.loading && perms.can("audit:read")} />
+              {perms.can("audit:read") && <Activity scope={scope} />}
+            </div>
+            <div className="grid max-w-xl min-w-0 flex-[1_1_20rem] grid-cols-1 gap-4">
+              <Attention data={now} scope={scope} />
+              <MySecurity />
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 }
