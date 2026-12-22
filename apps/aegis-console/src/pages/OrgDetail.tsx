@@ -8,6 +8,7 @@ import {
   PauseCircleIcon,
   PencilIcon,
   PlayCircleIcon,
+  Settings2Icon,
   ShieldCheckIcon,
   ShieldIcon,
   Trash2Icon,
@@ -1306,18 +1307,23 @@ function ManagedByApp({ a, orgId, act, reload }: { a: Entitled; orgId: string; a
       reload,
     );
   };
+  const id = `managed-${orgId}-${a.id}`;
   return (
-    <div className="grid gap-1.5 border-t pt-2.5 text-xs">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-muted-foreground">Gerencia os membros daqui</span>
-        {can("orgs.entitlements:manage") ? (
-          <Switch checked={a.managed} disabled={act.busy} aria-label={`${a.name} gerencia esta organização`} onCheckedChange={toggle} />
+    <SettingsRow
+      sub
+      icon={<Settings2Icon />}
+      title="Gerencia os membros daqui"
+      labelFor={can("orgs.entitlements:manage") ? id : undefined}
+      hint={a.suspendedByApp ? "Fechada pelo próprio aplicativo." : "O aplicativo adiciona e tira pessoas desta organização."}
+      tone={a.suspendedByApp ? "warning" : undefined}
+      action={
+        can("orgs.entitlements:manage") ? (
+          <Switch id={id} checked={a.managed} disabled={act.busy} onCheckedChange={toggle} />
         ) : (
-          <span>{a.managed ? "Sim" : "Não"}</span>
-        )}
-      </div>
-      {a.suspendedByApp && <Badge tone="warning">Fechada pelo próprio aplicativo</Badge>}
-    </div>
+          <span className="text-sm">{a.managed ? "Sim" : "Não"}</span>
+        )
+      }
+    />
   );
 }
 /** One app of the catalog for this org: its switch says whether the org may use it. */
@@ -1340,52 +1346,47 @@ function EntitledAppCard({
   const can = useCan();
   const entitled = { reload };
   return (
-    <div
-      className={cn("grid content-start gap-3 rounded-xl border p-3 transition-colors duration-100", on ? "bg-surface" : "bg-transparent")}
-    >
-      <div className="flex items-center gap-3">
-        <AppIcon id={a.id} url={a.iconUrl} name={a.name} size={36} />
-        <div className="min-w-0 flex-1">
-          {/* long names are cut with "…": the full one on hover */}
-          <Tip text={a.name}>
-            <div className="truncate text-sm font-medium">{a.name}</div>
-          </Tip>
-          {a.slug && <div className="truncate font-mono text-xs text-muted-foreground">{a.slug}</div>}
-        </div>
-        {can("orgs.entitlements:manage") ? (
-          <Switch
-            checked={on}
-            disabled={act.busy}
-            aria-label={`${on ? "Tirar" : "Liberar"} ${a.name}`}
-            onCheckedChange={async (v) => {
-              // turning an app off takes it from every member of the org: it asks first
-              if (
-                !v &&
-                !(await askConfirm(`Tirar ${a.name} desta organização? Os membros perdem o acesso a ele e os papéis que tinham nele.`, {
-                  actionLabel: "Tirar acesso",
-                }))
-              )
-                return;
-              act.run(
-                () =>
-                  unwrap(
-                    v
-                      ? client.PUT("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a.id } } })
-                      : client.DELETE("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a.id } } }),
-                  ),
-                entitled.reload,
-              );
-            }}
-          />
-        ) : (
-          <span className="inline-flex items-center gap-1.5">
-            <Switch checked={on} disabled aria-label={a.name} />
-            <LockedTip reason="Você não tem a permissão de liberar aplicativos (orgs.entitlements:manage)." />
-          </span>
-        )}
-      </div>
-      {link && (link.provisioning || link.managed) && <ManagedByApp a={link} orgId={id} act={act} reload={reload} />}
-    </div>
+    <>
+      <SettingsRow
+        avatar={<AppIcon id={a.id} url={a.iconUrl} name={a.name} size={36} />}
+        title={a.name}
+        hint={a.slug ? <span className="font-mono">{a.slug}</span> : undefined}
+        action={
+          can("orgs.entitlements:manage") ? (
+            <Switch
+              checked={on}
+              disabled={act.busy}
+              aria-label={`${on ? "Tirar" : "Liberar"} ${a.name}`}
+              onCheckedChange={async (v) => {
+                // turning an app off takes it from every member of the org: it asks first
+                if (
+                  !v &&
+                  !(await askConfirm(`Tirar ${a.name} desta organização? Os membros perdem o acesso a ele e os papéis que tinham nele.`, {
+                    actionLabel: "Tirar acesso",
+                  }))
+                )
+                  return;
+                act.run(
+                  () =>
+                    unwrap(
+                      v
+                        ? client.PUT("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a.id } } })
+                        : client.DELETE("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a.id } } }),
+                    ),
+                  entitled.reload,
+                );
+              }}
+            />
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <Switch checked={on} disabled aria-label={a.name} />
+              <LockedTip reason="Você não tem a permissão de liberar aplicativos (orgs.entitlements:manage)." />
+            </span>
+          )
+        }
+      />
+      {on && link && (link.provisioning || link.managed) && <ManagedByApp a={link} orgId={id} act={act} reload={reload} />}
+    </>
   );
 }
 
@@ -1415,8 +1416,8 @@ function EntitledApps({
       {entitled.loading || (apps.loading && !apps.data) ? (
         <Loading what="aplicativos liberados" />
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
-          {/* every app of the catalog, as a card; the switch says whether this org may use it */}
+        <ul className={cn(cardClass, "overflow-hidden")}>
+          {/* every app of the catalog, as a row; the switch says whether this org may use it */}
           {(apps.data ?? appIds.map((a) => ({ id: a, name: appName(a), slug: "", iconUrl: null }))).map((a) => (
             <EntitledAppCard
               key={a.id}
@@ -1428,7 +1429,7 @@ function EntitledApps({
               reload={entitled.reload}
             />
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );
