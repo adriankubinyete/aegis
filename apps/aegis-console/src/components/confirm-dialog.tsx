@@ -64,16 +64,22 @@ export function ConfirmDialog({
           {confirmWord && (
             <DialogBody>
               {/* the word is a button that copies itself, so nobody has to type an e-mail by hand */}
-              <div className="flex flex-wrap items-center gap-x-1.5 text-sm">
-                <Label htmlFor={id} className="text-foreground">
+              <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm text-muted-foreground">
+                <Label htmlFor={id} className="text-sm font-normal text-muted-foreground">
                   Digite
                 </Label>
-                <CopyField value={confirmWord} label={`Copiar ${confirmWord}`} className="mx-0 font-semibold text-foreground" />
+                <CopyField
+                  value={confirmWord}
+                  label={`Copiar ${confirmWord}`}
+                  className="mx-0 bg-foreground/6 px-2 py-1 text-foreground hover:bg-foreground/11"
+                />
                 <span>para confirmar</span>
               </div>
               <Input
                 id={id}
                 aria-label={`Digite ${confirmWord} para confirmar`}
+                placeholder={confirmWord}
+                className="text-center"
                 maxLength={confirmWord.length + 10}
                 autoComplete="off"
                 spellCheck={false}
