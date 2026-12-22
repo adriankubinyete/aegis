@@ -1,5 +1,5 @@
 import type { paths } from "@aegis/contracts";
-import { ChevronRightIcon, ListChecksIcon, PencilIcon, RefreshCwIcon, SearchXIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
+import { ChevronRightIcon, ListChecksIcon, PencilIcon, SearchXIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import type * as React from "react";
 import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AppIcon, AppIconEditor } from "@/components/app-icon";
@@ -41,7 +41,7 @@ import {
   usePaged,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
-import { HelpTip, Tip } from "@/components/ui/tooltip";
+import { HelpTip } from "@/components/ui/tooltip";
 import { ACCESS_FILE_MAX_BYTES, exportAccess, parseAccess, planImport } from "@/lib/access-file";
 import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
 import { changedRoles, groupState, resourceTree, setMany } from "@/lib/matrix";
@@ -147,7 +147,18 @@ const uriField = (label: string, help: string, value: string[], set: (v: string[
 );
 
 /** The app's settings as rows, each edited in place: switches act at once, the others open a small form. */
-function AppSettingRows({ app: a, manage, onDone }: { app: App; manage: boolean; onDone: () => void }) {
+function AppSettingRows({
+  part,
+  app: a,
+  manage,
+  onDone,
+}: {
+  /** the sign-in rows (own section) or the URI rows (in Detalhes) */
+  part: "login" | "uris";
+  app: App;
+  manage: boolean;
+  onDone: () => void;
+}) {
   const [redirects, setRedirects] = useState(a.redirectUris);
   const [logout, setLogout] = useState(a.postLogoutRedirectUris);
   const [color, setColor] = useState(a.brandColor);
@@ -161,116 +172,126 @@ function AppSettingRows({ app: a, manage, onDone }: { app: App; manage: boolean;
     );
   return (
     <>
-      <KvRow
-        label="Segundo fator"
-        action={
-          manage && (
-            <Switch
-              checked={a.requireMfa}
-              disabled={act.busy}
-              aria-label="Exigir segundo fator"
-              onCheckedChange={(on) => flip({ requireMfa: on }, on ? "Segundo fator exigido." : "Segundo fator não é mais exigido.")}
-            />
-          )
-        }
-      >
-        <ActionError error={act.error} />
-        {a.requireMfa ? "Exigido em toda entrada" : "Não exigido"}
-      </KvRow>
-      <KvRow
-        label="Entrar com o Google"
-        action={
-          manage && (
-            <Switch
-              checked={a.googleLogin}
-              disabled={act.busy}
-              aria-label="Mostrar o botão do Google no login"
-              onCheckedChange={(on) => flip({ googleLogin: on }, on ? "Botão do Google ligado." : "Botão do Google desligado.")}
-            />
-          )
-        }
-      >
-        {a.googleLogin ? "O login mostra o botão do Google" : "Desligado"}
-      </KvRow>
-      <KvRow label="Tela de login">
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <EditValue
-            manage={manage}
-            label="Tela de login"
-            onOpen={() => setColor(a.brandColor)}
-            submit={() => patch({ brandColor: color })}
-            onDone={onDone}
-            value={
-              a.brandColor ? (
-                <span className="inline-flex items-center gap-2">
-                  <span className="size-4 rounded border" style={{ background: a.brandColor }} />
-                  Com a marca do aplicativo
-                </span>
-              ) : (
-                "Com a marca do Aegis"
+      {part === "login" && (
+        <>
+          <KvRow
+            label="Segundo fator"
+            help="Toda entrada neste aplicativo pede uma chave de acesso, além da senha."
+            action={
+              manage && (
+                <Switch
+                  checked={a.requireMfa}
+                  disabled={act.busy}
+                  aria-label="Exigir segundo fator"
+                  onCheckedChange={(on) => flip({ requireMfa: on }, on ? "Segundo fator exigido." : "Segundo fator não é mais exigido.")}
+                />
               )
             }
           >
-            <SwitchRow
-              label="Usar a marca do aplicativo no login"
-              help="As telas de entrada e os e-mails passam a mostrar o ícone, o nome e a cor deste aplicativo, sem a marca do Aegis."
-              checked={color !== null}
-              onChange={(on) => setColor(on ? (a.brandColor ?? BRAND_START) : null)}
-            />
-            {color !== null && (
-              <div className="flex items-center gap-3">
-                <ColorPicker
-                  label="Cor da marca"
-                  value={color}
-                  onChange={(c) => setColor(c.length === 4 ? c.replace(/[0-9a-f]/g, "$&$&") : c)}
+            <ActionError error={act.error} />
+            {a.requireMfa ? "Exigido em toda entrada" : "Não exigido"}
+          </KvRow>
+          <KvRow
+            label="Entrar com o Google"
+            help="A tela do Google mostra o nome do projeto cadastrado lá, não o deste aplicativo."
+            action={
+              manage && (
+                <Switch
+                  checked={a.googleLogin}
+                  disabled={act.busy}
+                  aria-label="Mostrar o botão do Google no login"
+                  onCheckedChange={(on) => flip({ googleLogin: on }, on ? "Botão do Google ligado." : "Botão do Google desligado.")}
                 />
-                <span className="text-sm">
-                  Cor dos botões <code className="font-mono text-xs text-muted-foreground">{color}</code>
-                </span>
-              </div>
-            )}
-          </EditValue>
-          <a href={previewUrl(a)} target="_blank" rel="noreferrer" className="text-link hover:underline">
-            Ver a tela
-          </a>
-        </span>
-      </KvRow>
-      <KvRow label="URIs de redirecionamento">
-        <EditValue
-          manage={manage}
-          label="URIs de redirecionamento"
-          onOpen={() => setRedirects(a.redirectUris)}
-          submit={() => patch({ redirectUris: redirects })}
-          onDone={onDone}
-          value={<UriList uris={a.redirectUris} empty="nenhuma" />}
-        >
-          {uriField(
-            "URIs de redirecionamento",
-            "Para onde o Aegis devolve a pessoa depois do login. Tem que ser idêntica à que o app envia, com http:// ou https://. Enter ou vírgula adiciona; dá para colar várias.",
-            redirects,
-            setRedirects,
-            "https://app.exemplo.com.br/callback",
-          )}
-        </EditValue>
-      </KvRow>
-      <KvRow label="URIs pós-logout">
-        <EditValue
-          manage={manage}
-          label="URIs pós-logout"
-          onOpen={() => setLogout(a.postLogoutRedirectUris)}
-          submit={() => patch({ postLogoutRedirectUris: logout })}
-          onDone={onDone}
-          value={<UriList uris={a.postLogoutRedirectUris} empty="nenhuma" />}
-        >
-          {uriField(
-            "URIs pós-logout",
-            "Para onde o Aegis pode mandar a pessoa depois de sair. Mesmas regras das URIs de redirecionamento.",
-            logout,
-            setLogout,
-            "opcional",
-          )}
-        </EditValue>
-      </KvRow>
+              )
+            }
+          >
+            {a.googleLogin ? "O login mostra o botão do Google" : "Desligado"}
+          </KvRow>
+          <KvRow label="Tela de login" help="Com a marca do aplicativo, o login e os e-mails mostram o ícone, o nome e a cor dele.">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <EditValue
+                manage={manage}
+                label="Tela de login"
+                onOpen={() => setColor(a.brandColor)}
+                submit={() => patch({ brandColor: color })}
+                onDone={onDone}
+                value={
+                  a.brandColor ? (
+                    <span className="inline-flex items-center gap-2">
+                      <span className="size-4 rounded border" style={{ background: a.brandColor }} />
+                      Com a marca do aplicativo
+                    </span>
+                  ) : (
+                    "Com a marca do Aegis"
+                  )
+                }
+              >
+                <SwitchRow
+                  label="Usar a marca do aplicativo no login"
+                  help="As telas de entrada e os e-mails passam a mostrar o ícone, o nome e a cor deste aplicativo, sem a marca do Aegis."
+                  checked={color !== null}
+                  onChange={(on) => setColor(on ? (a.brandColor ?? BRAND_START) : null)}
+                />
+                {color !== null && (
+                  <div className="flex items-center gap-3">
+                    <ColorPicker
+                      label="Cor da marca"
+                      value={color}
+                      onChange={(c) => setColor(c.length === 4 ? c.replace(/[0-9a-f]/g, "$&$&") : c)}
+                    />
+                    <span className="text-sm">
+                      Cor dos botões <code className="font-mono text-xs text-muted-foreground">{color}</code>
+                    </span>
+                  </div>
+                )}
+              </EditValue>
+              <a href={previewUrl(a)} target="_blank" rel="noreferrer" className="text-link hover:underline">
+                Ver a tela
+              </a>
+            </span>
+          </KvRow>
+        </>
+      )}
+      {part === "uris" && (
+        <>
+          <KvRow label="URIs de redirecionamento" help="Para onde o Aegis devolve a pessoa depois do login.">
+            <EditValue
+              manage={manage}
+              label="URIs de redirecionamento"
+              onOpen={() => setRedirects(a.redirectUris)}
+              submit={() => patch({ redirectUris: redirects })}
+              onDone={onDone}
+              value={<UriList uris={a.redirectUris} empty="nenhuma" />}
+            >
+              {uriField(
+                "URIs de redirecionamento",
+                "Para onde o Aegis devolve a pessoa depois do login. Tem que ser idêntica à que o app envia, com http:// ou https://. Enter ou vírgula adiciona; dá para colar várias.",
+                redirects,
+                setRedirects,
+                "https://app.exemplo.com.br/callback",
+              )}
+            </EditValue>
+          </KvRow>
+          <KvRow label="URIs pós-logout" help="Para onde o Aegis pode mandar a pessoa depois de sair.">
+            <EditValue
+              manage={manage}
+              label="URIs pós-logout"
+              onOpen={() => setLogout(a.postLogoutRedirectUris)}
+              submit={() => patch({ postLogoutRedirectUris: logout })}
+              onDone={onDone}
+              value={<UriList uris={a.postLogoutRedirectUris} empty="nenhuma" />}
+            >
+              {uriField(
+                "URIs pós-logout",
+                "Para onde o Aegis pode mandar a pessoa depois de sair. Mesmas regras das URIs de redirecionamento.",
+                logout,
+                setLogout,
+                "opcional",
+              )}
+            </EditValue>
+          </KvRow>
+        </>
+      )}
     </>
   );
 }
@@ -980,41 +1001,40 @@ function AppDetails({
   counts,
 }: {
   counts: { roles: number; perms: number };
-  items: [string, React.ReactNode][];
+  items: [string, React.ReactNode, string?][];
   app: App;
   onChanged: () => void;
   manage: boolean;
   busy: boolean;
   rotate: () => void;
 }) {
-  const _suspended = a.status === "SUSPENDED";
   return (
     <div>
       <SettingsGroup title="Detalhes" kv>
-        {items.map(([k, v]) => (
-          <KvRow key={k} label={k}>
+        {items.map(([k, v, help]) => (
+          <KvRow key={k} label={k} help={help}>
             {v}
           </KvRow>
         ))}
-        <AppSettingRows app={a} manage={manage} onDone={onChanged} />
+        <AppSettingRows part="uris" app={a} manage={manage} onDone={onChanged} />
         {a.confidential && (
           <KvRow
             label="Client secret"
+            help="O Aegis guarda só um resumo: o secret aparece uma vez, ao ser gerado."
             action={
               manage && (
-                <Tip text="Gerar novo secret">
-                  <Button variant="destructive" size="icon-sm" aria-label="Gerar novo secret" disabled={busy} onClick={rotate}>
-                    <RefreshCwIcon />
-                  </Button>
-                </Tip>
+                <Button size="sm" disabled={busy} onClick={rotate}>
+                  Gerar novo
+                </Button>
               )
             }
           >
-            <Tip text="O Aegis guarda só um resumo: o secret aparece uma vez, ao ser gerado.">
-              <code className="font-mono text-xs text-muted-foreground">aegis_cs_••••••••••••••••</code>
-            </Tip>
+            <code className="font-mono text-xs text-muted-foreground">aegis_cs_••••••••••••••••</code>
           </KvRow>
         )}
+      </SettingsGroup>
+      <SettingsGroup title="Login" description="Como as pessoas entram neste app." kv>
+        <AppSettingRows part="login" app={a} manage={manage} onDone={onChanged} />
       </SettingsGroup>
       {manage && (
         <>
@@ -1033,7 +1053,7 @@ function AppDetails({
 }
 
 /** The settings of an app as label/value rows. */
-function appItems(a: App): [string, React.ReactNode][] {
+function appItems(a: App): [string, React.ReactNode, string?][] {
   return [
     ["Client ID", <CopyField key="cid" value={a.clientId} done="Client ID copiado." label="Copiar o client ID" />],
     [
@@ -1042,7 +1062,11 @@ function appItems(a: App): [string, React.ReactNode][] {
         {a.slug}
       </code>,
     ],
-    ["Tipo", a.confidential ? "Confidencial (com client secret)" : "Público (só PKCE)"],
+    [
+      "Tipo",
+      a.confidential ? "Confidencial (com client secret)" : "Público (só PKCE)",
+      "Confidencial roda num servidor e tem client secret; público roda no navegador ou no celular e usa só PKCE.",
+    ],
   ];
 }
 

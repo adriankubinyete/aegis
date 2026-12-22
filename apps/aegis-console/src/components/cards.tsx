@@ -75,10 +75,24 @@ export function Card({
 }
 
 /** One label/value line of a card's `<dl>` (cardListClass), with an optional control at the end. */
-export function KvRow({ label, children, action }: { label: string; children?: React.ReactNode; action?: React.ReactNode }) {
+export function KvRow({
+  label,
+  help,
+  children,
+  action,
+}: {
+  label: string;
+  /** one sentence in a (?) after the label */
+  help?: string;
+  children?: React.ReactNode;
+  action?: React.ReactNode;
+}) {
   return (
     <div className={cn("grid min-h-13 items-center gap-1 sm:grid-cols-[14rem_1fr_auto] sm:gap-4", cardRowClass)}>
-      <dt className="text-muted-foreground">{label}</dt>
+      <dt className="flex items-center gap-1 text-muted-foreground">
+        {label}
+        {help && <HelpTip small text={help} label={`Sobre: ${label}`} />}
+      </dt>
       <dd className="min-w-0">{children}</dd>
       {action && <dd className="flex items-center gap-2">{action}</dd>}
     </div>

@@ -74,6 +74,7 @@ export function AppWebhook({ app: a }: { app: App }) {
     <>
       <KvRow
         label="Webhook"
+        help="O Aegis assina cada chamada com um segredo, para o app conferir que ela veio do Aegis."
         action={
           h && (
             <>
