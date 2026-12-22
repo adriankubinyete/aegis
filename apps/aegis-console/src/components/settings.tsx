@@ -116,7 +116,8 @@ export function SettingsRow({
   icon?: ReactNode;
   /** a picture of a person or org in place of the icon: no box behind it */
   avatar?: ReactNode;
-  title: string;
+  /** text, or a field that edits it in place (a name) */
+  title: ReactNode;
   /** the id of the control in `action`: the title is its label */
   labelFor?: string;
   hint?: ReactNode;
@@ -143,7 +144,7 @@ export function SettingsRow({
             {title}
           </label>
         ) : (
-          <span className={cn("block font-medium", fit)} title={avatar ? title : undefined}>
+          <span className={cn("block font-medium", fit)} title={avatar ? String(title) : undefined}>
             {title}
           </span>
         )}

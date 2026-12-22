@@ -2,6 +2,7 @@ import { ExternalLinkIcon, LifeBuoyIcon, PlusIcon, SmartphoneIcon, UserRoundKeyI
 import { useEffect, useState } from "react";
 import { askConfirm } from "@/components/confirm-host";
 import { GoogleLogo } from "@/components/google-logo";
+import { GroupName } from "@/components/group-parts";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
 import type { Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -70,7 +71,17 @@ function Passkeys({ mfa, reload }: MethodProps) {
             <SettingsRow
               key={p.id}
               sub
-              title={p.label}
+              title={
+                <GroupName
+                  name={p.label}
+                  label="Nome da chave"
+                  max={64}
+                  saved={() => "Chave renomeada."}
+                  inputClass="h-8 w-64"
+                  save={(label) => unwrap(client.PATCH("/me/passkeys/{id}", { params: { path: { id: p.id } }, body: { label } }))}
+                  onDone={passkeys.reload}
+                />
+              }
               hint={passkeyHint(p)}
               action={
                 <Button
