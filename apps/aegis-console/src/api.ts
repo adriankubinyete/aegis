@@ -1,6 +1,7 @@
 import type { paths } from "@aegis/contracts";
 import createClient, { type Middleware } from "openapi-fetch";
 import { CONFIG } from "./config";
+import { requestProblem } from "./request-check";
 import { sessionWorks, toLogin } from "./session";
 
 export class ApiError extends Error {
@@ -53,8 +54,28 @@ const mw: Middleware = {
   },
 };
 
+/**
+ * Checks the request against the API's schema before it goes out (and before the CSRF token is fetched): a request the
+ * API would refuse never leaves; the page gets the same error shape, with the problem in Portuguese.
+ */
+const check: Middleware = {
+  async onRequest({ request, schemaPath, params }) {
+    const json = request.headers.get("content-type")?.includes("application/json");
+    const body: unknown = json
+      ? await request
+          .clone()
+          .json()
+          .catch(() => undefined)
+      : undefined;
+    const problem = requestProblem(request.method, schemaPath, params.query, body);
+    if (!problem) return;
+    const error = { code: "invalid_input", message: problem };
+    return new Response(JSON.stringify({ error }), { status: 400, headers: { "content-type": "application/json" } });
+  },
+};
+
 export const client = createClient<paths>({ baseUrl: CONFIG.api, credentials: "include" });
-client.use(mw);
+client.use(check, mw);
 
 /** Unwraps an openapi-fetch result; throws ApiError for error responses. */
 export async function unwrap<T>(p: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {

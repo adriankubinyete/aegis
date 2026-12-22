@@ -87,8 +87,12 @@ const BY_STATUS: Record<number, string> = {
 
 const NETWORK = /failed to fetch|load failed|networkerror/i;
 
-/** Portuguese text for an API error. `client_error` (raised in the browser) keeps its own text, except network failures. */
+/**
+ * Portuguese text for an API error. `client_error` (raised in the browser) keeps its own text, except network failures;
+ * `invalid_input` (the console's own check, request-check.ts) is already in Portuguese.
+ */
 export function apiErrorText(e: { code: string; message: string; status: number }): string {
+  if (e.code === "invalid_input") return e.message;
   if (e.code === "client_error")
     return NETWORK.test(e.message) ? "Sem conexão com o servidor. Confira sua rede e tente de novo." : e.message;
   return (

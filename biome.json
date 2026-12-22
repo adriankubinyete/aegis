@@ -12,6 +12,7 @@
       "!**/dist",
       "!packages/contracts/src/api.ts",
       "!packages/contracts/src/index.ts",
+      "!packages/contracts/src/requests.ts",
       "!packages/contracts/openapi.json",
       "!observability/grafana/dashboards",
       "!DESIGN.md"

@@ -4,3 +4,4 @@ export type { components, paths };
 export type AccessTokenClaims = components["schemas"]["AccessTokenClaims"];
 export type TokenResponse = components["schemas"]["TokenResponse"];
 export type ErrorResponse = components["schemas"]["ErrorResponse"];
+export { requests } from "./requests";
