@@ -3,6 +3,7 @@ import {
   CircleAlertIcon,
   CloudOffIcon,
   CodeXmlIcon,
+  CopyIcon,
   InboxIcon,
   Loader2Icon,
   LockIcon,
@@ -27,7 +28,7 @@ import { HelpTip, Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ApiError } from "./api";
 import { apiErrorText, browserErrorText, noResponse } from "./api-errors";
-import { CopyButton } from "./components/copy-button";
+import { CopyField } from "./components/copy-button";
 import { notify } from "./components/ui/sonner";
 import { fieldErrors } from "./field-errors";
 
@@ -306,26 +307,35 @@ export function ErrorDetailsHost() {
   return (
     <Dialog open={e !== null} onOpenChange={(open) => !open && setE(null)}>
       {e && (
-        <DialogContent title="Detalhes do erro" description={apiErrorText(e)} tone="danger" className="sm:max-w-2xl">
+        <DialogContent
+          title={errorTitle(e)}
+          description={apiErrorText(e)}
+          icon={<CircleAlertIcon />}
+          tone="danger"
+          className="w-[min(40rem,calc(100vw-2rem))] max-w-none sm:max-w-none"
+        >
           <DialogBody>
-            <dl className="grid grid-cols-[auto_1fr_auto] items-start gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 px-3 py-2.5 text-[13px] leading-5 [&_dd:has(>button)]:-my-1">
-              <TechRows e={e} down={noResponse(e)} />
-              {e.code === "client_error" && typeof e.details === "string" ? (
-                <>
-                  <dt className="text-muted-foreground">Mensagem do navegador</dt>
-                  <dd className="font-mono break-words text-foreground">{e.details}</dd>
-                  <dd />
-                </>
-              ) : (
-                e.message && (
-                  <>
-                    <dt className="text-muted-foreground">Mensagem da API</dt>
-                    <dd className="font-mono text-foreground">{e.message}</dd>
-                    <dd />
-                  </>
-                )
-              )}
-            </dl>
+            {/* the request id first, always in sight: it is what the support asks for */}
+            {e.requestId && (
+              <CopyField
+                value={e.requestId}
+                done="ID da requisição copiado."
+                label="Copiar o ID da requisição"
+                className="mx-0 w-fit bg-foreground/6 px-2.5 py-1.5 hover:bg-foreground/11"
+              />
+            )}
+            <div className="overflow-hidden rounded-lg border">
+              <div className="flex items-center justify-between bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
+                Resposta da API
+                <Button size="sm" variant="ghost" className="-my-1 h-7" onClick={() => copyText(errorJson(e), "Resposta copiada.")}>
+                  <CopyIcon />
+                  Copiar tudo
+                </Button>
+              </div>
+              <pre className="max-h-72 overflow-auto bg-background/60 px-3 py-2.5 font-mono text-xs leading-5 break-all whitespace-pre-wrap text-foreground/85">
+                {errorJson(e)}
+              </pre>
+            </div>
           </DialogBody>
           <DialogFooter>
             <DialogClose asChild>
@@ -338,33 +348,28 @@ export function ErrorDetailsHost() {
   );
 }
 
-/** Código / Status / Requisição rows of a `<dl>` (3 columns: term, value, copy). */
-function TechRows({ e, down }: { e: ApiError; down: boolean }) {
-  const status = down ? (e.status === 0 ? "sem conexão" : `${e.status} (sem resposta da API)`) : String(e.status);
-  return (
-    <>
-      {!down && (
-        <>
-          <dt className="text-muted-foreground">Código</dt>
-          <dd className="font-mono text-foreground">{e.code}</dd>
-          <dd />
-        </>
-      )}
-      <dt className="text-muted-foreground">Status</dt>
-      <dd className="font-mono text-foreground">{status}</dd>
-      <dd />
-      {e.requestId && (
-        <>
-          <dt className="text-muted-foreground">Requisição</dt>
-          <dd className="truncate font-mono text-foreground">{e.requestId}</dd>
-          <dd>
-            <CopyButton value={e.requestId} done="ID da requisição copiado." label="Copiar o ID da requisição" />
-          </dd>
-        </>
-      )}
-    </>
-  );
+/** a short title by kind of failure; the description under it says the rest */
+function errorTitle(e: ApiError) {
+  if (noResponse(e)) return "Sem conexão com o servidor";
+  if (e.status === 401) return "Sua sessão expirou";
+  if (e.status === 403) return "Você não tem permissão para isso";
+  if (e.status === 404) return "Não encontrado";
+  if (e.status === 409) return "Isso conflita com um dado que já existe";
+  if (e.status === 400 || e.status === 422) return "Alguns dados não foram aceitos";
+  if (e.status === 429) return "Muitas tentativas seguidas";
+  if (e.status >= 500) return "Algo deu errado do nosso lado";
+  return "Não foi possível concluir";
 }
+
+/** the whole error as the API sent it, for a bug report */
+const errorJson = (e: ApiError) =>
+  JSON.stringify({ error: e.code, message: e.message, status: e.status, requestId: e.requestId, details: e.details }, null, 2);
+
+const copyText = (text: string, done: string) =>
+  navigator.clipboard.writeText(text).then(
+    () => notify("success", done),
+    () => notify("warning", "Não foi possível copiar.", { description: "Selecione o texto e copie com Ctrl C." }),
+  );
 
 /** Loads data on mount / when deps change. */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
