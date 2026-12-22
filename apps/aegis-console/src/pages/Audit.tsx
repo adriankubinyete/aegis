@@ -43,7 +43,7 @@ function useFilters(scoped: boolean) {
   const [orgId, setOrgId] = useUrlState("org", ALL);
   const [resource, setResource] = useUrlState("recurso", ALL);
   const [action, setAction] = useUrlState("acao", ALL);
-  const [actor, setActor] = useUrlState("autor");
+  const [actor, setActor] = useUrlState("autor", "", 254);
   const [from, setFrom] = useUrlState("de");
   const [to, setTo] = useUrlState("ate");
   const period = { from, to };

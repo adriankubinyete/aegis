@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { Filters } from "@/components/filter-menu";
+import { SEARCH_MAX } from "@/components/ui/search-input";
 
-// the URL is untrusted: each value is cut to this size; the API checks what the value means
-const MAX = 200;
+// the URL is untrusted and skips the field's maxLength: each value is cut to the API's limit (search: 100); the API checks what it means
+const MAX = SEARCH_MAX;
 const params = () => new URLSearchParams(location.search);
-const read = (k: string) => params().get(k)?.slice(0, MAX) ?? null;
+const read = (k: string, max = MAX) => params().get(k)?.slice(0, max) ?? null;
 
 /** Puts the values in the query string without a new history entry (empty = the param goes away). */
 function write(entries: Record<string, string | undefined>) {
@@ -15,8 +16,8 @@ function write(entries: Record<string, string | undefined>) {
 }
 
 /** A string kept in the URL (`?key=`), so a reload or a shared link keeps it. The default is left out of the URL. */
-export function useUrlState(key: string, init = "") {
-  const [v, setV] = useState(() => read(key) ?? init);
+export function useUrlState(key: string, init = "", max = MAX) {
+  const [v, setV] = useState(() => read(key, max) ?? init);
   const set = (next: string) => {
     setV(next);
     write({ [key]: next === init ? undefined : next });
