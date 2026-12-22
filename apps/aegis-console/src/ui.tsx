@@ -610,15 +610,12 @@ export function Field({
   label,
   name,
   help,
-  hint,
   children,
 }: {
   label: string;
   name?: string;
   /** a [?] next to the label with this explanation */
   help?: ReactNode;
-  /** one short line under the control, always shown */
-  hint?: ReactNode;
   children: (id: string, s: FieldState) => ReactNode;
 }) {
   const id = `f-${label.replace(/\W+/g, "-").toLowerCase()}`;
@@ -643,24 +640,17 @@ export function Field({
         {help && <HelpTip small text={help} label={`Ajuda: ${label}`} />}
       </div>
       {children(id, { invalid: !!msg, describedBy: msg ? errId : undefined, onEdit })}
-      {msg ? (
+      {msg && (
         <p id={errId} className="text-xs text-destructive">
           {msg}
         </p>
-      ) : (
-        hint && <p className="text-xs text-muted-foreground">{hint}</p>
       )}
     </div>
   );
 }
 
-export const TextField = ({
-  label,
-  help,
-  hint,
-  ...p
-}: { label: string; help?: ReactNode; hint?: ReactNode } & React.ComponentProps<"input">) => (
-  <Field label={label} name={p.name} help={help} hint={hint}>
+export const TextField = ({ label, help, ...p }: { label: string; help?: ReactNode } & React.ComponentProps<"input">) => (
+  <Field label={label} name={p.name} help={help}>
     {(id, s) => (
       <Input
         id={id}
@@ -721,10 +711,13 @@ export function FormDialog({
   onOpenChange,
   icon,
   subtitle,
+  className,
 }: {
   /** a picture and a short line next to the title */
   icon?: ReactNode;
   subtitle?: string;
+  /** e.g. WIDE_MODAL */
+  className?: string;
   /** the button that opens it; without one, `open` and `onOpenChange` drive it (e.g. from a menu item) */
   trigger?: string;
   title: string;
@@ -755,7 +748,7 @@ export function FormDialog({
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent title={title} description={description} icon={icon} subtitle={subtitle}>
+      <DialogContent title={title} description={description} icon={icon} subtitle={subtitle} className={className}>
         <form
           className="contents"
           onSubmit={(e) => {

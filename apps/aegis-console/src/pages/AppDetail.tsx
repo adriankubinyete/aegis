@@ -9,6 +9,7 @@ import { ChipInput } from "@/components/chip-input";
 import { askConfirm } from "@/components/confirm-host";
 import { CopyField } from "@/components/copy-button";
 import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
+import { WIDE_MODAL } from "@/components/group-parts";
 import { showLink } from "@/components/link-host";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { PendingBar } from "@/components/pending-bar";
@@ -37,7 +38,7 @@ import {
   usePaged,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
-import { HelpTip } from "@/components/ui/tooltip";
+import { HelpTip, Tip } from "@/components/ui/tooltip";
 import { ACCESS_FILE_MAX_BYTES, exportAccess, parseAccess, planImport } from "@/lib/access-file";
 import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
 import { changedRoles, groupState, resourceTree, setMany } from "@/lib/matrix";
@@ -85,103 +86,125 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
   const [mfa, setMfa] = useState(app.requireMfa);
   const [color, setColor] = useState(app.brandColor);
   const [google, setGoogle] = useState(app.googleLogin);
+  const [open, setOpen] = useState(false);
   return (
-    <FormDialog
-      trigger="Editar"
-      title="Editar aplicativo"
-      submit={() =>
-        unwrap(
-          client.PATCH("/admin/apps/{id}", {
-            params: { path: { id: app.id } },
-            body: {
-              name,
-              redirectUris: redirects,
-              postLogoutRedirectUris: logout,
-              requireMfa: mfa,
-              brandColor: color,
-              googleLogin: google,
-            },
-          }),
-        )
-      }
-      onDone={onDone}
-    >
-      <TextField label="Nome" name="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
-      <Field
-        label="URIs de redirecionamento"
-        name="redirectUris"
-        help="Para onde o Aegis devolve a pessoa depois do login. Tem que ser idêntica à que o app envia, com http:// ou https://. Enter ou vírgula adiciona; dá para colar várias."
+    <>
+      <Tip text="Editar aplicativo">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 text-muted-foreground"
+          aria-label="Editar aplicativo"
+          onClick={() => setOpen(true)}
+        >
+          <PencilIcon />
+        </Button>
+      </Tip>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        icon={<PencilIcon />}
+        title="Editar aplicativo"
+        subtitle={app.name}
+        className={WIDE_MODAL}
+        submit={() =>
+          unwrap(
+            client.PATCH("/admin/apps/{id}", {
+              params: { path: { id: app.id } },
+              body: {
+                name,
+                redirectUris: redirects,
+                postLogoutRedirectUris: logout,
+                requireMfa: mfa,
+                brandColor: color,
+                googleLogin: google,
+              },
+            }),
+          )
+        }
+        onDone={onDone}
       >
-        {(id, s) => (
-          <ChipInput
-            id={id}
-            maxLength={URI_MAX}
-            value={redirects}
-            onChange={(v) => {
-              s.onEdit();
-              setRedirects(v);
-            }}
-            max={URI_LIST_ITEMS}
-            validate={isRedirectUri}
-            problem={redirectUriProblem}
-            invalid={s.invalid}
-            describedBy={s.describedBy}
-            noun="URIs"
-            placeholder="https://app.exemplo.com.br/callback"
-          />
+        <TextField label="Nome" name="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+        <Field
+          label="URIs de redirecionamento"
+          name="redirectUris"
+          help="Para onde o Aegis devolve a pessoa depois do login. Tem que ser idêntica à que o app envia, com http:// ou https://. Enter ou vírgula adiciona; dá para colar várias."
+        >
+          {(id, s) => (
+            <ChipInput
+              id={id}
+              maxLength={URI_MAX}
+              value={redirects}
+              onChange={(v) => {
+                s.onEdit();
+                setRedirects(v);
+              }}
+              max={URI_LIST_ITEMS}
+              validate={isRedirectUri}
+              problem={redirectUriProblem}
+              invalid={s.invalid}
+              describedBy={s.describedBy}
+              noun="URIs"
+              placeholder="https://app.exemplo.com.br/callback"
+            />
+          )}
+        </Field>
+        <Field
+          label="URIs pós-logout"
+          name="postLogoutRedirectUris"
+          help="Para onde o Aegis pode mandar a pessoa depois de sair. Mesmas regras das URIs de redirecionamento."
+        >
+          {(id, s) => (
+            <ChipInput
+              id={id}
+              maxLength={URI_MAX}
+              value={logout}
+              onChange={(v) => {
+                s.onEdit();
+                setLogout(v);
+              }}
+              max={URI_LIST_ITEMS}
+              validate={isRedirectUri}
+              problem={redirectUriProblem}
+              invalid={s.invalid}
+              describedBy={s.describedBy}
+              noun="URIs"
+              placeholder="opcional"
+            />
+          )}
+        </Field>
+        <SwitchRow
+          label="Exigir segundo fator"
+          help="Toda entrada neste aplicativo pede uma chave de acesso, além da senha."
+          checked={mfa}
+          onChange={setMfa}
+        />
+        <SwitchRow
+          label="Entrar com o Google"
+          help="Mostra o botão do Google no login deste aplicativo. A tela do Google mostra o nome do projeto cadastrado lá, não o deste aplicativo."
+          checked={google}
+          onChange={setGoogle}
+        />
+        <SwitchRow
+          label="Usar a marca do aplicativo no login"
+          help="As telas de entrada e os e-mails passam a mostrar o ícone, o nome e a cor deste aplicativo, sem a marca do Aegis."
+          checked={color !== null}
+          onChange={(on) => setColor(on ? (app.brandColor ?? BRAND_START) : null)}
+        />
+        {color !== null && (
+          <div className="flex items-center gap-3">
+            <ColorPicker
+              label="Cor da marca"
+              value={color}
+              onChange={(c) => setColor(c.length === 4 ? c.replace(/[0-9a-f]/g, "$&$&") : c)}
+            />
+            <span className="text-sm">
+              Cor dos botões <code className="font-mono text-xs text-muted-foreground">{color}</code>
+            </span>
+          </div>
         )}
-      </Field>
-      <Field
-        label="URIs pós-logout"
-        name="postLogoutRedirectUris"
-        help="Para onde o Aegis pode mandar a pessoa depois de sair. Mesmas regras das URIs de redirecionamento."
-      >
-        {(id, s) => (
-          <ChipInput
-            id={id}
-            maxLength={URI_MAX}
-            value={logout}
-            onChange={(v) => {
-              s.onEdit();
-              setLogout(v);
-            }}
-            max={URI_LIST_ITEMS}
-            validate={isRedirectUri}
-            problem={redirectUriProblem}
-            invalid={s.invalid}
-            describedBy={s.describedBy}
-            noun="URIs"
-            placeholder="opcional"
-          />
-        )}
-      </Field>
-      <SwitchRow
-        label="Exigir segundo fator"
-        help="Toda entrada neste aplicativo pede uma chave de acesso, além da senha."
-        checked={mfa}
-        onChange={setMfa}
-      />
-      <SwitchRow
-        label="Entrar com o Google"
-        help="Mostra o botão do Google no login deste aplicativo. A tela do Google mostra o nome do projeto cadastrado lá, não o deste aplicativo."
-        checked={google}
-        onChange={setGoogle}
-      />
-      <SwitchRow
-        label="Usar a marca do aplicativo no login"
-        help="As telas de entrada e os e-mails passam a mostrar o ícone, o nome e a cor deste aplicativo, sem a marca do Aegis."
-        checked={color !== null}
-        onChange={(on) => setColor(on ? (app.brandColor ?? BRAND_START) : null)}
-      />
-      {color !== null && (
-        <div className="flex items-center gap-3">
-          <ColorPicker label="Cor da marca" value={color} onChange={(c) => setColor(c.length === 4 ? c.replace(/[0-9a-f]/g, "$&$&") : c)} />
-          <span className="text-sm">
-            Cor dos botões <code className="font-mono text-xs text-muted-foreground">{color}</code>
-          </span>
-        </div>
-      )}
-    </FormDialog>
+      </FormDialog>
+    </>
   );
 }
 
@@ -731,6 +754,7 @@ function AppHeader({
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
             <h1 className="truncate text-xl font-semibold">{a.name}</h1>
+            {manage && edit}
             {a.status === "SUSPENDED" && <Badge tone="error">Suspenso</Badge>}
             <Badge tone={a.confidential ? "info" : "neutral"}>{a.confidential ? "Confidencial" : "Público"}</Badge>
             {a.requireMfa && <Badge tone="warning">Exige segundo fator</Badge>}
@@ -738,7 +762,6 @@ function AppHeader({
           <CopyField value={a.clientId} done="Client ID copiado." label="Copiar o client ID" className="mt-0.5 text-muted-foreground" />
         </div>
       </div>
-      {manage && edit}
     </div>
   );
 }

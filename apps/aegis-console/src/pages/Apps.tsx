@@ -1,17 +1,15 @@
-import { AppWindowIcon, GlobeIcon, PauseCircleIcon, PlayCircleIcon, ServerIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react";
+import { AppWindowIcon, GlobeIcon, PauseCircleIcon, PlayCircleIcon, ServerIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { ChipInput } from "@/components/chip-input";
 import { activeCount, FilterMenu, type Filters } from "@/components/filter-menu";
+import { WIDE_MODAL } from "@/components/group-parts";
 import { showLink } from "@/components/link-host";
 import { ListCount, LoadMore } from "@/components/load-more";
 import { type BulkAction, BulkActions, SelectAllBox, SelectBox } from "@/components/selection-bar";
-import { SettingsRow } from "@/components/settings";
 import { SortHead, useSort } from "@/components/sort-head";
 import { Badge } from "@/components/ui/badge";
-import { cardClass } from "@/components/ui/card";
 import { SearchInput } from "@/components/ui/search-input";
-import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
 import { HelpTip } from "@/components/ui/tooltip";
 import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
@@ -22,7 +20,19 @@ import { cn } from "@/lib/utils";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useOrgScope } from "../org-scope";
-import { ErrorBanner, Field, FormDialog, isForbidden, ListBody, NoAccess, PageHeader, TextField, URI_LIST_ITEMS, URI_MAX } from "../ui";
+import {
+  ErrorBanner,
+  Field,
+  FormDialog,
+  isForbidden,
+  ListBody,
+  NoAccess,
+  PageHeader,
+  SwitchRow,
+  TextField,
+  URI_LIST_ITEMS,
+  URI_MAX,
+} from "../ui";
 
 const p = (id: string) => ({ params: { path: { id } } });
 const APP_BULK: BulkAction[] = [
@@ -124,6 +134,7 @@ export default function Apps() {
             icon={<AppWindowIcon />}
             title="Criar aplicativo"
             subtitle="Um sistema que entra pelo Aegis com OIDC."
+            className={WIDE_MODAL}
             submitLabel="Criar"
             submit={async () => {
               const a = await unwrap(
@@ -153,7 +164,7 @@ export default function Apps() {
             <TextField
               label="Slug"
               name="slug"
-              hint={`Vai nas permissões (${slug || "slug"}:recurso:ação) e não muda depois.`}
+              help={`Identificador fixo que vai nas permissões (${slug || "slug"}:recurso:ação): letras minúsculas, números, - e _, começando por uma letra.`}
               required
               maxLength={64}
               pattern="[a-z][a-z0-9_\-]*"
@@ -162,7 +173,7 @@ export default function Apps() {
               onChange={(e) => (setSlugTouched(true), setSlug(e.target.value))}
             />
             <fieldset className="grid gap-1.5">
-              <legend className="mb-1.5 text-sm font-medium">Onde o app roda</legend>
+              <legend className="mb-1.5 text-sm text-muted-foreground">Onde o app roda</legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {KINDS.map((k) => (
                   <label
@@ -191,7 +202,7 @@ export default function Apps() {
             <Field
               label="URIs de redirecionamento"
               name="redirectUris"
-              hint="Para onde o Aegis devolve a pessoa depois do login: Enter ou vírgula adiciona."
+              help="Para onde o Aegis devolve a pessoa depois do login. Tem que ser idêntica à que o app envia, com http:// ou https://. Enter ou vírgula adiciona; dá para colar várias."
             >
               {(id, s) => (
                 <ChipInput
@@ -212,7 +223,11 @@ export default function Apps() {
                 />
               )}
             </Field>
-            <Field label="URIs pós-logout" name="postLogoutRedirectUris" hint="Opcional: para onde a pessoa pode ir depois de sair.">
+            <Field
+              label="URIs pós-logout"
+              name="postLogoutRedirectUris"
+              help="Opcional: para onde o Aegis pode mandar a pessoa depois de sair. Mesmas regras das URIs de redirecionamento."
+            >
               {(id, s) => (
                 <ChipInput
                   id={id}
@@ -232,15 +247,12 @@ export default function Apps() {
                 />
               )}
             </Field>
-            <ul className={cn(cardClass, "overflow-hidden")}>
-              <SettingsRow
-                icon={<ShieldCheckIcon />}
-                title="Exigir segundo fator"
-                labelFor="new-app-mfa"
-                hint="Toda entrada neste app pede uma chave de acesso além da senha."
-                action={<Switch id="new-app-mfa" checked={mfa} onCheckedChange={setMfa} />}
-              />
-            </ul>
+            <SwitchRow
+              label="Exigir segundo fator"
+              help="Toda entrada neste aplicativo pede uma chave de acesso, além da senha."
+              checked={mfa}
+              onChange={setMfa}
+            />
           </FormDialog>
         )}{" "}
       </PageHeader>
