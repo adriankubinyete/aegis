@@ -1,4 +1,4 @@
-import { LifeBuoyIcon, PlusIcon, SmartphoneIcon, UserRoundKeyIcon } from "lucide-react";
+import { ExternalLinkIcon, LifeBuoyIcon, PlusIcon, SmartphoneIcon, UserRoundKeyIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { askConfirm } from "@/components/confirm-host";
 import { GoogleLogo } from "@/components/google-logo";
@@ -114,8 +114,8 @@ function AuthenticatorApp({ mfa, reload }: MethodProps) {
           ) : (
             <Button variant="outline" size="sm" asChild>
               <a href={addUrl("totp")}>
-                <PlusIcon />
                 Configurar
+                <ExternalLinkIcon />
               </a>
             </Button>
           )
@@ -252,6 +252,7 @@ function Google() {
             <Button variant="outline" size="sm" asChild>
               <a href={addUrl("google")} aria-label="Conectar o Google">
                 Conectar
+                <ExternalLinkIcon />
               </a>
             </Button>
           )

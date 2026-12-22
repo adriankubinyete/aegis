@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
 import { CopyField } from "@/components/copy-button";
@@ -7,14 +7,12 @@ import { type MyOrg, ORG_ROLE_LABEL, PersonBadge } from "@/components/person-bad
 import { accountColumn, SettingsGroup, SettingsRow } from "@/components/settings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { notify } from "@/components/ui/sonner";
 import { orgIcon, userAvatar } from "@/lib/avatar";
 import { useMeChanged } from "@/lib/me";
 import { usePermissions } from "@/lib/perms";
 import { cn } from "@/lib/utils";
 import { client, unwrap } from "../api";
-import { ActionError, ErrorBanner, Loading, PageError, useAct, useLoad } from "../ui";
+import { ErrorBanner, Loading, PageError, useLoad } from "../ui";
 import { SecurityGroups } from "./Security";
 
 type MyApp = MyOrg["apps"][number];
