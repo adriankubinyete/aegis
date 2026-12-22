@@ -13,6 +13,8 @@ import { type Refused, RefusedList, SelectionBar } from "./selection-bar";
 const MAX = 100;
 
 /** The selected accounts and the button that deletes them all. Some may be refused: each is listed with its reason. */
+const BATCH = 100;
+
 export function UsersBulkDelete({
   sel,
   emailOf,
@@ -28,7 +30,13 @@ export function UsersBulkDelete({
   const many = sel.count === 1 ? "1 usuário" : `${sel.count} usuários`;
   const remove = () =>
     act.run(async () => {
-      const r = await unwrap(client.POST("/admin/users/delete", { body: { userIds: sel.ids } }));
+      // the API takes 100 per request: a bigger selection ("Carregar mais", then "select all") goes in parts
+      const r = { deleted: [] as string[], refused: [] as { id: string; code: string; message: string; status: number }[] };
+      for (let i = 0; i < sel.ids.length; i += BATCH) {
+        const part = await unwrap(client.POST("/admin/users/delete", { body: { userIds: sel.ids.slice(i, i + BATCH) } }));
+        r.deleted.push(...part.deleted);
+        r.refused.push(...part.refused);
+      }
       setRefused(r.refused.map((x) => ({ name: emailOf(x.id), why: apiErrorText(x) })));
       const n = r.deleted.length;
       if (n) notify("success", n === 1 ? "1 usuário excluído." : `${n} usuários excluídos.`);

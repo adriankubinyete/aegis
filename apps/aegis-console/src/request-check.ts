@@ -14,8 +14,8 @@ const compile = (key: string) => {
   return cache.get(key);
 };
 
-// the API trims strings before checking them (zod .trim()), which the spec cannot say: check a trimmed copy, so the
-// console never refuses what the API accepts; undefined query params are not sent at all
+// the API trims strings before checking them (zod .trim()), which the spec cannot say: a trimmed copy is checked too,
+// so the console never refuses what the API accepts; undefined query params are not sent at all
 const clean = (v: unknown): unknown => {
   if (typeof v === "string") return v.trim();
   if (Array.isArray(v)) return v.map(clean);
@@ -52,8 +52,9 @@ export function requestProblem(method: string, path: string, query: unknown, bod
     [s.body, body],
   ] as const) {
     if (!schema || (value === undefined && schema === s.body)) continue;
+    // fields the API does not trim (a password with a minimum) or normalizes otherwise: the raw value passing is enough
     const r = schema.safeParse(clean(value));
-    if (!r.success) return say(r.error.issues[0] as z.core.$ZodIssue);
+    if (!r.success && !schema.safeParse(value).success) return say(r.error.issues[0] as z.core.$ZodIssue);
   }
   return null;
 }

@@ -202,7 +202,16 @@ function NewGroup({ orgId, apps, onSaved }: { orgId: string; apps: AppChoice[]; 
               </div>
               <div className="grid gap-2">
                 <SmallTitle>Quem está no grupo</SmallTitle>
-                <People orgId={orgId} on={(id) => who.includes(id)} onToggle={(id) => setWho(flip(who, id))} disabled={act.busy} />
+                <People
+                  orgId={orgId}
+                  on={(id) => who.includes(id)}
+                  onToggle={(id) =>
+                    who.includes(id) || who.length < MEMBERS_MAX
+                      ? setWho(flip(who, id))
+                      : notify("warning", `Um grupo começa com até ${MEMBERS_MAX} pessoas; adicione as outras depois.`)
+                  }
+                  disabled={act.busy}
+                />
               </div>
             </div>
             <FormErrorLine error={act.error} />
@@ -222,6 +231,9 @@ function NewGroup({ orgId, apps, onSaved }: { orgId: string; apps: AppChoice[]; 
 }
 
 /** The "Grupos de acesso" tab of a company: one row per group with its first faces; a click opens it in a modal. */
+// the API takes up to 200 people when the group is created
+const MEMBERS_MAX = 200;
+
 export function OrgGroups({
   orgId,
   groups,

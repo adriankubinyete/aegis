@@ -2,7 +2,7 @@ import { AppWindowIcon, PauseCircleIcon, PlayCircleIcon, Trash2Icon } from "luci
 import { useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { ChipInput } from "@/components/chip-input";
-import { activeCount, FilterMenu } from "@/components/filter-menu";
+import { activeCount, type FilterField, FilterMenu, known } from "@/components/filter-menu";
 import { WIDE_MODAL } from "@/components/group-parts";
 import { showLink } from "@/components/link-host";
 import { ListCount, LoadMore } from "@/components/load-more";
@@ -78,6 +78,18 @@ export const toSlug = (name: string) =>
     .slice(0, 64)
     .replace(/-+$/, "");
 
+const STATUS_FILTERS: FilterField[] = [
+  {
+    key: "status",
+    label: "Situação",
+    all: "Todas as situações",
+    options: [
+      ["ACTIVE", "Ativo"],
+      ["SUSPENDED", "Suspenso"],
+    ],
+  },
+];
+
 export default function Apps() {
   const { can } = usePermissions(null);
   const scope = useOrgScope();
@@ -85,7 +97,8 @@ export default function Apps() {
   const [q, setQ] = useUrlState("q");
   // paged by the API; the search runs there too
   const sort = useSort<"slug" | "name" | "createdAt">({ sort: "slug", dir: "asc" }, ["createdAt"]);
-  const [filters, setFilters] = useUrlFilters();
+  const [urlFilters, setFilters] = useUrlFilters();
+  const filters = known(urlFilters, STATUS_FILTERS);
   const apps = usePagedList(
     (a) =>
       unwrap(
@@ -128,6 +141,7 @@ export default function Apps() {
             create
             icon={<AppWindowIcon />}
             title="Criar aplicativo"
+            ready={redirects.length > 0}
             subtitle="Um sistema que entra pelo Aegis com OIDC."
             className={WIDE_MODAL}
             submitLabel="Criar"
@@ -235,21 +249,7 @@ export default function Apps() {
       <TableToolbar hidden={sel.count > 0}>
         <div className="flex items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar aplicativos..." />
-          <FilterMenu
-            fields={[
-              {
-                key: "status",
-                label: "Situação",
-                all: "Todas as situações",
-                options: [
-                  ["ACTIVE", "Ativo"],
-                  ["SUSPENDED", "Suspenso"],
-                ],
-              },
-            ]}
-            value={filters}
-            onChange={setFilters}
-          />
+          <FilterMenu fields={STATUS_FILTERS} value={filters} onChange={setFilters} />
         </div>
         <ListCount shown={apps.items.length} total={apps.total} noun="aplicativos" />
       </TableToolbar>

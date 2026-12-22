@@ -295,7 +295,7 @@ function ModalField({
       onDone={onDone}
       save={() => save(v.trim())}
     >
-      <TextField label={title} value={v} onChange={(e) => setV(e.target.value)} {...p} />
+      <TextField label={title} maxLength={p.maxLength} value={v} onChange={(e) => setV(e.target.value)} {...p} />
     </Edit>
   );
 }
@@ -375,6 +375,8 @@ function LinkRow({
           id={id}
           saved={s.links[k]}
           placeholder="https://"
+          type="url"
+          maxLength={URL_MAX}
           onDone={onDone}
           save={(v) => unwrap(client.PUT("/admin/settings/links", { body: { helpUrl, privacyUrl, [k]: v || undefined } }))}
         />
@@ -406,6 +408,8 @@ export function SystemFeedback({ s, onChange }: { s: SystemSettings; onChange: D
             id={id}
             saved={s.feedback.url}
             placeholder="https://discord.com/api/webhooks/..."
+            type="url"
+            maxLength={URL_MAX}
             onDone={onChange}
             required
             save={(v) => unwrap(client.PUT("/admin/settings/feedback", { body: { url: v } }))}

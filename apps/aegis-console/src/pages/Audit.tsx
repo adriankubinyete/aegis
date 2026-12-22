@@ -28,7 +28,14 @@ const ALL = "all";
 type Filter = { action?: string; actor?: string; orgId?: string; from?: string; to?: string };
 
 /** The period gives local days ("YYYY-MM-DD"): from = its start, to = its end (one day picked: that whole day). */
-const day = (d: string, end: boolean) => (d ? new Date(`${d}T${end ? "23:59:59.999" : "00:00:00"}`).toISOString() : undefined);
+const day = (d: string, end: boolean) => {
+  // the URL is untrusted: anything but a real "YYYY-MM-DD" is no filter (an invalid Date would throw in toISOString)
+  const t = /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T${end ? "23:59:59.999" : "00:00:00"}`) : null;
+  return t && !Number.isNaN(t.getTime()) ? t.toISOString() : undefined;
+};
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// sent only once it is a whole address: a half-typed one would only come back refused
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** every event, or one application's (its own route: the server fixes the app, a filter cannot widen it) */
 const fetchPage = (f: Filter, cursor?: string, appId?: string) =>
   appId
@@ -40,18 +47,22 @@ const fetchPage = (f: Filter, cursor?: string, appId?: string) =>
  * once, the email after the typing pauses.
  */
 function useFilters(scoped: boolean) {
-  const [orgId, setOrgId] = useUrlState("org", ALL);
-  const [resource, setResource] = useUrlState("recurso", ALL);
-  const [action, setAction] = useUrlState("acao", ALL);
+  const [rawOrg, setOrgId] = useUrlState("org", ALL);
+  const [rawResource, setResource] = useUrlState("recurso", ALL);
+  const [rawAction, setAction] = useUrlState("acao", ALL);
+  // values from the URL count only when they are known: an org id, a resource and an action of the lists
+  const orgId = UUID.test(rawOrg) ? rawOrg : ALL;
+  const resource = RESOURCES.some(([p]) => p === rawResource) ? rawResource : ALL;
+  const action = resource !== ALL && actionsOf(resource).includes(rawAction) ? rawAction : ALL;
   const [actor, setActor] = useUrlState("autor", "", 254);
   const [from, setFrom] = useUrlState("de");
   const [to, setTo] = useUrlState("ate");
-  const period = { from, to };
+  const period = { from: day(from, false) ? from : "", to: day(to, false) ? to : "" };
   const setPeriod = (p: { from: string; to: string }) => (setFrom(p.from), setTo(p.to));
   const typed = useDebounced(actor.trim(), 300);
   const filter: Filter = {
     action: action !== ALL ? action : resource !== ALL ? resource : undefined,
-    actor: typed || undefined,
+    actor: EMAIL.test(typed) ? typed : undefined,
     orgId: !scoped && orgId !== ALL ? orgId : undefined,
     from: day(period.from, false),
     to: period.from ? day(period.to || period.from, true) : undefined,

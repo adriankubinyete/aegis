@@ -2,7 +2,7 @@ import { MailIcon, PauseCircleIcon, PlayCircleIcon, SearchXIcon, ShieldOffIcon, 
 import { useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
-import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
+import { activeCount, type FilterField, FilterMenu, type Filters, known } from "@/components/filter-menu";
 import { ACTIVATION_LINK, type Delivery, DeliveryField, useInviteActions, usePasswordLinks } from "@/components/link-actions";
 import { announceLink } from "@/components/link-host";
 import { ListCount, LoadMore } from "@/components/load-more";
@@ -263,6 +263,20 @@ function NewUser({ onDone }: { onDone: () => void }) {
   );
 }
 
+const INVITE_STATES: FilterField[] = [
+  {
+    key: "state",
+    label: "Situação",
+    all: "Todas as situações",
+    options: [
+      ["pending", "Pendente"],
+      ["accepted", "Aceito"],
+      ["expired", "Expirado"],
+      ["canceled", "Cancelado"],
+    ],
+  },
+];
+
 const USER_FILTERS: FilterField[] = [
   {
     key: "status",
@@ -384,7 +398,8 @@ function InviteRow({ i, showOrg, actions, busy }: { i: Invite; showOrg: boolean;
 function InviteList({ scope, tick, onChanged }: { scope: string | null; tick: number; onChanged: () => void }) {
   // the invitations' params start with "c." (convites): the accounts' list keeps the plain ones
   const [q, setQ] = useUrlState("c.q");
-  const [filters, setFilters] = useUrlFilters({ state: "pending" }, "c.f.");
+  const [urlFilters, setFilters] = useUrlFilters({ state: "pending" }, "c.f.");
+  const filters = known(urlFilters, INVITE_STATES);
   const state = filters.state as "pending" | "accepted" | "expired" | "canceled" | undefined;
   const list = usePagedList(
     (a) => unwrap(client.GET("/admin/invitations", { params: { query: { ...a, state, orgId: scope ?? undefined } } })),
@@ -399,23 +414,7 @@ function InviteList({ scope, tick, onChanged }: { scope: string | null; tick: nu
       <TableToolbar>
         <div className="flex items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por e-mail..." />
-          <FilterMenu
-            fields={[
-              {
-                key: "state",
-                label: "Situação",
-                all: "Todas as situações",
-                options: [
-                  ["pending", "Pendente"],
-                  ["accepted", "Aceito"],
-                  ["expired", "Expirado"],
-                  ["canceled", "Cancelado"],
-                ],
-              },
-            ]}
-            value={filters}
-            onChange={setFilters}
-          />
+          <FilterMenu fields={INVITE_STATES} value={filters} onChange={setFilters} />
         </div>
         <ListCount shown={list.items.length} total={list.total} noun="convites" />
       </TableToolbar>
@@ -615,12 +614,13 @@ function UserList({
 }) {
   const [q, setQ] = useUrlState("q");
   const sort = useSort<"createdAt" | "email" | "name">({ sort: "createdAt", dir: "desc" }, ["createdAt"]);
-  const [filters, setFilters] = useUrlFilters(staff ? landing() : {});
+  const [urlFilters, setFilters] = useUrlFilters(staff ? landing() : {});
   const orgs = useLoad(
     () => unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200, sort: "name", dir: "asc" } } })).then((p) => p.items),
     [],
   );
   const fields = userFilters(staff, scope, orgs.data);
+  const filters = known(urlFilters, fields);
   // scoped: only members of the chosen org
   const users = usePagedList(
     (a) =>

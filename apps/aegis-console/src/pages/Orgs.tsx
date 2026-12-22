@@ -2,7 +2,7 @@ import { ExternalLinkIcon, PauseCircleIcon, PlayCircleIcon, Trash2Icon } from "l
 import { useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
-import { activeCount, FilterMenu } from "@/components/filter-menu";
+import { activeCount, type FilterField, FilterMenu, known } from "@/components/filter-menu";
 import { ListCount, LoadMore } from "@/components/load-more";
 import { OrgDeleteDialog } from "@/components/org-delete";
 import { type RowAction, RowActions } from "@/components/row-actions";
@@ -175,6 +175,18 @@ function OrgTable({
   );
 }
 
+const STATUS_FILTERS: FilterField[] = [
+  {
+    key: "status",
+    label: "Situação",
+    all: "Todas as situações",
+    options: [
+      ["ACTIVE", "Ativo"],
+      ["SUSPENDED", "Suspenso"],
+    ],
+  },
+];
+
 export default function Orgs() {
   const { can } = usePermissions(null);
   const act = useAct();
@@ -182,7 +194,8 @@ export default function Orgs() {
   const [q, setQ] = useUrlState("q");
   // paged by the API; the search runs there too
   const sort = useSort<"slug" | "name" | "createdAt">({ sort: "slug", dir: "asc" }, ["createdAt"]);
-  const [filters, setFilters] = useUrlFilters();
+  const [urlFilters, setFilters] = useUrlFilters();
+  const filters = known(urlFilters, STATUS_FILTERS);
   // every org the person can see, whatever is chosen in "Ver como": this is where they find the others
   const orgs = usePagedList(
     (a) =>
@@ -242,21 +255,7 @@ export default function Orgs() {
       <TableToolbar hidden={sel.count > 0}>
         <div className="flex items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar organizações..." />
-          <FilterMenu
-            fields={[
-              {
-                key: "status",
-                label: "Situação",
-                all: "Todas as situações",
-                options: [
-                  ["ACTIVE", "Ativo"],
-                  ["SUSPENDED", "Suspenso"],
-                ],
-              },
-            ]}
-            value={filters}
-            onChange={setFilters}
-          />
+          <FilterMenu fields={STATUS_FILTERS} value={filters} onChange={setFilters} />
         </div>
         <ListCount shown={orgs.items.length} total={orgs.total} noun="organizações" />
       </TableToolbar>

@@ -19,7 +19,7 @@ import { Avatar, AvatarEditor } from "@/components/avatar";
 import { KvRow } from "@/components/cards";
 import { askConfirm } from "@/components/confirm-host";
 import { DangerRow, DangerZone } from "@/components/danger-zone";
-import { activeCount, type FilterField, FilterMenu } from "@/components/filter-menu";
+import { activeCount, type FilterField, FilterMenu, known } from "@/components/filter-menu";
 import { MODAL_TABS, WIDE_MODAL } from "@/components/group-parts";
 import { type Delivery, DeliveryField, INVITE_LINK, useInviteActions } from "@/components/link-actions";
 import { announceLink } from "@/components/link-host";
@@ -928,7 +928,8 @@ function Invitations({
   first?: "pending" | "expired";
 }) {
   const [q, setQ] = useUrlState("q.convites");
-  const [filters, setFilters] = useUrlFilters({ state: first }, "convites.");
+  const [urlFilters, setFilters] = useUrlFilters({ state: first }, "convites.");
+  const filters = known(urlFilters, INVITE_FILTERS);
   const state = filters.state as "pending" | "accepted" | "expired" | "canceled" | undefined;
   const invites = usePagedList(
     (a) => unwrap(client.GET("/admin/orgs/{id}/invitations", { params: { path: { id: orgId }, query: { ...a, state } } })),

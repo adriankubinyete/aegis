@@ -12,6 +12,18 @@ export type FilterField = {
   search?: string;
 };
 export type Filters = Record<string, string | undefined>;
+
+/**
+ * Only the values the fields offer (the URL is untrusted): an unknown key or value is dropped. A field whose options are
+ * still loading (empty) keeps its value.
+ */
+export const known = (v: Filters, fields: readonly FilterField[]): Filters =>
+  Object.fromEntries(
+    Object.entries(v).filter(([k, x]) => {
+      const f = fields.find((f) => f.key === k);
+      return f && (f.options.length === 0 || f.options.some(([o]) => o === x));
+    }),
+  );
 const ANY = "any";
 
 export const activeCount = (v: Filters) => Object.values(v).filter(Boolean).length;

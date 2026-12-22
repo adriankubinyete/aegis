@@ -11,7 +11,7 @@ test("every request schema of the API compiles", () => {
 
 test("refuses what the API refuses, in Portuguese", () => {
   expect(requestProblem("PATCH", "/me", undefined, { name: "a".repeat(121) })).toBe('"name" passa do limite de 120 caracteres.');
-  expect(requestProblem("PATCH", "/me", undefined, { name: "   " })).toBe('"name" não pode ficar vazio.');
+  expect(requestProblem("PATCH", "/me", undefined, { name: "" })).toBe('"name" não pode ficar vazio.');
   expect(requestProblem("GET", "/admin/apps", { q: "x".repeat(101) }, undefined)).toContain("100 caracteres");
 });
 

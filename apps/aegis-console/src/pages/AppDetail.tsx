@@ -91,6 +91,7 @@ function EditValue({
   value,
   onOpen,
   submit,
+  ready,
   onDone,
   children,
 }: {
@@ -99,6 +100,8 @@ function EditValue({
   value: React.ReactNode;
   onOpen: () => void;
   submit: () => Promise<unknown>;
+  /** false while the value cannot be sent (a list the API needs one item in) */
+  ready?: boolean;
   onDone: () => void;
   children: React.ReactNode;
 }) {
@@ -118,7 +121,7 @@ function EditValue({
           className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/edit:opacity-100 group-focus-visible/edit:opacity-100"
         />
       </button>
-      <FormDialog open={open} onOpenChange={setOpen} icon={<PencilIcon />} title={label} submit={submit} onDone={onDone}>
+      <FormDialog open={open} onOpenChange={setOpen} icon={<PencilIcon />} title={label} submit={submit} onDone={onDone} ready={ready}>
         {children}
       </FormDialog>
     </>
@@ -262,6 +265,7 @@ function AppSettingRows({
               label="URIs de redirecionamento"
               onOpen={() => setRedirects(a.redirectUris)}
               submit={() => patch({ redirectUris: redirects })}
+              ready={redirects.length > 0}
               onDone={onDone}
               value={<UriList uris={a.redirectUris} empty="nenhuma" />}
             >
