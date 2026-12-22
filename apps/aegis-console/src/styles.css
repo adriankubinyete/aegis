@@ -20,7 +20,8 @@
   --destructive: light-dark(#b4231a, #ff7a6e);
   --ring: light-dark(#1e3a8a, #22d3ee);
   --link: light-dark(#1e3a8a, #8fb0ff);
-  --hover: light-dark(#e1eafc, #1d222f);
+  /* neutral gray, no blue: the hover and the selected item of menus, the sidebar and tables */
+  --hover: light-dark(#ececef, #26262b);
   --hover-foreground: light-dark(#090f22, #ededf0);
   --selected: light-dark(#e1eafc, #1d222f);
   --selected-foreground: light-dark(#090f22, #ededf0);

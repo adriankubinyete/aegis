@@ -10,11 +10,12 @@ export const RadioGroupItem = ({ className, ...p }: React.ComponentProps<typeof 
   <R.Item
     data-slot="radio-group-item"
     className={cn(
-      "grid size-4.5 shrink-0 place-items-center rounded-full border-[1.5px] border-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary",
+      "grid size-4.5 shrink-0 place-items-center rounded-full border-[1.5px] border-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-link",
       className,
     )}
     {...p}
   >
-    <R.Indicator className="size-2 rounded-full bg-primary" />
+    {/* the link blue: the primary navy is too dark on the dark ground */}
+    <R.Indicator className="size-2 rounded-full bg-link" />
   </R.Item>
 );
