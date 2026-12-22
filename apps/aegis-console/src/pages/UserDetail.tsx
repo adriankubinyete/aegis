@@ -594,7 +594,6 @@ function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
       () => (notify("success", done), onChanged()),
     );
   };
-  const reset = () => clear(undefined, "Redefinir o segundo fator?", "Segundo fator redefinido.");
   /** `what` completes the button's name, for who does not see the row */
   const small = (label: string, what: string, onClick: () => void) => (
     <Button
@@ -655,27 +654,6 @@ function SecurityTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
         />
       </SettingsGroup>
       <p className="mt-2 px-4 text-xs text-muted-foreground">Conta criada em {when(d.user.createdAt)}.</p>
-      <section className="mt-10">
-        <h2 className="mb-4 px-4 text-base font-semibold text-destructive">Zona de perigo</h2>
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive-bg/40 px-4 py-3">
-          <div className="min-w-0">
-            <div className="font-medium">Redefinir segundo fator</div>
-            <p className="text-sm text-muted-foreground">
-              Apaga chaves de acesso, app autenticador e códigos de recuperação, desconecta o Google e encerra as sessões. Quem tiver a
-              senha cadastra um novo.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            className="border-destructive/60 text-destructive hover:bg-destructive/10 hover:text-destructive"
-            onClick={reset}
-            disabled={act.busy}
-          >
-            <ShieldOffIcon />
-            Redefinir
-          </Button>
-        </div>
-      </section>
     </div>
   );
 }
