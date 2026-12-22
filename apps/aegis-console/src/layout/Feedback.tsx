@@ -28,8 +28,9 @@ export function Feedback() {
       <FormDialog
         open={open}
         onOpenChange={setOpen}
+        icon={<MessageSquareHeartIcon />}
         title="Enviar feedback"
-        description="Conte o que deu errado ou o que poderia ser melhor."
+        subtitle="Conte o que deu errado ou o que poderia ser melhor."
         submitLabel="Enviar"
         submit={() => unwrap(client.POST("/me/feedback", { body: { message: text, page: location.pathname.slice(0, 300) } }))}
         onDone={() => (setText(""), notify("success", "Obrigado, recebemos seu feedback."))}
