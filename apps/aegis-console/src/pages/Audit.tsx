@@ -248,10 +248,10 @@ function Row({ e, onOpen }: { e: Event; onOpen: () => void }) {
   return (
     <TableRow className="cursor-pointer" onClick={onOpen}>
       <TableCell className="text-center whitespace-nowrap text-muted-foreground tabular-nums">{when(e.at)}</TableCell>
-      <TableCell>
+      <TableCell className="text-center">
         {e.actorAppId ? (
           // an application acted, through /v1; the person it did it for goes below
-          <span className="flex items-center gap-2.5">
+          <span className="inline-flex items-center gap-2.5 text-left">
             <AppIcon id={e.actorAppId} url={null} name={e.actorAppName ?? "?"} size={22} />
             <span className="grid">
               <span className="font-medium">{e.actorAppName ?? "aplicativo excluído"}</span>
@@ -259,7 +259,7 @@ function Row({ e, onOpen }: { e: Event; onOpen: () => void }) {
             </span>
           </span>
         ) : e.actorEmail ? (
-          <span className="flex items-center gap-2.5">
+          <span className="inline-flex items-center gap-2.5 text-left">
             <Avatar
               url={e.actorId ? userAvatar(e.actorId, e.actorAvatarUpdatedAt) : null}
               name={e.actorEmail}
@@ -273,7 +273,7 @@ function Row({ e, onOpen }: { e: Event; onOpen: () => void }) {
           <span className="text-muted-foreground">{actorText(e)}</span>
         )}
       </TableCell>
-      <TableCell>
+      <TableCell className="text-center">
         <Badge tone={verb.tone} dot={false}>
           {verb.label}
         </Badge>
@@ -307,8 +307,8 @@ function EventList({ list, onOpen }: { list: PagedList<Event>; onOpen: (e: Event
         <TableHeader>
           <TableRow>
             <TableHead className="text-center">Data/Hora</TableHead>
-            <TableHead>Usuário</TableHead>
-            <TableHead>Ação</TableHead>
+            <TableHead className="text-center">Usuário</TableHead>
+            <TableHead className="text-center">Ação</TableHead>
             <TableHead>Recurso</TableHead>
             <TableHead className="w-28! text-center!">Detalhes</TableHead>
           </TableRow>
