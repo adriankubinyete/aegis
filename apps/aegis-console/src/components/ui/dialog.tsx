@@ -198,9 +198,9 @@ export function AlertDialogContent({
             <XIcon />
           </IconButton>
         </AD.Cancel>
-        <div className="flex flex-col items-center px-8 pt-9 pb-3 text-center">
+        <div className="flex flex-col items-center px-8 pt-7 pb-3 text-center">
           {icon && <div className={cn("grid size-14 place-items-center rounded-2xl [&_svg]:size-6.5", ICON_TONE[tone])}>{icon}</div>}
-          <AD.Title className={cn("text-lg font-semibold text-balance", icon && "mt-5")}>{title}</AD.Title>
+          <AD.Title className={cn("text-lg font-semibold text-balance", icon && "mt-3.5")}>{title}</AD.Title>
           {description && <AD.Description className="mt-2.5 text-sm/[1.6] text-pretty text-muted-foreground">{description}</AD.Description>}
         </div>
         {children}
