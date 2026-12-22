@@ -90,6 +90,9 @@ import { PrismaWebhooksService } from "./webhooks/service";
 /** pages a person sees on the way into an application */
 const BRANDED = new Set(["/login", "/login/stepup", "/login/recovery-codes", "/forgot", "/password", "/invite", "/authorize"]);
 
+/** the account bootstrap recreates at every start (SEED_*): it cannot be deleted or suspended */
+const seedLogin = (env: Env) => (env.SEED_OWNER_LOGIN && env.SEED_OWNER_PASSWORD ? env.SEED_OWNER_LOGIN : null);
+
 export async function buildApp(
   env: Env,
   opts: { logStream?: { write(line: string): void }; cache?: Cache; mailer?: Mailer | null; google?: GoogleClient } = {},
@@ -454,6 +457,7 @@ export async function buildApp(
         health: () => runChecks(checks),
         settings,
         production: env.NODE_ENV === "production",
+        seedLogin: seedLogin(env),
       },
       guards,
     ),

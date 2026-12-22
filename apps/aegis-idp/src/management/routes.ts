@@ -19,7 +19,7 @@ import type { WebhooksService } from "../webhooks";
 import { type AccountDeps, accountRoutes } from "./accounts";
 import { imageRoutes } from "./images";
 import { meRoutes } from "./me";
-import { type UserPageDeps, userPageRoutes } from "./user-page";
+import { isSeed, type UserPageDeps, userPageRoutes } from "./user-page";
 
 type Deps = UserPageDeps &
   AccountDeps & {
@@ -68,7 +68,7 @@ function userSuspension(app: App, d: Deps, g: Guards, path: Path, status: Status
           tag: "Users",
           summary: sus ? "Suspend a user" : "Unsuspend a user",
           description: sus
-            ? "Globally disables the account in every organization."
+            ? "Globally disables the account in every organization. `409` for the bootstrap account (`SEED_OWNER_LOGIN`)."
             : "Re-enables a suspended account. Revoked sessions and tokens are not restored.",
           who: "users:suspend. People with access to Aegis can only be touched by someone with full access. You cannot suspend yourself.",
           effects: sus ? "Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL." : undefined,
@@ -81,8 +81,9 @@ function userSuspension(app: App, d: Deps, g: Guards, path: Path, status: Status
     async (req) => {
       const actor = actorOf(req);
       if (sus && req.params.id === actor.userId) throw new AppError(409, "conflict", "You cannot suspend yourself");
-      await users.mustGet(req.params.id);
+      const target = await users.mustGet(req.params.id);
       policy.assert(policy.suspendUser(await orgs.platformFacts(actor.userId), await aegisPerms.hasAccess(req.params.id)));
+      if (sus && isSeed(d, target.email)) throw new AppError(409, "conflict", "The bootstrap account cannot be suspended");
       await users.setStatus(req.params.id, status);
       if (sus) await Promise.all([auth.revokeUserSessions(req.params.id), oidc.revoke({ userId: req.params.id })]);
       await audit.recordFrom(req, { action: `user.${path}`, targetType: "user", targetId: req.params.id });
@@ -204,6 +205,7 @@ function userDeletion(app: App, d: Deps, g: Guards) {
     if (id === actor.userId) throw new AppError(409, "conflict", "You cannot delete yourself");
     const user = await users.mustGet(id);
     policy.assert(policy.deleteUser(await orgs.platformFacts(actor.userId), await aegisPerms.hasAccess(id)));
+    if (isSeed(d, user.email)) throw new AppError(409, "conflict", "The bootstrap account cannot be deleted");
     await Promise.all([orgs.assertNotOnlyOwner(id), aegisPerms.assertNotLastAdmin(id)]);
     await invitations.cancelAllTo(user.email);
     await users.remove(id);
@@ -224,7 +226,7 @@ function userDeletion(app: App, d: Deps, g: Guards) {
           tag: "Users",
           summary: "Delete a user",
           description:
-            "Deletes the account with its password, second factors, Google connection, picture, sessions, memberships and application access, and withdraws the open invitations to its email. There is no way back: the same email can have a new account, with another id. To stop someone for a while, suspend instead. `409` while the person is the only active OWNER of an organization, or the last one with full access to Aegis.",
+            "Deletes the account with its password, second factors, Google connection, picture, sessions, memberships and application access, and withdraws the open invitations to its email. There is no way back: the same email can have a new account, with another id. To stop someone for a while, suspend instead. `409` while the person is the only active OWNER of an organization, or the last one with full access to Aegis, and always for the bootstrap account (`SEED_OWNER_LOGIN`).",
           who: "users:delete. People with access to Aegis can only be deleted by someone with full access. Not yourself.",
           effects:
             "Ends every session and revokes every refresh-token family; access tokens die by TTL. Applications the person could use get `member.updated` (`access: false`) and `user.deleted`.",

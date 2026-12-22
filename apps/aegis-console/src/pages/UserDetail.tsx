@@ -235,6 +235,8 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
   );
 }
 
+const SEED_NOTE = "É a conta de emergência do Aegis (SEED_OWNER_LOGIN), que não pode ser suspensa nem excluída.";
+
 /** Reset the second factor, suspend or reactivate, delete: each asks first. */
 function UserDanger({ user, onDone }: { user: Overview["user"]; onDone: () => void }) {
   const act = useAct();
@@ -294,10 +296,12 @@ function UserDanger({ user, onDone }: { user: Overview["user"]; onDone: () => vo
             text={
               suspended
                 ? "A pessoa volta a entrar nos aplicativos das organizações dela."
-                : "A pessoa não entra em nenhum aplicativo e as sessões dela são encerradas até reativar."
+                : user.seed
+                  ? SEED_NOTE
+                  : "A pessoa não entra em nenhum aplicativo e as sessões dela são encerradas até reativar."
             }
             action={
-              <Button variant={suspended ? "default" : "destructive"} disabled={act.busy} onClick={toggle}>
+              <Button variant={suspended ? "default" : "destructive"} disabled={act.busy || (user.seed && !suspended)} onClick={toggle}>
                 {suspended ? "Reativar" : "Suspender"}
               </Button>
             }
@@ -307,9 +311,9 @@ function UserDanger({ user, onDone }: { user: Overview["user"]; onDone: () => vo
           <DangerRow
             icon={<Trash2Icon aria-hidden />}
             title="Excluir este usuário"
-            text="Apaga a conta e tira a pessoa de todas as organizações."
+            text={user.seed ? SEED_NOTE : "Apaga a conta e tira a pessoa de todas as organizações."}
             action={
-              <Button variant="danger" disabled={act.busy} onClick={() => setDeleting(true)}>
+              <Button variant="danger" disabled={act.busy || user.seed} onClick={() => setDeleting(true)}>
                 Excluir usuário
               </Button>
             }

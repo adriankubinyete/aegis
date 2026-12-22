@@ -229,3 +229,18 @@ describe("the roles of a company", () => {
     ok(await b.req("GET", `/admin/me/permissions?orgId=${f.globex}`), 404);
   });
 });
+
+test("the bootstrap account (SEED_OWNER_LOGIN) is never deleted nor suspended, even by another admin", async () => {
+  const id = await person("second-admin@example.com");
+  await giveAegis(c, id, "admin");
+  const other = await login("second-admin@example.com");
+  const seed = await c.services.users.byEmail(OWNER[0]);
+  if (!seed) throw new Error("no seed account");
+  const del = await other.req("DELETE", `/admin/users/${seed.id}`);
+  ok(del, 409);
+  expect(del.json().error.message).toBe("The bootstrap account cannot be deleted");
+  ok(await other.req("POST", `/admin/users/${seed.id}/suspend`), 409);
+  const bulk = await other.req("POST", "/admin/users/delete", { json: { userIds: [seed.id] } });
+  expect(bulk.json().refused[0]?.message).toBe("The bootstrap account cannot be deleted");
+  expect((await other.req("GET", `/admin/users/${seed.id}/overview`)).json().user.seed).toBe(true);
+});

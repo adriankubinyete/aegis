@@ -26,6 +26,8 @@ export const BY_MESSAGE: Record<string, string> = {
   "This person is the only owner of an organization; give it another owner or delete it first":
     "Essa pessoa é a única dona de uma organização. Promova outro dono ou exclua a organização antes.",
   "You cannot suspend yourself": "Você não pode suspender a si mesmo.",
+  "The bootstrap account cannot be deleted": "A conta de emergência do Aegis (SEED_OWNER_LOGIN) não pode ser excluída.",
+  "The bootstrap account cannot be suspended": "A conta de emergência do Aegis (SEED_OWNER_LOGIN) não pode ser suspensa.",
   "You cannot make a password link for yourself": 'Para trocar a sua própria senha, use "Esqueci minha senha" na tela de login.',
   "The account is suspended": "A conta está suspensa. Reative antes de gerar um link.",
   "A service account has no password": "Contas de serviço não têm senha.",

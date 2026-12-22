@@ -4413,7 +4413,7 @@
         "tags": [
           "Users"
         ],
-        "description": "Deletes the account with its password, second factors, Google connection, picture, sessions, memberships and application access, and withdraws the open invitations to its email. There is no way back: the same email can have a new account, with another id. To stop someone for a while, suspend instead. `409` while the person is the only active OWNER of an organization, or the last one with full access to Aegis.\n\n**Who may call:** users:delete. People with access to Aegis can only be deleted by someone with full access. Not yourself.\n\n**Side effects:** Ends every session and revokes every refresh-token family; access tokens die by TTL. Applications the person could use get `member.updated` (`access: false`) and `user.deleted`.\n\n**Audit event:** `user.delete (metadata: email, name)`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Deletes the account with its password, second factors, Google connection, picture, sessions, memberships and application access, and withdraws the open invitations to its email. There is no way back: the same email can have a new account, with another id. To stop someone for a while, suspend instead. `409` while the person is the only active OWNER of an organization, or the last one with full access to Aegis, and always for the bootstrap account (`SEED_OWNER_LOGIN`).\n\n**Who may call:** users:delete. People with access to Aegis can only be deleted by someone with full access. Not yourself.\n\n**Side effects:** Ends every session and revokes every refresh-token family; access tokens die by TTL. Applications the person could use get `member.updated` (`access: false`) and `user.deleted`.\n\n**Audit event:** `user.delete (metadata: email, name)`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -18908,7 +18908,7 @@
         "tags": [
           "Users"
         ],
-        "description": "Globally disables the account in every organization.\n\n**Who may call:** users:suspend. People with access to Aegis can only be touched by someone with full access. You cannot suspend yourself.\n\n**Side effects:** Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.\n\n**Audit event:** `user.suspend`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Globally disables the account in every organization. `409` for the bootstrap account (`SEED_OWNER_LOGIN`).\n\n**Who may call:** users:suspend. People with access to Aegis can only be touched by someone with full access. You cannot suspend yourself.\n\n**Side effects:** Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.\n\n**Audit event:** `user.suspend`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -20308,6 +20308,10 @@
                           "description": "when the person first used a link that only their inbox had",
                           "type": "string",
                           "format": "date-time"
+                        },
+                        "seed": {
+                          "type": "boolean",
+                          "description": "the bootstrap account (SEED_OWNER_LOGIN): it cannot be deleted or suspended"
                         }
                       },
                       "required": [
@@ -20318,7 +20322,8 @@
                         "createdAt",
                         "avatarUpdatedAt",
                         "activated",
-                        "emailVerifiedAt"
+                        "emailVerifiedAt",
+                        "seed"
                       ],
                       "additionalProperties": false
                     },

@@ -22,7 +22,12 @@ export type UserPageDeps = {
   credentials: CredentialsService;
   /** counts only: never a secret */
   factorSummary: (userId: string) => Promise<{ passkeys: number; totp: boolean; recoveryCodes: number; google: string | null }>;
+  /** SEED_OWNER_LOGIN: the way back in, recreated at every start; it cannot be deleted or suspended */
+  seedLogin: string | null;
 };
+
+/** the bootstrap account (SEED_OWNER_LOGIN) */
+export const isSeed = (d: { seedLogin: string | null }, email: string) => !!d.seedLogin && email.toLowerCase() === d.seedLogin;
 
 const role = z.enum(["OWNER", "ADMIN", "MEMBER"]);
 const access = z.object({
@@ -42,6 +47,7 @@ const overview = z.object({
     avatarUpdatedAt: z.date().nullable(),
     activated: z.boolean().describe("false: the account waits for the person to choose a password"),
     emailVerifiedAt: z.date().nullable().describe("when the person first used a link that only their inbox had"),
+    seed: z.boolean().describe("the bootstrap account (SEED_OWNER_LOGIN): it cannot be deleted or suspended"),
   }),
   factors: z.object({
     passkeys: z.number(),
@@ -104,6 +110,7 @@ export function userPageRoutes(app: App, d: UserPageDeps, g: Guards) {
           avatarUpdatedAt: user.avatarUpdatedAt,
           activated: user.kind === "SERVICE" || (await d.credentials.activated(user.id)),
           emailVerifiedAt: user.emailVerifiedAt,
+          seed: isSeed(d, user.email),
         },
         factors,
         lastLoginAt: logins.items[0]?.at ?? null,

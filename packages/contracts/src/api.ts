@@ -2882,7 +2882,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a user
-         * @description Deletes the account with its password, second factors, Google connection, picture, sessions, memberships and application access, and withdraws the open invitations to its email. There is no way back: the same email can have a new account, with another id. To stop someone for a while, suspend instead. `409` while the person is the only active OWNER of an organization, or the last one with full access to Aegis.
+         * @description Deletes the account with its password, second factors, Google connection, picture, sessions, memberships and application access, and withdraws the open invitations to its email. There is no way back: the same email can have a new account, with another id. To stop someone for a while, suspend instead. `409` while the person is the only active OWNER of an organization, or the last one with full access to Aegis, and always for the bootstrap account (`SEED_OWNER_LOGIN`).
          *
          *     **Who may call:** users:delete. People with access to Aegis can only be deleted by someone with full access. Not yourself.
          *
@@ -11366,7 +11366,7 @@ export interface paths {
         put?: never;
         /**
          * Suspend a user
-         * @description Globally disables the account in every organization.
+         * @description Globally disables the account in every organization. `409` for the bootstrap account (`SEED_OWNER_LOGIN`).
          *
          *     **Who may call:** users:suspend. People with access to Aegis can only be touched by someone with full access. You cannot suspend yourself.
          *
@@ -12362,6 +12362,8 @@ export interface paths {
                                  * @description when the person first used a link that only their inbox had
                                  */
                                 emailVerifiedAt: string | null;
+                                /** @description the bootstrap account (SEED_OWNER_LOGIN): it cannot be deleted or suspended */
+                                seed: boolean;
                             };
                             factors: {
                                 passkeys: number;
