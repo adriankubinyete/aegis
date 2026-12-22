@@ -1,8 +1,8 @@
-import { SquarePenIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
 import { CopyField } from "@/components/copy-button";
+import { GroupName } from "@/components/group-parts";
 import { type MyOrg, ORG_ROLE_LABEL, PersonBadge } from "@/components/person-badge";
 import { accountColumn, SettingsGroup, SettingsRow } from "@/components/settings";
 import { Badge } from "@/components/ui/badge";
@@ -101,65 +101,20 @@ function Access({ orgs, org, staff }: { orgs: MyOrg[]; org: MyOrg | undefined; s
   );
 }
 
-/**
- * The name, changed in place where it is clicked. `big` is the badge's title. The pencil has no block of its own on
- * hover: it only gets brighter.
- */
+/** The name, changed in place where it is clicked (the same field as the user page's title). `big` is the badge's title. */
 function NameField({ name, onSaved, big }: { name: string; onSaved: () => void; big?: boolean }) {
-  const act = useAct();
-  const [draft, setDraft] = useState<string | null>(null);
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    const next = draft?.trim();
-    if (!next || next === name) return setDraft(null);
-    act.run(
-      () => unwrap(client.PATCH("/me", { body: { name: next } })),
-      () => (notify("success", "Nome salvo."), setDraft(null), onSaved()),
-    );
-  };
-  if (draft === null)
-    return (
-      <div className="flex min-w-0 items-center gap-2">
-        {big ? (
-          <h1 className="min-w-0 text-2xl leading-tight font-semibold tracking-tight text-balance break-words">{name}</h1>
-        ) : (
-          <span className="min-w-0 truncate">{name}</span>
-        )}
-        <button
-          type="button"
-          aria-label="Editar nome"
-          title="Editar nome"
-          className="shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          onClick={() => setDraft(name)}
-        >
-          <SquarePenIcon aria-hidden className={big ? "size-4.5" : "size-4"} />
-        </button>
-      </div>
-    );
-  const size = big ? "sm" : "default";
-  // on the narrow badge the field takes the whole line and the buttons go under it, on the right
-  return (
-    <form className={big ? "grid gap-2" : "flex flex-wrap gap-2"} onSubmit={save} onKeyDown={(e) => e.key === "Escape" && setDraft(null)}>
-      <Input
-        autoFocus
-        aria-label="Nome"
-        required
-        maxLength={120}
-        className="min-w-40 flex-1"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-      />
-      <div className={big ? "flex justify-end gap-2" : "contents"}>
-        <Button type="button" variant="ghost" size={size} disabled={act.busy} onClick={() => setDraft(null)}>
-          Cancelar
-        </Button>
-        <Button type="submit" variant="default" size={size} disabled={act.busy}>
-          Salvar
-        </Button>
-      </div>
-      <ActionError error={act.error} />
-    </form>
+  const field = (
+    <GroupName
+      name={name}
+      label="Nome"
+      max={120}
+      saved={() => "Nome salvo."}
+      inputClass={big ? "h-9 w-64 text-xl font-semibold" : "h-8 w-56"}
+      save={(next) => unwrap(client.PATCH("/me", { body: { name: next } }))}
+      onDone={onSaved}
+    />
   );
+  return big ? <h1 className="min-w-0 text-2xl leading-tight font-semibold tracking-tight">{field}</h1> : field;
 }
 
 /**
