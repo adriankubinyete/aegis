@@ -820,13 +820,17 @@ function DeleteResource({ appId, perms, onDone }: { appId: string; perms: Perm[]
 function DangerZone({ app: a }: { app: App }) {
   const [typed, setTyped] = useState("");
   return (
-    <Card title="Zona de perigo" className="border-destructive/40">
+    <Card
+      title="Zona de perigo"
+      className="border-danger-solid [&_[data-slot=card-header]]:border-danger-solid/50 [&_[data-slot=card-title]]:text-destructive"
+    >
       <dl className={cardListClass}>
         <KvRow
           label="Excluir aplicativo"
           action={
             <FormDialog
               trigger="Excluir aplicativo"
+              triggerClassName="border-danger-solid text-destructive hover:bg-destructive-bg hover:text-destructive"
               title="Excluir o aplicativo"
               description={`Para confirmar, digite o slug: ${a.slug}`}
               submitLabel="Excluir para sempre"
