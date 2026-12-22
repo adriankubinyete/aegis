@@ -24,7 +24,7 @@ export function ColorPicker({
           type="button"
           aria-label={`${label}: escolher cor`}
           className={cn(
-            "size-8 shrink-0 cursor-pointer rounded-md border border-input shadow-xs outline-none transition-[border-color,box-shadow] duration-100 hover:border-muted-foreground hover:ring-3 hover:ring-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/35",
+            "size-8 shrink-0 cursor-pointer rounded-md border border-input shadow-xs outline-none transition-[border-color,box-shadow] duration-100 hover:border-muted-foreground hover:ring-3 hover:ring-foreground/10 focus-visible:ring-3 focus-visible:ring-foreground/8",
             className,
           )}
           style={{ background: value }}
@@ -40,7 +40,7 @@ export function ColorPicker({
             onChange={(c) => onChange(c.toLowerCase())}
             aria-label={`${label} (hex)`}
             maxLength={6}
-            className="h-8 w-full min-w-0 rounded-md border border-input bg-card px-2 font-mono text-sm uppercase outline-none focus-visible:border-primary"
+            className="h-8 w-full min-w-0 rounded-md border border-input bg-card px-2 font-mono text-sm uppercase outline-none focus-visible:border-foreground/40"
           />
         </div>
       </PopoverContent>

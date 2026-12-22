@@ -16,7 +16,7 @@ export function SelectTrigger({ className, children, ...p }: React.ComponentProp
       data-slot="select-trigger"
       className={cn(
         fieldClass,
-        "group flex h-9 items-center gap-2 text-left whitespace-nowrap data-[placeholder]:text-muted-foreground data-[state=open]:border-primary data-[state=open]:ring-3 data-[state=open]:ring-ring/35 [&>span]:truncate",
+        "group flex h-9 items-center gap-2 text-left whitespace-nowrap data-[placeholder]:text-muted-foreground data-[state=open]:border-foreground/40 data-[state=open]:ring-3 data-[state=open]:ring-foreground/8 [&>span]:truncate",
         className,
       )}
       {...p}

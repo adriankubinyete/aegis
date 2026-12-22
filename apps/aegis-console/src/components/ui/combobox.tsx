@@ -51,7 +51,7 @@ export function Combobox({
         disabled={disabled}
         className={cn(
           fieldClass,
-          "group flex h-9 items-center gap-2 text-left whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:border-primary data-[state=open]:ring-3 data-[state=open]:ring-ring/35",
+          "group flex h-9 items-center gap-2 text-left whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:border-foreground/40 data-[state=open]:ring-3 data-[state=open]:ring-foreground/8",
           className,
         )}
       >
