@@ -586,7 +586,16 @@ function UserTable({
 function userFilters(staff: boolean, scope: string | null, orgs: { id: string; name: string }[] = []): FilterField[] {
   const common = staff ? [...USER_FILTERS, USAGE_FILTER] : USER_FILTERS;
   if (scope) return common;
-  return [{ key: "org", label: "Organização", all: "Todas as organizações", options: orgs.map((o) => [o.id, o.name] as const) }, ...common];
+  return [
+    {
+      key: "org",
+      label: "Organização",
+      all: "Todas as organizações",
+      search: "Buscar organização...",
+      options: orgs.map((o) => [o.id, o.name] as const),
+    },
+    ...common,
+  ];
 }
 
 /** The accounts: sorted by a click on a column, filtered by status and kind, 50 at a time as the list scrolls. */
