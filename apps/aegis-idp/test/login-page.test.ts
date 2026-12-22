@@ -65,7 +65,7 @@ describe("sign-in page", () => {
 
   test("names the app from return_to, escaped as text", async () => {
     const body = await page(`/authorize?response_type=code&client_id=${f.clientId}&scope=openid`);
-    expect(body).toContain("para continuar em <strong>Demo &lt;b&gt;App&lt;/b&gt;</strong>");
+    expect(body).toContain('para continuar em<strong class="app-line">Demo &lt;b&gt;App&lt;/b&gt;</strong>');
     expect(body).not.toContain("<b>App</b>");
   });
 

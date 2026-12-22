@@ -85,6 +85,7 @@ details{margin-top:20px}summary{cursor:pointer}
 .qr{display:block;width:12rem;height:12rem;margin:1rem auto;background:#fff;border-radius:8px}
 code.secret{display:block;word-break:break-all;text-align:center;font-size:.9rem}
 .head{text-align:center;margin-bottom:16px}.head h1{text-wrap:balance}.head .sub{margin:6px 0 0;text-wrap:balance}
+.app-line{display:block;margin-top:2px}
 .app-icon{display:inline-block;width:20px;height:20px;margin-right:7px;vertical-align:-5px;border-radius:5px;object-fit:cover}
 [data-style="cgit"] .app-icon{border-radius:0}
 /* recovery codes */

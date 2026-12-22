@@ -4,7 +4,7 @@
 <div class="head">
   <h1><%= it.connect ? "Conectar o Google" : it.confirm ? "Confirme que é você" : "Entrar" %></h1>
   <% if (it.connect) { %><p class="sub">Já existe uma conta com <strong><%= it.connect %></strong>. Digite a senha dela uma vez e, da próxima, entre direto com o Google.</p><% } %>
-  <% if (it.app && !it.brand?.color && !it.connect) { %><p class="sub"><% if (it.app.iconUrl) { %><img class="app-icon" src="<%= it.app.iconUrl %>" alt="" width="20" height="20"><% } %>para continuar em <strong><%= it.app.name %></strong></p><% } %>
+  <% if (it.app && !it.brand?.color && !it.connect) { %><p class="sub">para continuar em<strong class="app-line"><% if (it.app.iconUrl) { %><img class="app-icon" src="<%= it.app.iconUrl %>" alt="" width="20" height="20"><% } %><%= it.app.name %></strong></p><% } %>
 </div>
 <% if (it.notice) { %><p class="note <%= it.notice.tone %>" role="<%= it.notice.tone === "bad" ? "alert" : "status" %>"><%= it.notice.text %></p><% } %>
 <form method="post" action="/login" data-login-form>
