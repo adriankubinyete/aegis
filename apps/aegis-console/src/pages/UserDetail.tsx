@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cardClass } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { SearchInput } from "@/components/ui/search-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { notify } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -37,6 +38,7 @@ import { plural } from "@/lib/chart";
 import { actorText, EVENT } from "@/lib/events";
 import { originText } from "@/lib/origin";
 import { CanContext, usePermissions } from "@/lib/perms";
+import { matches } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
@@ -391,18 +393,21 @@ function OrgsTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
   const { can } = usePermissions(null);
   const [openId, setOpenId] = useState<string>();
   const open = d.memberships.find((m) => m.memberId === openId);
+  const [q, setQ] = useState("");
+  const shown = d.memberships.filter((m) => matches(q, m.orgName));
   return (
     <div className="grid gap-3">
-      {can("members:invite") && (
-        <div className="flex justify-end">
-          <AddToOrg userId={d.user.id} memberOf={d.memberships.map((m) => m.orgId)} onDone={onChanged} />
-        </div>
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SearchInput value={q} onChange={setQ} shortcut label="Buscar organizações" placeholder="Buscar organizações..." />
+        {can("members:invite") && <AddToOrg userId={d.user.id} memberOf={d.memberships.map((m) => m.orgId)} onDone={onChanged} />}
+      </div>
       {d.memberships.length === 0 ? (
         <Empty icon={<Building2Icon />}>Não está em nenhuma organização</Empty>
+      ) : shown.length === 0 ? (
+        <Empty icon={<Building2Icon />}>Nenhuma organização com "{q}"</Empty>
       ) : (
         <ul className={cn(cardClass, "overflow-hidden")}>
-          {d.memberships.map((m) => (
+          {shown.map((m) => (
             <SettingsRow
               key={m.memberId}
               avatar={
