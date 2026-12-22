@@ -86,7 +86,7 @@ export function ChipInput({
       <div
         data-slot="chip-input"
         aria-invalid={invalid || badCount > 0 || undefined}
-        className="flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-lg border border-input bg-card px-2 py-1.5 text-sm hover:border-muted-foreground focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/35 aria-invalid:border-destructive"
+        className="flex min-h-9 w-full min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-card px-2 py-1.5 text-sm hover:border-muted-foreground focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/35 aria-invalid:border-destructive"
       >
         {value.map((v, i) => {
           const bad = validate ? !validate(v) : false;
@@ -101,7 +101,7 @@ export function ChipInput({
             >
               <button
                 type="button"
-                className="truncate text-left select-text"
+                className="min-w-0 truncate text-left select-text"
                 title={bad ? `${v} (inválido)` : `${v} (clique para editar)`}
                 onClick={() => edit(i)}
               >

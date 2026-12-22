@@ -100,7 +100,7 @@ export function ModalHeader({
 }
 
 export const DialogBody = ({ className, ...p }: React.ComponentProps<"div">) => (
-  <div data-slot="dialog-body" className={cn("grid gap-3 px-5 pb-4.5", className)} {...p} />
+  <div data-slot="dialog-body" className={cn("grid grid-cols-[minmax(0,1fr)] gap-3 px-5 pb-4.5", className)} {...p} />
 );
 export const DialogFooter = ({ className, ...p }: React.ComponentProps<"div">) => (
   <div data-slot="dialog-footer" className={cn("mt-auto flex justify-end gap-2 border-t px-5 py-3", className)} {...p} />
