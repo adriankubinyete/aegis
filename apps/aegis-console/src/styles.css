@@ -20,11 +20,11 @@
   --destructive: light-dark(#b4231a, #ff7a6e);
   --ring: light-dark(#1e3a8a, #22d3ee);
   --link: light-dark(#1e3a8a, #8fb0ff);
-  /* neutral gray, no blue: the hover and the selected item of menus, the sidebar and tables */
-  --hover: light-dark(#ececef, #232327);
+  /* translucent white (black on light), no blue: the hover of menus, the sidebar and tables */
+  --hover: light-dark(rgb(0 0 0 / 0.045), rgb(255 255 255 / 0.05));
   --hover-foreground: light-dark(#090f22, #ededf0);
-  /* the item you are on (sidebar): a step lighter than the hover, still gray */
-  --selected: light-dark(#e4e4e8, #2a2a30);
+  /* the item you are on (sidebar): a step stronger than the hover; both translucent, so they suit any ground */
+  --selected: light-dark(rgb(0 0 0 / 0.075), rgb(255 255 255 / 0.09));
   --selected-foreground: light-dark(#090f22, #ededf0);
 }
 
