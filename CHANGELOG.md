@@ -2,6 +2,38 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.4.5](https://github.com/adriankubinyete/aegis/compare/v0.4.4...v0.4.5) (2026-12-22)
+
+### Funcionalidades
+
+- agrupa as linhas de log do mesmo pedido ([923cfa3](https://github.com/adriankubinyete/aegis/commit/923cfa35484739915eed7b3b0e9600af08138ccc))
+- guarda a busca e os filtros das listas na url ([f3fedc8](https://github.com/adriankubinyete/aegis/commit/f3fedc89b19d7f91a31f259fef819339db0891d2))
+- mostra os logs do idp no console ([27d2338](https://github.com/adriankubinyete/aegis/commit/27d2338084f2a2c779b1cd940ed02f5f809f267e))
+- permite renomear uma chave de acesso ([8f7e839](https://github.com/adriankubinyete/aegis/commit/8f7e839cafc9b29c4e95e4b896c38a62d8ff7581))
+- poe busca na troca de organizacao da barra do topo ([cf90fc0](https://github.com/adriankubinyete/aegis/commit/cf90fc096fcf989e9f54d6430a107d936e744ad1))
+- poe busca no filtro de organizacao da lista de usuarios ([748fc9c](https://github.com/adriankubinyete/aegis/commit/748fc9c37092d4eaf26db8ca1c1f87fd42d3d095))
+- poe busca nos filtros da auditoria ([479fb9b](https://github.com/adriankubinyete/aegis/commit/479fb9b7a0c2ab6bcb8495156c596173568fd41d))
+- refaz a pagina de logs em tela cheia com painel lateral ([89e0053](https://github.com/adriankubinyete/aegis/commit/89e0053f71588a0aed26457f7c7d70e47a67686f))
+- troca os filtros das listas por combobox ([ac6b8b8](https://github.com/adriankubinyete/aegis/commit/ac6b8b8258cacddb5741a976f6631f15b86a0e4b))
+- valida os pedidos no console com o schema da api antes de enviar ([55c6b64](https://github.com/adriankubinyete/aegis/commit/55c6b64116b1623a714d0d2e8c839ed922a58f8c))
+
+### Correções
+
+- alinha a altura dos filtros com a busca ([8a40989](https://github.com/adriankubinyete/aegis/commit/8a409893073d02abfdc3c9b42d57dde2811eb91e))
+- aplica o hover translucido tambem no tema da aparencia ([912a5b8](https://github.com/adriankubinyete/aegis/commit/912a5b840bda27ed57540466c51d5d494d5095d2))
+- corta os valores da url no limite da api ([246fccf](https://github.com/adriankubinyete/aegis/commit/246fccfdb082e2b0fb57e1b4c41dc568b72c40b2))
+- deixa o item selecionado e o hover em cinza solido ([98b0f7c](https://github.com/adriankubinyete/aegis/commit/98b0f7cd44a1a90093f2753bc074de551cec7c7f))
+- esconde a barra de rolagem das listas ate passar o mouse ([7a5be5a](https://github.com/adriankubinyete/aegis/commit/7a5be5a78f7feddb1f05514e7da27dd018eef3a1))
+- mantem o filtro todas depois do f5 quando o padrao e outro ([19fe428](https://github.com/adriankubinyete/aegis/commit/19fe4287246059c5571c725e4d1eb2fb4df42a43))
+- mostra que conectar e configurar saem da pagina ([247ac6a](https://github.com/adriankubinyete/aegis/commit/247ac6a8bef52b83bafbe98c178d065d553a3d86))
+- revisa os limites dos formularios contra o schema da api ([43faa1a](https://github.com/adriankubinyete/aegis/commit/43faa1a7f577abd4dccaaba8aaa21637e781f02d))
+- troca o azul do item selecionado por cinza e clareia o radio ([3b2120a](https://github.com/adriankubinyete/aegis/commit/3b2120ad5244f4463fb2c1d22f6e8c9391537e14))
+- troca o foco azul dos campos por um contorno neutro ([0f71b5e](https://github.com/adriankubinyete/aegis/commit/0f71b5efd53af5fa3962ba1c6303a4d515f2245e))
+- troca o hover e o item selecionado por branco translucido ([cebab60](https://github.com/adriankubinyete/aegis/commit/cebab60d8d66dcd60f06e429acd4e15fd6aa8c3c))
+- troca os botoes ver por botoes fantasma com seta ([63f5b6b](https://github.com/adriankubinyete/aegis/commit/63f5b6be8551a88a879a0c8cbbfdd1306410d377))
+- usa o mesmo campo de nome do usuario no perfil ([44f524e](https://github.com/adriankubinyete/aegis/commit/44f524e906ac31f59bc3568db55d502129a0a237))
+- volta os filtros para a altura da busca ([b21a717](https://github.com/adriankubinyete/aegis/commit/b21a717a804f43d9e7e16ad67f584c18b315f58a))
+
 ## [0.4.4](https://github.com/adriankubinyete/aegis/compare/v0.4.3...v0.4.4) (2026-12-22)
 
 ### Funcionalidades
