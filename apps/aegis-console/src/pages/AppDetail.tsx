@@ -9,6 +9,7 @@ import { KvRow } from "@/components/cards";
 import { ChipInput } from "@/components/chip-input";
 import { askConfirm } from "@/components/confirm-host";
 import { CopyField } from "@/components/copy-button";
+import { DangerRow, DangerZone } from "@/components/danger-zone";
 import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
 import { GroupName } from "@/components/group-parts";
 import { showLink } from "@/components/link-host";
@@ -928,65 +929,59 @@ function DeleteResource({ appId, perms, onDone }: { appId: string; perms: Perm[]
 
 /** Deleting the app: typed slug to confirm; the orgs that had it lose it too. */
 /** Deleting the app: a red-tinted box with a warning icon and a solid red button, the one loud thing on the page. */
-function DangerZone({ app: a, counts }: { app: App; counts: { roles: number; perms: number } }) {
+function AppDanger({ app: a, counts }: { app: App; counts: { roles: number; perms: number } }) {
   const [typed, setTyped] = useState("");
   return (
-    <section
-      aria-label="Zona de perigo"
-      className="flex flex-wrap items-start gap-3.5 rounded-xl border border-danger-solid/45 bg-destructive-bg/70 p-4 sm:flex-nowrap sm:items-center"
-    >
-      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-danger-solid text-danger-solid-foreground [&_svg]:size-4">
-        <TriangleAlertIcon aria-hidden />
-      </span>
-      <div className="min-w-0 flex-1 text-sm">
-        <div className="font-medium">Excluir este aplicativo</div>
-        <p className="text-muted-foreground">
-          Apaga o app, os papéis e as permissões, e tira o acesso de todas as organizações que o usam.
-        </p>
-      </div>
-      <FormDialog
-        trigger="Excluir aplicativo"
-        danger
-        icon={<TriangleAlertIcon />}
-        title={`Excluir ${a.name}`}
-        subtitle={a.slug}
-        submitLabel="Excluir aplicativo"
-        ready={typed === a.slug}
-        submit={async () => {
-          if (typed !== a.slug) throw new Error("O slug digitado não confere.");
-          await unwrap(client.DELETE("/admin/apps/{id}", { params: { path: { id: a.id } } }));
-          notify("success", `${a.name} excluído.`);
-        }}
-        onDone={() => (setTyped(""), navigate(href("apps")))}
-      >
-        <div className="flex items-center gap-2.5 rounded-lg border border-danger-solid/45 bg-destructive-bg/70 px-3 py-2.5 text-sm font-medium text-destructive">
-          <TriangleAlertIcon aria-hidden className="size-4 shrink-0" />
-          Não dá para desfazer.
-        </div>
-        <p className="text-sm text-muted-foreground">
-          O aplicativo <strong className="font-medium text-foreground">{a.name}</strong> é excluído com{" "}
-          <strong className="font-medium text-foreground">{many(counts.roles, "papel", "papéis")}</strong> e{" "}
-          <strong className="font-medium text-foreground">{many(counts.perms, "permissão", "permissões")}</strong>, e as organizações que o
-          usam perdem o acesso na hora.
-        </p>
-        <div className="grid gap-1.5">
-          <div className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
-            Para confirmar, digite
-            <CopyField value={a.slug} done="Slug copiado." label="Copiar o slug" className="mx-0 bg-surface-2 text-foreground" />
-          </div>
-          <Input
-            aria-label="Slug do aplicativo"
-            name="slug"
-            className="font-mono"
-            maxLength={64}
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </div>
-      </FormDialog>
-    </section>
+    <DangerZone>
+      <DangerRow
+        title="Excluir este aplicativo"
+        text="Apaga o app, os papéis e as permissões, e tira o acesso de todas as organizações que o usam."
+        action={
+          <FormDialog
+            trigger="Excluir aplicativo"
+            danger
+            icon={<TriangleAlertIcon />}
+            title={`Excluir ${a.name}`}
+            subtitle={a.slug}
+            submitLabel="Excluir aplicativo"
+            ready={typed === a.slug}
+            submit={async () => {
+              if (typed !== a.slug) throw new Error("O slug digitado não confere.");
+              await unwrap(client.DELETE("/admin/apps/{id}", { params: { path: { id: a.id } } }));
+              notify("success", `${a.name} excluído.`);
+            }}
+            onDone={() => (setTyped(""), navigate(href("apps")))}
+          >
+            <div className="flex items-center gap-2.5 rounded-lg border border-danger-solid/45 bg-destructive-bg/70 px-3 py-2.5 text-sm font-medium text-destructive">
+              <TriangleAlertIcon aria-hidden className="size-4 shrink-0" />
+              Não dá para desfazer.
+            </div>
+            <p className="text-sm text-muted-foreground">
+              O aplicativo <strong className="font-medium text-foreground">{a.name}</strong> é excluído com{" "}
+              <strong className="font-medium text-foreground">{many(counts.roles, "papel", "papéis")}</strong> e{" "}
+              <strong className="font-medium text-foreground">{many(counts.perms, "permissão", "permissões")}</strong>, e as organizações
+              que o usam perdem o acesso na hora.
+            </p>
+            <div className="grid gap-1.5">
+              <div className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+                Para confirmar, digite
+                <CopyField value={a.slug} done="Slug copiado." label="Copiar o slug" className="mx-0 bg-surface-2 text-foreground" />
+              </div>
+              <Input
+                aria-label="Slug do aplicativo"
+                name="slug"
+                className="font-mono"
+                maxLength={64}
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </div>
+          </FormDialog>
+        }
+      />
+    </DangerZone>
   );
 }
 
@@ -1042,10 +1037,7 @@ function AppDetails({
             <AppProvisioning app={a} onDone={onChanged} />
             <AppWebhook app={a} />
           </SettingsGroup>
-          <section className="mt-10">
-            <h2 className="mb-4 pl-4 text-base font-semibold">Zona de perigo</h2>
-            <DangerZone app={a} counts={counts} />
-          </section>
+          <AppDanger app={a} counts={counts} />
         </>
       )}
     </div>

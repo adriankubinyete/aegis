@@ -1,26 +1,11 @@
-import {
-  Building2Icon,
-  CalendarIcon,
-  KeyRoundIcon,
-  LayoutGridIcon,
-  ListOrderedIcon,
-  LogInIcon,
-  MailCheckIcon,
-  MailIcon,
-  PauseCircleIcon,
-  PencilIcon,
-  PlayCircleIcon,
-  PlusIcon,
-  ShieldCheckIcon,
-  ShieldOffIcon,
-  SmartphoneIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { Building2Icon, KeyRoundIcon, ListOrderedIcon, PencilIcon, PlusIcon, ShieldOffIcon, SmartphoneIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { AegisAccess, useAegis } from "@/components/aegis-access";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
+import { KvRow } from "@/components/cards";
 import { askConfirm } from "@/components/confirm-host";
+import { DangerRow, DangerZone } from "@/components/danger-zone";
 import { GoogleLogo } from "@/components/google-logo";
 import { GroupName, WIDE_MODAL } from "@/components/group-parts";
 import { usePasswordLinks } from "@/components/link-actions";
@@ -148,7 +133,7 @@ export default function UserDetail({ id }: { id: string }) {
       </PageBand>
 
       <TabsContent value="overview">
-        <OverviewTab d={d} onOpenOrgs={() => setTab("orgs")} />
+        <OverviewTab d={d} onOpenOrgs={() => setTab("orgs")} onDone={o.reload} />
       </TabsContent>
       <TabsContent value="orgs">
         <OrgsTab d={d} onChanged={o.reload} />
@@ -215,15 +200,31 @@ function RenameUser({ user, onOpenChange, onDone }: { user: Overview["user"]; on
   );
 }
 
-/** Suspend / reactivate and reset factors: rare and heavy, so behind one menu in the header. */
+/** Edit the data and the password links: behind one menu in the header (the heavy ones are in the danger zone). */
 function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () => void }) {
-  const act = useAct();
   const links = usePasswordLinks();
   const { can } = usePermissions(null);
-  const [deleting, setDeleting] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const linkItems = can("users.password:reset") ? links.actions(user) : [];
-  const canRename = can("users:update");
+  const actions: RowAction[] = [
+    ...(can("users:update") ? [{ label: "Editar dados", icon: <PencilIcon />, onSelect: () => setRenaming(true) }] : []),
+    ...linkItems,
+  ];
+  if (!actions.length) return null; // only looks
+  return (
+    <>
+      <ActionError error={links.act.error} />
+      <RowActions label={`Ações de ${user.email}`} actions={actions} disabled={links.act.busy} className="size-9" />
+      {renaming && <RenameUser user={user} onOpenChange={setRenaming} onDone={onDone} />}
+    </>
+  );
+}
+
+/** Reset the second factor, suspend or reactivate, delete: each asks first. */
+function UserDanger({ user, onDone }: { user: Overview["user"]; onDone: () => void }) {
+  const act = useAct();
+  const { can } = usePermissions(null);
+  const [deleting, setDeleting] = useState(false);
   const suspended = user.status === "SUSPENDED";
   const p = { params: { path: { id: user.id } } };
   const toggle = async () => {
@@ -231,6 +232,7 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
       !suspended &&
       !(await askConfirm(
         `Suspender a conta de ${user.email}? A pessoa não entra em nenhum aplicativo, de nenhuma organização, e as sessões dela são encerradas até reativar.`,
+        { actionLabel: "Suspender", danger: true },
       ))
     )
       return;
@@ -243,6 +245,7 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
     if (
       !(await askConfirm(
         `Redefinir o segundo fator de ${user.email}? As chaves de acesso, o app autenticador e os códigos de recuperação serão apagados, e o Google será desconectado.`,
+        { actionLabel: "Redefinir", danger: true },
       ))
     )
       return;
@@ -251,80 +254,120 @@ function AccountActions({ user, onDone }: { user: Overview["user"]; onDone: () =
       () => (notify("success", "Segundo fator redefinido."), onDone()),
     );
   };
-  const verify = async () => {
-    if (
-      !(await askConfirm(
-        `Marcar ${user.email} como verificado? Os aplicativos passam a confiar neste e-mail sem que a pessoa abra um link.`,
-      ))
-    )
-      return;
-    act.run(
-      () => unwrap(client.POST("/admin/users/{id}/verify-email", p)),
-      () => (notify("success", "E-mail verificado."), onDone()),
-    );
-  };
-  // the safe ones first; the heavy ones after a separator, in red (reactivating is not heavy)
-  const actions: RowAction[] = [
-    ...(canRename ? [{ label: "Editar dados", icon: <PencilIcon />, onSelect: () => setRenaming(true) }] : []),
-    ...(canRename && !user.emailVerifiedAt && user.email.includes("@")
-      ? [{ label: "Marcar e-mail como verificado", icon: <MailCheckIcon />, onSelect: verify }]
-      : []),
-    ...linkItems,
-    ...(can("users.factors:reset") ? [{ label: "Redefinir segundo fator", icon: <ShieldOffIcon />, onSelect: reset, danger: true }] : []),
-    ...(can("users:suspend")
-      ? [
-          suspended
-            ? { label: "Reativar conta", icon: <PlayCircleIcon />, onSelect: toggle }
-            : { label: "Suspender conta", icon: <PauseCircleIcon />, onSelect: toggle, danger: true },
-        ]
-      : []),
-    ...(can("users:delete") ? [{ label: "Excluir usuário…", icon: <Trash2Icon />, onSelect: () => setDeleting(true), danger: true }] : []),
-  ];
-  if (!actions.length) return null; // only looks
+  const rows = [can("users.factors:reset"), can("users:suspend"), can("users:delete")];
+  if (!rows.some(Boolean)) return null;
   return (
     <>
-      <ActionError error={act.error ?? links.act.error} />
-      <RowActions label={`Ações de ${user.email}`} actions={actions} disabled={act.busy || links.act.busy} className="size-9" />
-      {renaming && <RenameUser user={user} onOpenChange={setRenaming} onDone={onDone} />}
+      <ActionError error={act.error} />
+      <DangerZone>
+        {rows[0] && (
+          <DangerRow
+            title="Redefinir o segundo fator"
+            text="Apaga as chaves de acesso, o app autenticador e os códigos de recuperação, e desconecta o Google."
+            action={
+              <Button variant="destructive" disabled={act.busy} onClick={reset}>
+                Redefinir
+              </Button>
+            }
+          />
+        )}
+        {rows[1] && (
+          <DangerRow
+            title={suspended ? "Reativar a conta" : "Suspender a conta"}
+            text={
+              suspended
+                ? "A pessoa volta a entrar nos aplicativos das organizações dela."
+                : "A pessoa não entra em nenhum aplicativo e as sessões dela são encerradas até reativar."
+            }
+            action={
+              <Button variant={suspended ? "default" : "destructive"} disabled={act.busy} onClick={toggle}>
+                {suspended ? "Reativar" : "Suspender"}
+              </Button>
+            }
+          />
+        )}
+        {rows[2] && (
+          <DangerRow
+            title="Excluir este usuário"
+            text="Apaga a conta e tira a pessoa de todas as organizações."
+            action={
+              <Button variant="danger" disabled={act.busy} onClick={() => setDeleting(true)}>
+                Excluir usuário
+              </Button>
+            }
+          />
+        )}
+      </DangerZone>
       <UserDeleteDialog user={user} open={deleting} onOpenChange={setDeleting} act={act} onDone={() => navigate(href("users"))} />
     </>
   );
 }
 
 /** The account at a glance, one line each, like the settings screens. */
-function OverviewTab({ d, onOpenOrgs }: { d: Overview; onOpenOrgs: () => void }) {
+function OverviewTab({ d, onOpenOrgs, onDone }: { d: Overview; onOpenOrgs: () => void; onDone: () => void }) {
+  const { can } = usePermissions(null);
+  const act = useAct();
   const apps = new Set(d.memberships.flatMap((m) => m.apps.map((a) => a.applicationId)));
   const verified = !!d.user.emailVerifiedAt;
   const mfa = secondFactor(d.factors);
+  const verify = async () => {
+    if (
+      !(await askConfirm(
+        `Marcar ${d.user.email} como verificado? Os aplicativos passam a confiar neste e-mail sem que a pessoa abra um link.`,
+        { actionLabel: "Marcar" },
+      ))
+    )
+      return;
+    act.run(
+      () => unwrap(client.POST("/admin/users/{id}/verify-email", { params: { path: { id: d.user.id } } })),
+      () => (notify("success", "E-mail verificado."), onDone()),
+    );
+  };
   return (
-    <div className="grid items-start gap-x-6 gap-y-10 lg:grid-cols-2 [&>section]:mt-0">
-      <SettingsGroup title="Conta">
-        <SettingsRow
-          icon={<MailIcon />}
-          title="E-mail"
-          hint={d.user.email}
-          action={<Badge tone={verified ? "success" : "warning"}>{verified ? "Verificado" : "Não verificado"}</Badge>}
-        />
-        <SettingsRow icon={<ShieldCheckIcon />} title="Segundo fator" hint={mfa} tone={mfa === "nenhum" ? "warning" : undefined} />
-        <SettingsRow icon={<LogInIcon />} title="Último login" hint={d.lastLoginAt ? when(d.lastLoginAt) : "Nunca entrou"} />
-        <SettingsRow icon={<CalendarIcon />} title="Conta criada" hint={when(d.user.createdAt)} />
+    <div>
+      <ActionError error={act.error} />
+      <SettingsGroup title="Conta" kv>
+        <KvRow
+          label="E-mail"
+          action={
+            !verified &&
+            can("users:update") &&
+            d.user.email.includes("@") && (
+              <Button size="sm" disabled={act.busy} onClick={verify}>
+                Marcar como verificado
+              </Button>
+            )
+          }
+        >
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="truncate">{d.user.email}</span>
+            <Badge tone={verified ? "success" : "warning"}>{verified ? "Verificado" : "Não verificado"}</Badge>
+          </span>
+        </KvRow>
+        <KvRow label="Segundo fator" help="As formas que a pessoa cadastrou para confirmar que é ela, além da senha.">
+          <span className={mfa === "nenhum" ? "text-muted-foreground" : undefined}>{mfa}</span>
+        </KvRow>
+        <KvRow label="Último login">
+          {d.lastLoginAt ? when(d.lastLoginAt) : <span className="text-muted-foreground">Nunca entrou</span>}
+        </KvRow>
+        <KvRow label="Conta criada">{when(d.user.createdAt)}</KvRow>
       </SettingsGroup>
-      <SettingsGroup title="Acesso">
-        <SettingsRow
-          icon={<Building2Icon />}
-          title="Organizações"
-          hint={d.memberships.map((m) => m.orgName).join(", ") || "Não está em nenhuma organização"}
-          action={<span className="text-muted-foreground tabular-nums">{d.memberships.length}</span>}
-          onToggle={onOpenOrgs}
-        />
-        <SettingsRow
-          icon={<LayoutGridIcon />}
-          title="Aplicativos com acesso"
-          hint="Somando todas as organizações."
-          action={<span className="text-muted-foreground tabular-nums">{apps.size}</span>}
-          onToggle={onOpenOrgs}
-        />
+      <SettingsGroup title="Acesso" kv>
+        <KvRow
+          label="Organizações"
+          action={
+            <Button size="sm" onClick={onOpenOrgs}>
+              Ver
+            </Button>
+          }
+        >
+          {d.memberships.map((m) => m.orgName).join(", ") || <span className="text-muted-foreground">Não está em nenhuma organização</span>}
+        </KvRow>
+        <KvRow label="Aplicativos com acesso" help="Somando todas as organizações da pessoa.">
+          <span className="tabular-nums">{apps.size}</span>
+        </KvRow>
       </SettingsGroup>
+      <UserDanger user={d.user} onDone={onDone} />
     </div>
   );
 }

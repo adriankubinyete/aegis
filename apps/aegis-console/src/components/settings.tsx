@@ -2,7 +2,7 @@
 import { ChevronRightIcon, PencilIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Tone } from "@/components/ui/badge";
-import { cardClass, cardListClass } from "@/components/ui/card";
+import { cardClass } from "@/components/ui/card";
 import { fieldClass } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "../ui";
@@ -53,7 +53,15 @@ export const SettingsGroup = ({
       {action && <div className="shrink-0">{action}</div>}
     </div>
     {kv ? (
-      <dl className={cn(cardClass, cardListClass, "overflow-hidden")}>{children}</dl>
+      <dl
+        className={cn(
+          cardClass,
+          // a line between rows that stops short of the edges, like the SettingsRow ones (.settings-row)
+          "grid grid-cols-1 overflow-hidden [&>*+*]:relative [&>*+*]:before:pointer-events-none [&>*+*]:before:absolute [&>*+*]:before:inset-x-4 [&>*+*]:before:top-0 [&>*+*]:before:border-t [&>*+*]:before:content-['']",
+        )}
+      >
+        {children}
+      </dl>
     ) : (
       <ul className={cn(cardClass, "overflow-hidden")}>{children}</ul>
     )}
