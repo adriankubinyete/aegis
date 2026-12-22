@@ -137,6 +137,11 @@ html body[data-scroll-locked] {
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
+/* inner scroll areas (lists, menus, code boxes) show their bar only while the pointer is over them or focus is inside;
+   the page's own bar stays */
+body *:not(:hover, :focus-within) {
+  scrollbar-color: transparent transparent;
+}
 body {
   @apply bg-background text-foreground text-sm antialiased;
 }
