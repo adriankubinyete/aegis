@@ -6,10 +6,10 @@ import { Avatar } from "@/components/avatar";
 import { CopyField } from "@/components/copy-button";
 import { ListCount, LoadMore } from "@/components/load-more";
 import { Badge } from "@/components/ui/badge";
+import { Combobox } from "@/components/ui/combobox";
 import { DateRangePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
 import { userAvatar } from "@/lib/avatar";
 import { actionsOf, actorText, RESOURCES, resourceOf, verbOf } from "@/lib/events";
@@ -59,51 +59,36 @@ function Filters({ f, orgs, scoped }: { f: ReturnType<typeof useFilters>; orgs: 
   return (
     <div className="flex flex-wrap items-center gap-2">
       {!scoped && (
-        <Select value={f.orgId} onValueChange={f.setOrgId}>
-          <SelectTrigger aria-label="Organização" className="h-8 w-auto min-w-48">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Todas as organizações</SelectItem>
-            {orgs.map((o) => (
-              <SelectItem key={o.id} value={o.id}>
-                {o.slug}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Combobox
+          label="Organização"
+          search="Buscar organização..."
+          value={f.orgId}
+          onChange={f.setOrgId}
+          all={{ value: ALL, label: "Todas as organizações" }}
+          options={orgs.map((o) => ({ value: o.id, label: o.slug }))}
+          className="h-8 w-auto min-w-48"
+        />
       )}
-      <Select value={f.resource} onValueChange={(v) => (f.setResource(v), f.setAction(ALL))}>
-        <SelectTrigger aria-label="Recurso" className="h-8 w-auto min-w-44">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>Todos os recursos</SelectItem>
-          {RESOURCES.map(([prefix, label]) => (
-            <SelectItem key={prefix} value={prefix}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select value={f.action} onValueChange={f.setAction} disabled={f.resource === ALL}>
-        <SelectTrigger
-          aria-label="Ação"
-          className="h-8 w-auto min-w-44"
-          title={f.resource === ALL ? "Escolha um recurso primeiro" : undefined}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>Todas as ações</SelectItem>
-          {f.resource !== ALL &&
-            actionsOf(f.resource).map((a) => (
-              <SelectItem key={a} value={a}>
-                <span className="font-mono text-xs">{a}</span>
-              </SelectItem>
-            ))}
-        </SelectContent>
-      </Select>
+      <Combobox
+        label="Recurso"
+        search="Buscar recurso..."
+        value={f.resource}
+        onChange={(v) => (f.setResource(v), f.setAction(ALL))}
+        all={{ value: ALL, label: "Todos os recursos" }}
+        options={RESOURCES.map(([prefix, label]) => ({ value: prefix, label }))}
+        className="h-8 w-auto min-w-44"
+      />
+      <Combobox
+        label="Ação"
+        search="Buscar ação..."
+        value={f.action}
+        onChange={f.setAction}
+        disabled={f.resource === ALL}
+        title={f.resource === ALL ? "Escolha um recurso primeiro" : undefined}
+        all={{ value: ALL, label: "Todas as ações" }}
+        options={f.resource === ALL ? [] : actionsOf(f.resource).map((a) => ({ value: a, label: a, mono: true }))}
+        className="h-8 w-auto min-w-44"
+      />
       <DateRangePicker from={f.period.from} to={f.period.to} onChange={f.setPeriod} className="h-8 w-52" />
       <Input
         type="email"
