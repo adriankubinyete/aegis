@@ -1,4 +1,5 @@
 import {
+  ArrowRightIcon,
   CheckIcon,
   ChevronRightIcon,
   LayoutGridIcon,
@@ -817,8 +818,10 @@ function OrgSettings({
   const mfaId = useId();
   const p = { params: { path: { id: o.id } } };
   const open = (tab: string) => (
-    <Button size="sm" onClick={() => onOpen(tab)}>
+    // only goes to another tab: a ghost button with an arrow, like every link-only button
+    <Button size="sm" variant="ghost" onClick={() => onOpen(tab)}>
       Ver
+      <ArrowRightIcon />
     </Button>
   );
   return (

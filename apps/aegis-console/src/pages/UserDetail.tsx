@@ -1,4 +1,5 @@
 import {
+  ArrowRightIcon,
   Building2Icon,
   KeyRoundIcon,
   ListOrderedIcon,
@@ -372,8 +373,9 @@ function OverviewTab({ d, onOpenOrgs, onDone }: { d: Overview; onOpenOrgs: () =>
         <KvRow
           label="Organizações"
           action={
-            <Button size="sm" onClick={onOpenOrgs}>
+            <Button size="sm" variant="ghost" onClick={onOpenOrgs}>
               Ver
+              <ArrowRightIcon />
             </Button>
           }
         >
