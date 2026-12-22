@@ -3113,6 +3113,8 @@ export interface paths {
                                 name: string;
                                 clientId: string;
                                 confidential: boolean;
+                                /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
+                                clientSecretHint: string | null;
                                 redirectUris: string[];
                                 postLogoutRedirectUris: string[];
                                 requireMfa: boolean;
@@ -3234,6 +3236,8 @@ export interface paths {
                             name: string;
                             clientId: string;
                             confidential: boolean;
+                            /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
+                            clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
@@ -3340,6 +3344,8 @@ export interface paths {
                             name: string;
                             clientId: string;
                             confidential: boolean;
+                            /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
+                            clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
@@ -3536,6 +3542,8 @@ export interface paths {
                             name: string;
                             clientId: string;
                             confidential: boolean;
+                            /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
+                            clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
@@ -3648,6 +3656,8 @@ export interface paths {
                             name: string;
                             clientId: string;
                             confidential: boolean;
+                            /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
+                            clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
@@ -3742,6 +3752,8 @@ export interface paths {
                             name: string;
                             clientId: string;
                             confidential: boolean;
+                            /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
+                            clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
@@ -3923,6 +3935,8 @@ export interface paths {
                             name: string;
                             clientId: string;
                             confidential: boolean;
+                            /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
+                            clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
@@ -4040,6 +4054,8 @@ export interface paths {
                             name: string;
                             clientId: string;
                             confidential: boolean;
+                            /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
+                            clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;
@@ -4159,6 +4175,8 @@ export interface paths {
                             name: string;
                             clientId: string;
                             confidential: boolean;
+                            /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
+                            clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
                             requireMfa: boolean;

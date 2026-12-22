@@ -4808,6 +4808,11 @@
                     "confidential": {
                       "type": "boolean"
                     },
+                    "clientSecretHint": {
+                      "nullable": true,
+                      "description": "the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field",
+                      "type": "string"
+                    },
                     "redirectUris": {
                       "type": "array",
                       "items": {
@@ -4865,6 +4870,7 @@
                     "name",
                     "clientId",
                     "confidential",
+                    "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
@@ -5080,6 +5086,11 @@
                           "confidential": {
                             "type": "boolean"
                           },
+                          "clientSecretHint": {
+                            "nullable": true,
+                            "description": "the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field",
+                            "type": "string"
+                          },
                           "redirectUris": {
                             "type": "array",
                             "items": {
@@ -5132,6 +5143,7 @@
                           "name",
                           "clientId",
                           "confidential",
+                          "clientSecretHint",
                           "redirectUris",
                           "postLogoutRedirectUris",
                           "requireMfa",
@@ -5265,6 +5277,11 @@
                     "confidential": {
                       "type": "boolean"
                     },
+                    "clientSecretHint": {
+                      "nullable": true,
+                      "description": "the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field",
+                      "type": "string"
+                    },
                     "redirectUris": {
                       "type": "array",
                       "items": {
@@ -5317,6 +5334,7 @@
                     "name",
                     "clientId",
                     "confidential",
+                    "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
@@ -5495,6 +5513,11 @@
                     "confidential": {
                       "type": "boolean"
                     },
+                    "clientSecretHint": {
+                      "nullable": true,
+                      "description": "the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field",
+                      "type": "string"
+                    },
                     "redirectUris": {
                       "type": "array",
                       "items": {
@@ -5547,6 +5570,7 @@
                     "name",
                     "clientId",
                     "confidential",
+                    "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
@@ -5820,6 +5844,11 @@
                     "confidential": {
                       "type": "boolean"
                     },
+                    "clientSecretHint": {
+                      "nullable": true,
+                      "description": "the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field",
+                      "type": "string"
+                    },
                     "redirectUris": {
                       "type": "array",
                       "items": {
@@ -5872,6 +5901,7 @@
                     "name",
                     "clientId",
                     "confidential",
+                    "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
@@ -5998,6 +6028,11 @@
                     "confidential": {
                       "type": "boolean"
                     },
+                    "clientSecretHint": {
+                      "nullable": true,
+                      "description": "the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field",
+                      "type": "string"
+                    },
                     "redirectUris": {
                       "type": "array",
                       "items": {
@@ -6050,6 +6085,7 @@
                     "name",
                     "clientId",
                     "confidential",
+                    "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
@@ -6275,6 +6311,11 @@
                     "confidential": {
                       "type": "boolean"
                     },
+                    "clientSecretHint": {
+                      "nullable": true,
+                      "description": "the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field",
+                      "type": "string"
+                    },
                     "redirectUris": {
                       "type": "array",
                       "items": {
@@ -6327,6 +6368,7 @@
                     "name",
                     "clientId",
                     "confidential",
+                    "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
@@ -6470,6 +6512,11 @@
                     "confidential": {
                       "type": "boolean"
                     },
+                    "clientSecretHint": {
+                      "nullable": true,
+                      "description": "the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field",
+                      "type": "string"
+                    },
                     "redirectUris": {
                       "type": "array",
                       "items": {
@@ -6522,6 +6569,7 @@
                     "name",
                     "clientId",
                     "confidential",
+                    "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",
@@ -6665,6 +6713,11 @@
                     "confidential": {
                       "type": "boolean"
                     },
+                    "clientSecretHint": {
+                      "nullable": true,
+                      "description": "the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field",
+                      "type": "string"
+                    },
                     "redirectUris": {
                       "type": "array",
                       "items": {
@@ -6722,6 +6775,7 @@
                     "name",
                     "clientId",
                     "confidential",
+                    "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
                     "requireMfa",

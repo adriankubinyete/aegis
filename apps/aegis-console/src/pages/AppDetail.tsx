@@ -1008,7 +1008,7 @@ function AppDetails({
               )
             }
           >
-            <code className="font-mono text-xs text-muted-foreground">aegis_cs_••••••••••••••••</code>
+            <code className="font-mono text-xs text-muted-foreground">{a.clientSecretHint ?? "aegis_cs_"}••••••••••••</code>
           </KvRow>
         )}
       </SettingsGroup>

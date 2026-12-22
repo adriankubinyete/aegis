@@ -21,6 +21,10 @@ export const appDto = z.object({
   name: z.string(),
   clientId: z.string(),
   confidential: z.boolean(),
+  clientSecretHint: z
+    .string()
+    .nullable()
+    .describe("the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field"),
   redirectUris: z.array(z.string()),
   postLogoutRedirectUris: z.array(z.string()),
   requireMfa: z.boolean(),

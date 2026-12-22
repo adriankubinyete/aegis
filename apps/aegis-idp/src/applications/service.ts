@@ -8,6 +8,8 @@ import type { Application, Db } from "../database";
 import type { ApplicationChanges, ApplicationsService, NewApplication } from "./contract";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+/** "aegis_cs_" and 4 of the 43 random characters: enough to tell two secrets apart, far too few to guess one */
+const hint = (secret: string) => secret.slice(0, 13);
 export const toDto = ({ clientSecretHash, iconUpdatedAt, ...a }: Application) => ({
   ...a,
   confidential: clientSecretHash !== null,
@@ -36,6 +38,7 @@ export class PrismaApplicationsService implements ApplicationsService {
           requireMfa: i.requireMfa,
           clientId: `app_${randomBytes(12).toString("hex")}`,
           clientSecretHash: clientSecret && sha(clientSecret),
+          clientSecretHint: clientSecret && hint(clientSecret),
         },
       });
       return { app, clientSecret };
@@ -109,7 +112,10 @@ export class PrismaApplicationsService implements ApplicationsService {
     const app = await this.mustGet(id);
     if (app.clientSecretHash === null) throw conflict("Public clients have no secret");
     const clientSecret = `aegis_cs_${randomBytes(32).toString("base64url")}`;
-    const updated = await this.db.application.update({ where: { id }, data: { clientSecretHash: sha(clientSecret) } });
+    const updated = await this.db.application.update({
+      where: { id },
+      data: { clientSecretHash: sha(clientSecret), clientSecretHint: hint(clientSecret) },
+    });
     await this.forget(updated);
     return { app: updated, clientSecret };
   }

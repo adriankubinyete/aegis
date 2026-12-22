@@ -91,6 +91,7 @@ model Application {
   name             String
   clientId         String   @unique
   clientSecretHash String?  // null = public client (PKCE only)
+  clientSecretHint String?  // the secret's first characters, so the console shows which one is set; null on apps made before it
   redirectUris     String[]
   postLogoutRedirectUris String[]
   requireMfa       Boolean  @default(false)
