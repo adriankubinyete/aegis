@@ -1,4 +1,4 @@
-import { ChevronRightIcon, ListChecksIcon, PencilIcon, SearchXIcon, Trash2Icon } from "lucide-react";
+import { ChevronRightIcon, ListChecksIcon, PencilIcon, SearchXIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import type * as React from "react";
 import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AppIcon, AppIconEditor } from "@/components/app-icon";
@@ -817,47 +817,39 @@ function DeleteResource({ appId, perms, onDone }: { appId: string; perms: Perm[]
 }
 
 /** Deleting the app: typed slug to confirm (refused by the API while an org still uses it, with their names). */
+/** Deleting the app: a red-tinted box with a warning icon and a solid red button, the one loud thing on the page. */
 function DangerZone({ app: a }: { app: App }) {
   const [typed, setTyped] = useState("");
   return (
-    <Card
-      title="Zona de perigo"
-      className="border-danger-solid [&_[data-slot=card-header]]:border-danger-solid/50 [&_[data-slot=card-title]]:text-destructive"
+    <section
+      aria-label="Zona de perigo"
+      className="flex flex-wrap items-start gap-3.5 rounded-xl border border-danger-solid/45 bg-destructive-bg/70 p-4 sm:flex-nowrap sm:items-center"
     >
-      <dl className={cardListClass}>
-        <KvRow
-          label="Excluir aplicativo"
-          action={
-            <FormDialog
-              trigger="Excluir aplicativo"
-              triggerClassName="border-danger-solid text-destructive hover:bg-destructive-bg hover:text-destructive"
-              title="Excluir o aplicativo"
-              description={`Para confirmar, digite o slug: ${a.slug}`}
-              submitLabel="Excluir para sempre"
-              submit={async () => {
-                if (typed !== a.slug) throw new Error("O slug digitado não confere.");
-                await unwrap(client.DELETE("/admin/apps/{id}", { params: { path: { id: a.id } } }));
-                notify("success", `${a.name} excluído.`);
-              }}
-              onDone={() => navigate(href("apps"))}
-            >
-              <TextField
-                label="Slug"
-                name="slug"
-                maxLength={64}
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                autoComplete="off"
-              />
-            </FormDialog>
-          }
-        >
-          <span className="text-muted-foreground">
-            Apaga o app, os papéis, as permissões e o ícone, sem volta, depois que nenhuma organização tiver acesso.
-          </span>
-        </KvRow>
-      </dl>
-    </Card>
+      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-danger-solid text-danger-solid-foreground [&_svg]:size-4">
+        <TriangleAlertIcon aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1 text-sm">
+        <div className="font-medium">Excluir este aplicativo</div>
+        <p className="text-muted-foreground">
+          Apaga o app, os papéis, as permissões e o ícone, sem volta, depois que nenhuma organização tiver acesso.
+        </p>
+      </div>
+      <FormDialog
+        trigger="Excluir aplicativo"
+        triggerClassName="border-danger-solid bg-danger-solid text-danger-solid-foreground hover:bg-danger-solid-hover hover:text-danger-solid-foreground"
+        title="Excluir o aplicativo"
+        description={`Para confirmar, digite o slug: ${a.slug}`}
+        submitLabel="Excluir para sempre"
+        submit={async () => {
+          if (typed !== a.slug) throw new Error("O slug digitado não confere.");
+          await unwrap(client.DELETE("/admin/apps/{id}", { params: { path: { id: a.id } } }));
+          notify("success", `${a.name} excluído.`);
+        }}
+        onDone={() => navigate(href("apps"))}
+      >
+        <TextField label="Slug" name="slug" maxLength={64} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+      </FormDialog>
+    </section>
   );
 }
 
