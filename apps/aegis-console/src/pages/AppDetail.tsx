@@ -817,9 +817,9 @@ function DeleteResource({ appId, perms, onDone }: { appId: string; perms: Perm[]
   );
 }
 
-/** Deleting the app: typed slug to confirm (refused by the API while an org still uses it, with their names). */
+/** Deleting the app: typed slug to confirm; the orgs that had it lose it too. */
 /** Deleting the app: a red-tinted box with a warning icon and a solid red button, the one loud thing on the page. */
-function DangerZone({ app: a }: { app: App }) {
+function DangerZone({ app: a, counts }: { app: App; counts: { roles: number; perms: number } }) {
   const [typed, setTyped] = useState("");
   return (
     <section
@@ -832,16 +832,16 @@ function DangerZone({ app: a }: { app: App }) {
       <div className="min-w-0 flex-1 text-sm">
         <div className="font-medium">Excluir este aplicativo</div>
         <p className="text-muted-foreground">
-          Apaga o app, os papéis, as permissões e o ícone, sem volta, depois que nenhuma organização tiver acesso.
+          Apaga o app, os papéis e as permissões, e tira o acesso de todas as organizações que o usam.
         </p>
       </div>
       <FormDialog
         trigger="Excluir aplicativo"
         danger
         icon={<TriangleAlertIcon />}
-        title={`Excluir ${a.name}?`}
-        subtitle="Esta ação é permanente."
-        submitLabel="Excluir para sempre"
+        title={`Excluir ${a.name}`}
+        subtitle={a.slug}
+        submitLabel="Excluir aplicativo"
         ready={typed === a.slug}
         submit={async () => {
           if (typed !== a.slug) throw new Error("O slug digitado não confere.");
@@ -850,8 +850,15 @@ function DangerZone({ app: a }: { app: App }) {
         }}
         onDone={() => (setTyped(""), navigate(href("apps")))}
       >
-        <p className="rounded-lg border border-danger-solid/45 bg-destructive-bg/70 p-3 text-sm">
-          Apaga de vez o aplicativo, os papéis, as permissões e o webhook.
+        <div className="flex items-center gap-2.5 rounded-lg border border-danger-solid/45 bg-destructive-bg/70 px-3 py-2.5 text-sm font-medium text-destructive">
+          <TriangleAlertIcon aria-hidden className="size-4 shrink-0" />
+          Não dá para desfazer.
+        </div>
+        <p className="text-sm text-muted-foreground">
+          O aplicativo <strong className="font-medium text-foreground">{a.name}</strong> é excluído com{" "}
+          <strong className="font-medium text-foreground">{many(counts.roles, "papel", "papéis")}</strong> e{" "}
+          <strong className="font-medium text-foreground">{many(counts.perms, "permissão", "permissões")}</strong>, e as organizações que o
+          usam perdem o acesso na hora.
         </p>
         <div className="grid gap-1.5">
           <div className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
@@ -883,7 +890,9 @@ function AppDetails({
   busy,
   rotate,
   toggleStatus,
+  counts,
 }: {
+  counts: { roles: number; perms: number };
   items: [string, React.ReactNode][];
   app: App;
   onChanged: () => void;
@@ -943,7 +952,7 @@ function AppDetails({
               <AppWebhook app={a} />
             </dl>
           </Card>
-          <DangerZone app={a} />
+          <DangerZone app={a} counts={counts} />
         </>
       )}
     </div>
@@ -1027,6 +1036,8 @@ function useAppActions({
   };
   return { toggleStatus, selRoles, selPerms, bulkDelete };
 }
+
+const countsOf = (roles?: Role[], perms?: Perm[]) => ({ roles: roles?.length ?? 0, perms: perms?.length ?? 0 });
 
 export default function AppDetail({ id }: { id: string }) {
   const manage = usePermissions(null).can("catalog:manage");
@@ -1112,6 +1123,7 @@ export default function AppDetail({ id }: { id: string }) {
               busy={act.busy}
               rotate={rotate}
               toggleStatus={toggleStatus}
+              counts={countsOf(roles.data, perms.data)}
             />
           </TabsContent>
           <TabsContent value="roles">

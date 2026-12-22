@@ -16,6 +16,9 @@ const ICON_TONE: Record<ModalTone, string> = {
   success: "bg-ok-bg text-ok",
 };
 
+/** the one width of the form dialogs (FormDialog uses it by default) */
+export const WIDE_MODAL = "w-[min(46rem,calc(100vw-2rem))] max-w-none sm:max-w-none";
+
 export const overlayClass =
   "fixed inset-0 z-50 bg-(--overlay) backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0";
 export const modalClass =

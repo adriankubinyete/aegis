@@ -17,7 +17,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cardClass } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogTrigger, WIDE_MODAL } from "@/components/ui/dialog";
 import { Empty as EmptyBox, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -760,7 +760,7 @@ export function FormDialog({
         icon={icon}
         subtitle={subtitle}
         tone={danger ? "danger" : undefined}
-        className={className}
+        className={className ?? WIDE_MODAL}
       >
         <form
           className="contents"
