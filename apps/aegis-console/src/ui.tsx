@@ -308,10 +308,9 @@ export function ErrorDetailsHost() {
     <Dialog open={e !== null} onOpenChange={(open) => !open && setE(null)}>
       {e && (
         <DialogContent
-          title={errorTitle(e)}
-          description={apiErrorText(e)}
-          icon={<CircleAlertIcon />}
-          tone="danger"
+          title="Detalhes técnicos"
+          subtitle={noResponse(e) ? "sem resposta do servidor" : `${e.status} · ${e.code}`}
+          icon={<CodeXmlIcon />}
           className="w-[min(40rem,calc(100vw-2rem))] max-w-none sm:max-w-none"
         >
           <DialogBody>
@@ -346,19 +345,6 @@ export function ErrorDetailsHost() {
       )}
     </Dialog>
   );
-}
-
-/** a short title by kind of failure; the description under it says the rest */
-function errorTitle(e: ApiError) {
-  if (noResponse(e)) return "Sem conexão com o servidor";
-  if (e.status === 401) return "Sua sessão expirou";
-  if (e.status === 403) return "Você não tem permissão para isso";
-  if (e.status === 404) return "Não encontrado";
-  if (e.status === 409) return "Isso conflita com um dado que já existe";
-  if (e.status === 400 || e.status === 422) return "Alguns dados não foram aceitos";
-  if (e.status === 429) return "Muitas tentativas seguidas";
-  if (e.status >= 500) return "Algo deu errado do nosso lado";
-  return "Não foi possível concluir";
 }
 
 /** the whole error as the API sent it, for a bug report */
