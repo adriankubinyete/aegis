@@ -934,6 +934,7 @@ function AppDanger({ app: a, counts }: { app: App; counts: { roles: number; perm
   return (
     <DangerZone>
       <DangerRow
+        icon={<Trash2Icon aria-hidden />}
         title="Excluir este aplicativo"
         text="Apaga o app, os papéis e as permissões, e tira o acesso de todas as organizações que o usam."
         action={

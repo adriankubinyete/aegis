@@ -1,4 +1,15 @@
-import { Building2Icon, KeyRoundIcon, ListOrderedIcon, PencilIcon, PlusIcon, ShieldOffIcon, SmartphoneIcon } from "lucide-react";
+import {
+  Building2Icon,
+  KeyRoundIcon,
+  ListOrderedIcon,
+  PauseCircleIcon,
+  PencilIcon,
+  PlayCircleIcon,
+  PlusIcon,
+  ShieldOffIcon,
+  SmartphoneIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { AegisAccess, useAegis } from "@/components/aegis-access";
 import { AppIcon } from "@/components/app-icon";
@@ -262,6 +273,7 @@ function UserDanger({ user, onDone }: { user: Overview["user"]; onDone: () => vo
       <DangerZone>
         {rows[0] && (
           <DangerRow
+            icon={<ShieldOffIcon aria-hidden />}
             title="Redefinir o segundo fator"
             text="Apaga as chaves de acesso, o app autenticador e os códigos de recuperação, e desconecta o Google."
             action={
@@ -273,6 +285,7 @@ function UserDanger({ user, onDone }: { user: Overview["user"]; onDone: () => vo
         )}
         {rows[1] && (
           <DangerRow
+            icon={suspended ? <PlayCircleIcon aria-hidden /> : <PauseCircleIcon aria-hidden />}
             title={suspended ? "Reativar a conta" : "Suspender a conta"}
             text={
               suspended
@@ -288,6 +301,7 @@ function UserDanger({ user, onDone }: { user: Overview["user"]; onDone: () => vo
         )}
         {rows[2] && (
           <DangerRow
+            icon={<Trash2Icon aria-hidden />}
             title="Excluir este usuário"
             text="Apaga a conta e tira a pessoa de todas as organizações."
             action={

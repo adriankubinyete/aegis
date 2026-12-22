@@ -2,10 +2,9 @@
 // with a title row.
 import { ArrowRightIcon } from "lucide-react";
 import type * as React from "react";
-import { CardHeader, CardTitle, cardClass, cardRowClass, Card as UiCard } from "@/components/ui/card";
+import { CardHeader, CardTitle, cardClass, Card as UiCard } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HelpTip } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 
 export function Stat({
   icon,
@@ -88,7 +87,7 @@ export function KvRow({
   action?: React.ReactNode;
 }) {
   return (
-    <div className={cn("grid min-h-13 items-center gap-1 sm:grid-cols-[14rem_1fr_auto] sm:gap-4", cardRowClass)}>
+    <div className="grid min-h-13 items-center gap-1 px-4 py-2.5 text-sm sm:grid-cols-[14rem_1fr_auto] sm:gap-4">
       <dt className="flex items-center gap-1 text-muted-foreground">
         {label}
         {help && <HelpTip small text={help} label={`Sobre: ${label}`} />}

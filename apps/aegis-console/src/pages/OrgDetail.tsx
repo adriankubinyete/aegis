@@ -1,5 +1,4 @@
 import {
-  CalendarIcon,
   CheckIcon,
   ChevronRightIcon,
   LayoutGridIcon,
@@ -9,16 +8,16 @@ import {
   PencilIcon,
   PlayCircleIcon,
   Settings2Icon,
-  ShieldCheckIcon,
   ShieldIcon,
   Trash2Icon,
-  UsersIcon,
 } from "lucide-react";
 import type * as React from "react";
 import { useEffect, useId, useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar, AvatarEditor } from "@/components/avatar";
+import { KvRow } from "@/components/cards";
 import { askConfirm } from "@/components/confirm-host";
+import { DangerRow, DangerZone } from "@/components/danger-zone";
 import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
 import { MODAL_TABS, WIDE_MODAL } from "@/components/group-parts";
 import { type Delivery, DeliveryField, INVITE_LINK, useInviteActions } from "@/components/link-actions";
@@ -701,10 +700,24 @@ function Invite({
 
 type Org = Res<"/admin/orgs/{id}", "get">;
 
-/** Edit, suspend or reactivate, delete: behind one "⋯" in the header, the heavy ones last and in red. */
+/** Edit the data: behind one "⋯" in the header (suspend and delete are in the danger zone). */
 function OrgActions({ org: o, act, reload }: { org: Org; act: ReturnType<typeof useAct>; reload: () => void }) {
   const can = useCan();
-  const [open, setOpen] = useState<"edit" | "delete" | null>(null);
+  const [open, setOpen] = useState<"edit" | null>(null);
+  const actions: RowAction[] = can("orgs:update") ? [{ label: "Editar dados", icon: <PencilIcon />, onSelect: () => setOpen("edit") }] : [];
+  if (!actions.length) return null;
+  return (
+    <>
+      <RowActions label={`Ações de ${o.name}`} actions={actions} disabled={act.busy} className="size-9" />
+      {open === "edit" && <EditOrg id={o.id} name={o.name} onClose={() => setOpen(null)} onDone={reload} />}
+    </>
+  );
+}
+
+/** Suspend or reactivate, delete: each asks first. */
+function OrgDanger({ org: o, act, reload }: { org: Org; act: ReturnType<typeof useAct>; reload: () => void }) {
+  const can = useCan();
+  const [deleting, setDeleting] = useState(false);
   const p = { params: { path: { id: o.id } } };
   const suspended = o.status === "SUSPENDED";
   const toggle = async () => {
@@ -713,33 +726,42 @@ function OrgActions({ org: o, act, reload }: { org: Org; act: ReturnType<typeof 
       !suspended &&
       !(await askConfirm(
         `Suspender ${o.name}? Ninguém da organização entra nos aplicativos e as sessões dos membros são encerradas até reativar.`,
+        { actionLabel: "Suspender", danger: true },
       ))
     )
       return;
     act.run(() => unwrap(suspended ? client.POST("/admin/orgs/{id}/unsuspend", p) : client.POST("/admin/orgs/{id}/suspend", p)), reload);
   };
-  const actions: RowAction[] = [
-    ...(can("orgs:update") ? [{ label: "Editar dados", icon: <PencilIcon />, onSelect: () => setOpen("edit") }] : []),
-    ...(can("orgs:suspend")
-      ? [
-          suspended
-            ? { label: "Reativar", icon: <PlayCircleIcon />, onSelect: toggle }
-            : { label: "Suspender", icon: <PauseCircleIcon />, onSelect: toggle, danger: true },
-          { label: "Excluir", icon: <Trash2Icon />, onSelect: () => setOpen("delete"), danger: true },
-        ]
-      : []),
-  ];
-  if (!actions.length) return null;
+  if (!can("orgs:suspend")) return null;
   return (
     <>
-      <RowActions label={`Ações de ${o.name}`} actions={actions} disabled={act.busy} className="size-9" />
-      {open === "edit" && <EditOrg id={o.id} name={o.name} onClose={() => setOpen(null)} onDone={reload} />}
-      <OrgDeleteDialog
-        org={o}
-        open={open === "delete"}
-        onOpenChange={(v) => setOpen(v ? "delete" : null)}
-        onDone={() => navigate(href("orgs"))}
-      />
+      <DangerZone>
+        <DangerRow
+          icon={suspended ? <PlayCircleIcon aria-hidden /> : <PauseCircleIcon aria-hidden />}
+          title={suspended ? "Reativar a organização" : "Suspender a organização"}
+          text={
+            suspended
+              ? "Os membros voltam a entrar nos aplicativos liberados."
+              : "Ninguém da organização entra nos aplicativos e as sessões dos membros são encerradas até reativar."
+          }
+          action={
+            <Button variant={suspended ? "default" : "destructive"} disabled={act.busy} onClick={toggle}>
+              {suspended ? "Reativar" : "Suspender"}
+            </Button>
+          }
+        />
+        <DangerRow
+          icon={<Trash2Icon aria-hidden />}
+          title="Excluir esta organização"
+          text="Apaga a organização, os grupos e os convites, e tira o acesso de todos os membros."
+          action={
+            <Button variant="danger" disabled={act.busy} onClick={() => setDeleting(true)}>
+              Excluir organização
+            </Button>
+          }
+        />
+      </DangerZone>
+      <OrgDeleteDialog org={o} open={deleting} onOpenChange={setDeleting} onDone={() => navigate(href("orgs"))} />
     </>
   );
 }
@@ -794,56 +816,56 @@ function OrgSettings({
   const canUpdate = can("orgs:update");
   const mfaId = useId();
   const p = { params: { path: { id: o.id } } };
+  const open = (tab: string) => (
+    <Button size="sm" onClick={() => onOpen(tab)}>
+      Ver
+    </Button>
+  );
   return (
-    <div className="grid items-start gap-x-6 gap-y-10 lg:grid-cols-2 [&>section]:mt-0">
-      <SettingsGroup title="Resumo">
-        <SettingsRow
-          icon={<UsersIcon />}
-          title="Membros"
-          hint={counts.admins === undefined ? undefined : `${counts.admins} ${counts.admins === 1 ? "administrador" : "administradores"}`}
-          action={<span className="text-muted-foreground tabular-nums">{counts.members ?? "…"}</span>}
-          onToggle={() => onOpen("members")}
-        />
+    <div>
+      <SettingsGroup title="Resumo" kv>
+        <KvRow label="Membros" action={open("members")}>
+          <span className="tabular-nums">{counts.members ?? "…"}</span>
+          {counts.admins !== undefined && (
+            <span className="text-muted-foreground">
+              {" "}
+              · {counts.admins} {counts.admins === 1 ? "administrador" : "administradores"}
+            </span>
+          )}
+        </KvRow>
         {can("members:invite") && (
-          <SettingsRow
-            icon={<MailIcon />}
-            title="Convites pendentes"
-            tone={counts.invites ? "warning" : undefined}
-            hint={counts.invites ? "Esperando a pessoa aceitar." : "Nenhum esperando resposta."}
-            action={<span className="text-muted-foreground tabular-nums">{counts.invites ?? "…"}</span>}
-            onToggle={() => onOpen("invites")}
-          />
+          <KvRow label="Convites pendentes" help="Convites que ainda esperam a pessoa aceitar." action={open("invites")}>
+            <span className="tabular-nums">{counts.invites ?? "…"}</span>
+          </KvRow>
         )}
         {can("catalog:read") && (
-          <SettingsRow
-            icon={<LayoutGridIcon />}
-            title="Aplicativos liberados"
-            hint="Os membros só entram nos que estão liberados aqui."
-            action={<span className="text-muted-foreground tabular-nums">{counts.apps ?? "…"}</span>}
-            onToggle={() => onOpen("apps")}
-          />
+          <KvRow label="Aplicativos liberados" help="Os membros só entram nos aplicativos liberados aqui." action={open("apps")}>
+            <span className="tabular-nums">{counts.apps ?? "…"}</span>
+          </KvRow>
         )}
-        <SettingsRow icon={<CalendarIcon />} title="Criada em" hint={when(o.createdAt)} />
+        <KvRow label="Criada em">{when(o.createdAt)}</KvRow>
       </SettingsGroup>
-      <SettingsGroup title="Entrada">
-        <SettingsRow
-          icon={<ShieldCheckIcon />}
-          title="Exigir segundo fator de todos os membros"
-          labelFor={mfaId}
-          hint="Vale para entrar em qualquer aplicativo desta organização."
+      <SettingsGroup title="Login" description="Como os membros entram nos aplicativos." kv>
+        <KvRow
+          label="Segundo fator"
+          help="Vale para entrar em qualquer aplicativo desta organização."
           action={
             <span className="flex items-center gap-2">
               {!canUpdate && <LockedTip reason="Você não tem a permissão de mudar a organização (orgs:update)." />}
               <Switch
                 id={mfaId}
+                aria-label="Exigir segundo fator de todos os membros"
                 checked={o.requireMfa}
                 disabled={act.busy || !canUpdate}
                 onCheckedChange={(v) => act.run(() => unwrap(client.PATCH("/admin/orgs/{id}", { ...p, body: { requireMfa: v } })), reload)}
               />
             </span>
           }
-        />
+        >
+          {o.requireMfa ? "Exigido de todos os membros" : "Não exigido"}
+        </KvRow>
       </SettingsGroup>
+      <OrgDanger org={o} act={act} reload={reload} />
     </div>
   );
 }
