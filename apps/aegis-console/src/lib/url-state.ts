@@ -4,6 +4,7 @@ import { SEARCH_MAX } from "@/components/ui/search-input";
 
 // the URL is untrusted and skips the field's maxLength: each value is cut to the API's limit (search: 100); the API checks what it means
 const MAX = SEARCH_MAX;
+const ANY = "*";
 const params = () => new URLSearchParams(location.search);
 const read = (k: string, max = MAX) => params().get(k)?.slice(0, max) ?? null;
 
@@ -29,12 +30,15 @@ export function useUrlState(key: string, init = "", max = MAX) {
 export function useUrlFilters(init: Filters = {}, prefix = "f.") {
   const [v, setV] = useState<Filters>(() => {
     const found = [...params().keys()].filter((k) => k.startsWith(prefix) && k !== `${prefix}q`);
-    return found.length ? Object.fromEntries(found.map((k) => [k.slice(prefix.length), read(k) ?? undefined])) : init;
+    if (!found.length) return init;
+    return Object.fromEntries(found.map((k) => [k.slice(prefix.length), read(k) === ANY ? undefined : (read(k) ?? undefined)]));
   });
   const set = (next: Filters) => {
     setV(next);
-    const keys = new Set([...Object.keys(v), ...Object.keys(next)]);
-    write(Object.fromEntries([...keys].map((k) => [prefix + k, next[k]])));
+    const keys = new Set([...Object.keys(v), ...Object.keys(next), ...Object.keys(init)]);
+    // "any" over a default that is not (invitations open on "pending"): kept as "*", or a reload would bring the default back
+    const same = [...keys].every((k) => next[k] === init[k]);
+    write(Object.fromEntries([...keys].map((k) => [prefix + k, same ? undefined : (next[k] ?? (init[k] ? ANY : undefined))])));
   };
   return [v, set] as const;
 }
