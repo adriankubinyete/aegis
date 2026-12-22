@@ -193,9 +193,10 @@ export function cssVars(t: Tokens, style: Style): Record<string, string> {
     "--destructive": t.danger,
     "--ring": t.ring ?? t.accent,
     "--link": t.link,
-    "--hover": cgit ? t.hover : t["row-hover"],
+    // modern: the text color, translucent (white on dark, black on light), so hover and selection never tint blue
+    "--hover": cgit ? t.hover : `color-mix(in oklab, ${t.ink} 5%, transparent)`,
     "--hover-foreground": cgit ? t["hover-ink"] : t.ink,
-    "--selected": cgit ? t.accent : t["row-hover"],
+    "--selected": cgit ? t.accent : `color-mix(in oklab, ${t.ink} 9%, transparent)`,
     "--selected-foreground": cgit ? t["accent-ink"] : t.ink,
   };
 }
