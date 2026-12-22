@@ -1,12 +1,11 @@
 // The "Sistema" part of the Aegis page: email, the sign-in page links and the feedback webhook. Each row shows its
 // value in a box like a field; a click opens a small form (after Linear's settings).
 import type { paths } from "@aegis/contracts";
-import { PencilIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useId, useState } from "react";
-import { SettingsRow } from "@/components/settings";
+import { EditBox, SettingsRow } from "@/components/settings";
 import { Button } from "@/components/ui/button";
 import { cardClass } from "@/components/ui/card";
-import { fieldClass, Input } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { notify } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import { client, unwrap } from "../api";
@@ -67,18 +66,9 @@ function Edit({
   let saved: SystemSettings;
   return (
     <>
-      <button
-        type="button"
-        aria-label={`Editar ${title}`}
-        onClick={() => setOpen(true)}
-        className={cn(fieldClass, "group flex h-9 w-64 cursor-pointer items-center gap-2 text-left sm:w-80")}
-      >
+      <EditBox label={`Editar ${title}`} onClick={() => setOpen(true)}>
         {value}
-        <PencilIcon
-          aria-hidden
-          className="ml-auto size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-        />
-      </button>
+      </EditBox>
       <FormDialog
         open={open}
         onOpenChange={setOpen}

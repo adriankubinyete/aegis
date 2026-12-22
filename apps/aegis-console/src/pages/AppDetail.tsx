@@ -4,20 +4,20 @@ import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "
 import { AppIcon, AppIconEditor } from "@/components/app-icon";
 import { AppProvisioning } from "@/components/app-provisioning";
 import { AppWebhook } from "@/components/app-webhook";
-import { Card, KvRow } from "@/components/cards";
+import { KvRow } from "@/components/cards";
 import { ChipInput } from "@/components/chip-input";
 import { askConfirm } from "@/components/confirm-host";
 import { CopyField } from "@/components/copy-button";
 import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
-import { WIDE_MODAL } from "@/components/group-parts";
+import { GroupName, WIDE_MODAL } from "@/components/group-parts";
 import { showLink } from "@/components/link-host";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { PendingBar } from "@/components/pending-bar";
 import { RowActions } from "@/components/row-actions";
 import { SelectAllBox, SelectBox, SelectionBar } from "@/components/selection-bar";
+import { SettingsGroup } from "@/components/settings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cardListClass } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
@@ -39,7 +39,7 @@ import {
   usePaged,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
-import { HelpTip, Tip } from "@/components/ui/tooltip";
+import { HelpTip } from "@/components/ui/tooltip";
 import { ACCESS_FILE_MAX_BYTES, exportAccess, parseAccess, planImport } from "@/lib/access-file";
 import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
 import { changedRoles, groupState, resourceTree, setMany } from "@/lib/matrix";
@@ -80,8 +80,8 @@ const BRAND_START = "#2563eb";
 /** the sign-in page as a person coming from this app sees it */
 const previewUrl = (a: App) => authUrl(`/login?return_to=${encodeURIComponent(`/authorize?client_id=${a.clientId}`)}`);
 
+/** The app's settings (the name is edited in the title). */
 function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
-  const [name, setName] = useState(app.name);
   const [redirects, setRedirects] = useState(app.redirectUris);
   const [logout, setLogout] = useState(app.postLogoutRedirectUris);
   const [mfa, setMfa] = useState(app.requireMfa);
@@ -90,22 +90,15 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Tip text="Editar aplicativo">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-8 text-muted-foreground"
-          aria-label="Editar aplicativo"
-          onClick={() => setOpen(true)}
-        >
-          <PencilIcon />
-        </Button>
-      </Tip>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <PencilIcon />
+        Editar
+      </Button>
       <FormDialog
         open={open}
         onOpenChange={setOpen}
         icon={<PencilIcon />}
-        title="Editar aplicativo"
+        title="Editar detalhes"
         subtitle={app.name}
         className={WIDE_MODAL}
         submit={() =>
@@ -113,7 +106,6 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
             client.PATCH("/admin/apps/{id}", {
               params: { path: { id: app.id } },
               body: {
-                name,
                 redirectUris: redirects,
                 postLogoutRedirectUris: logout,
                 requireMfa: mfa,
@@ -125,7 +117,6 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
         }
         onDone={onDone}
       >
-        <TextField label="Nome" name="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
         <Field
           label="URIs de redirecionamento"
           name="redirectUris"
@@ -734,12 +725,10 @@ function UriList({ uris, empty }: { uris: string[]; empty: string }) {
 /** Name, type badges and actions on top; the app's settings in a two-column card. */
 function AppHeader({
   app: a,
-  edit,
   onIconChanged,
   manage,
 }: {
   app: App;
-  edit: React.ReactNode;
   onIconChanged: () => void;
   /** catalog:manage: without it the page only shows */
   manage: boolean;
@@ -754,8 +743,21 @@ function AppHeader({
         )}
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate text-xl font-semibold">{a.name}</h1>
-            {manage && edit}
+            <h1 className="min-w-0 text-xl font-semibold">
+              {manage ? (
+                <GroupName
+                  name={a.name}
+                  label="Nome do aplicativo"
+                  max={120}
+                  saved={() => "Nome alterado."}
+                  inputClass="h-9 w-72 text-xl font-semibold"
+                  save={(name) => unwrap(client.PATCH("/admin/apps/{id}", { params: { path: { id: a.id } }, body: { name } }))}
+                  onDone={onIconChanged}
+                />
+              ) : (
+                <span className="block truncate">{a.name}</span>
+              )}
+            </h1>
             {a.status === "SUSPENDED" && <Badge tone="error">Suspenso</Badge>}
             <Badge tone={a.confidential ? "info" : "neutral"}>{a.confidential ? "Confidencial" : "Público"}</Badge>
             {a.requireMfa && <Badge tone="warning">Exige segundo fator</Badge>}
@@ -903,56 +905,55 @@ function AppDetails({
 }) {
   const suspended = a.status === "SUSPENDED";
   return (
-    <div className="grid gap-4">
-      <Card title="Detalhes">
-        <dl className={cardListClass}>
+    <div>
+      <SettingsGroup title="Detalhes" kv action={manage && <EditApp app={a} onDone={onChanged} />}>
+        <KvRow
+          label="Status"
+          action={
+            manage && (
+              <Button
+                variant={suspended ? "default" : "outline"}
+                className={suspended ? undefined : "text-destructive hover:bg-destructive/10 hover:text-destructive"}
+                disabled={busy}
+                onClick={toggleStatus}
+              >
+                {suspended ? "Reativar" : "Suspender"}
+              </Button>
+            )
+          }
+        >
+          <Badge tone={suspended ? "error" : "success"}>{suspended ? "Suspenso: ninguém entra" : "Ativo"}</Badge>
+        </KvRow>
+        {items.map(([k, v]) => (
+          <KvRow key={k} label={k}>
+            {v}
+          </KvRow>
+        ))}
+        {a.confidential && (
           <KvRow
-            label="Status"
+            label="Client secret"
             action={
               manage && (
-                <Button
-                  variant={suspended ? "default" : "outline"}
-                  className={suspended ? undefined : "text-destructive hover:bg-destructive/10 hover:text-destructive"}
-                  disabled={busy}
-                  onClick={toggleStatus}
-                >
-                  {suspended ? "Reativar" : "Suspender"}
+                <Button variant="outline" disabled={busy} onClick={rotate}>
+                  Gerar novo
                 </Button>
               )
             }
           >
-            <Badge tone={suspended ? "error" : "success"}>{suspended ? "Suspenso: ninguém entra" : "Ativo"}</Badge>
+            <span className="text-muted-foreground">O Aegis guarda só um resumo: o secret aparece uma vez, ao ser gerado.</span>
           </KvRow>
-          {items.map(([k, v]) => (
-            <KvRow key={k} label={k}>
-              {v}
-            </KvRow>
-          ))}
-          {a.confidential && (
-            <KvRow
-              label="Client secret"
-              action={
-                manage && (
-                  <Button variant="outline" disabled={busy} onClick={rotate}>
-                    Gerar novo
-                  </Button>
-                )
-              }
-            >
-              <span className="text-muted-foreground">O Aegis guarda só um resumo: o secret aparece uma vez, ao ser gerado.</span>
-            </KvRow>
-          )}
-        </dl>
-      </Card>
+        )}
+      </SettingsGroup>
       {manage && (
         <>
-          <Card title="Integração">
-            <dl className={cardListClass}>
-              <AppProvisioning app={a} onDone={onChanged} />
-              <AppWebhook app={a} />
-            </dl>
-          </Card>
-          <DangerZone app={a} counts={counts} />
+          <SettingsGroup title="Integração" description="Como o servidor do app conversa com o Aegis." kv>
+            <AppProvisioning app={a} onDone={onChanged} />
+            <AppWebhook app={a} />
+          </SettingsGroup>
+          <section className="mt-10">
+            <h2 className="mb-4 pl-4 text-base font-semibold">Zona de perigo</h2>
+            <DangerZone app={a} counts={counts} />
+          </section>
         </>
       )}
     </div>
@@ -1094,9 +1095,7 @@ export default function AppDetail({ id }: { id: string }) {
       {app.loading && <Loading what="aplicativo" shape="page" />}
       {a && (
         <Tabs value={tab} onValueChange={setTab}>
-          <PageBand
-            header={<AppHeader app={a} edit={<EditApp app={a} onDone={app.reload} />} onIconChanged={app.reload} manage={manage} />}
-          >
+          <PageBand header={<AppHeader app={a} onIconChanged={app.reload} manage={manage} />}>
             <TabsTrigger value="overview" className={bandTab}>
               Visão geral
             </TabsTrigger>

@@ -4,6 +4,7 @@ import { KvRow } from "@/components/cards";
 import { askConfirm } from "@/components/confirm-host";
 import { showLink } from "@/components/link-host";
 import { RowActions } from "@/components/row-actions";
+import { EditBox } from "@/components/settings";
 import { Badge } from "@/components/ui/badge";
 import { notify } from "@/components/ui/sonner";
 import { EVENT } from "@/lib/events";
@@ -47,6 +48,7 @@ export function AppWebhook({ app: a }: { app: App }) {
   const hook = useLoad(() => unwrap(client.GET("/admin/apps/{id}/webhook", p)), [a.id]);
   const act = useAct();
   const [url, setUrl] = useState("");
+  const [editing, setEditing] = useState(false);
   const h = hook.data;
   const test = () =>
     act.run(async () => {
@@ -73,10 +75,39 @@ export function AppWebhook({ app: a }: { app: App }) {
       <KvRow
         label="Webhook"
         action={
+          h?.url && (
+            <RowActions
+              label="Ações do webhook"
+              disabled={act.busy}
+              actions={[
+                { label: "Enviar teste", icon: <SendIcon />, onSelect: test },
+                { label: "Gerar novo segredo", icon: <KeyRoundIcon />, onSelect: () => void rotate() },
+                ...(h.failed ? [{ label: `Reenviar ${h.failed} com falha`, icon: <RotateCwIcon />, onSelect: retry }] : []),
+                { label: "Remover webhook", icon: <TrashIcon />, danger: true, onSelect: () => void remove() },
+              ]}
+            />
+          )
+        }
+      >
+        <ErrorBanner error={hook.error} onRetry={hook.reload} />
+        <ActionError error={act.error} />
+        {hook.loading ? (
+          <Loading what="webhook" shape="lines" />
+        ) : (
           h && (
             <>
+              <EditBox label="Editar o endereço do webhook" onClick={() => setEditing(true)} className="w-full sm:w-full">
+                {h.url ? (
+                  <code className="font-mono text-xs" title={h.url}>
+                    {h.url}
+                  </code>
+                ) : (
+                  <span className="text-muted-foreground">Nenhum: o app só sabe que alguém perdeu o acesso quando o token vence.</span>
+                )}
+              </EditBox>
               <FormDialog
-                trigger={h.url ? "Trocar endereço" : "Configurar"}
+                open={editing}
+                onOpenChange={setEditing}
                 title="Endereço do webhook"
                 description="O Aegis chama este endereço quando o acesso de alguém ao aplicativo muda."
                 submit={async () => {
@@ -97,32 +128,8 @@ export function AppWebhook({ app: a }: { app: App }) {
                   onChange={(e) => setUrl(e.target.value)}
                 />
               </FormDialog>
-              {h.url && (
-                <RowActions
-                  label="Ações do webhook"
-                  disabled={act.busy}
-                  actions={[
-                    { label: "Enviar teste", icon: <SendIcon />, onSelect: test },
-                    { label: "Gerar novo segredo", icon: <KeyRoundIcon />, onSelect: () => void rotate() },
-                    ...(h.failed ? [{ label: `Reenviar ${h.failed} com falha`, icon: <RotateCwIcon />, onSelect: retry }] : []),
-                    { label: "Remover webhook", icon: <TrashIcon />, danger: true, onSelect: () => void remove() },
-                  ]}
-                />
-              )}
             </>
           )
-        }
-      >
-        <ErrorBanner error={hook.error} onRetry={hook.reload} />
-        <ActionError error={act.error} />
-        {hook.loading ? (
-          <Loading what="webhook" shape="lines" />
-        ) : h?.url ? (
-          <code className="block truncate font-mono text-xs" title={h.url}>
-            {h.url}
-          </code>
-        ) : (
-          <span className="text-muted-foreground">Nenhum: o app só sabe que alguém perdeu o acesso quando o token vence.</span>
         )}
       </KvRow>
       {h?.url && (

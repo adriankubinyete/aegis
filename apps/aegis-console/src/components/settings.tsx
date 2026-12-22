@@ -1,8 +1,9 @@
 // A settings group: the title outside the box, one box per subject, one row per setting (after Linear's settings).
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, PencilIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Tone } from "@/components/ui/badge";
-import { cardClass } from "@/components/ui/card";
+import { cardClass, cardListClass } from "@/components/ui/card";
+import { fieldClass } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "../ui";
 
@@ -31,12 +32,15 @@ export const SettingsGroup = ({
   title,
   description,
   action,
+  kv,
   children,
 }: {
   title: string;
   description?: string;
   /** a button on the right of the title, such as Adicionar */
   action?: ReactNode;
+  /** label/value rows (KvRow) in a `<dl>`, in place of SettingsRow items */
+  kv?: boolean;
   children: ReactNode;
 }) => (
   // the rhythm: 16px from a title to its box, 40px between subjects and under the page title
@@ -48,9 +52,41 @@ export const SettingsGroup = ({
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
-    <ul className={cn(cardClass, "overflow-hidden")}>{children}</ul>
+    {kv ? (
+      <dl className={cn(cardClass, cardListClass, "overflow-hidden")}>{children}</dl>
+    ) : (
+      <ul className={cn(cardClass, "overflow-hidden")}>{children}</ul>
+    )}
   </section>
 );
+
+/** A value in a box like a field, with a pencil on hover: a click opens its form (after Linear's settings). */
+export function EditBox({
+  label,
+  onClick,
+  className,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className={cn(fieldClass, "group flex h-9 w-64 min-w-0 cursor-pointer items-center gap-2 text-left sm:w-80", className)}
+    >
+      <span className="min-w-0 truncate">{children}</span>
+      <PencilIcon
+        aria-hidden
+        className="ml-auto size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+      />
+    </button>
+  );
+}
 
 /**
  * One setting. With `onToggle` the whole row is a button that opens the rows after it, and only then it has a hover:
