@@ -3403,7 +3403,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an application
-         * @description Deletes the app with its roles, permissions and icon. Refused (`409`) while any organization is entitled to it (the message names them) and for the aegis system app.
+         * @description Deletes the app with its roles, permissions and icon, and takes it from every organization that had it (their members lose the access and the roles in it). Refused (`409`) for the aegis system app.
          *
          *     **Who may call:** catalog:manage (reading: catalog:read).
          *

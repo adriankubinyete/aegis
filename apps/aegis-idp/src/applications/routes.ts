@@ -231,7 +231,7 @@ export const applicationsRoutes =
             tag,
             summary: "Delete an application",
             description:
-              "Deletes the app with its roles, permissions and icon. Refused (`409`) while any organization is entitled to it (the message names them) and for the aegis system app.",
+              "Deletes the app with its roles, permissions and icon, and takes it from every organization that had it (their members lose the access and the roles in it). Refused (`409`) for the aegis system app.",
             who,
             effects: "Sign-ins to it stop at once; issued access tokens die by TTL.",
             audit: "application.delete",
@@ -246,7 +246,7 @@ export const applicationsRoutes =
           action: "application.delete",
           targetType: "application",
           targetId: a.id,
-          metadata: { slug: a.slug },
+          metadata: { slug: a.slug, orgs: a.orgs },
         });
         return { ok: true as const };
       },

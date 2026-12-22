@@ -34,8 +34,8 @@ export interface ApplicationsService {
   rotateSecret(id: string): Promise<{ app: Application; clientSecret: string }>;
   /** Suspends (no sign-in, no token) or reactivates the app. */
   setStatus(id: string, status: "ACTIVE" | "SUSPENDED"): Promise<Application>;
-  /** Deletes the app with its roles, permissions and icon. 409 while an org is entitled to it. */
-  remove(id: string): Promise<Application>;
+  /** Deletes the app with its roles, permissions and icon, and takes it from every org that had it (`orgs`: how many). */
+  remove(id: string): Promise<Application & { orgs: number }>;
   /** stores the icon (the type comes from the bytes: PNG, JPEG or WebP); throws 400 for anything else or over the size */
   setIcon(id: string, data: Buffer): Promise<Application>;
   removeIcon(id: string): Promise<Application>;

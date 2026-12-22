@@ -49,14 +49,15 @@ export class PrismaApplicationsService implements ApplicationsService {
     await this.forget(updated); // /authorize and /token read the cached row: they must see it at once
     return updated;
   }
+  /** Deletes the app and takes it from every org that had it (their access, roles and groups go with the link). */
   async remove(id: string) {
     const app = await this.mustGet(id);
-    const orgs = await this.db.orgApplication.findMany({ where: { applicationId: id }, include: { org: { select: { slug: true } } } });
-    if (orgs.length)
-      throw conflict(`Organizations still use this app: ${orgs.map((o) => o.org.slug).join(", ")}. Remove their access first.`);
-    await this.db.application.delete({ where: { id } });
+    const [{ count: orgs }] = await this.db.$transaction([
+      this.db.orgApplication.deleteMany({ where: { applicationId: id } }),
+      this.db.application.delete({ where: { id } }),
+    ]);
     await this.forget(app);
-    return app;
+    return { ...app, orgs };
   }
   getById(id: string) {
     return cached(this.cache, `apps:id:${id}`, () => this.db.application.findUnique({ where: { id } }));

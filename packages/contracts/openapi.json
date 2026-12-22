@@ -5629,7 +5629,7 @@
         "tags": [
           "Applications"
         ],
-        "description": "Deletes the app with its roles, permissions and icon. Refused (`409`) while any organization is entitled to it (the message names them) and for the aegis system app.\n\n**Who may call:** catalog:manage (reading: catalog:read).\n\n**Side effects:** Sign-ins to it stop at once; issued access tokens die by TTL.\n\n**Audit event:** `application.delete`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Deletes the app with its roles, permissions and icon, and takes it from every organization that had it (their members lose the access and the roles in it). Refused (`409`) for the aegis system app.\n\n**Who may call:** catalog:manage (reading: catalog:read).\n\n**Side effects:** Sign-ins to it stop at once; issued access tokens die by TTL.\n\n**Audit event:** `application.delete`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {

@@ -61,18 +61,15 @@ describe("bulk delete", () => {
 });
 
 describe("delete an application", () => {
-  test("refused while an org is entitled; then gone, with its roles and permissions", async () => {
+  test("gone with its roles and permissions, and taken from the orgs that had it", async () => {
     const app = (
       await owner.req("POST", "/admin/apps", { json: { slug: "goneapp", name: "Gone", redirectUris: ["http://localhost/cb"] } })
     ).json().id;
     ok(await owner.req("POST", `/admin/apps/${app}/permissions`, { json: { resource: "x", action: "read" } }), 201);
     const org = (await owner.req("POST", "/admin/orgs", { json: { slug: "goneorg", name: "Gone Org" } })).json().id;
     ok(await owner.req("PUT", `/admin/orgs/${org}/apps/${app}`));
-    const busy = await owner.req("DELETE", `/admin/apps/${app}`);
-    expect(busy.statusCode).toBe(409);
-    expect(busy.body).toContain("goneorg");
-    ok(await owner.req("DELETE", `/admin/orgs/${org}/apps/${app}`));
     ok(await owner.req("DELETE", `/admin/apps/${app}`));
+    expect(await c.services.db.orgApplication.count({ where: { orgId: org } })).toBe(0);
     expect((await owner.req("GET", `/admin/apps/${app}`)).statusCode).toBe(404);
     expect(await c.services.db.permission.count({ where: { applicationId: app } })).toBe(0);
     expect((await owner.req("GET", "/admin/audit?action=application.delete")).json().items).toHaveLength(1);
