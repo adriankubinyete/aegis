@@ -21,9 +21,10 @@
   --ring: light-dark(#1e3a8a, #22d3ee);
   --link: light-dark(#1e3a8a, #8fb0ff);
   /* neutral gray, no blue: the hover and the selected item of menus, the sidebar and tables */
-  --hover: light-dark(#ececef, #26262b);
+  --hover: light-dark(#ececef, #232327);
   --hover-foreground: light-dark(#090f22, #ededf0);
-  --selected: light-dark(#e1eafc, #1d222f);
+  /* the item you are on (sidebar): a step lighter than the hover, still gray */
+  --selected: light-dark(#e4e4e8, #2a2a30);
   --selected-foreground: light-dark(#090f22, #ededf0);
 }
 
