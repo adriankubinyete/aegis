@@ -1,36 +1,28 @@
-import { PauseCircleIcon, PlayCircleIcon, Trash2Icon } from "lucide-react";
+import { AppWindowIcon, GlobeIcon, PauseCircleIcon, PlayCircleIcon, ServerIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { ChipInput } from "@/components/chip-input";
 import { activeCount, FilterMenu, type Filters } from "@/components/filter-menu";
+import { showLink } from "@/components/link-host";
 import { ListCount, LoadMore } from "@/components/load-more";
 import { type BulkAction, BulkActions, SelectAllBox, SelectBox } from "@/components/selection-bar";
+import { SettingsRow } from "@/components/settings";
 import { SortHead, useSort } from "@/components/sort-head";
 import { Badge } from "@/components/ui/badge";
+import { cardClass } from "@/components/ui/card";
 import { SearchInput } from "@/components/ui/search-input";
+import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
 import { HelpTip } from "@/components/ui/tooltip";
 import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
 import { usePagedList } from "@/lib/paged";
 import { usePermissions } from "@/lib/perms";
 import { useSelection } from "@/lib/selection";
+import { cn } from "@/lib/utils";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useOrgScope } from "../org-scope";
-import {
-  ErrorBanner,
-  Field,
-  FormDialog,
-  isForbidden,
-  ListBody,
-  NoAccess,
-  PageHeader,
-  Secret,
-  SwitchRow,
-  TextField,
-  URI_LIST_ITEMS,
-  URI_MAX,
-} from "../ui";
+import { ErrorBanner, Field, FormDialog, isForbidden, ListBody, NoAccess, PageHeader, TextField, URI_LIST_ITEMS, URI_MAX } from "../ui";
 
 const p = (id: string) => ({ params: { path: { id } } });
 const APP_BULK: BulkAction[] = [
@@ -65,6 +57,22 @@ const APP_BULK: BulkAction[] = [
   },
 ];
 
+/** the two kinds of client, as the person thinks of them: where the app runs */
+const KINDS = [
+  { confidential: true, title: "Com servidor", hint: "Confidencial: guarda um client secret.", icon: <ServerIcon className="size-4" /> },
+  { confidential: false, title: "No navegador ou celular", hint: "Público: entra só com PKCE.", icon: <GlobeIcon className="size-4" /> },
+];
+/** a slug from a name: "Painel de Vendas" → "painel-de-vendas" */
+export const toSlug = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^[^a-z]+|-+$/g, "")
+    .slice(0, 64)
+    .replace(/-+$/, "");
+
 export default function Apps() {
   const { can } = usePermissions(null);
   const scope = useOrgScope();
@@ -93,11 +101,11 @@ export default function Apps() {
   );
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
-  const [confidential, setConfidential] = useState(false);
+  const [confidential, setConfidential] = useState(true);
+  const [slugTouched, setSlugTouched] = useState(false);
   const [redirects, setRedirects] = useState<string[]>([]);
   const [logout, setLogout] = useState<string[]>([]);
   const [mfa, setMfa] = useState(false);
-  const [secret, setSecret] = useState<string>();
   const shown = apps.data;
   const manage = can("catalog:manage");
   const sel = useSelection(apps.items.map((a) => a.id));
@@ -113,7 +121,9 @@ export default function Apps() {
           <FormDialog
             trigger="Novo aplicativo"
             create
+            icon={<AppWindowIcon />}
             title="Criar aplicativo"
+            subtitle="Um sistema que entra pelo Aegis com OIDC."
             submitLabel="Criar"
             submit={async () => {
               const a = await unwrap(
@@ -121,25 +131,67 @@ export default function Apps() {
                   body: { slug, name, confidential, redirectUris: redirects, postLogoutRedirectUris: logout, requireMfa: mfa },
                 }),
               );
-              setSecret(a.clientSecret ?? undefined);
+              if (a.clientSecret)
+                showLink({
+                  title: "Client secret",
+                  text: "Guarde no servidor do aplicativo: ele aparece só desta vez.",
+                  link: a.clientSecret,
+                  what: "secret",
+                });
             }}
-            onDone={() => (setSlug(""), setName(""), setRedirects([]), setLogout([]), apps.reload())}
+            onDone={() => (setSlug(""), setSlugTouched(false), setName(""), setRedirects([]), setLogout([]), apps.reload())}
           >
+            <TextField
+              label="Nome"
+              name="name"
+              required
+              maxLength={120}
+              placeholder="Painel de vendas"
+              value={name}
+              onChange={(e) => (setName(e.target.value), slugTouched || setSlug(toSlug(e.target.value)))}
+            />
             <TextField
               label="Slug"
               name="slug"
-              help="Identificador curto e fixo: letras minúsculas, números, - e _, começando por uma letra. Não muda depois."
+              hint={`Vai nas permissões (${slug || "slug"}:recurso:ação) e não muda depois.`}
               required
               maxLength={64}
               pattern="[a-z][a-z0-9_\-]*"
+              className="font-mono"
               value={slug}
-              onChange={(e) => setSlug(e.target.value)}
+              onChange={(e) => (setSlugTouched(true), setSlug(e.target.value))}
             />
-            <TextField label="Nome" name="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+            <fieldset className="grid gap-1.5">
+              <legend className="mb-1.5 text-sm font-medium">Onde o app roda</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {KINDS.map((k) => (
+                  <label
+                    key={k.title}
+                    className={cn(
+                      "grid cursor-pointer gap-0.5 rounded-lg border p-3 transition-colors duration-100 hover:bg-surface-2 has-focus-visible:outline-2 has-focus-visible:outline-ring",
+                      confidential === k.confidential && "border-link bg-link/8 hover:bg-link/8",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="kind"
+                      className="sr-only"
+                      checked={confidential === k.confidential}
+                      onChange={() => setConfidential(k.confidential)}
+                    />
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      {k.icon}
+                      {k.title}
+                    </span>
+                    <span className="text-xs text-muted-foreground">{k.hint}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <Field
               label="URIs de redirecionamento"
               name="redirectUris"
-              help="Para onde o Aegis devolve a pessoa depois do login. Tem que ser idêntica à que o app envia, com http:// ou https://. Enter ou vírgula adiciona; dá para colar várias."
+              hint="Para onde o Aegis devolve a pessoa depois do login: Enter ou vírgula adiciona."
             >
               {(id, s) => (
                 <ChipInput
@@ -160,11 +212,7 @@ export default function Apps() {
                 />
               )}
             </Field>
-            <Field
-              label="URIs pós-logout"
-              name="postLogoutRedirectUris"
-              help="Para onde o Aegis pode mandar a pessoa depois de sair. Mesmas regras das URIs de redirecionamento."
-            >
+            <Field label="URIs pós-logout" name="postLogoutRedirectUris" hint="Opcional: para onde a pessoa pode ir depois de sair.">
               {(id, s) => (
                 <ChipInput
                   id={id}
@@ -180,26 +228,22 @@ export default function Apps() {
                   invalid={s.invalid}
                   describedBy={s.describedBy}
                   noun="URIs"
-                  placeholder="opcional"
+                  placeholder="https://app.exemplo.com.br/"
                 />
               )}
             </Field>
-            <SwitchRow
-              label="Cliente confidencial"
-              help="Para apps com servidor, que guardam um secret com segurança. Desmarque para apps no navegador ou no celular (cliente público, só PKCE)."
-              checked={confidential}
-              onChange={setConfidential}
-            />
-            <SwitchRow
-              label="Exigir segundo fator"
-              help="Toda entrada neste aplicativo pede uma chave de acesso, além da senha."
-              checked={mfa}
-              onChange={setMfa}
-            />
+            <ul className={cn(cardClass, "overflow-hidden")}>
+              <SettingsRow
+                icon={<ShieldCheckIcon />}
+                title="Exigir segundo fator"
+                labelFor="new-app-mfa"
+                hint="Toda entrada neste app pede uma chave de acesso além da senha."
+                action={<Switch id="new-app-mfa" checked={mfa} onCheckedChange={setMfa} />}
+              />
+            </ul>
           </FormDialog>
         )}{" "}
       </PageHeader>
-      {secret && <Secret label="Client secret." value={secret} onDismiss={() => setSecret(undefined)} />}
       <ErrorBanner error={apps.error} onRetry={apps.reload} />
       {/* the search and the filters stay while loading, so a new filter never makes them jump */}
       <TableToolbar hidden={sel.count > 0}>
