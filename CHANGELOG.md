@@ -2,6 +2,61 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.4.4](https://github.com/adriankubinyete/aegis/compare/v0.4.3...v0.4.4) (2026-12-22)
+
+### Funcionalidades
+
+- exporta e importa os papeis e as permissoes de um aplicativo ([af166b4](https://github.com/adriankubinyete/aegis/commit/af166b4f824685b9efe9fc71d6cb70bee902ee93))
+- mostra o comeco real do client secret no console ([e556f2c](https://github.com/adriankubinyete/aegis/commit/e556f2cf4cc337f8ab329f03615da8ca8c9879aa))
+
+### Correções
+
+- centraliza a linha de confirmacao do modal de excluir ([01d1b66](https://github.com/adriankubinyete/aegis/commit/01d1b66e865c14531007b9cfbb3c198bf2be6095))
+- centraliza o modal de confirmacao e da mais espaco a ele ([f02997a](https://github.com/adriankubinyete/aegis/commit/f02997acec9fc1bac6d791409d89004609419775))
+- centraliza o usuario e a acao na tabela de auditoria ([e6247d5](https://github.com/adriankubinyete/aegis/commit/e6247d5234e1e143f79267c77fd0834539a26305))
+- da folga aos controles nas linhas de rotulo e valor ([a728e3f](https://github.com/adriankubinyete/aegis/commit/a728e3f4f7da89e856ce06720acb146c46edcf78))
+- deixa a caixa do webhook do tamanho das outras ([d71a562](https://github.com/adriankubinyete/aegis/commit/d71a562ac52f1f3ec673252f10bdb25b5853b8eb))
+- deixa a faixa de erro com a cara da zona de perigo ([5c9ebd0](https://github.com/adriankubinyete/aegis/commit/5c9ebd0eca0e699c584969cec520d903c07e0d85))
+- deixa a uri longa caber no modal ([4f8c39f](https://github.com/adriankubinyete/aegis/commit/4f8c39f4ec13110cbfcb5f2378045cfb07fe60c4))
+- deixa a zona de perigo do aplicativo em vermelho forte ([06e893b](https://github.com/adriankubinyete/aegis/commit/06e893b178df051ac0b72acf2a0f36a5690c0e96))
+- deixa o hover dos botoes de contorno neutro e alinha os tamanhos ([34dacba](https://github.com/adriankubinyete/aegis/commit/34dacba75e537343e54cf418df464bf370d69d4c))
+- deixa o modal de detalhes do erro so com dados tecnicos ([0f6854f](https://github.com/adriankubinyete/aegis/commit/0f6854fcf025faba4650304bb84b140c446d98db))
+- deixa o modal de excluir aplicativo com cara de perigo ([7967185](https://github.com/adriankubinyete/aegis/commit/796718578942af3b2d9f3a3ea4675927f30eb431))
+- diminui o espaco em volta do icone do modal de confirmacao ([ed4924b](https://github.com/adriankubinyete/aegis/commit/ed4924bc197e1e044fafd4311ad327e9f681bbd5))
+- edita as configuracoes do aplicativo na propria linha ([afd37d0](https://github.com/adriankubinyete/aegis/commit/afd37d0cb73cca609cd4ad1e4611e34cb323ea02))
+- edita o aplicativo pelo lapis e alarga os modais ([6970b19](https://github.com/adriankubinyete/aegis/commit/6970b190549250f1d3e2e999e0b2d1e00085bfe4))
+- edita os detalhes do aplicativo por um icone no topo ([817769d](https://github.com/adriankubinyete/aegis/commit/817769dbc0add7125981c4546cf610626e0618b7))
+- encurta o aviso de erro e tira o texto repetido ([b6601c5](https://github.com/adriankubinyete/aegis/commit/b6601c5609097f16be538842a4b77474028e8bbd))
+- encurta o texto de excluir e deixa a palavra de confirmacao copiavel ([822f23b](https://github.com/adriankubinyete/aegis/commit/822f23baf8cdcd775fa8142878a6e6d8465cc143))
+- exclui o aplicativo mesmo quando organizacoes o usam ([6709c7e](https://github.com/adriankubinyete/aegis/commit/6709c7e266a70fdf6b01940e035812d52a3dc3a1))
+- junta o status e o id da requisicao numa linha no modal de detalhes ([855163c](https://github.com/adriankubinyete/aegis/commit/855163c21532f16e9b65fed42e2a08674cf2c3e5))
+- leva a zona de perigo e as linhas de rotulo e valor para a pagina da organizacao ([bc326f0](https://github.com/adriankubinyete/aegis/commit/bc326f0b9c0e2af5d301f3d876114af977b30f10))
+- leva a zona de perigo e as linhas de rotulo e valor para a pagina do usuario ([31414c9](https://github.com/adriankubinyete/aegis/commit/31414c98678091655419fec1c8b73fe9eb263dcb))
+- mostra -dev na versao do console local ([d8d8a6d](https://github.com/adriankubinyete/aegis/commit/d8d8a6df11426b883cb864f4351ee1d604357a0c))
+- mostra a zona de perigo do aplicativo com fundo tingido ([e04ee4f](https://github.com/adriankubinyete/aegis/commit/e04ee4f1711a729ba0e92061304bc7fbc42deba9))
+- mostra as credenciais do aplicativo num modal proprio ([a73b30c](https://github.com/adriankubinyete/aegis/commit/a73b30c2abc8734d405efb425e26d6ffba0d6765))
+- mostra as formas de segundo fator como linhas no cadastro ([ffd15bb](https://github.com/adriankubinyete/aegis/commit/ffd15bb06e879584e9a6cdb5a257b9c30c89ac58))
+- mostra o status do aplicativo no topo ([a3f4d80](https://github.com/adriankubinyete/aegis/commit/a3f4d80e4b71fffdbceefaeb3887b987dd259e2f))
+- mostra os aplicativos da organizacao como linhas ([9ae12a8](https://github.com/adriankubinyete/aegis/commit/9ae12a82d3cdcf44cc81c4e8e8e9804444b24b0b))
+- mostra um aviso quando uma parte da pagina nao carrega ([75e460a](https://github.com/adriankubinyete/aegis/commit/75e460a6992a233185c8eb606e6a9c84b209b143))
+- padroniza o modal de excluir aplicativo e leva o suspender para a zona de perigo ([efab220](https://github.com/adriankubinyete/aegis/commit/efab220791b386480f725cfb60fdfd77dae09d5f))
+- poe a palavra de confirmacao numa linha propria ([4fd7287](https://github.com/adriankubinyete/aegis/commit/4fd7287e53a72033a4d2b7864a656acea000819f))
+- poe icone no modal de feedback ([cfcac24](https://github.com/adriankubinyete/aegis/commit/cfcac24536586b87f522575db33929048b3eec51))
+- poe o nome do aplicativo numa linha propria no login ([9ad7401](https://github.com/adriankubinyete/aegis/commit/9ad740106b5d9dd9842c1fc7a6ae6fa3eb7bc994))
+- poe uma busca na aba de organizacoes do usuario ([01d8a55](https://github.com/adriankubinyete/aegis/commit/01d8a5565df46f5440231bfcb338d3844c9dd576))
+- refaz a visao geral do aplicativo em linhas de rotulo e valor ([1d8a792](https://github.com/adriankubinyete/aegis/commit/1d8a792e55935e2d25938639187e0a4a102b9416))
+- refaz o modal de criar aplicativo ([bad67c5](https://github.com/adriankubinyete/aegis/commit/bad67c55d7b2f34de13caf86d8a6dc6f65dafbcf))
+- refaz o modal de detalhes do erro com a resposta da api ([ab5c892](https://github.com/adriankubinyete/aegis/commit/ab5c892893d5d6b978c6cecbe35249ef535b43a5))
+- refaz o modal de excluir aplicativo e padroniza a largura dos modais ([7c2bffa](https://github.com/adriankubinyete/aegis/commit/7c2bffaa34c48ca34b9f2415906027822ae0c4aa))
+- renomeia o aplicativo pelo titulo e poe os titulos fora dos blocos ([e7ed0b4](https://github.com/adriankubinyete/aegis/commit/e7ed0b492fb8d9c75f8ad671c49cd23d2e1ffa50))
+- resume o texto do modal de excluir aplicativo ([0b0f888](https://github.com/adriankubinyete/aegis/commit/0b0f888248ee1a2f72f6578eea97a0953c9a82f7))
+- separa o login do aplicativo numa secao e explica as linhas com (?) ([e36776d](https://github.com/adriankubinyete/aegis/commit/e36776d027aba481db6a568bf5877b54c9d6f56b))
+- separa o status e o codigo com barras no modal de detalhes ([b28b1cf](https://github.com/adriankubinyete/aegis/commit/b28b1cf920f0cfab26cca9c69732da8f6c3bc4cd))
+- tira a zona de perigo repetida da aba de seguranca do usuario ([cb1343b](https://github.com/adriankubinyete/aegis/commit/cb1343bf7d35808b377c3be69025fd0bfe73de16))
+- tira o destaque dos campos ao passar o mouse ([8ab634b](https://github.com/adriankubinyete/aegis/commit/8ab634b696112f3b21bded47ab8bf5caa7ee8836))
+- troca o botao de contorno por um fundo cinza sutil ([3990bcd](https://github.com/adriankubinyete/aegis/commit/3990bcd874639c8a13481998392073ee25fc53ff))
+- volta o tipo do aplicativo para um switch ([eeba541](https://github.com/adriankubinyete/aegis/commit/eeba5412ffaa43673f08a84e1aac14f4745a258c))
+
 ## [0.4.3](https://github.com/adriankubinyete/aegis/compare/v0.4.2...v0.4.3) (2026-12-21)
 
 ### Funcionalidades
