@@ -2,7 +2,7 @@ import { ExternalLinkIcon, PauseCircleIcon, PlayCircleIcon, Trash2Icon } from "l
 import { useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
-import { activeCount, FilterMenu, type Filters } from "@/components/filter-menu";
+import { activeCount, FilterMenu } from "@/components/filter-menu";
 import { ListCount, LoadMore } from "@/components/load-more";
 import { OrgDeleteDialog } from "@/components/org-delete";
 import { type RowAction, RowActions } from "@/components/row-actions";
@@ -16,6 +16,7 @@ import { orgIcon } from "@/lib/avatar";
 import { usePagedList } from "@/lib/paged";
 import { usePermissions } from "@/lib/perms";
 import { type Selection, useSelection } from "@/lib/selection";
+import { useUrlFilters, useUrlState } from "@/lib/url-state";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { navigate } from "../router";
@@ -178,10 +179,10 @@ export default function Orgs() {
   const { can } = usePermissions(null);
   const act = useAct();
   const [deleting, setDeleting] = useState<Org | null>(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useUrlState("q");
   // paged by the API; the search runs there too
   const sort = useSort<"slug" | "name" | "createdAt">({ sort: "slug", dir: "asc" }, ["createdAt"]);
-  const [filters, setFilters] = useState<Filters>({});
+  const [filters, setFilters] = useUrlFilters();
   // every org the person can see, whatever is chosen in "Ver como": this is where they find the others
   const orgs = usePagedList(
     (a) =>

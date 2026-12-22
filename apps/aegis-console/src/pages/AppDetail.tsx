@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { askConfirm } from "@/components/confirm-host";
 import { CopyField } from "@/components/copy-button";
 import { DangerRow, DangerZone } from "@/components/danger-zone";
-import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
+import { activeCount, type FilterField, FilterMenu } from "@/components/filter-menu";
 import { GroupName } from "@/components/group-parts";
 import { showLink } from "@/components/link-host";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
@@ -49,6 +49,7 @@ import { changedRoles, groupState, resourceTree, setMany } from "@/lib/matrix";
 import { usePermissions } from "@/lib/perms";
 import { matches } from "@/lib/search";
 import { useSelection } from "@/lib/selection";
+import { useUrlFilters, useUrlState } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { authUrl } from "../config";
@@ -533,8 +534,8 @@ function AccessFileButtons({
 }
 
 function MatrixSection({ appId, roles, perms, onSaved }: { appId: string; roles?: Role[]; perms?: Perm[]; onSaved: () => void }) {
-  const [q, setQ] = useState("");
-  const [filters, setFilters] = useState<Filters>({});
+  const [q, setQ] = useUrlState("q.matriz");
+  const [filters, setFilters] = useUrlFilters({}, "matriz.");
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const inRole = new Set((roles ?? []).flatMap((r) => r.permissionIds));
   const top = (p: Perm) => p.resource.split(".")[0] ?? p.resource;
@@ -1110,7 +1111,7 @@ export default function AppDetail({ id }: { id: string }) {
   const [delegable, setDelegable] = useState(false);
   const [resource, setResource] = useState("");
   const [action, setAction] = useState("");
-  const [qRoles, setQRoles] = useState("");
+  const [qRoles, setQRoles] = useUrlState("q.papeis");
   const shownRoles = roles.data?.filter((r) => matches(qRoles, r.name));
   const pagedRoles = usePaged(shownRoles);
   const [editing, setEditing] = useState<Role | null>(null);
@@ -1118,7 +1119,7 @@ export default function AppDetail({ id }: { id: string }) {
   const setPermsOf = (r: Role) => setPermsOfId(r.id);
   // the live row (after "Aplicar" the list reloads and the panel shows the saved state)
   const permsOf = roles.data?.find((r) => r.id === permsOfId) ?? null;
-  const [qPerms, setQPerms] = useState("");
+  const [qPerms, setQPerms] = useUrlState("q.permissoes");
   const shownPerms = perms.data?.filter((p) => matches(qPerms, p.key, p.resource, p.action));
   const pagedPerms = usePaged(shownPerms);
 

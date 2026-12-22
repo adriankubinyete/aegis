@@ -29,6 +29,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { COMPANY_KEYS, changes, flip } from "@/lib/aegis-perms";
 import { userAvatar } from "@/lib/avatar";
 import { useDebounced } from "@/lib/search";
+import { useUrlState } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
 import { client, unwrap } from "../api";
 import { useLeaveGuard } from "../router";
@@ -162,7 +163,7 @@ function People({ d, reload }: { d: Data; reload: () => void }) {
   const [open, setOpen] = useState<string>();
   /** chosen in "Adicionar pessoa", with no access yet: in the list until the first "Aplicar" */
   const [added, setAdded] = useState<Someone>();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useUrlState("q");
   const extra = added && !d.people.some((p) => p.userId === added.userId) ? [added] : [];
   const list: Someone[] = [...extra, ...d.people];
   const found = list.filter((p) => matches(p, q.trim().toLowerCase()));

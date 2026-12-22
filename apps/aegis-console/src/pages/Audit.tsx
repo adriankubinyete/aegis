@@ -16,6 +16,7 @@ import { actionsOf, actorText, RESOURCES, resourceOf, verbOf } from "@/lib/event
 import { deviceText } from "@/lib/origin";
 import { type PagedList, usePagedList } from "@/lib/paged";
 import { useDebounced } from "@/lib/search";
+import { useUrlState } from "@/lib/url-state";
 import { client, type Res, unwrap } from "../api";
 import { useOrgScope } from "../org-scope";
 import { Empty, ErrorBanner, isForbidden, Loading, NoAccess, PageHeader, useLoad, when } from "../ui";
@@ -39,11 +40,14 @@ const fetchPage = (f: Filter, cursor?: string, appId?: string) =>
  * once, the email after the typing pauses.
  */
 function useFilters(scoped: boolean) {
-  const [orgId, setOrgId] = useState(ALL);
-  const [resource, setResource] = useState(ALL);
-  const [action, setAction] = useState(ALL);
-  const [actor, setActor] = useState("");
-  const [period, setPeriod] = useState({ from: "", to: "" });
+  const [orgId, setOrgId] = useUrlState("org", ALL);
+  const [resource, setResource] = useUrlState("recurso", ALL);
+  const [action, setAction] = useUrlState("acao", ALL);
+  const [actor, setActor] = useUrlState("autor");
+  const [from, setFrom] = useUrlState("de");
+  const [to, setTo] = useUrlState("ate");
+  const period = { from, to };
+  const setPeriod = (p: { from: string; to: string }) => (setFrom(p.from), setTo(p.to));
   const typed = useDebounced(actor.trim(), 300);
   const filter: Filter = {
     action: action !== ALL ? action : resource !== ALL ? resource : undefined,

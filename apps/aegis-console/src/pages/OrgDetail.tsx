@@ -19,7 +19,7 @@ import { Avatar, AvatarEditor } from "@/components/avatar";
 import { KvRow } from "@/components/cards";
 import { askConfirm } from "@/components/confirm-host";
 import { DangerRow, DangerZone } from "@/components/danger-zone";
-import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
+import { activeCount, type FilterField, FilterMenu } from "@/components/filter-menu";
 import { MODAL_TABS, WIDE_MODAL } from "@/components/group-parts";
 import { type Delivery, DeliveryField, INVITE_LINK, useInviteActions } from "@/components/link-actions";
 import { announceLink } from "@/components/link-host";
@@ -50,6 +50,7 @@ import { resourceTree, setMany } from "@/lib/matrix";
 import { usePagedList } from "@/lib/paged";
 import { type Can, CanContext, useCan, usePermissions } from "@/lib/perms";
 import { matches, useDebounced } from "@/lib/search";
+import { useUrlFilters, useUrlState } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
@@ -926,8 +927,8 @@ function Invitations({
   /** the state shown first */
   first?: "pending" | "expired";
 }) {
-  const [q, setQ] = useState("");
-  const [filters, setFilters] = useState<Filters>({ state: first });
+  const [q, setQ] = useUrlState("q.convites");
+  const [filters, setFilters] = useUrlFilters({ state: first }, "convites.");
   const state = filters.state as "pending" | "accepted" | "expired" | "canceled" | undefined;
   const invites = usePagedList(
     (a) => unwrap(client.GET("/admin/orgs/{id}/invitations", { params: { path: { id: orgId }, query: { ...a, state } } })),
@@ -1199,7 +1200,7 @@ function Members({
   // the member on screen, kept here: a reload empties the list for a moment and must not close the modal
   const [openMember, setOpenMember] = useState<Member>();
   const [filter, setFilter] = useState<MemberFilter>({ attention });
-  const [q, setQ] = useState("");
+  const [q, setQ] = useUrlState("q.membros");
   // paged by the API, searched there too; "Só com exceções" is a server filter
   const members = usePagedList(
     (a) =>

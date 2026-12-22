@@ -2,7 +2,7 @@ import { AppWindowIcon, PauseCircleIcon, PlayCircleIcon, Trash2Icon } from "luci
 import { useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { ChipInput } from "@/components/chip-input";
-import { activeCount, FilterMenu, type Filters } from "@/components/filter-menu";
+import { activeCount, FilterMenu } from "@/components/filter-menu";
 import { WIDE_MODAL } from "@/components/group-parts";
 import { showLink } from "@/components/link-host";
 import { ListCount, LoadMore } from "@/components/load-more";
@@ -16,6 +16,7 @@ import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
 import { usePagedList } from "@/lib/paged";
 import { usePermissions } from "@/lib/perms";
 import { useSelection } from "@/lib/selection";
+import { useUrlFilters, useUrlState } from "@/lib/url-state";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useOrgScope } from "../org-scope";
@@ -81,10 +82,10 @@ export default function Apps() {
   const { can } = usePermissions(null);
   const scope = useOrgScope();
   // scoped: only the apps the chosen org is entitled to
-  const [q, setQ] = useState("");
+  const [q, setQ] = useUrlState("q");
   // paged by the API; the search runs there too
   const sort = useSort<"slug" | "name" | "createdAt">({ sort: "slug", dir: "asc" }, ["createdAt"]);
-  const [filters, setFilters] = useState<Filters>({});
+  const [filters, setFilters] = useUrlFilters();
   const apps = usePagedList(
     (a) =>
       unwrap(

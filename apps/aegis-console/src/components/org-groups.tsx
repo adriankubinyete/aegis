@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { flip } from "@/lib/aegis-perms";
 import { useCan } from "@/lib/perms";
 import { useDebounced } from "@/lib/search";
+import { useUrlState } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { useLeaveGuard } from "../router";
@@ -237,7 +238,7 @@ export function OrgGroups({
   const can = useCan();
   const manages = can("access:assign");
   const [open, setOpen] = useState<string>();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useUrlState("q.grupos");
   // ponytail: the faces come from the first 100 members; "e mais N" still counts everyone
   const people = useLoad(
     () => unwrap(client.GET("/admin/orgs/{id}/members", { params: { path: { id: orgId }, query: { limit: 100 } } })),

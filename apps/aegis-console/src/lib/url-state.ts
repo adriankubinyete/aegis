@@ -1,0 +1,39 @@
+import { useState } from "react";
+import type { Filters } from "@/components/filter-menu";
+
+// the URL is untrusted: each value is cut to this size; the API checks what the value means
+const MAX = 200;
+const params = () => new URLSearchParams(location.search);
+const read = (k: string) => params().get(k)?.slice(0, MAX) ?? null;
+
+/** Puts the values in the query string without a new history entry (empty = the param goes away). */
+function write(entries: Record<string, string | undefined>) {
+  const p = params();
+  for (const [k, v] of Object.entries(entries)) v ? p.set(k, v) : p.delete(k);
+  const s = p.toString();
+  history.replaceState(history.state, "", location.pathname + (s ? `?${s}` : "") + location.hash);
+}
+
+/** A string kept in the URL (`?key=`), so a reload or a shared link keeps it. The default is left out of the URL. */
+export function useUrlState(key: string, init = "") {
+  const [v, setV] = useState(() => read(key) ?? init);
+  const set = (next: string) => {
+    setV(next);
+    write({ [key]: next === init ? undefined : next });
+  };
+  return [v, set] as const;
+}
+
+/** A filter menu's values kept in the URL, one param each (`prefix` + key). With none in the URL: `init`. */
+export function useUrlFilters(init: Filters = {}, prefix = "f.") {
+  const [v, setV] = useState<Filters>(() => {
+    const found = [...params().keys()].filter((k) => k.startsWith(prefix) && k !== `${prefix}q`);
+    return found.length ? Object.fromEntries(found.map((k) => [k.slice(prefix.length), read(k) ?? undefined])) : init;
+  });
+  const set = (next: Filters) => {
+    setV(next);
+    const keys = new Set([...Object.keys(v), ...Object.keys(next)]);
+    write(Object.fromEntries([...keys].map((k) => [prefix + k, next[k]])));
+  };
+  return [v, set] as const;
+}

@@ -40,6 +40,7 @@ import { actorText, EVENT } from "@/lib/events";
 import { originText } from "@/lib/origin";
 import { CanContext, usePermissions } from "@/lib/perms";
 import { matches } from "@/lib/search";
+import { useUrlState } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
@@ -395,7 +396,7 @@ function OrgsTab({ d, onChanged }: { d: Overview; onChanged: () => void }) {
   const { can } = usePermissions(null);
   const [openId, setOpenId] = useState<string>();
   const open = d.memberships.find((m) => m.memberId === openId);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useUrlState("q");
   const shown = d.memberships.filter((m) => matches(q, m.orgName));
   return (
     <div className="grid gap-3">

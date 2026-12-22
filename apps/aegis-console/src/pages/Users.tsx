@@ -26,6 +26,7 @@ import { useMail } from "@/lib/mail";
 import { usePagedList } from "@/lib/paged";
 import { usePermissions } from "@/lib/perms";
 import { type Selection, useSelection } from "@/lib/selection";
+import { useUrlFilters, useUrlState } from "@/lib/url-state";
 import { client, type Res, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useOrgScope } from "../org-scope";
@@ -301,7 +302,7 @@ const landing = (): Filters => (window.location.hash === "#sem-organizacao" ? { 
 /** The two tabs of the page: the accounts, and the invitations not accepted yet (every org's, or the chosen one's). */
 export default function Users() {
   const scope = useOrgScope();
-  const [tab, setTab] = useState("users");
+  const [tab, setTab] = useUrlState("aba", "users");
   const [tick, setTick] = useState(0);
   // how many accounts exist (in the chosen org, with "Ver como"): never the search or the table's filters
   const total = useLoad(
@@ -381,8 +382,9 @@ function InviteRow({ i, showOrg, actions, busy }: { i: Invite; showOrg: boolean;
 
 /** Every organization's invitations (or the chosen org's): newest first, searched and filtered on the server. */
 function InviteList({ scope, tick, onChanged }: { scope: string | null; tick: number; onChanged: () => void }) {
-  const [q, setQ] = useState("");
-  const [filters, setFilters] = useState<Filters>({ state: "pending" });
+  // the invitations' params start with "c." (convites): the accounts' list keeps the plain ones
+  const [q, setQ] = useUrlState("c.q");
+  const [filters, setFilters] = useUrlFilters({ state: "pending" }, "c.f.");
   const state = filters.state as "pending" | "accepted" | "expired" | "canceled" | undefined;
   const list = usePagedList(
     (a) => unwrap(client.GET("/admin/invitations", { params: { query: { ...a, state, orgId: scope ?? undefined } } })),
@@ -611,9 +613,9 @@ function UserList({
   /** accounts were deleted: the list and the count on the tab load again */
   onChanged: () => void;
 }) {
-  const [q, setQ] = useState("");
+  const [q, setQ] = useUrlState("q");
   const sort = useSort<"createdAt" | "email" | "name">({ sort: "createdAt", dir: "desc" }, ["createdAt"]);
-  const [filters, setFilters] = useState<Filters>(() => (staff ? landing() : {}));
+  const [filters, setFilters] = useUrlFilters(staff ? landing() : {});
   const orgs = useLoad(
     () => unwrap(client.GET("/admin/orgs", { params: { query: { limit: 200, sort: "name", dir: "asc" } } })).then((p) => p.items),
     [],
