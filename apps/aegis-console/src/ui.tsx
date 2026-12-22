@@ -94,27 +94,30 @@ export function PageError({ error, onRetry }: { error: unknown; onRetry: () => v
   if (!error) return null;
   const e = toErr(error);
   return (
-    <EmptyBox className="min-h-[calc(100svh-14rem)] border-0">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <CloudOffIcon />
-        </EmptyMedia>
-        <EmptyTitle className="text-lg">Eita, que saia justa...</EmptyTitle>
-        <EmptyDescription>{noResponse(e) ? "O servidor não respondeu, tente de novo em instantes." : apiErrorText(e)}</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button variant="default" onClick={onRetry}>
-            <RotateCwIcon />
-            Tentar de novo
-          </Button>
-          <Button variant="outline" onClick={() => showDetails?.(e)}>
-            <CodeXmlIcon />
-            Detalhes
-          </Button>
-        </div>
-      </EmptyContent>
-    </EmptyBox>
+    <>
+      <ErrorToast error={error} title={noResponse(e) ? "O servidor não respondeu." : apiErrorText(e)} down={noResponse(e)} />
+      <EmptyBox className="min-h-[calc(100svh-14rem)] border-0">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <CloudOffIcon />
+          </EmptyMedia>
+          <EmptyTitle className="text-lg">Eita, que saia justa...</EmptyTitle>
+          <EmptyDescription>{noResponse(e) ? "O servidor não respondeu, tente de novo em instantes." : apiErrorText(e)}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button variant="default" onClick={onRetry}>
+              <RotateCwIcon />
+              Tentar de novo
+            </Button>
+            <Button variant="outline" onClick={() => showDetails?.(e)}>
+              <CodeXmlIcon />
+              Detalhes
+            </Button>
+          </div>
+        </EmptyContent>
+      </EmptyBox>
+    </>
   );
 }
 
@@ -218,28 +221,32 @@ export function ErrorBanner({ error, onRetry }: { error: unknown; onRetry?: () =
   // a passing outage (the IdP restarting) is a toast only; the page keeps what it shows. On screen only where nothing
   // could load at all: that place gets onRetry
   if (!onRetry && down) return <ErrorToast error={error} title="O servidor não respondeu." down />;
+  // the banner marks the place; the toast (one per kind of error, however many loads failed) says it happened
   return (
-    <Alert
-      tone={down ? "warning" : "error"}
-      title={down ? "O servidor não respondeu." : apiErrorText(e)}
-      actions={
-        <>
-          {onRetry && (
-            <Button variant="outline" size="sm" onClick={onRetry}>
-              <RotateCwIcon />
-              Tentar de novo
-            </Button>
-          )}
-          <Tip text="Detalhes técnicos">
-            <Button variant="outline" size="icon-sm" className="size-8" aria-label="Detalhes técnicos" onClick={() => showDetails?.(e)}>
-              <CodeXmlIcon />
-            </Button>
-          </Tip>
-        </>
-      }
-    >
-      {down ? (e.status === 0 ? apiErrorText(e) : "Servidor indisponível. Tente de novo em instantes.") : NEXT[e.code]}
-    </Alert>
+    <>
+      <ErrorToast error={error} title={down ? "O servidor não respondeu." : apiErrorText(e)} down={down} />
+      <Alert
+        tone={down ? "warning" : "error"}
+        title={down ? "O servidor não respondeu." : apiErrorText(e)}
+        actions={
+          <>
+            {onRetry && (
+              <Button variant="outline" size="sm" onClick={onRetry}>
+                <RotateCwIcon />
+                Tentar de novo
+              </Button>
+            )}
+            <Tip text="Detalhes técnicos">
+              <Button variant="outline" size="icon-sm" className="size-8" aria-label="Detalhes técnicos" onClick={() => showDetails?.(e)}>
+                <CodeXmlIcon />
+              </Button>
+            </Tip>
+          </>
+        }
+      >
+        {down ? (e.status === 0 ? apiErrorText(e) : "Servidor indisponível. Tente de novo em instantes.") : NEXT[e.code]}
+      </Alert>
+    </>
   );
 }
 
