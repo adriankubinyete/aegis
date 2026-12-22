@@ -802,9 +802,13 @@ function AppHeader({
   app: a,
   onIconChanged,
   manage,
+  busy,
+  toggleStatus,
 }: {
   app: App;
   onIconChanged: () => void;
+  busy: boolean;
+  toggleStatus: () => void;
   /** catalog:manage: without it the page only shows */
   manage: boolean;
 }) {
@@ -833,13 +837,20 @@ function AppHeader({
                 <span className="block truncate">{a.name}</span>
               )}
             </h1>
-            {a.status === "SUSPENDED" && <Badge tone="error">Suspenso</Badge>}
+            <Badge tone={a.status === "SUSPENDED" ? "error" : "success"}>
+              {a.status === "SUSPENDED" ? "Suspenso: ninguém entra" : "Ativo"}
+            </Badge>
             <Badge tone={a.confidential ? "info" : "neutral"}>{a.confidential ? "Confidencial" : "Público"}</Badge>
             {a.requireMfa && <Badge tone="warning">Exige segundo fator</Badge>}
           </div>
           <CopyField value={a.clientId} done="Client ID copiado." label="Copiar o client ID" className="mt-0.5 text-muted-foreground" />
         </div>
       </div>
+      {manage && (
+        <Button variant={a.status === "SUSPENDED" ? "default" : "destructive"} disabled={busy} onClick={toggleStatus}>
+          {a.status === "SUSPENDED" ? "Reativar" : "Suspender"}
+        </Button>
+      )}
     </div>
   );
 }
@@ -966,7 +977,6 @@ function AppDetails({
   manage,
   busy,
   rotate,
-  toggleStatus,
   counts,
 }: {
   counts: { roles: number; perms: number };
@@ -976,30 +986,11 @@ function AppDetails({
   manage: boolean;
   busy: boolean;
   rotate: () => void;
-  toggleStatus: () => void;
 }) {
-  const suspended = a.status === "SUSPENDED";
+  const _suspended = a.status === "SUSPENDED";
   return (
     <div>
       <SettingsGroup title="Detalhes" kv>
-        <KvRow
-          label="Status"
-          action={
-            manage && (
-              <Button
-                size="sm"
-                variant={suspended ? "default" : "outline"}
-                className={suspended ? undefined : "text-destructive hover:bg-destructive/10 hover:text-destructive"}
-                disabled={busy}
-                onClick={toggleStatus}
-              >
-                {suspended ? "Reativar" : "Suspender"}
-              </Button>
-            )
-          }
-        >
-          <Badge tone={suspended ? "error" : "success"}>{suspended ? "Suspenso: ninguém entra" : "Ativo"}</Badge>
-        </KvRow>
         {items.map(([k, v]) => (
           <KvRow key={k} label={k}>
             {v}
@@ -1012,14 +1003,7 @@ function AppDetails({
             action={
               manage && (
                 <Tip text="Gerar novo secret">
-                  <Button
-                    variant="outline"
-                    size="icon-sm"
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    aria-label="Gerar novo secret"
-                    disabled={busy}
-                    onClick={rotate}
-                  >
+                  <Button variant="destructive" size="icon-sm" aria-label="Gerar novo secret" disabled={busy} onClick={rotate}>
                     <RefreshCwIcon />
                   </Button>
                 </Tip>
@@ -1164,7 +1148,7 @@ export default function AppDetail({ id }: { id: string }) {
       {app.loading && <Loading what="aplicativo" shape="page" />}
       {a && (
         <Tabs value={tab} onValueChange={setTab}>
-          <PageBand header={<AppHeader app={a} onIconChanged={app.reload} manage={manage} />}>
+          <PageBand header={<AppHeader app={a} onIconChanged={app.reload} manage={manage} busy={act.busy} toggleStatus={toggleStatus} />}>
             <TabsTrigger value="overview" className={bandTab}>
               Visão geral
             </TabsTrigger>
@@ -1190,7 +1174,6 @@ export default function AppDetail({ id }: { id: string }) {
               manage={manage}
               busy={act.busy}
               rotate={rotate}
-              toggleStatus={toggleStatus}
               counts={countsOf(roles.data, perms.data)}
             />
           </TabsContent>
