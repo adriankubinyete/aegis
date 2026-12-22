@@ -1,6 +1,6 @@
 import { ChevronRightIcon, ListChecksIcon, PencilIcon, SearchXIcon, Trash2Icon } from "lucide-react";
 import type * as React from "react";
-import { type FormEvent, Fragment, useEffect, useMemo, useState } from "react";
+import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AppIcon, AppIconEditor } from "@/components/app-icon";
 import { AppProvisioning } from "@/components/app-provisioning";
 import { AppWebhook } from "@/components/app-webhook";
@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { HelpTip } from "@/components/ui/tooltip";
+import { ACCESS_FILE_MAX_BYTES, exportAccess, parseAccess, planImport } from "@/lib/access-file";
 import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
 import { changedRoles, groupState, resourceTree, setMany } from "@/lib/matrix";
 import { usePermissions } from "@/lib/perms";
@@ -319,6 +320,104 @@ function RoleMatrix({
       </Table>
       <PendingBar count={cells} busy={act.busy} onApply={apply} onDiscard={() => setDraft(toMap(roles))} />
     </>
+  );
+}
+
+/** a count with its noun: 1 papel, 2 papéis */
+const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+
+/**
+ * Papéis e permissões num arquivo JSON: exportar baixa o arquivo; importar soma ao que já existe (cria o que falta,
+ * acerta as permissões dos papéis do arquivo) e nunca apaga. Serve para levar a configuração de um ambiente a outro.
+ */
+function AccessFileButtons({
+  app,
+  perms = [],
+  roles = [],
+  manage,
+  onDone,
+}: {
+  app: App;
+  perms?: Perm[];
+  roles?: Role[];
+  manage: boolean;
+  onDone: () => void;
+}) {
+  const act = useAct();
+  const input = useRef<HTMLInputElement>(null);
+  const download = () => {
+    const blob = new Blob([`${JSON.stringify(exportAccess(perms, roles), null, 2)}\n`], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${app.slug}-papeis-e-permissoes.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const load = async (f: File) => {
+    if (f.size > ACCESS_FILE_MAX_BYTES) return notify("error", "Arquivo grande demais para papéis e permissões.");
+    let file: ReturnType<typeof parseAccess>;
+    try {
+      file = parseAccess(await f.text());
+    } catch (e) {
+      return notify("error", (e as Error).message);
+    }
+    const plan = planImport(file, perms, roles);
+    if (plan.nothing) return notify("info", `${app.name} já tem tudo o que o arquivo traz.`);
+    const what = [
+      plan.newPerms.length && `cria ${many(plan.newPerms.length, "permissão", "permissões")}`,
+      plan.newRoles.length && `cria ${many(plan.newRoles.length, "papel", "papéis")}`,
+      plan.changedRoles.length && `muda as permissões de ${plan.changedRoles.map((x) => x.name).join(", ")}`,
+    ].filter(Boolean);
+    if (!(await askConfirm(`Importar em ${app.name}? O arquivo ${what.join(", ")}, e não apaga nada.`, { actionLabel: "Importar" })))
+      return;
+    const p = { params: { path: { id: app.id } } };
+    act.run(
+      async () => {
+        const permId = new Map(perms.map((x) => [`${x.resource}:${x.action}`, x.id]));
+        // ponytail: uma chamada por item novo; trocar pela rota em lote quando ela existir
+        for (const np of plan.newPerms) {
+          const c = await unwrap(client.POST("/admin/apps/{id}/permissions", { ...p, body: np }));
+          permId.set(`${c.resource}:${c.action}`, c.id);
+        }
+        const roleId = new Map(roles.map((x) => [x.name, x.id]));
+        for (const nr of plan.newRoles) {
+          const c = await unwrap(client.POST("/admin/apps/{id}/roles", { ...p, body: { name: nr.name, delegable: nr.delegable } }));
+          roleId.set(c.name, c.id);
+        }
+        const set = [...plan.newRoles, ...plan.changedRoles].map((x) => ({
+          roleId: roleId.get(x.name) ?? "",
+          permissionIds: x.permissions.map((k) => permId.get(k) ?? ""),
+        }));
+        if (set.length) await unwrap(client.PUT("/admin/apps/{id}/role-permissions", { ...p, body: { roles: set } }));
+      },
+      () => (notify("success", "Papéis e permissões importados."), onDone()),
+    );
+  };
+  return (
+    <div className="flex items-center gap-2">
+      <ActionError error={act.error} />
+      <Button size="sm" variant="outline" disabled={!perms.length && !roles.length} onClick={download}>
+        Exportar
+      </Button>
+      {manage && (
+        <>
+          <Button size="sm" variant="outline" disabled={act.busy} onClick={() => input.current?.click()}>
+            Importar
+          </Button>
+          <input
+            ref={input}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = ""; // o mesmo arquivo de novo também dispara
+              if (f) void load(f);
+            }}
+          />
+        </>
+      )}
+    </div>
   );
 }
 
@@ -1169,7 +1268,10 @@ export default function AppDetail({ id }: { id: string }) {
             </ListState>
             {countIfAny(pagedPerms, "permissões")}
           </TabsContent>
-          <TabsContent value="matrix">
+          <TabsContent value="matrix" className="grid gap-3">
+            <div className="flex justify-end">
+              <AccessFileButtons app={a} perms={perms.data} roles={roles.data} manage={manage} onDone={reloadAll} />
+            </div>
             <MatrixSection appId={id} roles={roles.data} perms={perms.data} onSaved={roles.reload} />
           </TabsContent>
           <TabsContent value="audit">
