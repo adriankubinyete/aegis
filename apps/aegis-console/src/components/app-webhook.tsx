@@ -75,17 +75,30 @@ export function AppWebhook({ app: a }: { app: App }) {
       <KvRow
         label="Webhook"
         action={
-          h?.url && (
-            <RowActions
-              label="Ações do webhook"
-              disabled={act.busy}
-              actions={[
-                { label: "Enviar teste", icon: <SendIcon />, onSelect: test },
-                { label: "Gerar novo segredo", icon: <KeyRoundIcon />, onSelect: () => void rotate() },
-                ...(h.failed ? [{ label: `Reenviar ${h.failed} com falha`, icon: <RotateCwIcon />, onSelect: retry }] : []),
-                { label: "Remover webhook", icon: <TrashIcon />, danger: true, onSelect: () => void remove() },
-              ]}
-            />
+          h && (
+            <>
+              <EditBox label="Editar o endereço do webhook" onClick={() => setEditing(true)}>
+                {h.url ? (
+                  <code className="font-mono text-xs" title={h.url}>
+                    {h.url}
+                  </code>
+                ) : (
+                  <span className="text-muted-foreground">Não definido</span>
+                )}
+              </EditBox>
+              {h.url && (
+                <RowActions
+                  label="Ações do webhook"
+                  disabled={act.busy}
+                  actions={[
+                    { label: "Enviar teste", icon: <SendIcon />, onSelect: test },
+                    { label: "Gerar novo segredo", icon: <KeyRoundIcon />, onSelect: () => void rotate() },
+                    ...(h.failed ? [{ label: `Reenviar ${h.failed} com falha`, icon: <RotateCwIcon />, onSelect: retry }] : []),
+                    { label: "Remover webhook", icon: <TrashIcon />, danger: true, onSelect: () => void remove() },
+                  ]}
+                />
+              )}
+            </>
           )
         }
       >
@@ -96,15 +109,11 @@ export function AppWebhook({ app: a }: { app: App }) {
         ) : (
           h && (
             <>
-              <EditBox label="Editar o endereço do webhook" onClick={() => setEditing(true)} className="w-full sm:w-full">
-                {h.url ? (
-                  <code className="font-mono text-xs" title={h.url}>
-                    {h.url}
-                  </code>
-                ) : (
-                  <span className="text-muted-foreground">Nenhum: o app só sabe que alguém perdeu o acesso quando o token vence.</span>
-                )}
-              </EditBox>
+              <span className="text-muted-foreground">
+                {h.url
+                  ? "O Aegis chama este endereço quando o acesso de alguém ao app muda."
+                  : "Sem ele, o app só sabe que alguém perdeu o acesso quando o token vence."}
+              </span>
               <FormDialog
                 open={editing}
                 onOpenChange={setEditing}
