@@ -243,7 +243,7 @@ function UserDanger({ user, onDone }: { user: Overview["user"]; onDone: () => vo
       !suspended &&
       !(await askConfirm(
         `Suspender a conta de ${user.email}? A pessoa não entra em nenhum aplicativo, de nenhuma organização, e as sessões dela são encerradas até reativar.`,
-        { actionLabel: "Suspender", danger: true },
+        { actionLabel: "Suspender", danger: true, icon: <PauseCircleIcon /> },
       ))
     )
       return;
@@ -256,7 +256,7 @@ function UserDanger({ user, onDone }: { user: Overview["user"]; onDone: () => vo
     if (
       !(await askConfirm(
         `Redefinir o segundo fator de ${user.email}? As chaves de acesso, o app autenticador e os códigos de recuperação serão apagados, e o Google será desconectado.`,
-        { actionLabel: "Redefinir", danger: true },
+        { actionLabel: "Redefinir", danger: true, icon: <ShieldOffIcon /> },
       ))
     )
       return;

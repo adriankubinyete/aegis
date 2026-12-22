@@ -1,10 +1,11 @@
 import { AlertTriangleIcon, TrashIcon } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, DialogFooter } from "@/components/ui/dialog";
 import { splitQuestion } from "@/lib/confirm";
 
-type Ask = { question: string; actionLabel?: string; danger?: boolean; resolve: (ok: boolean) => void };
+/** `icon`: the action's own (a trash for deleting, a pause for suspending); a warning sign without it */
+type Ask = { question: string; actionLabel?: string; danger?: boolean; icon?: ReactNode; resolve: (ok: boolean) => void };
 let current: Ask | null = null;
 const listeners = new Set<() => void>();
 const emit = () => {
@@ -15,13 +16,16 @@ const emit = () => {
  * The console's confirmation, in place of the browser's `confirm()`: "Excluir X? Não dá para desfazer." becomes a dialog
  * titled by the question, with the rest as its text. Resolves true on the action, false on cancel or Esc.
  */
-export function askConfirm(question: string, o: { actionLabel?: string; danger?: boolean } = {}): Promise<boolean> {
+export function askConfirm(question: string, o: { actionLabel?: string; danger?: boolean; icon?: ReactNode } = {}): Promise<boolean> {
   current?.resolve(false);
   return new Promise((resolve) => {
     current = { question, ...o, resolve };
     emit();
   });
 }
+
+/** actions that take something away: a trash, unless the caller gives its own icon */
+const REMOVES = /^(excluir|remover|apagar|descartar|revogar)/i;
 
 /** Mounted once (App): shows the pending question. */
 export function ConfirmHost() {
@@ -44,7 +48,7 @@ export function ConfirmHost() {
       <AlertDialogContent
         title={title}
         description={description}
-        icon={isDanger ? <TrashIcon /> : <AlertTriangleIcon />}
+        icon={ask.icon ?? (REMOVES.test(ask.actionLabel ?? action) ? <TrashIcon /> : <AlertTriangleIcon />)}
         tone={isDanger ? "danger" : undefined}
         onCancel={() => close(false)}
       >

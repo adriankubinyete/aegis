@@ -183,22 +183,26 @@ export function AlertDialogContent({
         onPointerDown={press.onPointerDown}
         onClick={() => press.take() && onCancel()}
       />
-      <AD.Content data-slot="alert-dialog-content" className={cn(modalClass, className)} {...p}>
-        <ModalHeader
-          title={title}
-          description={description}
-          icon={icon}
-          tone={tone}
-          Title={AD.Title}
-          Description={AD.Description}
-          close={
-            <AD.Cancel asChild>
-              <IconButton label="Fechar">
-                <XIcon />
-              </IconButton>
-            </AD.Cancel>
-          }
-        />
+      {/* centered: big icon on top, title and text in the middle, the two buttons share the width */}
+      <AD.Content
+        data-slot="alert-dialog-content"
+        className={cn(
+          modalClass,
+          "w-[min(92vw,420px)] [&_[data-slot=dialog-body]]:px-8 [&_[data-slot=dialog-body]]:pb-2 [&_[data-slot=dialog-footer]]:grid [&_[data-slot=dialog-footer]]:grid-cols-2 [&_[data-slot=dialog-footer]]:gap-2.5 [&_[data-slot=dialog-footer]]:border-0 [&_[data-slot=dialog-footer]]:px-8 [&_[data-slot=dialog-footer]]:pt-5 [&_[data-slot=dialog-footer]]:pb-7 [&_[data-slot=dialog-footer]_button]:h-10",
+          className,
+        )}
+        {...p}
+      >
+        <AD.Cancel asChild>
+          <IconButton label="Fechar" className="absolute top-3.5 right-3.5">
+            <XIcon />
+          </IconButton>
+        </AD.Cancel>
+        <div className="flex flex-col items-center px-8 pt-9 pb-3 text-center">
+          {icon && <div className={cn("grid size-14 place-items-center rounded-2xl [&_svg]:size-6.5", ICON_TONE[tone])}>{icon}</div>}
+          <AD.Title className={cn("text-lg font-semibold text-balance", icon && "mt-5")}>{title}</AD.Title>
+          {description && <AD.Description className="mt-2.5 text-sm/[1.6] text-pretty text-muted-foreground">{description}</AD.Description>}
+        </div>
         {children}
       </AD.Content>
     </AD.Portal>

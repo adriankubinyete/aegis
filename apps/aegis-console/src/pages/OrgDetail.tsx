@@ -726,7 +726,7 @@ function OrgDanger({ org: o, act, reload }: { org: Org; act: ReturnType<typeof u
       !suspended &&
       !(await askConfirm(
         `Suspender ${o.name}? Ninguém da organização entra nos aplicativos e as sessões dos membros são encerradas até reativar.`,
-        { actionLabel: "Suspender", danger: true },
+        { actionLabel: "Suspender", danger: true, icon: <PauseCircleIcon /> },
       ))
     )
       return;
