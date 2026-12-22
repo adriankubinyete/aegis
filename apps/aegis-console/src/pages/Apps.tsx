@@ -1,4 +1,4 @@
-import { AppWindowIcon, GlobeIcon, PauseCircleIcon, PlayCircleIcon, ServerIcon, Trash2Icon } from "lucide-react";
+import { AppWindowIcon, PauseCircleIcon, PlayCircleIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { ChipInput } from "@/components/chip-input";
@@ -16,7 +16,6 @@ import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
 import { usePagedList } from "@/lib/paged";
 import { usePermissions } from "@/lib/perms";
 import { useSelection } from "@/lib/selection";
-import { cn } from "@/lib/utils";
 import { client, unwrap } from "../api";
 import { href } from "../layout/nav";
 import { useOrgScope } from "../org-scope";
@@ -67,11 +66,6 @@ const APP_BULK: BulkAction[] = [
   },
 ];
 
-/** the two kinds of client, as the person thinks of them: where the app runs */
-const KINDS = [
-  { confidential: true, title: "Com servidor", hint: "Confidencial: guarda um client secret.", icon: <ServerIcon className="size-4" /> },
-  { confidential: false, title: "No navegador ou celular", hint: "Público: entra só com PKCE.", icon: <GlobeIcon className="size-4" /> },
-];
 /** a slug from a name: "Painel de Vendas" → "painel-de-vendas" */
 export const toSlug = (name: string) =>
   name
@@ -172,33 +166,6 @@ export default function Apps() {
               value={slug}
               onChange={(e) => (setSlugTouched(true), setSlug(e.target.value))}
             />
-            <fieldset className="grid gap-1.5">
-              <legend className="mb-1.5 text-sm text-muted-foreground">Onde o app roda</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {KINDS.map((k) => (
-                  <label
-                    key={k.title}
-                    className={cn(
-                      "grid cursor-pointer gap-0.5 rounded-lg border p-3 transition-colors duration-100 hover:bg-surface-2 has-focus-visible:outline-2 has-focus-visible:outline-ring",
-                      confidential === k.confidential && "border-link bg-link/8 hover:bg-link/8",
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="kind"
-                      className="sr-only"
-                      checked={confidential === k.confidential}
-                      onChange={() => setConfidential(k.confidential)}
-                    />
-                    <span className="flex items-center gap-2 text-sm font-medium">
-                      {k.icon}
-                      {k.title}
-                    </span>
-                    <span className="text-xs text-muted-foreground">{k.hint}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
             <Field
               label="URIs de redirecionamento"
               name="redirectUris"
@@ -247,6 +214,12 @@ export default function Apps() {
                 />
               )}
             </Field>
+            <SwitchRow
+              label="Cliente confidencial"
+              help="Para apps com servidor, que guardam um client secret com segurança. Desligue para apps no navegador ou no celular (cliente público, só PKCE)."
+              checked={confidential}
+              onChange={setConfidential}
+            />
             <SwitchRow
               label="Exigir segundo fator"
               help="Toda entrada neste aplicativo pede uma chave de acesso, além da senha."
