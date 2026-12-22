@@ -1,5 +1,5 @@
 import type { paths } from "@aegis/contracts";
-import { ChevronRightIcon, ListChecksIcon, PencilIcon, SearchXIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
+import { ChevronRightIcon, ListChecksIcon, PauseCircleIcon, PencilIcon, PlayCircleIcon, SearchXIcon, Trash2Icon } from "lucide-react";
 import type * as React from "react";
 import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AppIcon, AppIconEditor } from "@/components/app-icon";
@@ -7,6 +7,7 @@ import { AppProvisioning } from "@/components/app-provisioning";
 import { AppWebhook } from "@/components/app-webhook";
 import { KvRow } from "@/components/cards";
 import { ChipInput } from "@/components/chip-input";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { askConfirm } from "@/components/confirm-host";
 import { CopyField } from "@/components/copy-button";
 import { DangerRow, DangerZone } from "@/components/danger-zone";
@@ -23,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { IfResults, SearchInput } from "@/components/ui/search-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -824,13 +824,9 @@ function AppHeader({
   app: a,
   onIconChanged,
   manage,
-  busy,
-  toggleStatus,
 }: {
   app: App;
   onIconChanged: () => void;
-  busy: boolean;
-  toggleStatus: () => void;
   /** catalog:manage: without it the page only shows */
   manage: boolean;
 }) {
@@ -868,11 +864,6 @@ function AppHeader({
           <CopyField value={a.clientId} done="Client ID copiado." label="Copiar o client ID" className="mt-0.5 text-muted-foreground" />
         </div>
       </div>
-      {manage && (
-        <Button variant={a.status === "SUSPENDED" ? "default" : "destructive"} disabled={busy} onClick={toggleStatus}>
-          {a.status === "SUSPENDED" ? "Reativar" : "Suspender"}
-        </Button>
-      )}
     </div>
   );
 }
@@ -929,57 +920,47 @@ function DeleteResource({ appId, perms, onDone }: { appId: string; perms: Perm[]
 
 /** Deleting the app: typed slug to confirm; the orgs that had it lose it too. */
 /** Deleting the app: a red-tinted box with a warning icon and a solid red button, the one loud thing on the page. */
-function AppDanger({ app: a, counts }: { app: App; counts: { roles: number; perms: number } }) {
-  const [typed, setTyped] = useState("");
+function AppDanger({
+  app: a,
+  counts,
+  busy,
+  toggleStatus,
+}: {
+  app: App;
+  counts: { roles: number; perms: number };
+  busy: boolean;
+  toggleStatus: () => void;
+}) {
+  const suspended = a.status === "SUSPENDED";
   return (
     <DangerZone>
+      <DangerRow
+        icon={suspended ? <PlayCircleIcon aria-hidden /> : <PauseCircleIcon aria-hidden />}
+        title={suspended ? "Reativar o aplicativo" : "Suspender o aplicativo"}
+        text={suspended ? "As pessoas voltam a entrar no app." : "Ninguém entra no app e as sessões abertas são encerradas até reativar."}
+        action={
+          <Button variant={suspended ? "default" : "destructive"} disabled={busy} onClick={toggleStatus}>
+            {suspended ? "Reativar" : "Suspender"}
+          </Button>
+        }
+      />
       <DangerRow
         icon={<Trash2Icon aria-hidden />}
         title="Excluir este aplicativo"
         text="Apaga o app, os papéis e as permissões, e tira o acesso de todas as organizações que o usam."
         action={
-          <FormDialog
-            trigger="Excluir aplicativo"
-            danger
-            icon={<TriangleAlertIcon />}
-            title={`Excluir ${a.name}`}
-            subtitle={a.slug}
-            submitLabel="Excluir aplicativo"
-            ready={typed === a.slug}
-            submit={async () => {
-              if (typed !== a.slug) throw new Error("O slug digitado não confere.");
+          <ConfirmDialog
+            trigger={<Button variant="danger">Excluir aplicativo</Button>}
+            title={`Excluir ${a.name}?`}
+            description={`${many(counts.roles, "papel", "papéis")} e ${many(counts.perms, "permissão", "permissões")} são apagados, e as organizações perdem o acesso. Não dá para desfazer.`}
+            confirmWord={a.slug}
+            actionLabel="Excluir aplicativo"
+            onConfirm={async () => {
               await unwrap(client.DELETE("/admin/apps/{id}", { params: { path: { id: a.id } } }));
               notify("success", `${a.name} excluído.`);
+              navigate(href("apps"));
             }}
-            onDone={() => (setTyped(""), navigate(href("apps")))}
-          >
-            <div className="flex items-center gap-2.5 rounded-lg border border-danger-solid/45 bg-destructive-bg/70 px-3 py-2.5 text-sm font-medium text-destructive">
-              <TriangleAlertIcon aria-hidden className="size-4 shrink-0" />
-              Não dá para desfazer.
-            </div>
-            <p className="text-sm text-muted-foreground">
-              O aplicativo <strong className="font-medium text-foreground">{a.name}</strong> é excluído com{" "}
-              <strong className="font-medium text-foreground">{many(counts.roles, "papel", "papéis")}</strong> e{" "}
-              <strong className="font-medium text-foreground">{many(counts.perms, "permissão", "permissões")}</strong>, e as organizações
-              que o usam perdem o acesso na hora.
-            </p>
-            <div className="grid gap-1.5">
-              <div className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
-                Para confirmar, digite
-                <CopyField value={a.slug} done="Slug copiado." label="Copiar o slug" className="mx-0 bg-surface-2 text-foreground" />
-              </div>
-              <Input
-                aria-label="Slug do aplicativo"
-                name="slug"
-                className="font-mono"
-                maxLength={64}
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </div>
-          </FormDialog>
+          />
         }
       />
     </DangerZone>
@@ -995,8 +976,10 @@ function AppDetails({
   busy,
   rotate,
   counts,
+  toggleStatus,
 }: {
   counts: { roles: number; perms: number };
+  toggleStatus: () => void;
   items: [string, React.ReactNode, string?][];
   app: App;
   onChanged: () => void;
@@ -1038,7 +1021,7 @@ function AppDetails({
             <AppProvisioning app={a} onDone={onChanged} />
             <AppWebhook app={a} />
           </SettingsGroup>
-          <AppDanger app={a} counts={counts} />
+          <AppDanger app={a} counts={counts} busy={busy} toggleStatus={toggleStatus} />
         </>
       )}
     </div>
@@ -1083,7 +1066,13 @@ function useAppActions({
     const a0 = app.data;
     if (!a0) return;
     const suspend = a0.status !== "SUSPENDED";
-    if (suspend && !(await askConfirm(`Suspender ${a0.name}? Ninguém entra nele e os tokens de renovação são revogados até reativar.`)))
+    if (
+      suspend &&
+      !(await askConfirm(`Suspender ${a0.name}? Ninguém entra nele e os tokens de renovação são revogados até reativar.`, {
+        danger: true,
+        icon: <PauseCircleIcon />,
+      }))
+    )
       return;
     act.run(
       () => unwrap(client.POST(suspend ? "/admin/apps/{id}/suspend" : "/admin/apps/{id}/unsuspend", params)),
@@ -1165,7 +1154,7 @@ export default function AppDetail({ id }: { id: string }) {
       {app.loading && <Loading what="aplicativo" shape="page" />}
       {a && (
         <Tabs value={tab} onValueChange={setTab}>
-          <PageBand header={<AppHeader app={a} onIconChanged={app.reload} manage={manage} busy={act.busy} toggleStatus={toggleStatus} />}>
+          <PageBand header={<AppHeader app={a} onIconChanged={app.reload} manage={manage} />}>
             <TabsTrigger value="overview" className={bandTab}>
               Visão geral
             </TabsTrigger>
@@ -1192,6 +1181,7 @@ export default function AppDetail({ id }: { id: string }) {
               busy={act.busy}
               rotate={rotate}
               counts={countsOf(roles.data, perms.data)}
+              toggleStatus={toggleStatus}
             />
           </TabsContent>
           <TabsContent value="roles">
