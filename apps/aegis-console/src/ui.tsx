@@ -324,7 +324,7 @@ export function ErrorDetailsHost() {
             {/* one line: what failed (status and code) and the request id, always in sight and copied with a click */}
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-md bg-destructive-bg px-2.5 py-1.5 font-mono text-xs text-destructive">
-                {noResponse(e) ? "sem resposta" : `${e.status} · ${e.code}`}
+                {noResponse(e) ? "sem resposta" : `${e.status} // ${e.code}`}
               </span>
               {e.requestId && (
                 <CopyField
