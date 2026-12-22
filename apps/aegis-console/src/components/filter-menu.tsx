@@ -32,11 +32,11 @@ export function FilterMenu({ fields, value, onChange }: { fields: FilterField[];
           onChange={(v) => onChange({ ...value, [f.key]: v === ANY ? undefined : f.options.find(([k]) => k === v)?.[0] })}
           all={{ value: ANY, label: f.all }}
           options={f.options.map(([k, label]) => ({ value: k, label }))}
-          className="w-auto min-w-40"
+          className="h-8 w-auto min-w-40"
         />
       ))}
       {activeCount(value) > 0 && (
-        <Button size="sm" variant="ghost" className="h-9 text-muted-foreground" onClick={() => onChange({})}>
+        <Button size="sm" variant="ghost" className="h-8 text-muted-foreground" onClick={() => onChange({})}>
           <XIcon />
           Limpar
         </Button>
