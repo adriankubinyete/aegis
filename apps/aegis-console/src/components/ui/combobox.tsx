@@ -28,8 +28,8 @@ export function Combobox({
   all: ComboOption;
   /** the accessible name of the trigger */
   label: string;
-  /** the search box placeholder */
-  search: string;
+  /** the search box placeholder; without it the list has no search box (a short, fixed list) */
+  search?: string;
   disabled?: boolean;
   title?: string;
   className?: string;
@@ -60,7 +60,7 @@ export function Combobox({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto min-w-(--radix-popover-trigger-width) p-0">
         <Command defaultValue={current.value}>
-          <CommandInput placeholder={search} maxLength={100} className="h-10 text-sm" />
+          {search && <CommandInput placeholder={search} maxLength={100} className="h-10 text-sm" />}
           <CommandList className="max-h-72">
             <CommandEmpty>Nada encontrado.</CommandEmpty>
             {item(all)}
