@@ -21,6 +21,7 @@ import { cardListClass } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { IfResults, SearchInput } from "@/components/ui/search-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -839,7 +840,7 @@ function DangerZone({ app: a }: { app: App }) {
         danger
         icon={<TriangleAlertIcon />}
         title={`Excluir ${a.name}?`}
-        subtitle="Não dá para desfazer."
+        subtitle="Esta ação é permanente."
         submitLabel="Excluir para sempre"
         ready={typed === a.slug}
         submit={async () => {
@@ -849,24 +850,25 @@ function DangerZone({ app: a }: { app: App }) {
         }}
         onDone={() => (setTyped(""), navigate(href("apps")))}
       >
-        <div className="rounded-lg border border-danger-solid/45 bg-destructive-bg/70 p-3 text-sm">
-          <p className="font-medium">Some para sempre:</p>
-          <ul className="mt-1 list-disc pl-5 text-muted-foreground">
-            <li>o aplicativo e o client ID, e ninguém mais entra nele pelo Aegis;</li>
-            <li>os papéis, as permissões e o ícone dele;</li>
-            <li>o webhook e os avisos na fila.</li>
-          </ul>
+        <p className="rounded-lg border border-danger-solid/45 bg-destructive-bg/70 p-3 text-sm">
+          Apaga de vez o aplicativo, os papéis, as permissões e o webhook.
+        </p>
+        <div className="grid gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+            Para confirmar, digite
+            <CopyField value={a.slug} done="Slug copiado." label="Copiar o slug" className="mx-0 bg-surface-2 text-foreground" />
+          </div>
+          <Input
+            aria-label="Slug do aplicativo"
+            name="slug"
+            className="font-mono"
+            maxLength={64}
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+          />
         </div>
-        <TextField
-          label={`Digite ${a.slug} para confirmar`}
-          name="slug"
-          className="font-mono"
-          maxLength={64}
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          autoComplete="off"
-          spellCheck={false}
-        />
       </FormDialog>
     </section>
   );
