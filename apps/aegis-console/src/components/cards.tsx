@@ -77,10 +77,10 @@ export function Card({
 /** One label/value line of a card's `<dl>` (cardListClass), with an optional control at the end. */
 export function KvRow({ label, children, action }: { label: string; children?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className={cn("grid items-center gap-1 sm:grid-cols-[14rem_1fr_auto] sm:gap-4", cardRowClass)}>
+    <div className={cn("grid min-h-13 items-center gap-1 sm:grid-cols-[14rem_1fr_auto] sm:gap-4", cardRowClass)}>
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0">{children}</dd>
-      {action && <dd className="-my-2 flex items-center gap-2">{action}</dd>}
+      {action && <dd className="flex items-center gap-2">{action}</dd>}
     </div>
   );
 }

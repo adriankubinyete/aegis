@@ -77,7 +77,7 @@ export function AppWebhook({ app: a }: { app: App }) {
         action={
           h && (
             <>
-              <EditBox label="Editar o endereço do webhook" onClick={() => setEditing(true)}>
+              <EditBox label="Editar o endereço do webhook" onClick={() => setEditing(true)} className="h-8">
                 {h.url ? (
                   <code className="font-mono text-xs" title={h.url}>
                     {h.url}
