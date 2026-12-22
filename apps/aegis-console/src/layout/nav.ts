@@ -2,10 +2,10 @@
 import { BASE } from "../router";
 
 export type Section =
-  "aegis" | "overview" | "orgs" | "apps" | "users" | "audit" | "health" | "profile" | "security" | "appearance" | "componentes";
+  "aegis" | "overview" | "orgs" | "apps" | "users" | "audit" | "logs" | "health" | "profile" | "security" | "appearance" | "componentes";
 export type Group = "Gestão" | "Registros" | "Conta" | "Plataforma";
 export type Icon =
-  "aegis" | "overview" | "orgs" | "apps" | "users" | "audit" | "health" | "profile" | "security" | "appearance" | "components";
+  "aegis" | "overview" | "orgs" | "apps" | "users" | "audit" | "logs" | "health" | "profile" | "security" | "appearance" | "components";
 
 export interface NavItem {
   section: Section;
@@ -24,6 +24,7 @@ export const NAV: readonly NavItem[] = [
   { section: "apps", label: "Aplicativos", group: "Gestão", icon: "apps", perm: "catalog:read" },
   { section: "users", label: "Usuários", group: "Gestão", icon: "users", perm: "users:read" },
   { section: "audit", label: "Auditoria", group: "Registros", icon: "audit", perm: "audit:read" },
+  { section: "logs", label: "Logs", group: "Registros", icon: "logs", perm: "logs:read" },
   { section: "profile", label: "Perfil", group: "Conta", icon: "profile" },
   { section: "appearance", label: "Aparência", group: "Conta", icon: "appearance" },
   { section: "aegis", label: "Aegis", group: "Plataforma", icon: "aegis", perm: "permissions:manage" },

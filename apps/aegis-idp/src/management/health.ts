@@ -6,7 +6,8 @@ import type { AuditService } from "../audit";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import { uuid } from "../common/schemas";
-import type { History } from "../observability";
+import { type History, readLogs } from "../observability";
+
 import type { OidcService } from "../oidc";
 import type { WebhooksService } from "../webhooks";
 
@@ -18,6 +19,8 @@ export type HealthPageDeps = {
   /** rate limiting and the cache need Redis; without it both are off */
   redis: boolean;
   pool: () => { total: number; idle: number; waiting: number };
+  /** the log files' folder; null when LOG_FILE=false (the logs go to stdout only) */
+  logDir: string | null;
 };
 
 const n = z.number();
@@ -119,6 +122,47 @@ export const healthPageRoutes =
           webhooks,
           signingKeySince,
         };
+      },
+    );
+
+    app.get(
+      "/admin/logs",
+      {
+        preHandler: g.can("logs:read"),
+        schema: op(
+          {
+            tag: "Observability",
+            summary: "The IdP's log lines",
+            description:
+              "The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.",
+            who: "logs:read.",
+          },
+          {
+            querystring: z.object({
+              level: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
+              reqId: z.string().trim().max(100).optional(),
+              cursor: z.string().max(200).optional(),
+              limit: z.coerce.number().int().min(1).max(200).default(100),
+            }),
+            response: {
+              200: z.object({
+                available: z.boolean(),
+                items: z.array(z.record(z.string(), z.unknown())),
+                nextCursor: z.string().nullable(),
+              }),
+            },
+          },
+        ),
+      },
+      async (req) => {
+        if (!d.logDir) return { available: false, items: [], nextCursor: null };
+        try {
+          const page = await readLogs(d.logDir, { ...req.query, reqId: req.query.reqId || undefined });
+          return { available: true, items: page.items, nextCursor: page.nextCursor };
+        } catch (e) {
+          req.log.warn({ ns: "logs", err: e }, "log folder unreadable");
+          return { available: false, items: [], nextCursor: null };
+        }
       },
     );
   };

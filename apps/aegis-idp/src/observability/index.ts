@@ -8,6 +8,7 @@ import { VERSION } from "../common/version";
 import type { Metrics } from "./metrics";
 
 export { createHistory, type History } from "./history";
+export { readLogs } from "./log-reader";
 export { createMetrics, type Metrics } from "./metrics";
 
 export type Check = { name: string; run: () => Promise<unknown> };
@@ -50,7 +51,7 @@ async function publicReadiness(deps: ObservabilityDeps, log: { warn: (o: object,
 }
 
 /** Page assets and probes: one line each would bury the rest. Their failures still show. */
-const QUIET = /^\/(static\/|console(\/|$)|favicon\.ico$|\.well-known\/appspecific\/|healthz$|readyz$|metrics$)/;
+const QUIET = /^\/(static\/|console(\/|$)|favicon\.ico$|\.well-known\/appspecific\/|healthz$|readyz$|metrics$|admin\/logs$)/;
 /** Part of normal use: no session yet, a second factor to confirm, a scanner trying random paths. */
 const EXPECTED = new Set(["unauthorized", "mfa_required", "login_required", "interaction_required", "route_not_found"]);
 /** The level of the access line: 5xx error, a refused request warn, the rest info (debug for assets and probes). */

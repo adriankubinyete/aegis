@@ -50,6 +50,7 @@ export const AREAS: { name: string; perms: Perm[] }[] = [
     perms: [
       { key: "audit:read", label: "Ler a auditoria" },
       { key: "health:read", label: "Ver a saúde do sistema" },
+      { key: "logs:read", label: "Ler os logs do IdP" },
       { key: "permissions:manage", label: "Mudar o acesso ao Aegis", sensitive: true },
     ],
   },

@@ -469,6 +469,7 @@ export async function buildApp(
         oidc,
         redis: !!redis,
         pool: () => ({ total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount }),
+        logDir: env.LOG_FILE && env.LOG_LEVEL !== "silent" ? env.LOG_DIR : null,
       },
       guards,
     ),

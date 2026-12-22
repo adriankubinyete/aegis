@@ -13142,7 +13142,7 @@
                   },
                   "permissions": {
                     "minItems": 1,
-                    "maxItems": 24,
+                    "maxItems": 25,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -13160,6 +13160,7 @@
                         "users.factors:reset",
                         "users.avatar:manage",
                         "health:read",
+                        "logs:read",
                         "permissions:manage",
                         "orgs:update",
                         "members:read",
@@ -13314,7 +13315,7 @@
                   },
                   "permissions": {
                     "minItems": 1,
-                    "maxItems": 24,
+                    "maxItems": 25,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -13332,6 +13333,7 @@
                         "users.factors:reset",
                         "users.avatar:manage",
                         "health:read",
+                        "logs:read",
                         "permissions:manage",
                         "orgs:update",
                         "members:read",
@@ -23819,6 +23821,148 @@
                     "signingKeySince"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/logs": {
+      "get": {
+        "summary": "The IdP's log lines",
+        "tags": [
+          "Observability"
+        ],
+        "description": "The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.\n\n**Who may call:** logs:read.\n\n**Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "default": "info",
+              "type": "string",
+              "enum": [
+                "trace",
+                "debug",
+                "info",
+                "warn",
+                "error",
+                "fatal"
+              ]
+            },
+            "in": "query",
+            "name": "level",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "reqId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 100,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "nextCursor": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "items",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
                 }
               }
             }

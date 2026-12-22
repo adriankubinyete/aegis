@@ -33,4 +33,8 @@ test("the health page's numbers: health:read only; sign-ins per hour from the au
   await giveAegis(c, u.id, ["users:read"]);
   const someone = await new Client(c.app).login("nohealth@h.test", "a-good-password-1");
   expect((await someone.req("GET", "/admin/health/metrics")).statusCode).toBe(403);
+  expect((await someone.req("GET", "/admin/logs")).statusCode).toBe(403);
+  const logs = await owner.req("GET", "/admin/logs?level=warn&limit=5");
+  expect(logs.statusCode, logs.body).toBe(200);
+  expect(logs.json()).toMatchObject({ available: expect.any(Boolean), items: expect.any(Array) });
 });

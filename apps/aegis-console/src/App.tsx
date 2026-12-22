@@ -24,6 +24,7 @@ import Appearance from "./pages/Appearance";
 import Apps from "./pages/Apps";
 import Audit from "./pages/Audit";
 import Health from "./pages/Health";
+import Logs from "./pages/Logs";
 import OrgDetail from "./pages/OrgDetail";
 import Orgs from "./pages/Orgs";
 import Overview from "./pages/Overview";
@@ -37,7 +38,7 @@ import { ActionError, ErrorDetailsHost, Loading, NetworkRefused, NotFound, PageE
 const Components = lazy(() => import("./pages/Components"));
 
 /** sections shown in the centered column (components/settings.tsx) */
-const CENTERED = new Set(["orgs", "users", "apps", "audit", "aegis"]);
+const CENTERED = new Set(["orgs", "users", "apps", "audit", "logs", "aegis"]);
 const pageClass = (section: string) => (CENTERED.has(section) ? cn(accountColumn, "block") : "contents");
 
 /** One page per section; detail pages take the id. */
@@ -47,6 +48,7 @@ const PAGES: Record<string, (id: string | undefined) => React.ReactNode> = {
   apps: (id) => (id ? <AppDetail id={id} /> : <Apps />),
   users: (id) => (id ? <UserDetail id={id} /> : <Users />),
   audit: () => <Audit />,
+  logs: () => <Logs />,
   aegis: () => <Aegis />,
   health: () => <Health />,
   profile: () => <Profile />,

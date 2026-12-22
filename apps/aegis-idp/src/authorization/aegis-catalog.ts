@@ -22,6 +22,7 @@ export const AEGIS_PERMISSIONS = {
   "users.factors:reset": "platform",
   "users.avatar:manage": "platform",
   "health:read": "platform",
+  "logs:read": "platform",
   "permissions:manage": "platform",
   "orgs:update": "org",
   "members:read": "org",

@@ -13,7 +13,14 @@ describe("who sees each page", () => {
     for (const s of ["orgs", "profile", "security", "appearance"]) expect(canOpen(s, false)).toBe(true);
   });
   test("the others by their permission, also with access to Aegis (a group may give only part of it)", () => {
-    const perm = { apps: "catalog:read", users: "users:read", audit: "audit:read", health: "health:read", aegis: "permissions:manage" };
+    const perm = {
+      apps: "catalog:read",
+      users: "users:read",
+      audit: "audit:read",
+      health: "health:read",
+      logs: "logs:read",
+      aegis: "permissions:manage",
+    };
     for (const [s, p] of Object.entries(perm)) {
       expect(canOpen(s, true)).toBe(false);
       expect(canOpen(s, true, (x) => x === p)).toBe(true);

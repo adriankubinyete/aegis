@@ -8004,7 +8004,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
-                        permissions: ("orgs:create" | "orgs:suspend" | "orgs.entitlements:manage" | "catalog:read" | "catalog:manage" | "users:create" | "users:update" | "users:suspend" | "users:delete" | "users.password:reset" | "users.factors:reset" | "users.avatar:manage" | "health:read" | "permissions:manage" | "orgs:update" | "members:read" | "members:invite" | "members:manage" | "members.roles:manage" | "access:assign" | "access:assign_all" | "access.grants:manage" | "users:read" | "audit:read")[];
+                        permissions: ("orgs:create" | "orgs:suspend" | "orgs.entitlements:manage" | "catalog:read" | "catalog:manage" | "users:create" | "users:update" | "users:suspend" | "users:delete" | "users.password:reset" | "users.factors:reset" | "users.avatar:manage" | "health:read" | "logs:read" | "permissions:manage" | "orgs:update" | "members:read" | "members:invite" | "members:manage" | "members.roles:manage" | "access:assign" | "access:assign_all" | "access.grants:manage" | "users:read" | "audit:read")[];
                     };
                 };
             };
@@ -8176,7 +8176,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name?: string;
-                        permissions?: ("orgs:create" | "orgs:suspend" | "orgs.entitlements:manage" | "catalog:read" | "catalog:manage" | "users:create" | "users:update" | "users:suspend" | "users:delete" | "users.password:reset" | "users.factors:reset" | "users.avatar:manage" | "health:read" | "permissions:manage" | "orgs:update" | "members:read" | "members:invite" | "members:manage" | "members.roles:manage" | "access:assign" | "access:assign_all" | "access.grants:manage" | "users:read" | "audit:read")[];
+                        permissions?: ("orgs:create" | "orgs:suspend" | "orgs.entitlements:manage" | "catalog:read" | "catalog:manage" | "users:create" | "users:update" | "users:suspend" | "users:delete" | "users.password:reset" | "users.factors:reset" | "users.avatar:manage" | "health:read" | "logs:read" | "permissions:manage" | "orgs:update" | "members:read" | "members:invite" | "members:manage" | "members.roles:manage" | "access:assign" | "access:assign_all" | "access.grants:manage" | "users:read" | "audit:read")[];
                     };
                 };
             };
@@ -14496,6 +14496,87 @@ export interface paths {
                             /** Format: date-time */
                             signingKeySince: string | null;
                         };
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The IdP's log lines
+         * @description The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.
+         *
+         *     **Who may call:** logs:read.
+         *
+         *     **Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    level?: "trace" | "debug" | "info" | "warn" | "error" | "fatal";
+                    reqId?: string;
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            available: boolean;
+                            items: {
+                                [key: string]: unknown;
+                            }[];
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */

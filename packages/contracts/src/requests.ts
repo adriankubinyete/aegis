@@ -1379,7 +1379,7 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
     },
     "permissions": {
      "minItems": 1,
-     "maxItems": 24,
+     "maxItems": 25,
      "type": "array",
      "items": {
       "type": "string",
@@ -1397,6 +1397,7 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
        "users.factors:reset",
        "users.avatar:manage",
        "health:read",
+       "logs:read",
        "permissions:manage",
        "orgs:update",
        "members:read",
@@ -1429,7 +1430,7 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
     },
     "permissions": {
      "minItems": 1,
-     "maxItems": 24,
+     "maxItems": 25,
      "type": "array",
      "items": {
       "type": "string",
@@ -1447,6 +1448,7 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
        "users.factors:reset",
        "users.avatar:manage",
        "health:read",
+       "logs:read",
        "permissions:manage",
        "orgs:update",
        "members:read",
@@ -2213,6 +2215,40 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
    "required": [
     "url"
    ]
+  }
+ },
+ "GET /admin/logs": {
+  "query": {
+   "type": "object",
+   "properties": {
+    "level": {
+     "default": "info",
+     "type": "string",
+     "enum": [
+      "trace",
+      "debug",
+      "info",
+      "warn",
+      "error",
+      "fatal"
+     ]
+    },
+    "reqId": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "cursor": {
+     "type": "string",
+     "maxLength": 200
+    },
+    "limit": {
+     "default": 100,
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 200
+    }
+   },
+   "required": []
   }
  }
 };
