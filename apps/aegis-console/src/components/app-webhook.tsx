@@ -109,11 +109,7 @@ export function AppWebhook({ app: a }: { app: App }) {
         ) : (
           h && (
             <>
-              <span className="text-muted-foreground">
-                {h.url
-                  ? "O Aegis chama este endereço quando o acesso de alguém ao app muda."
-                  : "Sem ele, o app só sabe que alguém perdeu o acesso quando o token vence."}
-              </span>
+              <span className="text-muted-foreground">Avisa o app na hora quando o acesso de alguém muda.</span>
               <FormDialog
                 open={editing}
                 onOpenChange={setEditing}
