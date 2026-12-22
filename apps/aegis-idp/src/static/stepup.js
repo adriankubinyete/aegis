@@ -18,7 +18,8 @@ setup?.addEventListener("click", async () => {
     document.querySelector("[data-totp-secret]").textContent = secret.replace(/(.{4})/g, "$1 ").trim();
     document.querySelector("[data-totp-enroll]").hidden = false;
     document.querySelector("[data-totp-form]").hidden = false;
-    setup.hidden = true;
+    // on the sign-in step the choices go away with it; on the Security page only the button
+    (setup.closest("[data-enroll-ways]") ?? setup).hidden = true;
     document.getElementById("code").focus();
   } catch (e) {
     show(e.message);

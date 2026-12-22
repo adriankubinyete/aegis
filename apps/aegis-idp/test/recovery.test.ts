@@ -157,7 +157,7 @@ describe("recovery codes", () => {
 
     // replace: register a new passkey at step-up (mode register although a passkey exists), drop the old app
     const after = (await cl.req("GET", "/login/stepup")).body;
-    expect(after).toContain("Criar chave de acesso");
+    expect(after).toContain("data-label-input"); // a passkey to create
     expect(after).not.toContain("data-recovery-form");
     const o2 = await cl.req("POST", "/auth/stepup/options");
     expect(o2.json().mode).toBe("register");

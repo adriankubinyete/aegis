@@ -226,7 +226,7 @@ describe("authenticator app (TOTP)", () => {
     expect(phr.url!.pathname).toBe("/login/stepup");
     expect(phr.url!.searchParams.get("level")).toBe("phr");
     const page = await cl.req("GET", phr.url!.pathname + phr.url!.search);
-    expect(page.body).toContain("Criar chave de acesso"); // the otp session may add one
+    expect(page.body).toContain("data-label-input"); // the otp session may add one (a passkey to create)
     expect(page.body).not.toContain("data-totp");
     const silent = await authorize(cl, { acr_values: "urn:aegis:acr:phr", prompt: "none" });
     expect(silent.url!.searchParams.get("error")).toBe("interaction_required");

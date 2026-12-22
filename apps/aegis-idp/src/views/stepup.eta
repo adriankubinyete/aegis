@@ -9,20 +9,19 @@
   <span class="head-icon"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 20 6v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg></span>
   <h1><%= enrolling ? "Configure um segundo fator" : "Confirme que é você" %></h1>
   <p class="sub"><%= enrolling
-    ? "Esta conta precisa de um segundo fator. Crie uma chave de acesso com o bloqueio de tela do dispositivo ou uma chave de segurança, ou use um app autenticador."
+    ? "Esta conta exige um: escolha qual usar."
     : "Escolha uma das formas desta conta." %></p>
 </div>
 
-<% if (it.passkey === "register") { %>
-<label for="label">Nome da chave de acesso</label><input id="label" maxlength="64" value="Minha chave de acesso">
-<% } %>
 <% if (enrolling) { %>
-<div class="choices">
+<%/* the same rows as the sign-in choices; the passkey gets a default name, renamed later on the Security page */%>
+<% if (it.passkey === "register") { %><input type="hidden" id="label" value="Minha chave de acesso"><% } %>
+<div class="rows" data-enroll-ways>
 <% if (it.passkey === "register") { %>
-<button type="button" data-passkey="stepup" data-label-input="label" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>">Criar chave de acesso</button>
+<button type="button" class="row" data-passkey="stepup" data-label-input="label" data-csrf="<%= it.csrf %>" data-return="<%= it.returnTo %>"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M17 6l2.5 2.5M14.5 8.5 17 11"/></svg><span>Chave de acesso<small>Digital, rosto, PIN ou chave física</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
 <% } %>
 <% if (it.totp === "enroll") { %>
-<button type="button" class="secondary" data-totp-setup data-csrf="<%= it.csrf %>">Usar um app autenticador</button>
+<button type="button" class="row" data-totp-setup data-csrf="<%= it.csrf %>"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></svg><span>App autenticador<small>Código de 6 dígitos no celular</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
 <% } %>
 </div>
 <% if (it.totp === "enroll") { %>
