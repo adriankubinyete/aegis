@@ -1,5 +1,5 @@
 import { CheckIcon, ChevronRightIcon, ChevronsUpDownIcon, LayersIcon, PlusIcon } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import {
   Breadcrumb,
@@ -9,17 +9,12 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { orgIcon } from "@/lib/avatar";
+import { cn } from "@/lib/utils";
 import { setOrgScope } from "../org-scope";
 import { navigate } from "../router";
 import { type Crumb, href } from "./nav";
@@ -37,10 +32,14 @@ export interface OrgOption {
 function OrgSwitcher({ orgs, current, staff }: { orgs?: OrgOption[]; current?: OrgOption; staff: boolean }) {
   // only the filter changes: the page being viewed stays (an org's page is not the "Ver como" choice)
   const pick = (id: string | null) => setOrgScope(id);
+  const [open, setOpen] = useState(false);
+  const choose = (fn: () => void) => (fn(), setOpen(false));
+  const check = (on: boolean) => <CheckIcon aria-hidden className={cn("ml-auto size-4 shrink-0 text-link", !on && "opacity-0")} />;
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
         disabled={!orgs}
+        aria-label="Ver como"
         className="flex max-w-65 min-w-0 shrink-0 items-center gap-1.75 rounded-lg border bg-card py-0.75 pr-2 pl-1 text-[13px] hover:border-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
       >
         {current ? (
@@ -52,37 +51,45 @@ function OrgSwitcher({ orgs, current, staff }: { orgs?: OrgOption[]; current?: O
         )}
         <b className="truncate font-semibold">{current?.name ?? (orgs ? "Todas as organizações" : "Carregando…")}</b>
         <ChevronsUpDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-w-80">
-        <DropdownMenuLabel>Ver como</DropdownMenuLabel>
-        {staff && (
-          <DropdownMenuItem onSelect={() => pick(null)}>
-            <span className="grid size-4.5 place-items-center rounded-[4px] bg-surface-2 text-muted-foreground [&_svg]:size-3">
-              <LayersIcon />
-            </span>
-            <span className="truncate">Todas as organizações</span>
-            {!current && <CheckIcon aria-label="atual" className="ml-auto text-link" />}
-          </DropdownMenuItem>
-        )}
-        {orgs?.length === 0 && <div className="px-2.5 py-1.5 text-muted-foreground">Nenhuma organização.</div>}
-        {orgs?.map((o) => (
-          <DropdownMenuItem key={o.id} onSelect={() => pick(o.id)}>
-            <Avatar url={orgIcon(o)} name={o.name} seed={o.id} size={22} />
-            <span className="truncate">{o.name}</span>
-            {o.id === current?.id && <CheckIcon aria-label="atual" className="ml-auto text-link" />}
-          </DropdownMenuItem>
-        ))}
-        {staff && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => navigate(href("orgs"))}>
-              <PlusIcon />
-              Nova organização
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 p-0">
+        <Command defaultValue={current?.id ?? "all"}>
+          <CommandInput placeholder="Buscar organização..." maxLength={100} className="h-10 text-sm" />
+          <CommandList className="max-h-80">
+            <CommandEmpty>Nenhuma organização.</CommandEmpty>
+            <CommandGroup heading="Ver como">
+              {staff && (
+                <CommandItem value="all" keywords={["Todas as organizações"]} onSelect={() => choose(() => setOrgScope(null))}>
+                  <span className="grid size-5.5 shrink-0 place-items-center rounded-[5px] bg-surface-2 text-muted-foreground [&_svg]:size-3">
+                    <LayersIcon />
+                  </span>
+                  <span className="truncate">Todas as organizações</span>
+                  {check(!current)}
+                </CommandItem>
+              )}
+              {orgs?.map((o) => (
+                <CommandItem key={o.id} value={o.id} keywords={[o.name]} onSelect={() => choose(() => setOrgScope(o.id))}>
+                  <Avatar url={orgIcon(o)} name={o.name} seed={o.id} size={22} />
+                  <span className="truncate">{o.name}</span>
+                  {check(o.id === current?.id)}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+            {staff && (
+              <>
+                <CommandSeparator />
+                <CommandGroup>
+                  <CommandItem value="new" keywords={["Nova organização"]} onSelect={() => choose(() => navigate(href("orgs")))}>
+                    <PlusIcon />
+                    Nova organização
+                  </CommandItem>
+                </CommandGroup>
+              </>
+            )}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }
 

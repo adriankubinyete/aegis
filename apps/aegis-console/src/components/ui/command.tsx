@@ -80,3 +80,7 @@ export const CommandItem = ({ className, ...p }: React.ComponentProps<typeof C.I
 export const CommandShortcut = ({ className, ...p }: React.ComponentProps<"span">) => (
   <span className={cn("ml-auto text-xs text-muted-foreground", className)} {...p} />
 );
+
+export const CommandSeparator = ({ className, ...p }: React.ComponentProps<typeof C.Separator>) => (
+  <C.Separator className={cn("-mx-1 my-1 h-px bg-border", className)} {...p} />
+);
