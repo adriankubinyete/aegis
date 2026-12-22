@@ -2,6 +2,12 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.4.6](https://github.com/adriankubinyete/aegis/compare/v0.4.5...v0.4.6) (2026-12-22)
+
+### Correções
+
+- impede excluir ou suspender a conta de emergencia ([7a23e3f](https://github.com/adriankubinyete/aegis/commit/7a23e3fdccb5cb23d57328a5471f4a9c5596dbe1))
+
 ## [0.4.5](https://github.com/adriankubinyete/aegis/compare/v0.4.4...v0.4.5) (2026-12-22)
 
 ### Funcionalidades
