@@ -138,10 +138,10 @@ export default function Apps() {
               );
               if (a.clientSecret)
                 showLink({
-                  title: "Client secret",
-                  text: "Guarde no servidor do aplicativo: ele aparece só desta vez.",
+                  title: `Credenciais de ${a.name}`,
+                  text: "Copie agora: o secret não aparece de novo.",
                   link: a.clientSecret,
-                  what: "secret",
+                  clientId: a.clientId,
                 });
             }}
             onDone={() => (setSlug(""), setSlugTouched(false), setName(""), setRedirects([]), setLogout([]), apps.reload())}

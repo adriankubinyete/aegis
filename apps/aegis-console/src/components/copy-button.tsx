@@ -42,11 +42,14 @@ export function CopyField({
   done = "Copiado.",
   label = "Copiar",
   className,
+  wrap,
 }: {
   value: string;
   done?: string;
   label?: string;
   className?: string;
+  /** breaks a long value over lines instead of cutting it */
+  wrap?: boolean;
 }) {
   const { copied, copy } = useCopy(value, done);
   return (
@@ -60,7 +63,7 @@ export function CopyField({
         className,
       )}
     >
-      <code className="truncate font-mono text-xs">{value}</code>
+      <code className={cn("font-mono text-xs", wrap ? "break-all" : "truncate")}>{value}</code>
       <CopyGlyph copied={copied} className={cn("size-3.5 shrink-0", !copied && "text-muted-foreground group-hover:text-foreground")} />
     </button>
   );

@@ -1075,12 +1075,12 @@ export default function AppDetail({ id }: { id: string }) {
     if (!(await askConfirm("Gerar um novo client secret? O secret atual para de funcionar na hora.", { danger: true }))) return;
     act.run(async () => {
       const secret = (await unwrap(client.POST("/admin/apps/{id}/rotate-secret", params))).clientSecret;
-      if (secret)
+      if (secret && a)
         showLink({
-          title: "Novo client secret",
-          text: "Troque no servidor do aplicativo: ele aparece só desta vez.",
+          title: `Novas credenciais de ${a.name}`,
+          text: "Troque no servidor do aplicativo: o secret não aparece de novo.",
           link: secret,
-          what: "secret",
+          clientId: a.clientId,
         });
     });
   };
