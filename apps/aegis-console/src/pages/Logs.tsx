@@ -3,31 +3,35 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CopyField } from "@/components/copy-button";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Combobox } from "@/components/ui/combobox";
-import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { SearchInput } from "@/components/ui/search-input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useDebounced } from "@/lib/search";
 import { useUrlState } from "@/lib/url-state";
+import { cn } from "@/lib/utils";
 import { client, type Res, unwrap } from "../api";
 import { Empty, ErrorBanner, isForbidden, Loading, NoAccess, PageHeader } from "../ui";
 
 type Log = Res<"/admin/logs", "get">["items"][number];
 type Level = "trace" | "debug" | "info" | "warn" | "error" | "fatal";
-const LEVELS: { value: Level; label: string }[] = [
-  { value: "debug", label: "Debug e acima" },
-  { value: "info", label: "Info e acima" },
-  { value: "warn", label: "Avisos e erros" },
-  { value: "error", label: "Só erros" },
+const LEVELS: { value: Level; label: string; dot: string }[] = [
+  { value: "debug", label: "Debug e acima", dot: "bg-muted-foreground" },
+  { value: "info", label: "Info e acima", dot: "bg-link" },
+  { value: "warn", label: "Avisos e erros", dot: "bg-warn" },
+  { value: "error", label: "Só erros", dot: "bg-danger-solid" },
 ];
-const NAME: Record<number, { name: string; tone: Tone }> = {
-  10: { name: "trace", tone: "neutral" },
-  20: { name: "debug", tone: "neutral" },
-  30: { name: "info", tone: "info" },
-  40: { name: "warn", tone: "warning" },
-  50: { name: "error", tone: "error" },
-  60: { name: "fatal", tone: "error" },
+// per level: its name, the badge tone and the stripe at the row's left edge
+const NAME: Record<number, { name: string; tone: Tone; bar: string }> = {
+  10: { name: "trace", tone: "neutral", bar: "bg-transparent" },
+  20: { name: "debug", tone: "neutral", bar: "bg-transparent" },
+  30: { name: "info", tone: "info", bar: "bg-transparent" },
+  40: { name: "warn", tone: "warning", bar: "bg-warn" },
+  50: { name: "error", tone: "error", bar: "bg-danger-solid" },
+  60: { name: "fatal", tone: "error", bar: "bg-danger-solid" },
 };
+const levelOf = (r: Log) => NAME[r.level as number] ?? { name: String(r.level), tone: "neutral" as Tone, bar: "bg-transparent" };
+const isAccess = (r: Log) => r.msg === "request" && typeof r.method === "string";
+const statusTone = (s: unknown) =>
+  typeof s !== "number" ? "text-muted-foreground" : s >= 500 ? "text-destructive" : s >= 400 ? "text-warn" : "text-ok";
 const PAGE = 100;
 // the search box takes up to 100 characters, as the API (a request id has 36)
 const REQ_MAX = 100;
@@ -36,11 +40,10 @@ const time = (t: unknown) =>
   typeof t === "number"
     ? new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
     : "";
-/** what the line says: the access line as "GET /route 200 12ms", any other by its message */
-const say = (r: Log) =>
-  r.msg === "request" && typeof r.method === "string"
-    ? `${r.method} ${String(r.route)} ${String(r.status)} ${String(r.durationMs)}ms`
-    : String(r.msg ?? "");
+/** what the line says: the access line as "GET /route", any other by its message */
+const say = (r: Log) => (isAccess(r) ? `${r.method} ${String(r.route)}` : String(r.msg ?? ""));
+// shown in their own place in the sheet; everything else goes in "Campos"
+const SHOWN = new Set(["level", "time", "msg", "reqId", "ns", "err", "method", "route", "status", "durationMs", "pid", "hostname"]);
 
 /** One page after the other, newest first. Zero lines with a cursor means "the scan stopped there", not "nothing". */
 function useLogs(level: Level, reqId: string) {
@@ -73,25 +76,108 @@ function useLogs(level: Level, reqId: string) {
   return { items, cursor, available, busy, error, reload: () => load(null), more: () => cursor && load(cursor) };
 }
 
-function Details({ r, onClose }: { r: Log; onClose: () => void }) {
-  const lv = NAME[r.level as number];
+/** a label and a value in the sheet */
+function Field({ k, children }: { k: string; children: React.ReactNode }) {
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent title={say(r)} description={`${lv?.name ?? r.level} · ${time(r.time)}`} className="w-[min(94vw,760px)]">
-        <DialogBody>
-          {typeof r.reqId === "string" && (
-            <div className="mb-3 flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground">Pedido</span>
-              <CopyField value={r.reqId} done="ID do pedido copiado." label="Copiar o ID do pedido" wrap />
+    <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-2 text-sm">
+      <dt className="text-muted-foreground">{k}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </div>
+  );
+}
+
+const text = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+
+/** The line in full, beside the list: the request, the message, the error with its stack, the other fields, the JSON. */
+function Details({ r, onClose }: { r: Log | null; onClose: () => void }) {
+  const lv = r ? levelOf(r) : null;
+  const err = r?.err as { type?: string; message?: string; stack?: string } | undefined;
+  const rest = r ? Object.entries(r).filter(([k]) => !SHOWN.has(k)) : [];
+  return (
+    <Sheet open={!!r} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="w-full gap-0 p-0 sm:max-w-xl">
+        {r && lv && (
+          <>
+            <SheetHeader className="border-b">
+              <div className="flex items-center gap-2">
+                <Badge tone={lv.tone} dot={false}>
+                  {lv.name}
+                </Badge>
+                {typeof r.ns === "string" && <code className="font-mono text-xs text-muted-foreground">{r.ns}</code>}
+                <span className="text-xs text-muted-foreground tabular-nums">{time(r.time)}</span>
+              </div>
+              <SheetTitle className="font-mono text-sm break-all">{say(r)}</SheetTitle>
+              <SheetDescription className="sr-only">A linha de log inteira</SheetDescription>
+            </SheetHeader>
+            <div className="flex-1 overflow-y-auto px-4 py-3">
+              <dl className="divide-y">
+                {typeof r.reqId === "string" && (
+                  <Field k="Pedido">
+                    <CopyField value={r.reqId} done="ID do pedido copiado." label="Copiar o ID do pedido" wrap />
+                  </Field>
+                )}
+                {isAccess(r) && (
+                  <>
+                    <Field k="Status">
+                      <span className={cn("font-mono font-medium", statusTone(r.status))}>{String(r.status)}</span>
+                    </Field>
+                    <Field k="Duração">{String(r.durationMs)} ms</Field>
+                  </>
+                )}
+                {rest.map(([k, v]) => (
+                  <Field key={k} k={k}>
+                    <span className="font-mono text-xs">{text(v)}</span>
+                  </Field>
+                ))}
+              </dl>
+              {err && (
+                <section className="mt-4 grid gap-2">
+                  <h3 className="text-sm font-medium">Erro</h3>
+                  <pre className="overflow-x-auto rounded-lg border border-danger-solid/30 bg-destructive-bg/40 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
+                    {err.stack ?? `${err.type ?? "Error"}: ${err.message ?? ""}`}
+                  </pre>
+                </section>
+              )}
+              <details className="mt-4 group">
+                <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">JSON da linha</summary>
+                {/* React escapes it: nothing in a log is ever rendered as HTML */}
+                <pre className="mt-2 overflow-x-auto rounded-lg border bg-surface-2/60 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
+                  {JSON.stringify(r, null, 2)}
+                </pre>
+              </details>
             </div>
-          )}
-          {/* the whole line as JSON text: React escapes it, nothing in a log is ever rendered as HTML */}
-          <pre className="max-h-[60vh] overflow-auto rounded-lg border bg-surface-2/60 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
-            {JSON.stringify(r, null, 2)}
-          </pre>
-        </DialogBody>
-      </DialogContent>
-    </Dialog>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** One line of the list: a stripe in the level's color, the time, the status (or level), what happened, the duration. */
+function Line({ r, active, onOpen }: { r: Log; active: boolean; onOpen: () => void }) {
+  const lv = levelOf(r);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        "relative grid w-full grid-cols-[8.5rem_3.5rem_6rem_minmax(0,1fr)_4.5rem] items-center gap-3 border-b px-4 py-1.5 text-left font-mono text-xs hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
+        active && "bg-selected",
+      )}
+    >
+      <span className={cn("absolute inset-y-0 left-0 w-0.5", lv.bar)} aria-hidden />
+      <span className="text-muted-foreground tabular-nums">{time(r.time)}</span>
+      {isAccess(r) ? (
+        <span className={cn("font-medium", statusTone(r.status))}>{String(r.status)}</span>
+      ) : (
+        <span className={cn(lv.tone === "error" ? "text-destructive" : lv.tone === "warning" ? "text-warn" : "text-muted-foreground")}>
+          {lv.name}
+        </span>
+      )}
+      <span className="truncate text-muted-foreground">{typeof r.ns === "string" ? r.ns : ""}</span>
+      <span className="truncate">{say(r)}</span>
+      <span className="text-right text-muted-foreground tabular-nums">{isAccess(r) ? `${String(r.durationMs)}ms` : ""}</span>
+    </button>
   );
 }
 
@@ -104,91 +190,102 @@ export default function Logs() {
   const reqId = useDebounced(req.trim(), 300);
   const logs = useLogs(level, reqId);
   const [open, setOpen] = useState<Log | null>(null);
+  // the areas of the lines loaded so far: a filter on what is on screen
+  const [ns, setNs] = useState<string | null>(null);
+  const areas = [...new Set(logs.items.map((r) => (typeof r.ns === "string" ? r.ns : "")).filter(Boolean))].sort();
+  const shown = ns ? logs.items.filter((r) => r.ns === ns) : logs.items;
 
   if (isForbidden(logs.error)) return <NoAccess what="os logs" />;
   return (
-    <>
+    <div className="grid gap-5">
       <PageHeader
         title="Logs"
         description="As linhas de log desta instância do IdP, da mais recente à mais antiga; senhas, tokens e cookies saem ocultos."
-      />
-      <TableToolbar>
-        <div className="flex flex-wrap items-center gap-2">
-          <SearchInput value={req} onChange={setReq} placeholder="ID do pedido..." label="Filtrar pelo ID do pedido" />
-          <Combobox
-            label="Nível"
-            value={level}
-            onChange={setLevel}
-            all={LEVELS[1] as { value: string; label: string }}
-            options={LEVELS.filter((l) => l.value !== "info")}
-            className="h-8 w-auto min-w-44"
-          />
-        </div>
-        <Button size="sm" variant="ghost" className="h-8" disabled={logs.busy} onClick={logs.reload}>
-          <RefreshCwIcon />
+      >
+        <Button size="sm" variant="outline" disabled={logs.busy} onClick={logs.reload}>
+          <RefreshCwIcon className={cn(logs.busy && "animate-spin")} />
           Atualizar
         </Button>
-      </TableToolbar>
-      <ErrorBanner error={logs.error} onRetry={logs.reload} />
-      {logs.busy && logs.items.length === 0 ? (
-        <Loading what="logs" />
-      ) : !logs.available ? (
-        <Empty icon={<ScrollTextIcon />} hint="Ligue LOG_FILE e confira se LOG_DIR pode ser lido.">
-          Esta instância não grava logs em arquivo.
-        </Empty>
-      ) : logs.items.length === 0 && !logs.cursor ? (
-        <Empty icon={<SearchXIcon />} hint="Baixe o nível ou limpe o ID do pedido.">
-          Nenhuma linha com esses filtros.
-        </Empty>
-      ) : (
-        <>
-          {logs.items.length > 0 && (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-36">Quando</TableHead>
-                  <TableHead className="w-20">Nível</TableHead>
-                  <TableHead className="w-24">Origem</TableHead>
-                  <TableHead>Mensagem</TableHead>
-                  <TableHead className="w-28">Pedido</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {logs.items.map((r, i) => {
-                  const lv = NAME[r.level as number];
-                  return (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: lines have no id; the list only grows at the end
-                    <TableRow key={i} className="cursor-pointer" onClick={() => setOpen(r)}>
-                      <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{time(r.time)}</TableCell>
-                      <TableCell>
-                        <Badge tone={lv?.tone ?? "neutral"} dot={false}>
-                          {lv?.name ?? String(r.level)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">{typeof r.ns === "string" ? r.ns : ""}</TableCell>
-                      <TableCell className="max-w-0 truncate font-mono text-xs" title={say(r)}>
-                        {say(r)}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
-                        {typeof r.reqId === "string" ? r.reqId.slice(0, 8) : ""}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+      </PageHeader>
+      <div className="grid items-start gap-5 md:grid-cols-[13rem_minmax(0,1fr)]">
+        <aside className="grid gap-5 md:sticky md:top-4">
+          <SearchInput value={req} onChange={setReq} placeholder="ID do pedido..." label="Filtrar pelo ID do pedido" className="w-full" />
+          <nav aria-label="Nível" className="grid gap-0.5">
+            <h2 className="mb-1 px-2 text-xs font-medium text-muted-foreground">Nível</h2>
+            {LEVELS.map((l) => (
+              <button
+                key={l.value}
+                type="button"
+                aria-pressed={level === l.value}
+                onClick={() => setLevel(l.value)}
+                className={cn(
+                  "flex h-8 items-center gap-2.5 rounded-md px-2 text-left text-sm text-muted-foreground hover:bg-hover hover:text-foreground",
+                  level === l.value && "bg-selected font-medium text-foreground",
+                )}
+              >
+                <span className={cn("size-2 shrink-0 rounded-full", l.dot)} aria-hidden />
+                {l.label}
+              </button>
+            ))}
+          </nav>
+          {areas.length > 0 && (
+            <nav aria-label="Origem" className="grid gap-0.5">
+              <h2 className="mb-1 px-2 text-xs font-medium text-muted-foreground">Origem</h2>
+              {[null, ...areas].map((a) => (
+                <button
+                  key={a ?? "all"}
+                  type="button"
+                  aria-pressed={ns === a}
+                  onClick={() => setNs(a)}
+                  className={cn(
+                    "flex h-7 items-center rounded-md px-2 text-left font-mono text-xs text-muted-foreground hover:bg-hover hover:text-foreground",
+                    ns === a && "bg-selected font-medium text-foreground",
+                  )}
+                >
+                  {a ?? "todas"}
+                </button>
+              ))}
+            </nav>
           )}
-          {logs.cursor && (
-            <div className="mt-3 flex items-center justify-center gap-3 text-sm text-muted-foreground">
-              {logs.items.length === 0 && <span>Nada nos trechos mais recentes.</span>}
-              <Button size="sm" variant="ghost" disabled={logs.busy} onClick={logs.more}>
-                Buscar mais antigos
-              </Button>
-            </div>
+        </aside>
+        <section className="min-w-0 overflow-hidden rounded-xl border bg-card">
+          <ErrorBanner error={logs.error} onRetry={logs.reload} />
+          {logs.busy && logs.items.length === 0 ? (
+            <Loading what="logs" />
+          ) : !logs.available ? (
+            <Empty icon={<ScrollTextIcon />} hint="Ligue LOG_FILE e confira se LOG_DIR pode ser lido." bare>
+              Esta instância não grava logs em arquivo.
+            </Empty>
+          ) : shown.length === 0 && !logs.cursor ? (
+            <Empty icon={<SearchXIcon />} hint="Baixe o nível ou limpe os filtros." bare>
+              Nenhuma linha com esses filtros.
+            </Empty>
+          ) : (
+            <>
+              <div className="grid grid-cols-[8.5rem_3.5rem_6rem_minmax(0,1fr)_4.5rem] gap-3 border-b bg-surface-2/50 px-4 py-2 text-xs font-medium text-muted-foreground">
+                <span>Quando</span>
+                <span>Status</span>
+                <span>Origem</span>
+                <span>Mensagem</span>
+                <span className="text-right">Duração</span>
+              </div>
+              {shown.map((r, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: lines have no id; the list only grows at the end
+                <Line key={i} r={r} active={open === r} onOpen={() => setOpen(r)} />
+              ))}
+              {logs.cursor && (
+                <div className="flex items-center justify-center gap-3 px-4 py-3 text-sm text-muted-foreground">
+                  {shown.length === 0 && <span>Nada nos trechos mais recentes.</span>}
+                  <Button size="sm" variant="ghost" disabled={logs.busy} onClick={logs.more}>
+                    Buscar mais antigos
+                  </Button>
+                </div>
+              )}
+            </>
           )}
-        </>
-      )}
-      {open && <Details r={open} onClose={() => setOpen(null)} />}
-    </>
+        </section>
+      </div>
+      <Details r={open} onClose={() => setOpen(null)} />
+    </div>
   );
 }
