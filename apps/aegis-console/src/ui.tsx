@@ -317,20 +317,24 @@ export function ErrorDetailsHost() {
       {e && (
         <DialogContent
           title="Detalhes técnicos"
-          subtitle={noResponse(e) ? "sem resposta do servidor" : `${e.status} · ${e.code}`}
           icon={<CodeXmlIcon />}
           className="w-[min(40rem,calc(100vw-2rem))] max-w-none sm:max-w-none"
         >
           <DialogBody>
-            {/* the request id first, always in sight: it is what the support asks for */}
-            {e.requestId && (
-              <CopyField
-                value={e.requestId}
-                done="ID da requisição copiado."
-                label="Copiar o ID da requisição"
-                className="mx-0 w-fit bg-foreground/6 px-2.5 py-1.5 hover:bg-foreground/11"
-              />
-            )}
+            {/* one line: what failed (status and code) and the request id, always in sight and copied with a click */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-md bg-destructive-bg px-2.5 py-1.5 font-mono text-xs text-destructive">
+                {noResponse(e) ? "sem resposta" : `${e.status} · ${e.code}`}
+              </span>
+              {e.requestId && (
+                <CopyField
+                  value={e.requestId}
+                  done="ID da requisição copiado."
+                  label="Copiar o ID da requisição"
+                  className="mx-0 bg-foreground/6 px-2.5 py-1.5 hover:bg-foreground/11"
+                />
+              )}
+            </div>
             <div className="overflow-hidden rounded-lg border">
               <div className="flex items-center justify-between bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
                 Resposta da API
