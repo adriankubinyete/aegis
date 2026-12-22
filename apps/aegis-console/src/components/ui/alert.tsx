@@ -4,13 +4,13 @@ import { cn } from "@/lib/utils";
 
 export type AlertTone = "error" | "warning";
 const TONE: Record<AlertTone, string> = {
-  error: "border-destructive/45 [--tone:var(--destructive)]",
-  warning: "border-warn/45 [--tone:var(--warn)]",
+  error: "border-danger-solid/45 bg-destructive-bg/70 [--solid-fg:#fff] [--solid:var(--danger-solid)]",
+  warning: "border-warn/45 bg-warn-bg/70 [--solid-fg:var(--background)] [--solid:var(--warn)]",
 };
 
 /**
- * Banner as a card (shadcn destructive): border, icon and title carry the tone, the sentence under it keeps the
- * muted text color, and `actions` (the console's own outline buttons) at the top right.
+ * Banner in the danger zone's look: a tinted box, the icon in a solid square, the title in the text color with the
+ * sentence muted under it, and `actions` on the right.
  */
 export function Alert({
   tone = "error",
@@ -26,12 +26,15 @@ export function Alert({
       role="alert"
       data-slot="alert"
       data-tone={tone}
-      className={cn("my-3 flex flex-wrap items-start gap-x-3 gap-y-2 rounded-lg border bg-card px-4 py-3 text-sm", TONE[tone], className)}
+      className={cn("my-3 flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-xl border p-4 text-sm", TONE[tone], className)}
       {...p}
     >
-      <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-(--tone)" />
+      {/* the icon in a solid square, like the rows of the danger zone */}
+      <span className="grid size-7 shrink-0 place-items-center self-start rounded-md bg-(--solid) text-(--solid-fg) [&_svg]:size-4">
+        <Icon aria-hidden />
+      </span>
       <div className="min-w-0 flex-1 basis-60">
-        <p className="font-medium text-(--tone)">{title}</p>
+        <p className="font-medium text-foreground">{title}</p>
         {children && <div className="text-muted-foreground">{children}</div>}
       </div>
       {actions && <div className="ml-auto flex shrink-0 items-center gap-1.5">{actions}</div>}
