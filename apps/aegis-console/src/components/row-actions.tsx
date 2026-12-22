@@ -52,7 +52,7 @@ export function RowActions({
   const danger = actions.filter((a) => a.danger);
   return (
     <DropdownMenu>
-      {/* a real flat button (border, no fill), with a neutral "Mais ações" tooltip; aria-label keeps the full name */}
+      {/* a button with a faint fill and no border, like the outline variant, with a neutral "Mais ações" tooltip; aria-label keeps the full name */}
       <Tip text="Mais ações">
         <DropdownMenuTrigger asChild disabled={disabled || actions.length === 0}>
           <IconButton
@@ -60,7 +60,7 @@ export function RowActions({
             title=""
             className={cn(
               // the size of a small button (h-8), so it lines up with "Ver" and the like in a row
-              "size-8 rounded-lg border border-border bg-transparent text-foreground/80 hover:border-muted-foreground/45 hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/6 data-[state=open]:text-foreground",
+              "size-8 rounded-lg bg-foreground/6 text-foreground/80 hover:bg-foreground/11 hover:text-foreground data-[state=open]:bg-foreground/11 data-[state=open]:text-foreground",
               className,
             )}
           >

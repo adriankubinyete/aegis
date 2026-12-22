@@ -11,7 +11,7 @@ export const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground hover:brightness-110",
         secondary: "border-border bg-secondary text-secondary-foreground hover:border-muted-foreground",
-        outline: "border-border bg-transparent hover:border-muted-foreground/45 hover:bg-foreground/6",
+        outline: "bg-foreground/6 hover:bg-foreground/11",
         ghost: "bg-transparent hover:bg-foreground/6",
         /** a quiet destructive action (text in the danger color); `danger` is the solid one */
         destructive: "bg-transparent text-destructive hover:bg-destructive/12",
