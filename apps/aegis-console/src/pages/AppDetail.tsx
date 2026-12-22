@@ -836,18 +836,37 @@ function DangerZone({ app: a }: { app: App }) {
       </div>
       <FormDialog
         trigger="Excluir aplicativo"
-        triggerClassName="border-danger-solid bg-danger-solid text-danger-solid-foreground hover:bg-danger-solid-hover hover:text-danger-solid-foreground"
-        title="Excluir o aplicativo"
-        description={`Para confirmar, digite o slug: ${a.slug}`}
+        danger
+        icon={<TriangleAlertIcon />}
+        title={`Excluir ${a.name}?`}
+        subtitle="Não dá para desfazer."
         submitLabel="Excluir para sempre"
+        ready={typed === a.slug}
         submit={async () => {
           if (typed !== a.slug) throw new Error("O slug digitado não confere.");
           await unwrap(client.DELETE("/admin/apps/{id}", { params: { path: { id: a.id } } }));
           notify("success", `${a.name} excluído.`);
         }}
-        onDone={() => navigate(href("apps"))}
+        onDone={() => (setTyped(""), navigate(href("apps")))}
       >
-        <TextField label="Slug" name="slug" maxLength={64} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+        <div className="rounded-lg border border-danger-solid/45 bg-destructive-bg/70 p-3 text-sm">
+          <p className="font-medium">Some para sempre:</p>
+          <ul className="mt-1 list-disc pl-5 text-muted-foreground">
+            <li>o aplicativo e o client ID, e ninguém mais entra nele pelo Aegis;</li>
+            <li>os papéis, as permissões e o ícone dele;</li>
+            <li>o webhook e os avisos na fila.</li>
+          </ul>
+        </div>
+        <TextField
+          label={`Digite ${a.slug} para confirmar`}
+          name="slug"
+          className="font-mono"
+          maxLength={64}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+        />
       </FormDialog>
     </section>
   );

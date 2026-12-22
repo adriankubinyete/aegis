@@ -712,7 +712,13 @@ export function FormDialog({
   icon,
   subtitle,
   className,
+  danger,
+  ready = true,
 }: {
+  /** a destructive action: red icon, red trigger and red submit */
+  danger?: boolean;
+  /** false keeps the submit off (e.g. until the person types the name) */
+  ready?: boolean;
   /** a picture and a short line next to the title */
   icon?: ReactNode;
   subtitle?: string;
@@ -742,13 +748,20 @@ export function FormDialog({
     <Dialog open={open} onOpenChange={(o) => (setOpen(o), act.run(async () => undefined))}>
       {trigger && (
         <DialogTrigger asChild>
-          <Button variant={create ? "default" : "outline"} className={triggerClassName}>
+          <Button variant={danger ? "danger" : create ? "default" : "outline"} className={triggerClassName}>
             {create && <PlusIcon />}
             {trigger}
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent title={title} description={description} icon={icon} subtitle={subtitle} className={className}>
+      <DialogContent
+        title={title}
+        description={description}
+        icon={icon}
+        subtitle={subtitle}
+        tone={danger ? "danger" : undefined}
+        className={className}
+      >
         <form
           className="contents"
           onSubmit={(e) => {
@@ -766,7 +779,7 @@ export function FormDialog({
             <DialogClose asChild>
               <Button variant="outline">Cancelar</Button>
             </DialogClose>
-            <Button type="submit" variant="default" disabled={act.busy}>
+            <Button type="submit" variant={danger ? "danger" : "default"} disabled={act.busy || !ready}>
               {submitLabel}
             </Button>
           </DialogFooter>
