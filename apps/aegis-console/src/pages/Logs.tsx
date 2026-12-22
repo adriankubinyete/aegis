@@ -153,27 +153,50 @@ function Details({ r, onClose }: { r: Log | null; onClose: () => void }) {
   );
 }
 
-/** One line of the list: a stripe in the level's color, the time, the status (or level), what happened, the duration. */
-function Line({ r, active, onOpen }: { r: Log; active: boolean; onOpen: () => void }) {
+const reqOf = (r?: Log) => (r && typeof r.reqId === "string" ? r.reqId : null);
+
+/** the request id on the group's first line; a rail joins the lines of one request */
+function ReqCell({ req, first, last }: { req: string | null; first: boolean; last: boolean }) {
+  const grouped = !(first && last);
+  const rail = first ? "top-1/2 -bottom-1.5" : last ? "-top-1.5 bottom-1/2" : "-top-1.5 -bottom-1.5";
+  return (
+    <span className="relative h-full self-stretch text-muted-foreground">
+      {grouped && <span aria-hidden className={cn("absolute left-1 w-px bg-border", rail)} />}
+      <span className={cn("relative flex h-full items-center", grouped && "pl-3")}>{first && req ? req.slice(0, 8) : ""}</span>
+    </span>
+  );
+}
+
+/** the HTTP status of an access line, colored; the level of any other */
+function StatusCell({ r }: { r: Log }) {
+  if (isAccess(r)) return <span className={cn("font-medium", statusTone(r.status))}>{String(r.status)}</span>;
   const lv = levelOf(r);
+  const tone = lv.tone === "error" ? "text-destructive" : lv.tone === "warning" ? "text-warn" : "text-muted-foreground";
+  return <span className={tone}>{lv.name}</span>;
+}
+
+/**
+ * One line of the list: a stripe in the level's color, the time, the request, the status (or level), what happened,
+ * the duration. Lines of the same request in a row form a group: no rule between them, the request id once, a rail.
+ */
+function Line({ r, active, first, last, onOpen }: { r: Log; active: boolean; first: boolean; last: boolean; onOpen: () => void }) {
+  const lv = levelOf(r);
+  const grouped = !(first && last);
   return (
     <button
       type="button"
       onClick={onOpen}
       className={cn(
-        "relative grid w-full grid-cols-[8.5rem_3.5rem_6rem_minmax(0,1fr)_4.5rem] items-center gap-3 border-b px-4 py-1.5 text-left font-mono text-xs hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
+        "relative grid w-full grid-cols-[8.5rem_5.5rem_3.5rem_6rem_minmax(0,1fr)_4.5rem] items-center gap-3 px-4 py-1.5 text-left font-mono text-xs hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
+        last ? "border-b" : "border-b border-transparent",
+        grouped && "bg-foreground/[0.02]",
         active && "bg-selected",
       )}
     >
       <span className={cn("absolute inset-y-0 left-0 w-0.5", lv.bar)} aria-hidden />
       <span className="text-muted-foreground tabular-nums">{time(r.time)}</span>
-      {isAccess(r) ? (
-        <span className={cn("font-medium", statusTone(r.status))}>{String(r.status)}</span>
-      ) : (
-        <span className={cn(lv.tone === "error" ? "text-destructive" : lv.tone === "warning" ? "text-warn" : "text-muted-foreground")}>
-          {lv.name}
-        </span>
-      )}
+      <ReqCell req={reqOf(r)} first={first} last={last} />
+      <StatusCell r={r} />
       <span className="truncate text-muted-foreground">{typeof r.ns === "string" ? r.ns : ""}</span>
       <span className="truncate">{say(r)}</span>
       <span className="text-right text-muted-foreground tabular-nums">{isAccess(r) ? `${String(r.durationMs)}ms` : ""}</span>
@@ -262,16 +285,24 @@ export default function Logs() {
             </Empty>
           ) : (
             <>
-              <div className="grid grid-cols-[8.5rem_3.5rem_6rem_minmax(0,1fr)_4.5rem] gap-3 border-b bg-surface-2/50 px-4 py-2 text-xs font-medium text-muted-foreground">
+              <div className="grid grid-cols-[8.5rem_5.5rem_3.5rem_6rem_minmax(0,1fr)_4.5rem] gap-3 border-b bg-surface-2/50 px-4 py-2 text-xs font-medium text-muted-foreground">
                 <span>Quando</span>
+                <span>Pedido</span>
                 <span>Status</span>
                 <span>Origem</span>
                 <span>Mensagem</span>
                 <span className="text-right">Duração</span>
               </div>
               {shown.map((r, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: lines have no id; the list only grows at the end
-                <Line key={i} r={r} active={open === r} onOpen={() => setOpen(r)} />
+                <Line
+                  // biome-ignore lint/suspicious/noArrayIndexKey: lines have no id; the list only grows at the end
+                  key={i}
+                  r={r}
+                  active={open === r}
+                  first={!reqOf(r) || reqOf(shown[i - 1]) !== reqOf(r)}
+                  last={!reqOf(r) || reqOf(shown[i + 1]) !== reqOf(r)}
+                  onOpen={() => setOpen(r)}
+                />
               ))}
               {logs.cursor && (
                 <div className="flex items-center justify-center gap-3 px-4 py-3 text-sm text-muted-foreground">
