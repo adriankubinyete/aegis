@@ -18,7 +18,8 @@ test("an unknown message falls back to the code, then to the status", () => {
   expect(apiErrorText({ code: "conflict", message: "Something new", status: 409 })).toBe(
     "Não foi possível concluir: há um conflito com o estado atual.",
   );
-  expect(apiErrorText({ code: "weird", message: "x", status: 500 })).toBe("Não foi possível concluir (erro 500). Tente de novo.");
+  expect(apiErrorText({ code: "weird", message: "x", status: 500 })).toBe("Erro no servidor (500). Tente de novo em instantes.");
+  expect(apiErrorText({ code: "weird", message: "x", status: 418 })).toBe("Não foi possível concluir (erro 418).");
   expect(apiErrorText({ code: "client_error", message: "Failed to fetch", status: 0 })).toBe(
     "Sem conexão com o servidor. Confira sua rede e tente de novo.",
   );

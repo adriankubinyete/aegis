@@ -95,7 +95,7 @@ export function PageError({ error, onRetry }: { error: unknown; onRetry: () => v
   const e = toErr(error);
   return (
     <>
-      <ErrorToast error={error} title={noResponse(e) ? "O servidor não respondeu." : apiErrorText(e)} down={noResponse(e)} />
+      <ErrorToast error={error} title={noResponse(e) ? "O servidor não respondeu." : "Não foi possível carregar."} down={noResponse(e)} />
       <EmptyBox className="min-h-[calc(100svh-14rem)] border-0">
         <EmptyHeader>
           <EmptyMedia variant="icon">
@@ -224,7 +224,7 @@ export function ErrorBanner({ error, onRetry }: { error: unknown; onRetry?: () =
   // the banner marks the place; the toast (one per kind of error, however many loads failed) says it happened
   return (
     <>
-      <ErrorToast error={error} title={down ? "O servidor não respondeu." : apiErrorText(e)} down={down} />
+      <ErrorToast error={error} title={down ? "O servidor não respondeu." : "Não foi possível carregar."} down={down} />
       <Alert
         tone={down ? "warning" : "error"}
         title={down ? "O servidor não respondeu." : apiErrorText(e)}
@@ -297,7 +297,8 @@ export function notifyError(error: unknown, title = "Não foi possível concluir
   const e = toErr(error);
   return notify("error", title, {
     id,
-    description: apiErrorText(e),
+    // the toast's title is often this same text: then it goes once
+    description: apiErrorText(e) === title ? undefined : apiErrorText(e),
     action: { label: "Ver detalhes", onClick: () => showDetails?.(e) },
   });
 }

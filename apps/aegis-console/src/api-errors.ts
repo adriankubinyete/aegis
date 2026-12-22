@@ -91,7 +91,12 @@ const NETWORK = /failed to fetch|load failed|networkerror/i;
 export function apiErrorText(e: { code: string; message: string; status: number }): string {
   if (e.code === "client_error")
     return NETWORK.test(e.message) ? "Sem conexão com o servidor. Confira sua rede e tente de novo." : e.message;
-  return BY_MESSAGE[e.message] ?? BY_CODE[e.code] ?? BY_STATUS[e.status] ?? `Não foi possível concluir (erro ${e.status}). Tente de novo.`;
+  return (
+    BY_MESSAGE[e.message] ??
+    BY_CODE[e.code] ??
+    BY_STATUS[e.status] ??
+    (e.status >= 500 ? `Erro no servidor (${e.status}). Tente de novo em instantes.` : `Não foi possível concluir (erro ${e.status}).`)
+  );
 }
 
 /** WebAuthn errors come from the browser in English. */
