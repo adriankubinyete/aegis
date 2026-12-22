@@ -1,4 +1,4 @@
-import { ChevronRightIcon, ListChecksIcon, PencilIcon, SearchXIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
+import { ChevronRightIcon, ListChecksIcon, PencilIcon, SearchXIcon, Settings2Icon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import type * as React from "react";
 import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AppIcon, AppIconEditor } from "@/components/app-icon";
@@ -39,7 +39,7 @@ import {
   usePaged,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
-import { HelpTip } from "@/components/ui/tooltip";
+import { HelpTip, Tip } from "@/components/ui/tooltip";
 import { ACCESS_FILE_MAX_BYTES, exportAccess, parseAccess, planImport } from "@/lib/access-file";
 import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
 import { changedRoles, groupState, resourceTree, setMany } from "@/lib/matrix";
@@ -90,14 +90,15 @@ function EditApp({ app, onDone }: { app: App; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        <PencilIcon />
-        Editar
-      </Button>
+      <Tip text="Editar detalhes">
+        <Button variant="outline" size="icon" aria-label="Editar detalhes" onClick={() => setOpen(true)}>
+          <Settings2Icon />
+        </Button>
+      </Tip>
       <FormDialog
         open={open}
         onOpenChange={setOpen}
-        icon={<PencilIcon />}
+        icon={<Settings2Icon />}
         title="Editar detalhes"
         subtitle={app.name}
         className={WIDE_MODAL}
@@ -765,6 +766,7 @@ function AppHeader({
           <CopyField value={a.clientId} done="Client ID copiado." label="Copiar o client ID" className="mt-0.5 text-muted-foreground" />
         </div>
       </div>
+      {manage && <EditApp app={a} onDone={onIconChanged} />}
     </div>
   );
 }
@@ -906,7 +908,7 @@ function AppDetails({
   const suspended = a.status === "SUSPENDED";
   return (
     <div>
-      <SettingsGroup title="Detalhes" kv action={manage && <EditApp app={a} onDone={onChanged} />}>
+      <SettingsGroup title="Detalhes" kv>
         <KvRow
           label="Status"
           action={
