@@ -78,8 +78,7 @@ const ORG_BULK: BulkAction[] = (() => {
       danger: true,
       confirm: {
         title: "Excluir as organizações selecionadas?",
-        description:
-          "Os membros, os convites e o acesso aos aplicativos delas são apagados. As pessoas continuam com as contas e as outras organizações. Não dá para desfazer.",
+        description: "Membros, convites e acessos são apagados. As contas das pessoas continuam. Não dá para desfazer.",
         word: "excluir",
       },
       run: (id) => unwrap(client.DELETE("/admin/orgs/{id}", p(id))),

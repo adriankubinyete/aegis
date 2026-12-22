@@ -26,7 +26,7 @@ export function OrgDeleteDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`Excluir ${org.name}?`}
-      description="Os membros, os convites e o acesso aos aplicativos desta organização são apagados. As pessoas continuam com as contas e as outras organizações delas. Não dá para desfazer."
+      description="Membros, convites e acessos são apagados. As contas das pessoas continuam. Não dá para desfazer."
       confirmWord={org.slug}
       actionLabel="Excluir organização"
       onConfirm={async () => {

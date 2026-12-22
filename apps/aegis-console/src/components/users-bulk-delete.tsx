@@ -54,7 +54,7 @@ export function UsersBulkDelete({
               </Button>
             }
             title={`Excluir ${many}?`}
-            description="As contas e todos os acessos delas são apagados, e as pessoas saem de tudo. A auditoria guarda o nome, o e-mail e o que cada uma fez. Não dá para desfazer."
+            description="As contas e todos os acessos são apagados. Não dá para desfazer."
             confirmWord="excluir"
             actionLabel={`Excluir ${many}`}
             onConfirm={remove}

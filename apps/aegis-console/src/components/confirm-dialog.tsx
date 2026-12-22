@@ -1,5 +1,6 @@
 import { TrashIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
+import { CopyField } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogTrigger, DialogBody, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -62,11 +63,17 @@ export function ConfirmDialog({
         >
           {confirmWord && (
             <DialogBody>
-              <Label htmlFor={id} className="text-foreground">
-                Digite <b className="font-mono">{confirmWord}</b> para confirmar
-              </Label>
+              {/* the word is a button that copies itself, so nobody has to type an e-mail by hand */}
+              <div className="flex flex-wrap items-center gap-x-1.5 text-sm">
+                <Label htmlFor={id} className="text-foreground">
+                  Digite
+                </Label>
+                <CopyField value={confirmWord} label={`Copiar ${confirmWord}`} className="mx-0 font-semibold text-foreground" />
+                <span>para confirmar</span>
+              </div>
               <Input
                 id={id}
+                aria-label={`Digite ${confirmWord} para confirmar`}
                 maxLength={confirmWord.length + 10}
                 autoComplete="off"
                 spellCheck={false}
