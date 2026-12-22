@@ -59,7 +59,8 @@ export function RowActions({
             label={label}
             title=""
             className={cn(
-              "size-7 border border-border bg-transparent text-foreground/80 hover:bg-surface-2 hover:text-foreground data-[state=open]:bg-surface-2 data-[state=open]:text-foreground",
+              // the size of a small button (h-8), so it lines up with "Ver" and the like in a row
+              "size-8 rounded-lg border border-border bg-transparent text-foreground/80 hover:border-muted-foreground/45 hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/6 data-[state=open]:text-foreground",
               className,
             )}
           >
