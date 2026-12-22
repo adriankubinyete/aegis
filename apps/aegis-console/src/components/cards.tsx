@@ -2,9 +2,10 @@
 // with a title row.
 import { ArrowRightIcon } from "lucide-react";
 import type * as React from "react";
-import { CardHeader, CardTitle, cardClass, Card as UiCard } from "@/components/ui/card";
+import { CardHeader, CardTitle, cardClass, cardRowClass, Card as UiCard } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HelpTip } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 export function Stat({
   icon,
@@ -51,14 +52,35 @@ export function Stat({
   );
 }
 
-export function Card({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+export function Card({
+  title,
+  action,
+  className,
+  children,
+}: {
+  title: string;
+  action?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <UiCard>
+    <UiCard className={className}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         {action}
       </CardHeader>
       {children}
     </UiCard>
+  );
+}
+
+/** One label/value line of a card's `<dl>` (cardListClass), with an optional control at the end. */
+export function KvRow({ label, children, action }: { label: string; children?: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className={cn("grid items-center gap-1 sm:grid-cols-[14rem_1fr_auto] sm:gap-4", cardRowClass)}>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+      {action && <dd className="flex items-center gap-2">{action}</dd>}
+    </div>
   );
 }

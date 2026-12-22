@@ -1,11 +1,10 @@
 import { KeyRoundIcon, RotateCwIcon, SendIcon, TrashIcon } from "lucide-react";
 import { useState } from "react";
-import { Card } from "@/components/cards";
+import { KvRow } from "@/components/cards";
 import { askConfirm } from "@/components/confirm-host";
 import { showLink } from "@/components/link-host";
 import { RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
-import { CardContent } from "@/components/ui/card";
 import { notify } from "@/components/ui/sonner";
 import { EVENT } from "@/lib/events";
 import { client, type Res, unwrap } from "../api";
@@ -42,7 +41,7 @@ const showSecret = (secret: string) =>
     what: "segredo",
   });
 
-/** Where Aegis tells the app that access to it changed, and how the latest calls went. */
+/** Rows of the app's integration card: where Aegis tells the app that access to it changed, and how the latest calls went. */
 export function AppWebhook({ app: a }: { app: App }) {
   const p = { params: { path: { id: a.id } } };
   const hook = useLoad(() => unwrap(client.GET("/admin/apps/{id}/webhook", p)), [a.id]);
@@ -70,67 +69,68 @@ export function AppWebhook({ app: a }: { app: App }) {
       () => (notify("success", "Avisos de volta na fila."), hook.reload()),
     );
   return (
-    <Card
-      title="Avisos ao aplicativo (webhook)"
-      action={
-        h && (
-          <span className="flex items-center gap-2">
-            <FormDialog
-              trigger={h.url ? "Trocar endereço" : "Configurar"}
-              title="Endereço do webhook"
-              description="O Aegis chama este endereço quando o acesso de alguém ao aplicativo muda."
-              submit={async () => {
-                const r = await unwrap(client.PUT("/admin/apps/{id}/webhook", { ...p, body: { url } }));
-                if (r.secret) showSecret(r.secret);
-                else notify("success", "Endereço salvo.");
-              }}
-              onDone={() => (setUrl(""), hook.reload())}
-            >
-              <TextField
-                label="URL"
-                name="url"
-                type="url"
-                required
-                maxLength={URI_MAX}
-                placeholder={h.url ?? "https://app.exemplo.com.br/webhooks/aegis"}
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-              />
-            </FormDialog>
-            {h.url && (
-              <RowActions
-                label="Ações do webhook"
-                disabled={act.busy}
-                actions={[
-                  { label: "Enviar teste", icon: <SendIcon />, onSelect: test },
-                  { label: "Gerar novo segredo", icon: <KeyRoundIcon />, onSelect: () => void rotate() },
-                  ...(h.failed ? [{ label: `Reenviar ${h.failed} com falha`, icon: <RotateCwIcon />, onSelect: retry }] : []),
-                  { label: "Remover webhook", icon: <TrashIcon />, danger: true, onSelect: () => void remove() },
-                ]}
-              />
-            )}
-          </span>
-        )
-      }
-    >
-      <CardContent className="grid gap-3">
+    <>
+      <KvRow
+        label="Webhook"
+        action={
+          h && (
+            <>
+              <FormDialog
+                trigger={h.url ? "Trocar endereço" : "Configurar"}
+                title="Endereço do webhook"
+                description="O Aegis chama este endereço quando o acesso de alguém ao aplicativo muda."
+                submit={async () => {
+                  const r = await unwrap(client.PUT("/admin/apps/{id}/webhook", { ...p, body: { url } }));
+                  if (r.secret) showSecret(r.secret);
+                  else notify("success", "Endereço salvo.");
+                }}
+                onDone={() => (setUrl(""), hook.reload())}
+              >
+                <TextField
+                  label="URL"
+                  name="url"
+                  type="url"
+                  required
+                  maxLength={URI_MAX}
+                  placeholder={h.url ?? "https://app.exemplo.com.br/webhooks/aegis"}
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                />
+              </FormDialog>
+              {h.url && (
+                <RowActions
+                  label="Ações do webhook"
+                  disabled={act.busy}
+                  actions={[
+                    { label: "Enviar teste", icon: <SendIcon />, onSelect: test },
+                    { label: "Gerar novo segredo", icon: <KeyRoundIcon />, onSelect: () => void rotate() },
+                    ...(h.failed ? [{ label: `Reenviar ${h.failed} com falha`, icon: <RotateCwIcon />, onSelect: retry }] : []),
+                    { label: "Remover webhook", icon: <TrashIcon />, danger: true, onSelect: () => void remove() },
+                  ]}
+                />
+              )}
+            </>
+          )
+        }
+      >
         <ErrorBanner error={hook.error} onRetry={hook.reload} />
         <ActionError error={act.error} />
-        <p className="max-w-3xl text-muted-foreground">
-          O Aegis avisa na hora quando alguém é suspenso, removido ou muda de papel, para o aplicativo encerrar a sessão dessa pessoa.
-        </p>
         {hook.loading ? (
           <Loading what="webhook" shape="lines" />
         ) : h?.url ? (
-          <>
-            <code className="truncate font-mono text-xs" title={h.url}>
-              {h.url}
-            </code>
-            <Deliveries items={h.recent} pending={h.pending} failed={h.failed} />
-          </>
-        ) : null}
-      </CardContent>
-    </Card>
+          <code className="block truncate font-mono text-xs" title={h.url}>
+            {h.url}
+          </code>
+        ) : (
+          <span className="text-muted-foreground">Nenhum: o app só sabe que alguém perdeu o acesso quando o token vence.</span>
+        )}
+      </KvRow>
+      {h?.url && (
+        <KvRow label="Últimos avisos">
+          <Deliveries items={h.recent} pending={h.pending} failed={h.failed} />
+        </KvRow>
+      )}
+    </>
   );
 }
 
@@ -138,13 +138,14 @@ function Deliveries({ items, pending, failed }: { items: Delivery[]; pending: nu
   if (!items.length) return <p className="text-muted-foreground">Nenhum aviso enviado ainda.</p>;
   return (
     <div>
-      <h3 className="mb-1 text-xs font-medium text-muted-foreground">
-        Últimos avisos{pending > 0 && ` · ${pending} na fila`}
-        {failed > 0 && ` · ${failed} com falha`}
-      </h3>
+      {(pending > 0 || failed > 0) && (
+        <p className="mb-1 text-xs text-muted-foreground">
+          {[pending > 0 && `${pending} na fila`, failed > 0 && `${failed} com falha`].filter(Boolean).join(" · ")}
+        </p>
+      )}
       <ul className="divide-y">
         {items.map((d) => (
-          <li key={d.id} className="flex items-center justify-between gap-3 py-2">
+          <li key={d.id} className="flex items-center justify-between gap-3 py-1.5">
             <span className="min-w-0 truncate">
               {TYPE[d.type] ?? EVENT[d.type] ?? d.type}
               {d.state !== "sent" && why(d) && (

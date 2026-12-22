@@ -4,18 +4,19 @@ import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "
 import { AppIcon, AppIconEditor } from "@/components/app-icon";
 import { AppProvisioning } from "@/components/app-provisioning";
 import { AppWebhook } from "@/components/app-webhook";
-import { Card } from "@/components/cards";
+import { Card, KvRow } from "@/components/cards";
 import { ChipInput } from "@/components/chip-input";
 import { askConfirm } from "@/components/confirm-host";
 import { CopyField } from "@/components/copy-button";
 import { activeCount, type FilterField, FilterMenu, type Filters } from "@/components/filter-menu";
+import { showLink } from "@/components/link-host";
 import { bandTab, PageBand, TabCount } from "@/components/page-tabs";
 import { PendingBar } from "@/components/pending-bar";
 import { RowActions } from "@/components/row-actions";
 import { SelectAllBox, SelectBox, SelectionBar } from "@/components/selection-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cardListClass, cardRowClass } from "@/components/ui/card";
+import { cardListClass } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter } from "@/components/ui/dialog";
@@ -61,8 +62,6 @@ import {
   LoadFailed,
   Loading,
   NoAccess,
-  Secret,
-  Section,
   SwitchRow,
   TextField,
   URI_LIST_ITEMS,
@@ -396,12 +395,12 @@ function AccessFileButtons({
   return (
     <div className="flex items-center gap-2">
       <ActionError error={act.error} />
-      <Button size="sm" variant="outline" disabled={!perms.length && !roles.length} onClick={download}>
+      <Button variant="outline" disabled={!perms.length && !roles.length} onClick={download}>
         Exportar
       </Button>
       {manage && (
         <>
-          <Button size="sm" variant="outline" disabled={act.busy} onClick={() => input.current?.click()}>
+          <Button variant="outline" disabled={act.busy} onClick={() => input.current?.click()}>
             Importar
           </Button>
           <input
@@ -711,67 +710,36 @@ function UriList({ uris, empty }: { uris: string[]; empty: string }) {
 /** Name, type badges and actions on top; the app's settings in a two-column card. */
 function AppHeader({
   app: a,
-  secret,
-  onDismissSecret,
   edit,
-  rotate,
-  busy,
   onIconChanged,
-  onToggleStatus,
   manage,
 }: {
   app: App;
-  secret?: string;
-  onDismissSecret: () => void;
   edit: React.ReactNode;
-  rotate: () => void;
-  busy: boolean;
   onIconChanged: () => void;
-  onToggleStatus: () => void;
   /** catalog:manage: without it the page only shows */
   manage: boolean;
 }) {
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          {manage ? (
-            <AppIconEditor appId={a.id} url={a.iconUrl} name={a.name} onDone={onIconChanged} />
-          ) : (
-            <AppIcon id={a.id} url={a.iconUrl} name={a.name} size={44} />
-          )}
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-2">
-              <h1 className="truncate text-xl font-semibold">{a.name}</h1>
-              {a.status === "SUSPENDED" && <Badge tone="error">Suspenso</Badge>}
-              <Badge tone={a.confidential ? "info" : "neutral"}>{a.confidential ? "Confidencial" : "Público"}</Badge>
-              {a.requireMfa && <Badge tone="warning">Exige segundo fator</Badge>}
-            </div>
-            <CopyField value={a.clientId} done="Client ID copiado." label="Copiar o client ID" className="mt-0.5 text-muted-foreground" />
-          </div>
-        </div>
-        {manage && (
-          <div className="flex gap-2">
-            {edit}
-            <Button
-              variant={a.status === "SUSPENDED" ? "default" : "outline"}
-              className={a.status === "SUSPENDED" ? undefined : "text-destructive hover:bg-destructive/10 hover:text-destructive"}
-              disabled={busy}
-              onClick={onToggleStatus}
-            >
-              {a.status === "SUSPENDED" ? "Reativar" : "Suspender"}
-            </Button>
-            {/* only confidential apps have a secret: the button is an action, so it is not shown at all for public ones */}
-            {a.confidential && (
-              <Button onClick={rotate} disabled={busy}>
-                Gerar novo secret
-              </Button>
-            )}
-          </div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
+        {manage ? (
+          <AppIconEditor appId={a.id} url={a.iconUrl} name={a.name} onDone={onIconChanged} />
+        ) : (
+          <AppIcon id={a.id} url={a.iconUrl} name={a.name} size={44} />
         )}
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-xl font-semibold">{a.name}</h1>
+            {a.status === "SUSPENDED" && <Badge tone="error">Suspenso</Badge>}
+            <Badge tone={a.confidential ? "info" : "neutral"}>{a.confidential ? "Confidencial" : "Público"}</Badge>
+            {a.requireMfa && <Badge tone="warning">Exige segundo fator</Badge>}
+          </div>
+          <CopyField value={a.clientId} done="Client ID copiado." label="Copiar o client ID" className="mt-0.5 text-muted-foreground" />
+        </div>
       </div>
-      {secret && <Secret label="Novo client secret." value={secret} onDismiss={onDismissSecret} />}
-    </>
+      {manage && edit}
+    </div>
   );
 }
 
@@ -829,62 +797,113 @@ function DeleteResource({ appId, perms, onDone }: { appId: string; perms: Perm[]
 function DangerZone({ app: a }: { app: App }) {
   const [typed, setTyped] = useState("");
   return (
-    <Section title="Zona de perigo">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive/5 p-4">
-        <div className="min-w-0 max-w-2xl">
-          <div className="font-medium">Excluir este aplicativo</div>
-          <p className="text-sm text-muted-foreground">
-            Apaga o app com os papéis, as permissões e o ícone. Antes, tire o acesso de todas as organizações. Não dá para desfazer.
-          </p>
-        </div>
-        <FormDialog
-          trigger="Excluir aplicativo"
-          title="Excluir o aplicativo"
-          description={`Para confirmar, digite o slug: ${a.slug}`}
-          submitLabel="Excluir para sempre"
-          submit={async () => {
-            if (typed !== a.slug) throw new Error("O slug digitado não confere.");
-            await unwrap(client.DELETE("/admin/apps/{id}", { params: { path: { id: a.id } } }));
-            notify("success", `${a.name} excluído.`);
-          }}
-          onDone={() => navigate(href("apps"))}
+    <Card title="Zona de perigo" className="border-destructive/40">
+      <dl className={cardListClass}>
+        <KvRow
+          label="Excluir aplicativo"
+          action={
+            <FormDialog
+              trigger="Excluir aplicativo"
+              title="Excluir o aplicativo"
+              description={`Para confirmar, digite o slug: ${a.slug}`}
+              submitLabel="Excluir para sempre"
+              submit={async () => {
+                if (typed !== a.slug) throw new Error("O slug digitado não confere.");
+                await unwrap(client.DELETE("/admin/apps/{id}", { params: { path: { id: a.id } } }));
+                notify("success", `${a.name} excluído.`);
+              }}
+              onDone={() => navigate(href("apps"))}
+            >
+              <TextField
+                label="Slug"
+                name="slug"
+                maxLength={64}
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoComplete="off"
+              />
+            </FormDialog>
+          }
         >
-          <TextField label="Slug" name="slug" maxLength={64} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
-        </FormDialog>
-      </div>
-    </Section>
+          <span className="text-muted-foreground">
+            Apaga o app, os papéis, as permissões e o ícone, sem volta, depois que nenhuma organização tiver acesso.
+          </span>
+        </KvRow>
+      </dl>
+    </Card>
   );
 }
 
-/** The overview tab: every setting of the app, in one list. */
+/** The overview tab: every setting of the app as label/value rows, in three cards. */
 function AppDetails({
   items,
-  app,
+  app: a,
   onChanged,
   manage,
+  busy,
+  rotate,
+  toggleStatus,
 }: {
   items: [string, React.ReactNode][];
   app: App;
   onChanged: () => void;
   manage: boolean;
+  busy: boolean;
+  rotate: () => void;
+  toggleStatus: () => void;
 }) {
+  const suspended = a.status === "SUSPENDED";
   return (
     <div className="grid gap-4">
       <Card title="Detalhes">
         <dl className={cardListClass}>
+          <KvRow
+            label="Status"
+            action={
+              manage && (
+                <Button
+                  variant={suspended ? "default" : "outline"}
+                  className={suspended ? undefined : "text-destructive hover:bg-destructive/10 hover:text-destructive"}
+                  disabled={busy}
+                  onClick={toggleStatus}
+                >
+                  {suspended ? "Reativar" : "Suspender"}
+                </Button>
+              )
+            }
+          >
+            <Badge tone={suspended ? "error" : "success"}>{suspended ? "Suspenso: ninguém entra" : "Ativo"}</Badge>
+          </KvRow>
           {items.map(([k, v]) => (
-            <div key={k} className={`grid gap-1 sm:grid-cols-[14rem_1fr] sm:gap-4 ${cardRowClass}`}>
-              <dt className="text-muted-foreground">{k}</dt>
-              <dd className="min-w-0">{v}</dd>
-            </div>
+            <KvRow key={k} label={k}>
+              {v}
+            </KvRow>
           ))}
+          {a.confidential && (
+            <KvRow
+              label="Client secret"
+              action={
+                manage && (
+                  <Button variant="outline" disabled={busy} onClick={rotate}>
+                    Gerar novo
+                  </Button>
+                )
+              }
+            >
+              <span className="text-muted-foreground">O Aegis guarda só um resumo: o secret aparece uma vez, ao ser gerado.</span>
+            </KvRow>
+          )}
         </dl>
       </Card>
       {manage && (
         <>
-          <AppProvisioning app={app} onDone={onChanged} />
-          <AppWebhook app={app} />
-          <DangerZone app={app} />
+          <Card title="Integração">
+            <dl className={cardListClass}>
+              <AppProvisioning app={a} onDone={onChanged} />
+              <AppWebhook app={a} />
+            </dl>
+          </Card>
+          <DangerZone app={a} />
         </>
       )}
     </div>
@@ -976,7 +995,6 @@ export default function AppDetail({ id }: { id: string }) {
   const roles = useLoad(() => unwrap(client.GET("/admin/apps/{id}/roles", params)), [id]);
   const perms = useLoad(() => unwrap(client.GET("/admin/apps/{id}/permissions", params)), [id]);
   const act = useAct();
-  const [secret, setSecret] = useState<string>();
   const [roleName, setRoleName] = useState("");
   const [delegable, setDelegable] = useState(false);
   const [resource, setResource] = useState("");
@@ -1004,7 +1022,16 @@ export default function AppDetail({ id }: { id: string }) {
   });
   const rotate = async () => {
     if (!(await askConfirm("Gerar um novo client secret? O secret atual para de funcionar na hora.", { danger: true }))) return;
-    act.run(async () => setSecret((await unwrap(client.POST("/admin/apps/{id}/rotate-secret", params))).clientSecret ?? undefined));
+    act.run(async () => {
+      const secret = (await unwrap(client.POST("/admin/apps/{id}/rotate-secret", params))).clientSecret;
+      if (secret)
+        showLink({
+          title: "Novo client secret",
+          text: "Troque no servidor do aplicativo: ele aparece só desta vez.",
+          link: secret,
+          what: "secret",
+        });
+    });
   };
 
   const a = app.data;
@@ -1017,19 +1044,7 @@ export default function AppDetail({ id }: { id: string }) {
       {a && (
         <Tabs value={tab} onValueChange={setTab}>
           <PageBand
-            header={
-              <AppHeader
-                app={a}
-                secret={secret}
-                onDismissSecret={() => setSecret(undefined)}
-                edit={<EditApp app={a} onDone={app.reload} />}
-                rotate={rotate}
-                busy={act.busy}
-                onIconChanged={app.reload}
-                onToggleStatus={toggleStatus}
-                manage={manage}
-              />
-            }
+            header={<AppHeader app={a} edit={<EditApp app={a} onDone={app.reload} />} onIconChanged={app.reload} manage={manage} />}
           >
             <TabsTrigger value="overview" className={bandTab}>
               Visão geral
@@ -1049,39 +1064,50 @@ export default function AppDetail({ id }: { id: string }) {
           </PageBand>
           <ActionError error={act.error} />
           <TabsContent value="overview">
-            <AppDetails items={appItems(a)} app={a} onChanged={app.reload} manage={manage} />
+            <AppDetails
+              items={appItems(a)}
+              app={a}
+              onChanged={app.reload}
+              manage={manage}
+              busy={act.busy}
+              rotate={rotate}
+              toggleStatus={toggleStatus}
+            />
           </TabsContent>
           <TabsContent value="roles">
             <TableToolbar
               className="mb-2"
               pager={pagerIfAny(pagedRoles, "papéis")}
               end={
-                manage && (
-                  <FormDialog
-                    trigger="Novo papel"
-                    create
-                    title="Criar papel"
-                    submitLabel="Criar"
-                    submit={() => unwrap(client.POST("/admin/apps/{id}/roles", { ...params, body: { name: roleName, delegable } }))}
-                    onDone={() => (setRoleName(""), roles.reload())}
-                  >
-                    <TextField
-                      label="Nome"
-                      name="name"
-                      required
-                      maxLength={64}
-                      pattern="[a-z][a-z0-9_\-]*"
-                      value={roleName}
-                      onChange={(e) => setRoleName(e.target.value)}
-                    />
-                    <SwitchRow
-                      label="Delegável"
-                      help="Administradores da organização podem dar e tirar este papel dos membros. Sem isso, só o dono da organização e quem tem essa permissão no Aegis."
-                      checked={delegable}
-                      onChange={setDelegable}
-                    />
-                  </FormDialog>
-                )
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <AccessFileButtons app={a} perms={perms.data} roles={roles.data} manage={manage} onDone={reloadAll} />
+                  {manage && (
+                    <FormDialog
+                      trigger="Novo papel"
+                      create
+                      title="Criar papel"
+                      submitLabel="Criar"
+                      submit={() => unwrap(client.POST("/admin/apps/{id}/roles", { ...params, body: { name: roleName, delegable } }))}
+                      onDone={() => (setRoleName(""), roles.reload())}
+                    >
+                      <TextField
+                        label="Nome"
+                        name="name"
+                        required
+                        maxLength={64}
+                        pattern="[a-z][a-z0-9_\-]*"
+                        value={roleName}
+                        onChange={(e) => setRoleName(e.target.value)}
+                      />
+                      <SwitchRow
+                        label="Delegável"
+                        help="Administradores da organização podem dar e tirar este papel dos membros. Sem isso, só o dono da organização e quem tem essa permissão no Aegis."
+                        checked={delegable}
+                        onChange={setDelegable}
+                      />
+                    </FormDialog>
+                  )}
+                </div>
               }
             >
               <SearchInput value={qRoles} onChange={setQRoles} shortcut label="Buscar papéis" placeholder="Buscar papéis..." />
@@ -1170,40 +1196,43 @@ export default function AppDetail({ id }: { id: string }) {
               className="mb-2"
               pager={pagerIfAny(pagedPerms, "permissões")}
               end={
-                manage && (
-                  <>
-                    <FormDialog
-                      trigger="Nova permissão"
-                      create
-                      title="Criar permissão"
-                      submitLabel="Criar"
-                      submit={() => unwrap(client.POST("/admin/apps/{id}/permissions", { ...params, body: { resource, action } }))}
-                      onDone={() => (setResource(""), setAction(""), perms.reload())}
-                    >
-                      <TextField
-                        label="Recurso"
-                        name="resource"
-                        help="Use ponto para sub-recursos: panel.alerts. Na matriz, a caixa de panel marca todo o ramo."
-                        required
-                        maxLength={128}
-                        pattern="[a-z][a-z0-9_\-]*(\.[a-z][a-z0-9_\-]*)*"
-                        placeholder="files ou panel.alerts"
-                        value={resource}
-                        onChange={(e) => setResource(e.target.value)}
-                      />
-                      <TextField
-                        label="Ação"
-                        name="action"
-                        required
-                        maxLength={64}
-                        pattern="[a-z][a-z0-9_\-]*"
-                        value={action}
-                        onChange={(e) => setAction(e.target.value)}
-                      />
-                    </FormDialog>
-                    {(perms.data?.length ?? 0) > 0 && <DeleteResource appId={id} perms={perms.data ?? []} onDone={reloadAll} />}
-                  </>
-                )
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <AccessFileButtons app={a} perms={perms.data} roles={roles.data} manage={manage} onDone={reloadAll} />
+                  {manage && (
+                    <>
+                      <FormDialog
+                        trigger="Nova permissão"
+                        create
+                        title="Criar permissão"
+                        submitLabel="Criar"
+                        submit={() => unwrap(client.POST("/admin/apps/{id}/permissions", { ...params, body: { resource, action } }))}
+                        onDone={() => (setResource(""), setAction(""), perms.reload())}
+                      >
+                        <TextField
+                          label="Recurso"
+                          name="resource"
+                          help="Use ponto para sub-recursos: panel.alerts. Na matriz, a caixa de panel marca todo o ramo."
+                          required
+                          maxLength={128}
+                          pattern="[a-z][a-z0-9_\-]*(\.[a-z][a-z0-9_\-]*)*"
+                          placeholder="files ou panel.alerts"
+                          value={resource}
+                          onChange={(e) => setResource(e.target.value)}
+                        />
+                        <TextField
+                          label="Ação"
+                          name="action"
+                          required
+                          maxLength={64}
+                          pattern="[a-z][a-z0-9_\-]*"
+                          value={action}
+                          onChange={(e) => setAction(e.target.value)}
+                        />
+                      </FormDialog>
+                      {(perms.data?.length ?? 0) > 0 && <DeleteResource appId={id} perms={perms.data ?? []} onDone={reloadAll} />}
+                    </>
+                  )}
+                </div>
               }
             >
               <SearchInput value={qPerms} onChange={setQPerms} shortcut label="Buscar permissões" placeholder="Buscar permissões..." />
@@ -1268,10 +1297,7 @@ export default function AppDetail({ id }: { id: string }) {
             </ListState>
             {countIfAny(pagedPerms, "permissões")}
           </TabsContent>
-          <TabsContent value="matrix" className="grid gap-3">
-            <div className="flex justify-end">
-              <AccessFileButtons app={a} perms={perms.data} roles={roles.data} manage={manage} onDone={reloadAll} />
-            </div>
+          <TabsContent value="matrix">
             <MatrixSection appId={id} roles={roles.data} perms={perms.data} onSaved={roles.reload} />
           </TabsContent>
           <TabsContent value="audit">
