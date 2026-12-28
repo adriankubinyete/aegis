@@ -1,4 +1,4 @@
-import { can, createAegis } from "@aegis/sdk";
+import { can, createAegis } from "@pvx/aegis";
 
 // Register this app in Aegis first (see README): slug "demo-b", redirect URI http://localhost:4001/callback
 const aegis = createAegis({

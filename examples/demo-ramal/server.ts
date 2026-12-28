@@ -4,7 +4,7 @@
 //   3. end sessions at once when Aegis says access changed (webhook).
 // Who may do what INSIDE Ramal is Ramal's rule (the `roles` checks below). Aegis only limits what Ramal can reach.
 // Sessions and the webhook log live in memory: a demo. Set up and run: `bun run demo` (from the repo root).
-import { AegisApiError, type AppMember, createAegis, createProvisioning, verifyWebhook, type WebhookEvent } from "@aegis/sdk";
+import { AegisApiError, type AppMember, createAegis, createProvisioning, verifyWebhook, type WebhookEvent } from "@pvx/aegis";
 import { type Flash, type Html, html, page } from "./html";
 
 const env = (k: string) =>

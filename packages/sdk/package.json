@@ -1,14 +1,35 @@
 {
-  "name": "@aegis/sdk",
+  "name": "@pvx/aegis",
   "version": "0.4.6",
+  "description": "Sign-in, organizations and webhooks of Aegis for your server",
+  "license": "MIT",
   "type": "module",
-  "main": "src/index.ts",
-  "types": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "bun": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "bun run build",
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@aegis/contracts": "workspace:*",
     "jose": "^6.0.0"
+  },
+  "devDependencies": {
+    "@aegis/contracts": "workspace:*"
   }
 }

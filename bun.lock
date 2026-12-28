@@ -17,7 +17,7 @@
     },
     "apps/aegis-console": {
       "name": "@aegis/console",
-      "version": "0.4.4",
+      "version": "0.4.6",
       "dependencies": {
         "@aegis/contracts": "workspace:*",
         "@tailwindcss/vite": "^4.3.3",
@@ -48,7 +48,7 @@
     },
     "apps/aegis-idp": {
       "name": "aegis-idp",
-      "version": "0.4.4",
+      "version": "0.4.6",
       "dependencies": {
         "@fastify/cookie": "^11.1.3",
         "@fastify/cors": "^11.4.3",
@@ -90,35 +90,37 @@
     "examples/demo-app-a": {
       "name": "demo-app-a",
       "dependencies": {
-        "@aegis/sdk": "workspace:*",
+        "@pvx/aegis": "workspace:*",
       },
     },
     "examples/demo-app-b": {
       "name": "demo-app-b",
       "dependencies": {
-        "@aegis/sdk": "workspace:*",
+        "@pvx/aegis": "workspace:*",
       },
     },
     "examples/demo-ramal": {
       "name": "demo-ramal",
       "dependencies": {
-        "@aegis/sdk": "workspace:*",
+        "@pvx/aegis": "workspace:*",
       },
     },
     "packages/contracts": {
       "name": "@aegis/contracts",
-      "version": "0.4.4",
+      "version": "0.4.6",
       "devDependencies": {
         "openapi-typescript": "^7.9.1",
         "typescript": "5.9.3",
       },
     },
     "packages/sdk": {
-      "name": "@aegis/sdk",
-      "version": "0.4.4",
+      "name": "@pvx/aegis",
+      "version": "0.4.6",
       "dependencies": {
-        "@aegis/contracts": "workspace:*",
         "jose": "^6.0.0",
+      },
+      "devDependencies": {
+        "@aegis/contracts": "workspace:*",
       },
     },
   },
@@ -126,8 +128,6 @@
     "@aegis/console": ["@aegis/console@workspace:apps/aegis-console"],
 
     "@aegis/contracts": ["@aegis/contracts@workspace:packages/contracts"],
-
-    "@aegis/sdk": ["@aegis/sdk@workspace:packages/sdk"],
 
     "@babel/code-frame": ["@babel/code-frame@7.29.7", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.7", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="],
 
@@ -384,6 +384,8 @@
     "@prisma/streams-local": ["@prisma/streams-local@0.1.11", "", { "dependencies": { "ajv": "^8.12.0", "better-result": "^2.7.0", "env-paths": "^3.0.0", "proper-lockfile": "^4.1.2" } }, "sha512-0TcebL559MByKqTJ+SsrFIEg228iw8UCVRFckzgfRSiJqczhs+MuAgWOF9lnOIV/IVqvu+KMnFTH0eDeTQMpUg=="],
 
     "@prisma/studio-core": ["@prisma/studio-core@0.33.0", "", { "dependencies": { "@radix-ui/react-toggle": "1.1.10", "@visx/curve": "4.0.1-alpha.0", "@visx/event": "4.0.1-alpha.0", "@visx/grid": "4.0.1-alpha.0", "@visx/group": "4.0.1-alpha.0", "@visx/responsive": "4.0.1-alpha.0", "@visx/scale": "4.0.1-alpha.0", "@visx/shape": "4.0.1-alpha.0", "d3-array": "3.2.4", "d3-shape": "3.2.0", "elkjs": "0.11.1" }, "peerDependencies": { "@types/react": "^18.0.0 || ^19.0.0", "react": "^18.0.0 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0" } }, "sha512-V2fX/nKEymNTrHXwfP26PGjoLStO35Ogu+ex7CFJbLrMYEcZxxZpiSNOs7px23Hk5mzLWvM5RsqG6Ka+rha+wg=="],
+
+    "@pvx/aegis": ["@pvx/aegis@workspace:packages/sdk"],
 
     "@radix-ui/primitive": ["@radix-ui/primitive@1.2.0", "", {}, "sha512-KABY+VMIRPJL+Vyzv/335FEhXXD/xDv8BMb1kl48/aXJZMH0LtHCTx5ga5RnxaEP3nZHtmTLf1P9vanmFX46bw=="],
 
