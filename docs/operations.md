@@ -17,10 +17,11 @@ The container runs as the user `bun`, not root. A log volume made by an older im
 3. `git push --follow-tags origin main`.
 4. Bring `dev` up to `main`: `git checkout dev && git merge --ff-only main && git push`.
 
-The tag starts two things:
+The tag starts three things:
 
 - **Dokploy** deploys it: in the compose service, General, GitHub provider, set the trigger type to the tag ("On Tag"), not to a push. If the compose service has no such option, turn Autodeploy off and deploy by hand or through `POST /api/compose.deploy`.
 - **GitHub** makes a Release (`.github/workflows/release.yml`) with that version's section of `CHANGELOG.md`, marked pre-release when the version has a `-` (`--prerelease alpha`).
+- **npm** gets `packages/sdk` as `@pvx/aegis` (job `npm` of the same workflow, dist-tag `next` for a pre-release). It uses the Trusted Publisher of the package on npmjs.com (repository `adriankubinyete/aegis`, workflow `release.yml`, `npm publish` allowed). If it fails: `cd packages/sdk && npm publish`.
 
 Where the version shows: the console sidebar (under the user menu, for everyone), `GET /healthz` (`version`) and the OpenAPI document.
 
