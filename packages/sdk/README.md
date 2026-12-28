@@ -20,12 +20,12 @@ npm install @pvx/aegis
 
 Ask whoever manages Aegis to register your application. You need:
 
-| Value          | What it is                                                                    |
-| -------------- | ----------------------------------------------------------------------------- |
-| `issuer`       | The address of Aegis, such as `https://auth.example.com`                      |
-| `clientId`     | The identifier of your application                                            |
-| `clientSecret` | The secret, shown only once. Required to manage organizations                 |
-| `redirectUri`  | The sign-in return route on your server, exactly as registered                |
+| Value          | What it is                                                     |
+| -------------- | -------------------------------------------------------------- |
+| `issuer`       | The address of Aegis, such as `https://auth.example.com`       |
+| `clientId`     | The identifier of your application                             |
+| `clientSecret` | The secret, shown only once. Required to manage organizations  |
+| `redirectUri`  | The sign-in return route on your server, exactly as registered |
 
 ### Sign-in
 
@@ -58,12 +58,12 @@ Both calls throw when something does not match: `state`, issuer, `nonce`, signat
 
 **3. Create your own session** from `claims`:
 
-| Field                            | What it is                                                                |
-| -------------------------------- | ------------------------------------------------------------------------- |
-| `sub`                            | The person's id, the same in every organization                           |
-| `org_id`, `org_slug`, `org_role` | The organization they signed in to, and their role in it                  |
-| `roles`                          | Their roles in your application                                           |
-| `permissions`                    | Their permissions in your application                                     |
+| Field                            | What it is                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------- |
+| `sub`                            | The person's id, the same in every organization                                 |
+| `org_id`, `org_slug`, `org_role` | The organization they signed in to, and their role in it                        |
+| `roles`                          | Their roles in your application                                                 |
+| `permissions`                    | Their permissions in your application                                           |
 | `auth_time`                      | When they signed in, in seconds. Keep it: the `user.signed_out` webhook uses it |
 
 **4. Check permissions.** Aegis informs, your application decides:
@@ -162,13 +162,13 @@ export async function webhook(req: Request) {
 }
 ```
 
-| Event             | What to do                                                                                      |
-| ----------------- | ----------------------------------------------------------------------------------------------- |
-| `member.updated`  | With `access: false`, end the person's sessions in the organization. Otherwise, update `roles`  |
-| `org.updated`     | With `access: false`, close the organization in your application                                |
-| `user.signed_out` | End the person's sessions whose `auth_time` is lower than `before`                              |
-| `user.deleted`    | Erase or anonymize what you keep about the person                                               |
-| `ping`            | Nothing, it is only a test                                                                      |
+| Event             | What to do                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| `member.updated`  | With `access: false`, end the person's sessions in the organization. Otherwise, update `roles` |
+| `org.updated`     | With `access: false`, close the organization in your application                               |
+| `user.signed_out` | End the person's sessions whose `auth_time` is lower than `before`                             |
+| `user.deleted`    | Erase or anonymize what you keep about the person                                              |
+| `ping`            | Nothing, it is only a test                                                                     |
 
 - Pass the body **as it arrived**, before any `JSON.parse`: the signature covers the original text.
 - `headers` is a standard [`Headers`](https://developer.mozilla.org/docs/Web/API/Headers). In Express and Fastify, build one with the three headers `webhook-id`, `webhook-timestamp` and `webhook-signature`.
@@ -192,12 +192,12 @@ npm install @pvx/aegis
 
 Peça a quem administra o Aegis para cadastrar o seu aplicativo. Você precisa de:
 
-| Valor          | O que é                                                                           |
-| -------------- | --------------------------------------------------------------------------------- |
-| `issuer`       | O endereço do Aegis, como `https://auth.example.com`                              |
-| `clientId`     | O identificador do seu aplicativo                                                 |
-| `clientSecret` | O segredo, mostrado uma única vez. Obrigatório para gerenciar organizações        |
-| `redirectUri`  | A rota de retorno do login no seu servidor, igual à cadastrada, letra por letra   |
+| Valor          | O que é                                                                         |
+| -------------- | ------------------------------------------------------------------------------- |
+| `issuer`       | O endereço do Aegis, como `https://auth.example.com`                            |
+| `clientId`     | O identificador do seu aplicativo                                               |
+| `clientSecret` | O segredo, mostrado uma única vez. Obrigatório para gerenciar organizações      |
+| `redirectUri`  | A rota de retorno do login no seu servidor, igual à cadastrada, letra por letra |
 
 ### Login
 
@@ -230,13 +230,13 @@ As duas chamadas lançam um erro se algo não confere: `state`, emissor, `nonce`
 
 **3. Crie a sua própria sessão** com o que veio em `claims`:
 
-| Campo                             | O que é                                                               |
-| --------------------------------- | --------------------------------------------------------------------- |
-| `sub`                             | O id da pessoa, o mesmo em todas as organizações                      |
-| `org_id`, `org_slug`, `org_role`  | A organização em que ela entrou e o papel dela ali                    |
-| `roles`                           | Os papéis dela no seu aplicativo                                      |
-| `permissions`                     | As permissões dela no seu aplicativo                                  |
-| `auth_time`                       | Quando ela entrou, em segundos. Guarde: o webhook `user.signed_out` usa |
+| Campo                            | O que é                                                                 |
+| -------------------------------- | ----------------------------------------------------------------------- |
+| `sub`                            | O id da pessoa, o mesmo em todas as organizações                        |
+| `org_id`, `org_slug`, `org_role` | A organização em que ela entrou e o papel dela ali                      |
+| `roles`                          | Os papéis dela no seu aplicativo                                        |
+| `permissions`                    | As permissões dela no seu aplicativo                                    |
+| `auth_time`                      | Quando ela entrou, em segundos. Guarde: o webhook `user.signed_out` usa |
 
 **4. Confira as permissões.** O Aegis informa e o seu aplicativo decide:
 
@@ -301,15 +301,15 @@ try {
 - `external_ref` é o id da empresa no seu sistema. Repetir a chamada com o mesmo valor não cria outra.
 - Com `delivery: "link"`, o Aegis não envia o e-mail: o link vem em `added.link` para você entregar.
 
-| Método                                             | O que faz                                                    |
-| -------------------------------------------------- | ------------------------------------------------------------ |
-| `orgs(filtros?)`, `org(id)`                        | Lista ou busca organizações                                  |
-| `createOrg(dados)`, `updateOrg(id, dados)`         | Cria, renomeia, fecha ou reabre                              |
-| `members(orgId, filtros?)`                         | Lista as pessoas                                             |
-| `addMember(orgId, dados)`                          | Adiciona ou convida uma pessoa                               |
-| `updateMember(orgId, userId, dados)`               | Troca os papéis, suspende ou reativa (`active`)              |
-| `removeMember(orgId, userId)`                      | Remove a pessoa da organização                               |
-| `activationLink(orgId, userId, "email" \| "link")` | Gera outro link de ativação, enquanto nenhum foi usado       |
+| Método                                             | O que faz                                              |
+| -------------------------------------------------- | ------------------------------------------------------ |
+| `orgs(filtros?)`, `org(id)`                        | Lista ou busca organizações                            |
+| `createOrg(dados)`, `updateOrg(id, dados)`         | Cria, renomeia, fecha ou reabre                        |
+| `members(orgId, filtros?)`                         | Lista as pessoas                                       |
+| `addMember(orgId, dados)`                          | Adiciona ou convida uma pessoa                         |
+| `updateMember(orgId, userId, dados)`               | Troca os papéis, suspende ou reativa (`active`)        |
+| `removeMember(orgId, userId)`                      | Remove a pessoa da organização                         |
+| `activationLink(orgId, userId, "email" \| "link")` | Gera outro link de ativação, enquanto nenhum foi usado |
 
 As listas vêm em páginas: `{ items, next_cursor, total }`. Para a próxima, passe `cursor: next_cursor`. Os métodos que alteram algo aceitam `{ as }` no fim.
 
@@ -334,13 +334,13 @@ export async function webhook(req: Request) {
 }
 ```
 
-| Evento            | O que fazer                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------- |
-| `member.updated`  | Com `access: false`, encerre as sessões da pessoa na organização. Senão, atualize `roles`   |
-| `org.updated`     | Com `access: false`, feche a organização no seu aplicativo                                  |
-| `user.signed_out` | Encerre as sessões da pessoa com `auth_time` menor que `before`                             |
-| `user.deleted`    | Apague ou anonimize o que você guarda sobre a pessoa                                        |
-| `ping`            | Nada, é só um teste                                                                         |
+| Evento            | O que fazer                                                                               |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| `member.updated`  | Com `access: false`, encerre as sessões da pessoa na organização. Senão, atualize `roles` |
+| `org.updated`     | Com `access: false`, feche a organização no seu aplicativo                                |
+| `user.signed_out` | Encerre as sessões da pessoa com `auth_time` menor que `before`                           |
+| `user.deleted`    | Apague ou anonimize o que você guarda sobre a pessoa                                      |
+| `ping`            | Nada, é só um teste                                                                       |
 
 - Passe o corpo **como chegou**, antes de qualquer `JSON.parse`: a assinatura é do texto original.
 - `headers` é um [`Headers`](https://developer.mozilla.org/docs/Web/API/Headers) padrão. No Express e no Fastify, monte um com os três cabeçalhos `webhook-id`, `webhook-timestamp` e `webhook-signature`.
