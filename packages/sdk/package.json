@@ -3,6 +3,11 @@
   "version": "0.4.7",
   "description": "Sign-in, organizations and webhooks of Aegis for your server",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adriankubinyete/aegis.git",
+    "directory": "packages/sdk"
+  },
   "type": "module",
   "exports": {
     ".": {
