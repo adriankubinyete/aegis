@@ -2,6 +2,34 @@
 
 Running Aegis in production: deploy, observability and known limits. Back to the [README](../README.md).
 
+## Configuration
+
+Development uses one file, `.env` at the root of the repository (`bun quickstart` creates it). In production, set the variables in Dokploy. `.env.example` explains each one at length.
+
+| Variable                                   |    Required    | What it is                                                                                                      |
+| ------------------------------------------ | :------------: | --------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                             | one of the two | Your own PostgreSQL. Development uses this one                                                                  |
+| `AEGIS_DB_PASSWORD`                        | one of the two | Production only: the compose file runs a PostgreSQL with this password (letters and digits, fixed once created) |
+| `KEY_ENCRYPTION_KEY`                       |      yes       | Encrypts the signing keys and the authenticator secrets (32 bytes, base64)                                      |
+| `ISSUER`                                   |      yes       | Public URL of Aegis, such as `https://auth.example.com`                                                         |
+| `METRICS_TOKEN`                            | in production  | Bearer token of `/metrics`                                                                                      |
+| `CONSOLE_URL`, `API_URL`                   |                | Own addresses for the console and the API, both or none. Empty: everything on `ISSUER`                          |
+| `SEED_OWNER_LOGIN`, `SEED_OWNER_PASSWORD`  |                | First account, with full access, created at the first boot. In production: 12+ characters                       |
+| `STAFF_ALLOWED_IPS`                        |                | Addresses and ranges from where people with access to Aegis may use the console. Empty: anywhere                |
+| `WEBAUTHN_RP_ID`                           |                | Domain of the passkeys. Default: the host of `ISSUER`                                                           |
+| `WEBAUTHN_ORIGINS`                         |                | Origins that may use passkeys, comma separated. Default: the one of `ISSUER`                                    |
+| `SERVICE_NAME`                             |                | Name in the authenticator app and in the passkey. Default: `Aegis Identity Provider`                            |
+| `HELP_URL`, `PRIVACY_URL`                  |                | Links under the sign-in pages (`https://`). Empty: the link does not show                                       |
+| `SMTP_HOST`, `MAIL_FROM`                   |                | Invitation, activation and password emails. Without them, the console shows the link                            |
+| `SMTP_PORT`                                |                | Default 587 (STARTTLS). Use 465 for direct TLS. In production TLS is required                                   |
+| `SMTP_USER`, `SMTP_PASSWORD`               |                | Sign-in to the SMTP server. For Gmail, use an app password                                                      |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |                | [Sign-in with Google](#sign-in-with-google-optional)                                                            |
+| `REDIS_URL`                                |                | Rate limit and read cache shared by replicas                                                                    |
+| `TRUST_PROXY`                              |                | Number of proxies in front of Aegis (1 behind Dokploy). A wrong number puts the wrong IP in the history         |
+| `CONSOLE_LOG_LEVEL`, `LOG_LEVEL`           |                | Log level on stdout (default `info`) and in the file (default `debug`)                                          |
+| `LOG_RETENTION_DAYS`, `LOG_MAX_SIZE`       |                | Log files kept (default 14) and extra rotation by size (such as `20m`)                                          |
+| `LOG_FILE`                                 |                | `false` turns the log file off                                                                                  |
+
 ## Deploy (Dokploy)
 
 `docker-compose.yml` has `aegis-db` and `aegis-idp` (unique service names, all config from env, required vars fail fast; no DB port published; dev Postgres lives in `docker-compose.dev.yml`). The database is either the bundled one (`AEGIS_DB_PASSWORD`, letters and digits only: it goes in a URL) or your own (`DATABASE_URL`, e.g. `postgresql://user:pass@host:5432/aegis?sslmode=require`; then `aegis-db` does not start). Set one of them, and `ISSUER`, `KEY_ENCRYPTION_KEY`, `METRICS_TOKEN`, `SEED_OWNER_*` (first boot), `TRUST_PROXY=1` (hops) is preset; the compose file publishes no ports, so route the domain to `aegis-idp:3000`. The container runs `prisma migrate deploy` then the TS source. Back up `KEY_ENCRYPTION_KEY` with the database: without it the stored signing keys are unreadable.
