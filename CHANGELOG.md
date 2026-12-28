@@ -2,6 +2,17 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.4.8](https://github.com/adriankubinyete/aegis/compare/v0.4.7...v0.4.8) (2026-12-28)
+
+### Correções
+
+- formata o readme do sdk, que falhava no ci ([5561f87](https://github.com/adriankubinyete/aegis/commit/5561f8730e268d0fa189348ff561b1f8ae1a9a21))
+
+### Documentação
+
+- refaz o readme do repositorio em ingles e portugues ([5485d9b](https://github.com/adriankubinyete/aegis/commit/5485d9bdf0bc4718636ea5924a558af1550f0543))
+- refaz o readme do sdk e adota a licença mit ([472252d](https://github.com/adriankubinyete/aegis/commit/472252defc55dce656eae09a37b90795f7392659))
+
 ## [0.4.7](https://github.com/adriankubinyete/aegis/compare/v0.4.6...v0.4.7) (2026-12-28)
 
 ### Funcionalidades
