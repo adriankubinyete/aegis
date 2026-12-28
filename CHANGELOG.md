@@ -2,6 +2,12 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.4.7](https://github.com/adriankubinyete/aegis/compare/v0.4.6...v0.4.7) (2026-12-28)
+
+### Funcionalidades
+
+- prepara o sdk para o npm como @pvx/aegis ([91d1756](https://github.com/adriankubinyete/aegis/commit/91d1756572c95dcdb0b7486b4032812e66cb16d1))
+
 ## [0.4.6](https://github.com/adriankubinyete/aegis/compare/v0.4.5...v0.4.6) (2026-12-22)
 
 ### Correções
