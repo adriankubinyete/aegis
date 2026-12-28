@@ -196,3 +196,7 @@ O manual de integração está em português. Os demais documentos técnicos, em
 ## Contribuindo
 
 Trabalhe na `dev` ou numa branch `feature/*`: todo push na `main` faz deploy. Os commits seguem [Conventional Commits](https://www.conventionalcommits.org) em português; veja o [CLAUDE.md](CLAUDE.md) para as regras do projeto. Telas e o README ficam em português; a API, o código e os logs, em inglês.
+
+## Licença
+
+[MIT](LICENSE)
