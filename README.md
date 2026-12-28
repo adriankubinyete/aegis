@@ -75,7 +75,7 @@ Entre no console com o usuário `root`. A senha é aleatória: o quickstart a mo
 
 1. No console, crie o **aplicativo** (URIs de redirecionamento exatas), as **permissões** e os **papéis**.
 2. **Libere** o app para uma organização e dê acesso aos membros, ou **convide** pessoas.
-3. No seu app, use qualquer biblioteca OIDC (ou o [`@aegis/sdk`](packages/sdk), ou `jose` puro) apontando para `https://auth.example.com`.
+3. No seu app, use qualquer biblioteca OIDC (ou o [`@pvx/aegis`](packages/sdk), ou `jose` puro) apontando para `https://auth.example.com`.
 
 Passo a passo, com código: [manual de integração](docs/manual-de-integracao.md). Ele cobre os sistemas que deixam o acesso com o Aegis e os que já têm usuários próprios e só querem o login. A referência completa é o [guia de integração](docs/integration-guide.md) (em inglês). A referência da API é servida pelo IdP em `/docs` (integração) e `/docs/admin` (gestão), só fora de produção.
 

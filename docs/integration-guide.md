@@ -1,8 +1,8 @@
-# Integrating an app with Aegis (no registry, plain `jose`)
+# Integrating an app with Aegis (plain `jose`)
 
 > New here, or your system already has its own users? Start with the [manual in Portuguese](manual-de-integracao.md): it covers both cases step by step. This page is the reference.
 
-For apps outside this monorepo. You need `jose` and nothing else. (Inside the monorepo you can use `@aegis/sdk` via `"workspace:*"`; it is this guide in ~80 lines.)
+For apps outside this monorepo. You need `jose` and nothing else. (Or use `@pvx/aegis`: it is this guide in ~80 lines.)
 
 Issuer: `https://auth.example.com` (`ISSUER` env). Discovery: `{issuer}/.well-known/openid-configuration`.
 
@@ -156,7 +156,7 @@ within seconds of a change:
 | `user.deleted`    | `user_id`                                        | the account was deleted for good (after a `member.updated` with `access: false`): erase or anonymize what you keep about the person. Sent to the applications they could use at that moment |
 
 ```ts
-import { verifyWebhook } from "@aegis/sdk";
+import { verifyWebhook } from "@pvx/aegis";
 
 const event = verifyWebhook(process.env.AEGIS_WEBHOOK_SECRET!, req.headers, await req.text()); // throws if it is not from Aegis
 ```
