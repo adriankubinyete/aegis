@@ -232,7 +232,7 @@ Duas regras:
 O que está na sessão envelhece. Se alguém perder um papel, o seu sistema só descobre de um destes jeitos:
 
 - **[Avisos do Aegis](#saber-na-hora-quando-um-acesso-muda)** (recomendado): chegam em segundos.
-- **Renovar o token:** peça também o escopo `offline_access` e troque o `refresh_token` a cada poucos minutos. A resposta traz as permissões atuais e um `refresh_token` **novo**, que substitui o anterior. Nunca use o mesmo duas vezes nem em paralelo: o Aegis trata como roubo e encerra tudo. Se a resposta for `invalid_grant`, mande a pessoa entrar de novo.
+- **Renovar o token:** peça também o escopo `offline_access` e troque o `refresh_token` a cada poucos minutos. A resposta traz as permissões atuais e um `refresh_token` **novo**, que substitui o anterior. Nunca use o mesmo duas vezes nem em paralelo: o Aegis trata como roubo e encerra tudo. Ele vence com 30 dias sem uso e, em qualquer caso, 90 dias depois do login. Se a resposta for `invalid_grant`, mande a pessoa entrar de novo.
 
 ## Integrado ao Aegis
 

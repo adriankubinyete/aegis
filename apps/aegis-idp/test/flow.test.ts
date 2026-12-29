@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
 import { Client, type Ctx, giveAegis, pkce, setup } from "./helpers";
 
@@ -512,6 +513,28 @@ describe("OIDC", () => {
     const metrics = (await newClient().req("GET", "/metrics", { headers: { authorization: "Bearer test-metrics-token-1234" } })).body;
     expect(metrics).toMatch(/aegis_refresh_token_reuse_total \d+/);
     expect(metrics).not.toMatch(/aegis_refresh_token_reuse_total 0\n/);
+  });
+  test("90 days after the sign-in no refresh works, however often it was used", async () => {
+    const DAY = 24 * 3600_000;
+    const { db } = c.services;
+    const rowOf = (rt: string) =>
+      db.refreshToken.findUniqueOrThrow({ where: { tokenHash: createHash("sha256").update(rt).digest("hex") }, include: { family: true } });
+    const t = await getTokens(carol);
+    const { familyId, expiresAt } = await rowOf(t.refresh_token);
+    expect(Math.round((expiresAt.getTime() - Date.now()) / DAY)).toBe(30); // unused: 30 days
+    const signedIn = (daysAgo: number) =>
+      db.refreshFamily.update({ where: { id: familyId }, data: { authTime: new Date(Date.now() - daysAgo * DAY) } });
+
+    await signedIn(80);
+    const r = await refreshReq(t.refresh_token);
+    ok(r);
+    const next = await rowOf(r.json().refresh_token);
+    expect(next.expiresAt.getTime()).toBe(next.family.authTime.getTime() + 90 * DAY); // 10 days left, not 30 more
+
+    await signedIn(90); // a token made before the limit existed may still say it is valid
+    const late = await refreshReq(r.json().refresh_token);
+    ok(late, 400);
+    expect(late.json().error).toBe("invalid_grant");
   });
   test("concurrent use of one refresh token lets exactly one win", async () => {
     const t = await getTokens(carol);

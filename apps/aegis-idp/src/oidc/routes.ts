@@ -282,7 +282,7 @@ export const oidcRoutes =
             tag: "OIDC",
             summary: "Token endpoint",
             description:
-              "Exchanges an authorization code (with the PKCE verifier) or a refresh token. With `client_credentials`, a confidential application with provisioning on gets its own token for `/v1` (no person, no refresh token). Confidential clients authenticate with `client_secret_basic` or `client_secret_post`; public clients send `client_id` only. Refresh tokens are issued only with the `offline_access` scope and rotate on every use; reusing a rotated token revokes the whole family. Responses carry `Cache-Control: no-store`. Errors follow RFC 6749 §5.2.",
+              "Exchanges an authorization code (with the PKCE verifier) or a refresh token. With `client_credentials`, a confidential application with provisioning on gets its own token for `/v1` (no person, no refresh token). Confidential clients authenticate with `client_secret_basic` or `client_secret_post`; public clients send `client_id` only. Refresh tokens are issued only with the `offline_access` scope and rotate on every use; reusing a rotated token revokes the whole family. They expire after 30 days without use, and 90 days after the sign-in in any case: then `invalid_grant`. Responses carry `Cache-Control: no-store`. Errors follow RFC 6749 §5.2.",
             who: "Applications (server side).",
             auth: "none",
             errors: [429],

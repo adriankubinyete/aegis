@@ -18,6 +18,8 @@ const rand = (prefix: string) => `${prefix}${randomBytes(32).toString("base64url
 const VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
 
 const PROVISIONING = "provisioning";
+/** However much a refresh token is used, 90 days after the sign-in the person signs in again. */
+const signInEnds = (authTime: Date) => authTime.getTime() + 90 * 24 * 3600_000;
 
 type App = Application;
 
@@ -240,7 +242,8 @@ export class PrismaOidcService implements OidcService {
       throw new OAuthError("invalid_grant", "Refresh token reuse detected; session revoked", 400, tok.family.userId);
     };
     if (tok.usedAt) return reuse();
-    if (tok.family.revokedAt || tok.expiresAt <= now) throw new OAuthError("invalid_grant", "Invalid refresh token");
+    if (tok.family.revokedAt || tok.expiresAt <= now || signInEnds(tok.family.authTime) <= now.getTime())
+      throw new OAuthError("invalid_grant", "Invalid refresh token");
     const claimed = await this.db.refreshToken.updateMany({ where: { id: tok.id, usedAt: null }, data: { usedAt: now } });
     if (claimed.count !== 1) return reuse(); // lost a race with a concurrent use of the same token
 
@@ -318,9 +321,13 @@ export class PrismaOidcService implements OidcService {
     if (scopes.includes("offline_access")) {
       const rt = rand("aegis_rt_");
       await this.db.refreshToken.create({
-        data: { familyId, tokenHash: sha(rt), expiresAt: new Date(Date.now() + env.REFRESH_TOKEN_TTL * 1000) },
+        data: {
+          familyId,
+          tokenHash: sha(rt),
+          expiresAt: new Date(Math.min(Date.now() + env.REFRESH_TOKEN_TTL * 1000, signInEnds(g.authTime))),
+        },
       });
-      out.refresh_token = rt; // ponytail: sliding expiry, no absolute family lifetime cap; add one if policy needs it
+      out.refresh_token = rt;
     }
     return out as TokenBody;
   }

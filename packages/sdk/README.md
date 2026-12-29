@@ -80,7 +80,7 @@ The access token lasts 5 minutes by default. Roles and permissions only change i
 const renewed = await aegis.refresh(tokens.refresh_token!);
 ```
 
-Store the new `refresh_token` and discard the old one. Run one refresh at a time per session: using the same token twice counts as theft, and the person has to sign in again.
+Store the new `refresh_token` and discard the old one. Run one refresh at a time per session: using the same token twice counts as theft, and the person has to sign in again. The same happens after 30 days without a refresh, and always 90 days after the sign-in.
 
 #### Confirm who it is before something sensitive
 
@@ -253,7 +253,7 @@ O access token dura 5 minutos por padrão. Papéis e permissões só mudam em um
 const renewed = await aegis.refresh(tokens.refresh_token!);
 ```
 
-Guarde o novo `refresh_token` e descarte o antigo. Faça uma renovação por vez em cada sessão: usar o mesmo token duas vezes conta como roubo, e a pessoa precisa entrar de novo.
+Guarde o novo `refresh_token` e descarte o antigo. Faça uma renovação por vez em cada sessão: usar o mesmo token duas vezes conta como roubo, e a pessoa precisa entrar de novo. O mesmo acontece após 30 dias sem renovar e, em qualquer caso, 90 dias depois do login.
 
 #### Confirmar quem é antes de algo sensível
 

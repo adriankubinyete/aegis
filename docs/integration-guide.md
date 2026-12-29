@@ -108,7 +108,7 @@ Request `offline_access` to receive a refresh token. Rotate on every use:
 body: new URLSearchParams({ grant_type: "refresh_token", refresh_token, client_id: CLIENT_ID });
 ```
 
-Each response carries a **new** refresh token; store it and discard the old one. Using an old one again (or two requests racing with the same token) is treated as theft: the whole token family is revoked and the user must sign in again. So serialize refreshes per session. `invalid_grant` means: send the user through login.
+Each response carries a **new** refresh token; store it and discard the old one. Using an old one again (or two requests racing with the same token) is treated as theft: the whole token family is revoked and the user must sign in again. So serialize refreshes per session. A refresh token expires after 30 days without use, and 90 days after the sign-in none works, however often it was used. `invalid_grant` means: send the user through login.
 
 ## 6. Logout
 
