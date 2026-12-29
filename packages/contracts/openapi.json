@@ -712,7 +712,7 @@
         "tags": [
           "Session"
         ],
-        "description": "Revokes the current session and clears the cookie. On the console's own address it ends the sign-in session too.\n\n**Who may call:** Any authenticated user.\n\n**Side effects:** The session is revoked server-side; refresh tokens are unaffected.\n\n**Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Ends the current session, clears the cookie and tells every application entered with it (back-channel logout). On the console's own address it ends the sign-in session too.\n\n**Who may call:** Any authenticated user.\n\n**Side effects:** The session and its refresh tokens are revoked.\n\n**Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).",
         "security": [
           {
             "cookieAuth": [],
@@ -3643,7 +3643,7 @@
         "tags": [
           "OIDC"
         ],
-        "description": "RP-initiated logout. Ends the Aegis session and revokes the refresh tokens of the session in `id_token_hint`. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.\n\n**Who may call:** Browsers.\n\n**Errors:** `400`; all use the uniform error body (`ErrorResponse`).",
+        "description": "RP-initiated logout. Ends the Aegis session, revokes its refresh tokens and tells every application entered with it (back-channel logout). When the client in `id_token_hint` is `INTEGRATED`, only its own refresh tokens end and the Aegis session stays. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.\n\n**Who may call:** Browsers.\n\n**Errors:** `400`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -3705,7 +3705,7 @@
         "tags": [
           "OIDC"
         ],
-        "description": "RP-initiated logout. Ends the Aegis session and revokes the refresh tokens of the session in `id_token_hint`. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.\n\n**Who may call:** Browsers.\n\n**Errors:** `400`; all use the uniform error body (`ErrorResponse`).",
+        "description": "RP-initiated logout. Ends the Aegis session, revokes its refresh tokens and tells every application entered with it (back-channel logout). When the client in `id_token_hint` is `INTEGRATED`, only its own refresh tokens end and the Aegis session stays. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.\n\n**Who may call:** Browsers.\n\n**Errors:** `400`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -4851,6 +4851,11 @@
                         "type": "string"
                       }
                     },
+                    "backchannelLogoutUri": {
+                      "nullable": true,
+                      "description": "its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told",
+                      "type": "string"
+                    },
                     "requireMfa": {
                       "type": "boolean"
                     },
@@ -4900,6 +4905,7 @@
                     "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
+                    "backchannelLogoutUri",
                     "requireMfa",
                     "brandColor",
                     "googleLogin",
@@ -5138,6 +5144,11 @@
                               "type": "string"
                             }
                           },
+                          "backchannelLogoutUri": {
+                            "nullable": true,
+                            "description": "its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told",
+                            "type": "string"
+                          },
                           "requireMfa": {
                             "type": "boolean"
                           },
@@ -5182,6 +5193,7 @@
                           "clientSecretHint",
                           "redirectUris",
                           "postLogoutRedirectUris",
+                          "backchannelLogoutUri",
                           "requireMfa",
                           "brandColor",
                           "googleLogin",
@@ -5338,6 +5350,11 @@
                         "type": "string"
                       }
                     },
+                    "backchannelLogoutUri": {
+                      "nullable": true,
+                      "description": "its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told",
+                      "type": "string"
+                    },
                     "requireMfa": {
                       "type": "boolean"
                     },
@@ -5382,6 +5399,7 @@
                     "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
+                    "backchannelLogoutUri",
                     "requireMfa",
                     "brandColor",
                     "googleLogin",
@@ -5462,7 +5480,7 @@
         "tags": [
           "Applications"
         ],
-        "description": "Changes `name`, `kind`, `redirectUris`, `postLogoutRedirectUris` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.\n\n**Who may call:** catalog:manage (reading: catalog:read).\n\n**Side effects:** Takes effect for new authorizations immediately. `requireMfa=true` makes every sign-in to this application require a passkey. `kind=INTEGRATED` takes roles and permissions out of its tokens and keeps them stored; `kind=CONTROLLED` brings them back, and where every member could enter, each one keeps the access as their own.\n\n**Audit event:** `application.update`\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Changes `name`, `kind`, `redirectUris`, `postLogoutRedirectUris`, `backchannelLogoutUri` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.\n\n**Who may call:** catalog:manage (reading: catalog:read).\n\n**Side effects:** Takes effect for new authorizations immediately. `requireMfa=true` makes every sign-in to this application require a passkey. `kind=INTEGRATED` takes roles and permissions out of its tokens and keeps them stored; `kind=CONTROLLED` brings them back, and where every member could enter, each one keeps the access as their own.\n\n**Audit event:** `application.update`\n\n**Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -5516,6 +5534,12 @@
                       "type": "string",
                       "maxLength": 2000
                     }
+                  },
+                  "backchannelLogoutUri": {
+                    "description": "its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told",
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 2000
                   }
                 },
                 "additionalProperties": false
@@ -5591,6 +5615,11 @@
                         "type": "string"
                       }
                     },
+                    "backchannelLogoutUri": {
+                      "nullable": true,
+                      "description": "its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told",
+                      "type": "string"
+                    },
                     "requireMfa": {
                       "type": "boolean"
                     },
@@ -5635,6 +5664,7 @@
                     "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
+                    "backchannelLogoutUri",
                     "requireMfa",
                     "brandColor",
                     "googleLogin",
@@ -5699,6 +5729,21 @@
               "application/json": {
                 "schema": {
                   "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Well-formed request that violates a domain rule, e.g. a role or permission of another application.",
                   "allOf": [
                     {
                       "$ref": "#/components/schemas/ErrorResponse"
@@ -5931,6 +5976,11 @@
                         "type": "string"
                       }
                     },
+                    "backchannelLogoutUri": {
+                      "nullable": true,
+                      "description": "its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told",
+                      "type": "string"
+                    },
                     "requireMfa": {
                       "type": "boolean"
                     },
@@ -5975,6 +6025,7 @@
                     "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
+                    "backchannelLogoutUri",
                     "requireMfa",
                     "brandColor",
                     "googleLogin",
@@ -6124,6 +6175,11 @@
                         "type": "string"
                       }
                     },
+                    "backchannelLogoutUri": {
+                      "nullable": true,
+                      "description": "its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told",
+                      "type": "string"
+                    },
                     "requireMfa": {
                       "type": "boolean"
                     },
@@ -6168,6 +6224,7 @@
                     "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
+                    "backchannelLogoutUri",
                     "requireMfa",
                     "brandColor",
                     "googleLogin",
@@ -6416,6 +6473,11 @@
                         "type": "string"
                       }
                     },
+                    "backchannelLogoutUri": {
+                      "nullable": true,
+                      "description": "its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told",
+                      "type": "string"
+                    },
                     "requireMfa": {
                       "type": "boolean"
                     },
@@ -6460,6 +6522,7 @@
                     "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
+                    "backchannelLogoutUri",
                     "requireMfa",
                     "brandColor",
                     "googleLogin",
@@ -6626,6 +6689,11 @@
                         "type": "string"
                       }
                     },
+                    "backchannelLogoutUri": {
+                      "nullable": true,
+                      "description": "its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told",
+                      "type": "string"
+                    },
                     "requireMfa": {
                       "type": "boolean"
                     },
@@ -6670,6 +6738,7 @@
                     "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
+                    "backchannelLogoutUri",
                     "requireMfa",
                     "brandColor",
                     "googleLogin",
@@ -6836,6 +6905,11 @@
                         "type": "string"
                       }
                     },
+                    "backchannelLogoutUri": {
+                      "nullable": true,
+                      "description": "its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told",
+                      "type": "string"
+                    },
                     "requireMfa": {
                       "type": "boolean"
                     },
@@ -6885,6 +6959,7 @@
                     "clientSecretHint",
                     "redirectUris",
                     "postLogoutRedirectUris",
+                    "backchannelLogoutUri",
                     "requireMfa",
                     "brandColor",
                     "googleLogin",

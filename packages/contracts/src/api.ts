@@ -295,11 +295,11 @@ export interface paths {
         };
         /**
          * Sign out
-         * @description Revokes the current session and clears the cookie. On the console's own address it ends the sign-in session too.
+         * @description Ends the current session, clears the cookie and tells every application entered with it (back-channel logout). On the console's own address it ends the sign-in session too.
          *
          *     **Who may call:** Any authenticated user.
          *
-         *     **Side effects:** The session is revoked server-side; refresh tokens are unaffected.
+         *     **Side effects:** The session and its refresh tokens are revoked.
          *
          *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
@@ -2471,7 +2471,7 @@ export interface paths {
         };
         /**
          * End session (GET)
-         * @description RP-initiated logout. Ends the Aegis session and revokes the refresh tokens of the session in `id_token_hint`. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.
+         * @description RP-initiated logout. Ends the Aegis session, revokes its refresh tokens and tells every application entered with it (back-channel logout). When the client in `id_token_hint` is `INTEGRATED`, only its own refresh tokens end and the Aegis session stays. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.
          *
          *     **Who may call:** Browsers.
          *
@@ -2505,7 +2505,7 @@ export interface paths {
         put?: never;
         /**
          * End session (POST)
-         * @description RP-initiated logout. Ends the Aegis session and revokes the refresh tokens of the session in `id_token_hint`. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.
+         * @description RP-initiated logout. Ends the Aegis session, revokes its refresh tokens and tells every application entered with it (back-channel logout). When the client in `id_token_hint` is `INTEGRATED`, only its own refresh tokens end and the Aegis session stays. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.
          *
          *     **Who may call:** Browsers.
          *
@@ -3126,6 +3126,8 @@ export interface paths {
                                 clientSecretHint: string | null;
                                 redirectUris: string[];
                                 postLogoutRedirectUris: string[];
+                                /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                                backchannelLogoutUri: string | null;
                                 requireMfa: boolean;
                                 /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                                 brandColor: string | null;
@@ -3261,6 +3263,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -3374,6 +3378,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -3519,7 +3525,7 @@ export interface paths {
         head?: never;
         /**
          * Update an application
-         * @description Changes `name`, `kind`, `redirectUris`, `postLogoutRedirectUris` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.
+         * @description Changes `name`, `kind`, `redirectUris`, `postLogoutRedirectUris`, `backchannelLogoutUri` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.
          *
          *     **Who may call:** catalog:manage (reading: catalog:read).
          *
@@ -3527,7 +3533,7 @@ export interface paths {
          *
          *     **Audit event:** `application.update`
          *
-         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         *     **Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).
          */
         patch: {
             parameters: {
@@ -3556,6 +3562,8 @@ export interface paths {
                         kind?: "CONTROLLED" | "INTEGRATED";
                         redirectUris?: string[];
                         postLogoutRedirectUris?: string[];
+                        /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                        backchannelLogoutUri?: string | null;
                     };
                 };
             };
@@ -3582,6 +3590,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -3630,6 +3640,15 @@ export interface paths {
                 };
                 /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3701,6 +3720,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -3802,6 +3823,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -3990,6 +4013,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -4114,6 +4139,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -4240,6 +4267,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;

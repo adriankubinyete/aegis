@@ -825,6 +825,11 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
       "type": "string",
       "maxLength": 2000
      }
+    },
+    "backchannelLogoutUri": {
+     "nullable": true,
+     "type": "string",
+     "maxLength": 2000
     }
    },
    "additionalProperties": false

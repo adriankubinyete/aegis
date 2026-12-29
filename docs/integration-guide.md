@@ -112,7 +112,21 @@ Each response carries a **new** refresh token; store it and discard the old one.
 
 ## 6. Logout
 
-`GET {issuer}/logout?id_token_hint=<id_token>&post_logout_redirect_uri=<registered URI>&state=…`. The redirect URI must be pre-registered (exact match). This ends the Aegis session and revokes its refresh tokens; access tokens already issued live until `exp`.
+`GET {issuer}/logout?id_token_hint=<id_token>&post_logout_redirect_uri=<registered URI>&state=…`. The redirect URI must be pre-registered (exact match). This ends the Aegis session, revokes its refresh tokens and tells every application the person entered with it; access tokens already issued live until `exp`.
+
+An `INTEGRATED` application only ends its own session: it needs no call to Aegis. If it does call `/logout`, only its own refresh tokens end, and the person stays signed in to Aegis and to the other applications.
+
+**Being told** ([OpenID Connect Back-Channel Logout](https://openid.net/specs/openid-connect-backchannel-1_0.html)): with an address in "Aviso de saída", on the application's page, your server gets a `POST` with the form field `logout_token` when the person leaves Aegis or another controlled application.
+
+```ts
+const { sub, sid } = await aegis.verifyLogoutToken(String((await req.formData()).get("logout_token"))); // throws if it is not from Aegis
+```
+
+- Keep the `sid` claim in your session. End every session that has it, and answer `200` even when there is none.
+- A session opened with a password of your own has no `sid` and stays.
+- Without the SDK: a JWT signed like the others, with `typ` `logout+jwt`, `iss`, `aud` (your `client_id`), `sub`, `sid`, `events` with the member `http://schemas.openid.net/event/backchannel-logout`, and never a `nonce`. It lives two minutes.
+- Anything but `2xx` within 10 seconds is tried again for about two days, with a new token each time.
+- A session that only expires, a suspension or a new password sends no logout token: section 8 covers the last two.
 
 `GET {issuer}/userinfo` with the access token returns `sub`, org claims and (by scope) `name`, `picture` and `email`.
 
@@ -182,4 +196,4 @@ A small application that uses all of this is in `examples/demo-ramal`: run it wi
 
 ## Not supported (v1)
 
-Implicit/hybrid flows, `response_mode` other than `query`, `plain` PKCE, `prompt=consent|select_account`, request objects (`request`, `request_uri`), dynamic client registration, token introspection/revocation endpoints (RFC 7662/7009), `client_secret_jwt`/`private_key_jwt`, device flow, front/back-channel logout, `at_hash`/`c_hash`, claims parameter, pairwise subjects, encrypted tokens, alg other than RS256, SCIM/provisioning. Unknown scopes are ignored. `email_verified` is `true` once the person used a link that Aegis sent by email.
+Implicit/hybrid flows, `response_mode` other than `query`, `plain` PKCE, `prompt=consent|select_account`, request objects (`request`, `request_uri`), dynamic client registration, token introspection/revocation endpoints (RFC 7662/7009), `client_secret_jwt`/`private_key_jwt`, device flow, front-channel logout, `at_hash`/`c_hash`, claims parameter, pairwise subjects, encrypted tokens, alg other than RS256, SCIM/provisioning. Unknown scopes are ignored. `email_verified` is `true` once the person used a link that Aegis sent by email.

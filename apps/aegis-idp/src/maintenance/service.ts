@@ -10,7 +10,7 @@ const BATCH = 1000;
 /**
  * Table and condition of each kind, in order; $1 is the cut-off. Constants: nothing here comes from a request.
  * Tokens go before families: a sign-in kept alive loses its spent tokens, and a family goes only when ended, or old with
- * no token left (a new one has none for an instant).
+ * no token left (a new one has none for an instant) and no session: it says which applications to tell about a logout.
  */
 const RULES: [keyof Purged, table: string, where: string][] = [
   ["sessions", "Session", `"expiresAt" < $1::timestamp OR "revokedAt" < $1::timestamp`],
@@ -20,7 +20,7 @@ const RULES: [keyof Purged, table: string, where: string][] = [
   [
     "refreshFamilies",
     "RefreshFamily",
-    `"revokedAt" < $1::timestamp OR ("createdAt" < $1::timestamp AND NOT EXISTS (SELECT 1 FROM "RefreshToken" t WHERE t."familyId" = x."id"))`,
+    `"revokedAt" < $1::timestamp OR ("createdAt" < $1::timestamp AND NOT EXISTS (SELECT 1 FROM "RefreshToken" t WHERE t."familyId" = x."id") AND NOT EXISTS (SELECT 1 FROM "Session" s WHERE s."id" = x."sid"))`,
   ],
   ["passwordLinks", "OneTimeToken", `"expiresAt" < $1::timestamp`],
   ["invitationLinks", "InvitationLink", `"expiresAt" < $1::timestamp`],

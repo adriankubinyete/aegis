@@ -16,6 +16,7 @@ export type AegisConfig = {
 
 /** seconds the clocks of your server and of Aegis may differ */
 const CLOCK_SKEW = 10;
+const LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout";
 
 /** Minimal OIDC relying-party helper: Authorization Code + PKCE (S256), refresh, and access-token verification via JWKS. */
 export function createAegis(cfg: AegisConfig) {
@@ -99,6 +100,22 @@ export function createAegis(cfg: AegisConfig) {
       const { payload, protectedHeader } = await jwtVerify(jwt, jwks, { issuer, audience: cfg.clientId, algorithms: ["RS256"] });
       if (protectedHeader.typ !== "at+jwt") throw new Error("not an access token");
       return payload as unknown as AccessTokenClaims;
+    },
+    /**
+     * For the address Aegis calls when a person signs out (form field `logout_token`). Throws if it is not from Aegis.
+     * End every session you keep with this `sid`, and answer 200 even when there is none.
+     */
+    async verifyLogoutToken(jwt: string) {
+      const { payload, protectedHeader } = await jwtVerify(jwt, jwks, {
+        issuer,
+        audience: cfg.clientId,
+        algorithms: ["RS256"],
+        clockTolerance: CLOCK_SKEW,
+        requiredClaims: ["iat", "exp", "jti", "sub", "sid", "events"],
+      });
+      const events = payload.events as Record<string, unknown> | null;
+      if (protectedHeader.typ !== "logout+jwt" || !events?.[LOGOUT_EVENT] || "nonce" in payload) throw new Error("not a logout token");
+      return { sub: payload.sub!, sid: payload.sid as string };
     },
     logoutUrl: (idTokenHint: string, postLogoutRedirectUri?: string) => {
       const q = new URLSearchParams({ id_token_hint: idTokenHint });

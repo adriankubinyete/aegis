@@ -170,10 +170,17 @@ export async function buildApp(
     users,
     authz,
     sealer: sealer(env.KEY_ENCRYPTION_KEY),
+    logoutToken: (clientId, sub, sid) => oidc.logoutToken(clientId, sub, sid),
     metrics,
     production: env.NODE_ENV === "production",
     warn: (msg, err) => app.log.warn({ ns: "webhooks", err: (err as Error).message }, msg),
   });
+  /** the person left: this session, its tokens and what each application opened with it */
+  const endSession = async (sid: string) => {
+    await auth.revokeSession(sid); // first: no code is exchanged after the applications are listed
+    await webhooks.sessionEnded(sid);
+    await oidc.revoke({ sid });
+  };
   const google =
     opts.google ??
     (env.GOOGLE_CLIENT_ID
@@ -394,6 +401,7 @@ export async function buildApp(
       refusedIp,
       sites,
       remember,
+      endSession,
     ),
   );
   await app.register(
@@ -425,9 +433,11 @@ export async function buildApp(
   );
   await app.register(totpPlugin(totp, auth, users, audit, guards, env, factors, (id) => orgs.needsSecondFactor(id)));
   await app.register(recoveryPlugin(recovery, auth, audit, guards, env, factors));
-  await app.register(oidcPlugin(oidc, apps, auth, audit, env));
+  await app.register(oidcPlugin(oidc, apps, auth, audit, env, endSession));
   await app.register(usersPlugin(users, aegisPerms, guards));
-  await app.register(applicationsPlugin(apps, audit, guards, (applicationId) => oidc.revoke({ applicationId })));
+  await app.register(
+    applicationsPlugin(apps, audit, guards, (applicationId) => oidc.revoke({ applicationId }), env.NODE_ENV === "production"),
+  );
   await app.register(organizationsPlugin(orgs, audit, guards));
   await app.register(overviewPlugin(new PrismaOverviewService(db, aegisPerms), orgs, guards));
   await app.register(authorizationPlugin(authz, audit, guards));

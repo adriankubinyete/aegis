@@ -33,6 +33,10 @@ export const appDto = z.object({
     .describe("the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field"),
   redirectUris: z.array(z.string()),
   postLogoutRedirectUris: z.array(z.string()),
+  backchannelLogoutUri: z
+    .string()
+    .nullable()
+    .describe("its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told"),
   requireMfa: z.boolean(),
   brandColor: z.string().nullable().describe("the sign-in pages and emails take this app's icon, name and color; null: the Aegis look"),
   googleLogin: z.boolean().describe("its sign-in page offers Google, when the server has it"),
@@ -77,6 +81,11 @@ export const updateAppBody = z
     kind: appKind.optional(),
     redirectUris: z.array(redirectUri).min(1).max(20).optional(),
     postLogoutRedirectUris: z.array(redirectUri).max(20).optional(),
+    backchannelLogoutUri: redirectUri
+      .refine((v) => !/^https?:\/\/[^/?]*@/i.test(v), "must not carry credentials")
+      .nullable()
+      .optional()
+      .describe("its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told"),
   })
   .strict(); // slug is immutable: any attempt is a validation error
 export const secretResponse = appDto.extend({ clientSecret: z.string().nullable().describe("shown once") });

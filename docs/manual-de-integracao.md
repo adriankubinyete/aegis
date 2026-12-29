@@ -59,8 +59,9 @@ Quem faz é a equipe do Aegis, no console. Mande para ela:
 1. O **nome** do sistema e um apelido curto e definitivo (o _slug_, por exemplo `vendas`).
 2. A **URL de retorno**, por exemplo `https://vendas.exemplo.com.br/auth/aegis/callback`. Precisa ser idêntica à que o seu código envia, até a barra no final. Mande também a de desenvolvimento.
 3. A **URL pós-logout**, para onde a pessoa vai depois de sair. É opcional.
-4. O **tipo**: controlado ou integrado.
-5. Se o sistema tem servidor (**confidencial**) ou roda só no navegador ou celular (**público**).
+4. O **endereço do aviso de saída**, por exemplo `https://vendas.exemplo.com.br/auth/aegis/saida`. É opcional; veja [Sair](#sair).
+5. O **tipo**: controlado ou integrado.
+6. Se o sistema tem servidor (**confidencial**) ou roda só no navegador ou celular (**público**).
 
 Você recebe:
 
@@ -159,6 +160,7 @@ O que vem em `pessoa`:
 | `picture`                        | O link da foto, para usar num `<img>`. Só vem se houver foto, e muda quando ela muda: atualize a cada login |
 | `email_verified`                 | `true` se a pessoa já abriu um link que o Aegis mandou para esse e-mail                                     |
 | `org_id`, `org_slug`, `org_role` | A organização, e o papel dela **na organização** (`OWNER`, `ADMIN`, `MEMBER`)                               |
+| `sid`                            | A sessão dela no Aegis. Guarde na sua sessão: o aviso de saída usa                                          |
 | `auth_time`                      | Quando ela se autenticou, em segundos. Guarde na sessão                                                     |
 | `acr`                            | A força do login: `urn:aegis:acr:password`, `urn:aegis:acr:mfa` ou `urn:aegis:acr:phr` (chave de acesso)    |
 
@@ -384,7 +386,7 @@ POST /auth/aegis/confirmar          a tela de senha
     confirmarVinculo(banco, pessoa, usuarioId);  apaga sessao.vinculo;  abre a sessão
 ```
 
-Guarde na sessão, além do usuário: o `sub`, o `org_id`, o `auth_time` e que ela foi aberta pelo Aegis. Você vai precisar disso para os avisos.
+Guarde na sessão, além do usuário: o `sub`, o `sid`, o `org_id`, o `auth_time` e que ela foi aberta pelo Aegis. Você vai precisar disso para os avisos.
 
 ### 5. Decisões que são suas
 
@@ -488,16 +490,47 @@ Não apague o usuário com `access: false`, porque pode ser temporário. Com `us
 
 ## Sair
 
-Há duas escolhas:
+Seu sistema tem **um** botão de sair. O que ele faz depende do tipo:
 
-- **Sair só do seu sistema:** apague a sua sessão. A pessoa segue conectada no Aegis, e o próximo login pode nem pedir a senha. É o comum no integrado.
-- **Sair de tudo:** apague a sua sessão e redirecione para
+- **Integrado:** apague a sua sessão, e só. A pessoa segue conectada no Aegis, e o próximo login pode nem pedir a senha.
+- **Controlado:** sai de tudo. Apague a sua sessão e redirecione para
 
   ```
   {issuer}/logout?id_token_hint=<id_token>&post_logout_redirect_uri=<a URL pós-logout cadastrada>
   ```
 
-  Para isso, guarde o `id_token` na sessão.
+  Para isso, guarde o `id_token` na sessão. O Aegis encerra a sessão dele e avisa os outros sistemas em que a pessoa entrou.
+
+> **Computador compartilhado:** no integrado, sair do seu sistema não sai do Aegis. Quem usa um computador de todos precisa sair também pelo Aegis.
+
+### Receber o aviso de saída
+
+Quando a pessoa sai do Aegis, ou de um aplicativo controlado, o Aegis chama o seu **aviso de saída**. Vale para os dois tipos. É um `POST` de formulário com um campo, `logout_token`, no padrão [OpenID Connect Back-Channel Logout](https://openid.net/specs/openid-connect-backchannel-1_0.html).
+
+```ts title=saida.ts
+import { createRemoteJWKSet, jwtVerify } from "jose";
+
+const issuer = process.env.AEGIS_ISSUER!;
+const chaves = createRemoteJWKSet(new URL(`${issuer}/jwks.json`));
+const EVENTO = "http://schemas.openid.net/event/backchannel-logout";
+
+/** Devolve o `sid` das sessões a encerrar. Lança um erro se o aviso não veio do Aegis. */
+export async function sessaoEncerrada(logoutToken: string): Promise<string> {
+  const { payload } = await jwtVerify(logoutToken, chaves, {
+    issuer,
+    audience: process.env.AEGIS_CLIENT_ID!,
+    algorithms: ["RS256"],
+    typ: "logout+jwt",
+    requiredClaims: ["exp", "sid", "events"],
+  });
+  if (!(payload.events as Record<string, unknown>)[EVENTO] || "nonce" in payload) throw new Error("não é um aviso de saída");
+  return payload.sid as string;
+}
+```
+
+- Encerre todas as sessões com esse `sid` e responda `200`, mesmo se não houver nenhuma. Se o token não for válido, responda `400`.
+- Quem entrou com a senha do **seu** sistema não tem `sid` e continua conectado.
+- Responda em até 10 segundos. Se falhar, o Aegis tenta de novo por cerca de dois dias.
 
 ## Confirmar a identidade antes de algo sensível
 

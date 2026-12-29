@@ -76,6 +76,8 @@ export class PrismaOidcService implements OidcService {
       userinfo_endpoint: `${i}/userinfo`,
       jwks_uri: `${i}/jwks.json`,
       end_session_endpoint: `${i}/logout`,
+      backchannel_logout_supported: true,
+      backchannel_logout_session_supported: true,
       response_types_supported: ["code"],
       response_modes_supported: ["query"],
       grant_types_supported: ["authorization_code", "refresh_token", "client_credentials"],
@@ -346,6 +348,11 @@ export class PrismaOidcService implements OidcService {
   }
 
   // ---- /userinfo, logout
+  logoutToken(clientId: string, sub: string, sid: string) {
+    const iat = Math.floor(Date.now() / 1000);
+    const events = { "http://schemas.openid.net/event/backchannel-logout": {} };
+    return this.sign({ iss: this.issuer, sub, aud: clientId, iat, exp: iat + 120, jti: crypto.randomUUID(), sid, events }, "logout+jwt");
+  }
   async verify(token: string, opts: { typ?: string; ignoreExpiry?: boolean } = {}) {
     const { payload, protectedHeader } = await jwtVerify(token, createLocalJWKSet(await this.keys.jwks()), {
       issuer: this.issuer,

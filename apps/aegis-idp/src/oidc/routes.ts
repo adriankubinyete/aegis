@@ -171,6 +171,7 @@ export const oidcRoutes =
     auth: AuthService,
     audit: AuditService,
     env: Pick<Env, "RATE_LIMIT_MAX">,
+    endSession: (sid: string) => Promise<void>,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     // OAuth endpoints use RFC 6749 errors instead of the uniform JSON error shape.
@@ -334,34 +335,47 @@ export const oidcRoutes =
     app.post("/userinfo", { schema: { ...uiSchema, summary: "UserInfo (POST)" } }, userinfo);
 
     // ---- RP-initiated logout
-    /** Ends the session named in id_token_hint; returns where to redirect, only for an exactly registered URI. */
-    const endHintedSession = async (hint: string, q: { post_logout_redirect_uri?: string; state?: string }, reqId: string) => {
+    type LogoutQuery = { id_token_hint?: string; post_logout_redirect_uri?: string; state?: string };
+    /** Who asks, by their id_token (expired is fine); null: none, or not one of ours. */
+    const hinted = async (hint: string | undefined, reqId: string) => {
+      if (!hint) return null;
       try {
         const p = await oidc.verify(hint, { ignoreExpiry: true });
-        if (typeof p.sid === "string") {
-          await auth.revokeSession(p.sid);
-          await oidc.revoke({ sid: p.sid });
-        }
-        await audit.record({ action: "oidc.logout", actorId: p.sub, requestId: reqId });
         const client = typeof p.aud === "string" ? await apps.getByClientId(p.aud) : null;
-        const uri = q.post_logout_redirect_uri;
-        return uri && client?.postLogoutRedirectUris.includes(uri) ? withParams(uri, { state: q.state }) : undefined;
+        return { userId: p.sub, sid: typeof p.sid === "string" ? p.sid : null, client };
       } catch (e) {
         app.log.warn({ ns: "oidc", reqId, err: (e as Error).message }, "logout hint refused");
-        return undefined; // invalid hint: the cookie session is still signed out, never redirect
+        return null; // the cookie session is still signed out, never redirect
       }
     };
-    const logout = async (
-      q: { id_token_hint?: string; post_logout_redirect_uri?: string; state?: string },
-      cookie: string | undefined,
-      reqId: string,
-      reply: FastifyReply,
-    ) => {
+    /** Leaves everything: the session of the hint and the one of this browser, which may be another. */
+    const leaveAll = async (hintSid: string | null | undefined, cookie: string | undefined) => {
+      const mine = (await auth.resolve(cookie))?.sid;
+      for (const sid of new Set([hintSid, mine])) if (sid) await endSession(sid);
       await auth.revokeToken(cookie);
-      const redirect = q.id_token_hint ? await endHintedSession(q.id_token_hint, q, reqId) : undefined;
+    };
+    /** true: only this application was left. Aegis is just the way in to an integrated one, so leaving it leaves nothing else. */
+    const leave = async (by: Awaited<ReturnType<typeof hinted>>, cookie: string | undefined, reply: FastifyReply) => {
+      if (by?.client?.kind === "INTEGRATED" && by.sid) {
+        await oidc.revoke({ sid: by.sid, applicationId: by.client.id });
+        return true;
+      }
+      await leaveAll(by?.sid, cookie);
       reply.clearCookie(SID_COOKIE, { path: "/" });
-      return redirect
-        ? reply.redirect(redirect, 303)
+      return false;
+    };
+    const logout = async (q: LogoutQuery, cookie: string | undefined, reqId: string, reply: FastifyReply) => {
+      const by = await hinted(q.id_token_hint, reqId);
+      const client = by?.client;
+      const onlyIt = await leave(by, cookie, reply);
+      if (by) await audit.record({ action: "oidc.logout", actorId: by.userId, applicationId: client?.id, requestId: reqId });
+      const uri = q.post_logout_redirect_uri; // only an exactly registered one
+      if (uri && client?.postLogoutRedirectUris.includes(uri)) return reply.redirect(withParams(uri, { state: q.state }), 303);
+      return onlyIt
+        ? reply.view("message.eta", {
+            title: `Você saiu: ${client!.name}`,
+            message: "Sua conta do Aegis continua conectada neste navegador.",
+          })
         : reply.view("message.eta", { title: "Você saiu", message: "Você já pode fechar esta página." });
     };
     const lo = <P extends Parts>(summary: string, parts: P) =>
@@ -370,7 +384,7 @@ export const oidcRoutes =
           tag: "OIDC",
           summary,
           description:
-            "RP-initiated logout. Ends the Aegis session and revokes the refresh tokens of the session in `id_token_hint`. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.",
+            "RP-initiated logout. Ends the Aegis session, revokes its refresh tokens and tells every application entered with it (back-channel logout). When the client in `id_token_hint` is `INTEGRATED`, only its own refresh tokens end and the Aegis session stays. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.",
           who: "Browsers.",
           auth: "none",
           errors: [],

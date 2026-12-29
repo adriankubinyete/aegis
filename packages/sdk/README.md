@@ -98,6 +98,15 @@ const logout = aegis.logoutUrl(tokens.id_token!, "https://app.example.com/");
 
 End your own session and redirect to `logout`. The return address must be registered too.
 
+This leaves everything, so it is for applications controlled by Aegis. An integrated one only ends its own session.
+
+When the person leaves Aegis, it calls the "Aviso de saída" address of your application. Keep the `sid` claim in your session, end every session that has it, and answer `200` even when there is none:
+
+```ts
+const form = await req.formData();
+const { sid } = await aegis.verifyLogoutToken(String(form.get("logout_token")));
+```
+
 ### Organizations and people
 
 Needs the "Gerenciar empresas e usuários" option switched on in the application's page, in Aegis.
@@ -270,6 +279,15 @@ const logout = aegis.logoutUrl(tokens.id_token!, "https://app.example.com/");
 ```
 
 Encerre a sua sessão e redirecione para `logout`. O endereço de retorno também precisa estar cadastrado.
+
+Isso sai de tudo, então é para aplicativos controlados pelo Aegis. Um integrado só encerra a própria sessão.
+
+Quando a pessoa sai do Aegis, ele chama o endereço de "Aviso de saída" do seu aplicativo. Guarde o `sid` do token na sua sessão, encerre todas as que têm esse `sid` e responda `200` mesmo se não houver nenhuma:
+
+```ts
+const form = await req.formData();
+const { sid } = await aegis.verifyLogoutToken(String(form.get("logout_token")));
+```
 
 ### Organizações e pessoas
 

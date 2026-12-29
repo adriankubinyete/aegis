@@ -41,6 +41,8 @@ export interface WebhooksService {
   retryFailed(applicationId: string): Promise<number>;
   /** The person's password or factors were reset: their applications should end the sessions. */
   signedOut(userId: string): Promise<void>;
+  /** This session ended: tells the server of every application the person entered with it (back-channel logout). */
+  sessionEnded(sid: string): Promise<void>;
   /** Sends everything due now. The loop calls it; tests call it directly. */
   flush(): Promise<void>;
   start(): void;

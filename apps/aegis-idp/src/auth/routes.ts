@@ -104,6 +104,7 @@ export const authRoutes =
     refusedIp: (userId: string, ip: string) => Promise<string | null>,
     sites: Sites,
     remember: RememberBrowser,
+    endSession: (sid: string) => Promise<void>,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
@@ -355,15 +356,16 @@ export const authRoutes =
           {
             tag: "Session",
             summary: "Sign out",
-            description: "Revokes the current session and clears the cookie. On the console's own address it ends the sign-in session too.",
+            description:
+              "Ends the current session, clears the cookie and tells every application entered with it (back-channel logout). On the console's own address it ends the sign-in session too.",
             who: "Any authenticated user.",
-            effects: "The session is revoked server-side; refresh tokens are unaffected.",
+            effects: "The session and its refresh tokens are revoked.",
           },
           { response: { 204: z.null().describe("no content") } },
         ),
       },
       async (req, reply) => {
-        await auth.revokeSession(actorOf(req).sid);
+        await endSession(actorOf(req).sid);
         return reply
           .clearCookie(sites.of(req.headers.host) === "api" ? CONSOLE_COOKIE : SID_COOKIE, { path: "/" })
           .status(204)

@@ -1,12 +1,13 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
-import { notFound } from "../common/errors";
+import { notFound, unprocessable } from "../common/errors";
 import type { Guards } from "../common/guards";
 import { sendImage } from "../common/images";
 import { op } from "../common/openapi";
 import { pageOf, pageQuery, sortQuery } from "../common/paging";
 import { idParam, uuid } from "../common/schemas";
+import { checkTarget } from "../webhooks";
 import type { ApplicationsService } from "./contract";
 import { appDto, createAppBody, iconBody, secretResponse, updateAppBody } from "./schemas";
 import { toDto } from "./service";
@@ -14,7 +15,13 @@ import { toDto } from "./service";
 const who = "catalog:manage (reading: catalog:read).";
 
 export const applicationsRoutes =
-  (apps: ApplicationsService, audit: AuditService, g: Guards, revokeApp: (applicationId: string) => Promise<void>): FastifyPluginAsyncZod =>
+  (
+    apps: ApplicationsService,
+    audit: AuditService,
+    g: Guards,
+    revokeApp: (applicationId: string) => Promise<void>,
+    production: boolean,
+  ): FastifyPluginAsyncZod =>
   async (app) => {
     const tag = "Applications";
     app.post(
@@ -99,17 +106,19 @@ export const applicationsRoutes =
             tag,
             summary: "Update an application",
             description:
-              "Changes `name`, `kind`, `redirectUris`, `postLogoutRedirectUris` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.",
+              "Changes `name`, `kind`, `redirectUris`, `postLogoutRedirectUris`, `backchannelLogoutUri` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.",
             who,
             effects:
               "Takes effect for new authorizations immediately. `requireMfa=true` makes every sign-in to this application require a passkey. `kind=INTEGRATED` takes roles and permissions out of its tokens and keeps them stored; `kind=CONTROLLED` brings them back, and where every member could enter, each one keeps the access as their own.",
             audit: "application.update",
-            errors: [404],
+            errors: [404, 422],
           },
           { params: idParam, body: updateAppBody, response: { 200: appDto } },
         ),
       },
       async (req) => {
+        const refused = req.body.backchannelLogoutUri && (await checkTarget(req.body.backchannelLogoutUri, production));
+        if (refused) throw unprocessable(refused);
         const a = await apps.update(req.params.id, req.body);
         await audit.recordFrom(req, {
           action: "application.update",

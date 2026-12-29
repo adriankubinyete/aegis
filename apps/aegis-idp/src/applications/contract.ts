@@ -16,6 +16,7 @@ export type ApplicationChanges = {
   kind?: AppKind;
   redirectUris?: string[];
   postLogoutRedirectUris?: string[];
+  backchannelLogoutUri?: string | null;
   requireMfa?: boolean;
   provisioning?: boolean;
   brandColor?: string | null;
