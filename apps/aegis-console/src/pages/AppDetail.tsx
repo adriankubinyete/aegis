@@ -3,6 +3,7 @@ import { ChevronRightIcon, ListChecksIcon, PauseCircleIcon, PencilIcon, PlayCirc
 import type * as React from "react";
 import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AppIcon, AppIconEditor } from "@/components/app-icon";
+import { type AppKind, KindField, kindLabel } from "@/components/app-kind";
 import { AppProvisioning } from "@/components/app-provisioning";
 import { AppWebhook } from "@/components/app-webhook";
 import { KvRow } from "@/components/cards";
@@ -150,6 +151,34 @@ const uriField = (label: string, help: string, value: string[], set: (v: string[
     )}
   </Field>
 );
+
+/** What the switch does, said before it is saved. */
+const KIND_CHANGE: Record<AppKind, string> = {
+  INTEGRATED: "Os papéis e as permissões ficam guardados e deixam de ir no token.",
+  CONTROLLED: "Quem já entra continua entrando, e os papéis guardados voltam a valer.",
+};
+/** Who decides what a person may do in the app. */
+function KindRow({ app: a, manage, onDone }: { app: App; manage: boolean; onDone: () => void }) {
+  const [kind, setKind] = useState(a.kind);
+  return (
+    <KvRow label="Tipo" help="Controlado usa os papéis e as permissões do Aegis; integrado usa o Aegis só para o login.">
+      <EditValue
+        manage={manage}
+        label="Tipo do aplicativo"
+        value={kindLabel(a.kind)}
+        onOpen={() => setKind(a.kind)}
+        submit={() => unwrap(client.PATCH("/admin/apps/{id}", { params: { path: { id: a.id } }, body: { kind } }))}
+        ready={kind !== a.kind}
+        onDone={() => (notify("success", "Tipo alterado."), onDone())}
+      >
+        <KindField value={kind} onChange={setKind} />
+        <p className="text-sm text-warn" role="status">
+          {kind !== a.kind && KIND_CHANGE[kind]}
+        </p>
+      </EditValue>
+    </KvRow>
+  );
+}
 
 /** The app's settings as rows, each edited in place: switches act at once, the others open a small form. */
 function AppSettingRows({
@@ -844,7 +873,7 @@ function AppHeader({
           <AppIcon id={a.id} url={a.iconUrl} name={a.name} size={44} />
         )}
         <div className="min-w-0">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <h1 className="min-w-0 text-xl font-semibold">
               {manage ? (
                 <GroupName
@@ -864,6 +893,7 @@ function AppHeader({
               {a.status === "SUSPENDED" ? "Suspenso: ninguém entra" : "Ativo"}
             </Badge>
             <Badge tone={a.confidential ? "info" : "neutral"}>{a.confidential ? "Confidencial" : "Público"}</Badge>
+            {a.kind === "INTEGRATED" && <Badge>Integrado</Badge>}
             {a.requireMfa && <Badge tone="warning">Exige segundo fator</Badge>}
           </div>
           <CopyField value={a.clientId} done="Client ID copiado." label="Copiar o client ID" className="mt-0.5 text-muted-foreground" />
@@ -1000,6 +1030,7 @@ function AppDetails({
             {v}
           </KvRow>
         ))}
+        <KindRow app={a} manage={manage} onDone={onChanged} />
         <AppSettingRows part="uris" app={a} manage={manage} onDone={onChanged} />
         {a.confidential && (
           <KvRow
@@ -1044,7 +1075,7 @@ function appItems(a: App): [string, React.ReactNode, string?][] {
       </code>,
     ],
     [
-      "Tipo",
+      "Cliente",
       a.confidential ? "Confidencial (com client secret)" : "Público (só PKCE)",
       "Confidencial roda num servidor e tem client secret; público roda no navegador ou no celular e usa só PKCE.",
     ],
@@ -1103,6 +1134,22 @@ function useAppActions({
 }
 
 const countsOf = (roles?: Role[], perms?: Perm[]) => ({ roles: roles?.length ?? 0, perms: perms?.length ?? 0 });
+
+/** Only for a controlled app: an integrated one keeps its own permissions, and these wait, stored, for a switch back. */
+const AccessTabs = ({ kind, roles, perms }: { kind: AppKind; roles?: number; perms?: number }) =>
+  kind === "CONTROLLED" && (
+    <>
+      <TabsTrigger value="roles" className={bandTab}>
+        Papéis <TabCount n={roles} />
+      </TabsTrigger>
+      <TabsTrigger value="perms" className={bandTab}>
+        Permissões <TabCount n={perms} />
+      </TabsTrigger>
+      <TabsTrigger value="matrix" className={bandTab}>
+        Matriz
+      </TabsTrigger>
+    </>
+  );
 
 export default function AppDetail({ id }: { id: string }) {
   const manage = usePermissions(null).can("catalog:manage");
@@ -1163,15 +1210,7 @@ export default function AppDetail({ id }: { id: string }) {
             <TabsTrigger value="overview" className={bandTab}>
               Visão geral
             </TabsTrigger>
-            <TabsTrigger value="roles" className={bandTab}>
-              Papéis <TabCount n={roles.data?.length} />
-            </TabsTrigger>
-            <TabsTrigger value="perms" className={bandTab}>
-              Permissões <TabCount n={perms.data?.length} />
-            </TabsTrigger>
-            <TabsTrigger value="matrix" className={bandTab}>
-              Matriz
-            </TabsTrigger>
+            <AccessTabs kind={a.kind} roles={roles.data?.length} perms={perms.data?.length} />
             <TabsTrigger value="audit" className={bandTab}>
               Auditoria
             </TabsTrigger>

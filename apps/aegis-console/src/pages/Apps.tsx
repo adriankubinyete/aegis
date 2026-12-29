@@ -1,6 +1,7 @@
 import { AppWindowIcon, PauseCircleIcon, PlayCircleIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { AppIcon } from "@/components/app-icon";
+import { type AppKind, KindField } from "@/components/app-kind";
 import { ChipInput } from "@/components/chip-input";
 import { activeCount, type FilterField, FilterMenu, known } from "@/components/filter-menu";
 import { WIDE_MODAL } from "@/components/group-parts";
@@ -119,6 +120,7 @@ export default function Apps() {
   );
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
+  const [kind, setKind] = useState<AppKind>("CONTROLLED");
   const [confidential, setConfidential] = useState(true);
   const [slugTouched, setSlugTouched] = useState(false);
   const [redirects, setRedirects] = useState<string[]>([]);
@@ -148,7 +150,7 @@ export default function Apps() {
             submit={async () => {
               const a = await unwrap(
                 client.POST("/admin/apps", {
-                  body: { slug, name, confidential, redirectUris: redirects, postLogoutRedirectUris: logout, requireMfa: mfa },
+                  body: { slug, name, kind, confidential, redirectUris: redirects, postLogoutRedirectUris: logout, requireMfa: mfa },
                 }),
               );
               if (a.clientSecret)
@@ -159,7 +161,9 @@ export default function Apps() {
                   clientId: a.clientId,
                 });
             }}
-            onDone={() => (setSlug(""), setSlugTouched(false), setName(""), setRedirects([]), setLogout([]), apps.reload())}
+            onDone={() => (
+              setSlug(""), setSlugTouched(false), setName(""), setKind("CONTROLLED"), setRedirects([]), setLogout([]), apps.reload()
+            )}
           >
             <TextField
               label="Nome"
@@ -181,6 +185,7 @@ export default function Apps() {
               value={slug}
               onChange={(e) => (setSlugTouched(true), setSlug(e.target.value))}
             />
+            <KindField value={kind} onChange={setKind} />
             <Field
               label="URIs de redirecionamento"
               name="redirectUris"

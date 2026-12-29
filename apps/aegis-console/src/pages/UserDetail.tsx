@@ -61,7 +61,7 @@ import {
   useLoad,
   when,
 } from "../ui";
-import { type Member, MemberModal, type RolesByApp } from "./OrgDetail";
+import { loadRoles, type Member, MemberModal, type RolesByApp } from "./OrgDetail";
 
 type Overview = Res<"/admin/users/{id}/overview", "get">;
 type Membership = Overview["memberships"][number];
@@ -461,9 +461,8 @@ function OrgMemberDialog({
   const entitled = useLoad(() => unwrap(client.GET("/admin/orgs/{id}/apps", { params: { path: { id: m.orgId } } })), [m.orgId]);
   const appIds = (entitled.data ?? []).map((a) => a.id);
   const roles = useLoad(async (): Promise<RolesByApp> => {
-    const all = await Promise.all(appIds.map((a) => unwrap(client.GET("/admin/apps/{id}/roles", { params: { path: { id: a } } }))));
-    return Object.fromEntries(appIds.map((a, i) => [a, all[i] ?? []]));
-  }, [appIds.join(",")]);
+    return loadRoles(entitled.data ?? []);
+  }, [entitled.data]);
   const names = new Map(entitled.data?.map((a) => [a.id, a.name]));
   const member: Member = {
     id: m.memberId,

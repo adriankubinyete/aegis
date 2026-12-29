@@ -28,8 +28,8 @@ import { ActionError, Empty, ErrorBanner, FormErrorLine, Loading, useAct, useLoa
 export type OrgGroup = Res<"/admin/orgs/{id}/groups", "get">[number];
 type Apps = OrgGroup["apps"];
 type Role = { id: string; name: string; delegable: boolean };
-/** the company's applications, with the roles of each */
-export type AppChoice = { id: string; name: string; iconUrl: string | null; roles: Role[] };
+/** the company's applications, with the roles of each (null: an integrated one, which has none here) */
+export type AppChoice = { id: string; name: string; iconUrl: string | null; roles: Role[] | null };
 
 const keyOf = (a: Apps) =>
   a
@@ -37,10 +37,12 @@ const keyOf = (a: Apps) =>
     .sort()
     .join(";");
 const roleNames = (app: AppChoice | undefined, ids: string[]) =>
-  ids
-    .map((id) => app?.roles.find((r) => r.id === id)?.name)
-    .filter(Boolean)
-    .join(", ") || "sem papel";
+  app?.roles === null
+    ? "integrado"
+    : ids
+        .map((id) => app?.roles?.find((r) => r.id === id)?.name)
+        .filter(Boolean)
+        .join(", ") || "sem papel";
 
 /** On = the group opens the application, with the roles picked. */
 function AppsEditor({
@@ -74,7 +76,8 @@ function AppsEditor({
                 onCheckedChange={(on) => onChange(on ? [...value, { applicationId: a.id, roleIds: [] }] : rest)}
               />
             </label>
-            {mine && (
+            {mine && !a.roles && <p className="mt-3 text-xs text-muted-foreground">O aplicativo decide o que cada pessoa pode fazer.</p>}
+            {mine && a.roles && (
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {a.roles.map((r) => {
                   const may = r.delegable || can("access:assign_all");

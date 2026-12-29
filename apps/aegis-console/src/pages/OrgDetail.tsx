@@ -15,6 +15,7 @@ import {
 import type * as React from "react";
 import { useEffect, useId, useState } from "react";
 import { AppIcon } from "@/components/app-icon";
+import { type AppKind, EveryoneRow, ReleaseDialog } from "@/components/app-kind";
 import { Avatar, AvatarEditor } from "@/components/avatar";
 import { KvRow } from "@/components/cards";
 import { askConfirm } from "@/components/confirm-host";
@@ -86,7 +87,13 @@ const ROLE_HINT: Record<OrgRole, string> = {
 };
 const ORG_STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativa", SUSPENDED: "Suspensa" };
 const MEMBER_STATUS_LABEL: Record<string, string> = { ACTIVE: "Ativo", SUSPENDED: "Suspenso" };
-export type RolesByApp = Record<string, Role[]>;
+/** null: an integrated app, which decides on its own what each person may do */
+export type RolesByApp = Record<string, Role[] | null>;
+export async function loadRoles(apps: { id: string; kind: AppKind }[]): Promise<RolesByApp> {
+  const rolesOf = ({ id, kind }: (typeof apps)[number]) =>
+    kind === "INTEGRATED" ? null : unwrap(client.GET("/admin/apps/{id}/roles", { params: { path: { id } } }));
+  return Object.fromEntries(await Promise.all(apps.map(async (a) => [a.id, await rolesOf(a)] as const)));
+}
 
 /** Mounted while open: it starts from the current name. */
 function EditOrg({ id, name, onClose, onDone }: { id: string; name: string; onClose: () => void; onDone: () => void }) {
@@ -313,16 +320,22 @@ function cardView(c: {
   viaGroups: { name: string; roleIds: string[] }[];
   roles: number;
   grants: number;
+  integrated: boolean;
+  everyone: boolean;
 }) {
   const own = [`${c.roles} ${c.roles === 1 ? "papel" : "papéis"}`, c.grants > 0 && `${c.grants} ${c.grants === 1 ? "exceção" : "exceções"}`]
     .filter(Boolean)
     .join(" · ");
   const group = c.viaGroups.length > 0 && `pelo grupo ${c.viaGroups.map((g) => g.name).join(", ")}`;
   return {
-    hint: [c.access && own, group].filter(Boolean).join(" · ") || "sem acesso",
+    hint:
+      [c.everyone && "todos os membros entram", c.access && !c.everyone && (c.integrated ? "acesso individual" : own), group]
+        .filter(Boolean)
+        .join(" · ") || "sem acesso",
     // by a group only, the person already enters: no switch, a role more gives them their own access
-    showSwitch: c.access || c.hasAccess || !c.viaGroups.length,
-    showBody: c.access || c.viaGroups.length > 0,
+    // and while every member enters, one person cannot be taken out
+    showSwitch: !c.everyone && (c.access || c.hasAccess || !c.viaGroups.length),
+    showBody: !c.integrated && (c.access || c.viaGroups.length > 0),
     locked: new Map(c.viaGroups.flatMap((g) => g.roleIds.map((id) => [id, g.name] as const))),
   };
 }
@@ -332,10 +345,11 @@ function AppRoles({
   member,
   appId,
   appName,
-  roles,
+  roles: catalog,
   current,
   currentGrants,
   hasAccess,
+  everyone,
   viaGroups,
   onSaved,
 }: {
@@ -343,16 +357,24 @@ function AppRoles({
   member: { id: string };
   appId: string;
   appName: string;
-  roles: Role[];
+  /** null: an integrated app */
+  roles: Role[] | null;
   current: string[];
   currentGrants: string[];
+  /** every member of the org enters it */
+  everyone: boolean;
   /** given to this person, outside the groups (the org being entitled is not enough to sign in) */
   hasAccess: boolean;
   /** the groups that already open it for this person */
   viaGroups: { name: string; roleIds: string[] }[];
   onSaved: () => void;
 }) {
-  const perms = useLoad(() => unwrap(client.GET("/admin/apps/{id}/permissions", { params: { path: { id: appId } } })), [appId]);
+  const integrated = catalog === null;
+  const roles = catalog ?? [];
+  const perms = useLoad(
+    () => (integrated ? Promise.resolve([]) : unwrap(client.GET("/admin/apps/{id}/permissions", { params: { path: { id: appId } } }))),
+    [appId, integrated],
+  );
   const [sel, setSel] = useState(new Set(current));
   const [grants, setGrants] = useState(new Set(currentGrants));
   const [grantsOpen, setGrantsOpen] = useState(false);
@@ -377,7 +399,15 @@ function AppRoles({
     );
   // what the selected roles already give, and through which role (shown greyed, not editable)
   const via = viaRoles(roles, new Set([...sel, ...viaGroups.flatMap((g) => g.roleIds)]));
-  const { hint, showSwitch, showBody, locked } = cardView({ access, hasAccess, viaGroups, roles: sel.size, grants: currentGrants.length });
+  const { hint, showSwitch, showBody, locked } = cardView({
+    access,
+    hasAccess,
+    viaGroups,
+    roles: sel.size,
+    grants: currentGrants.length,
+    integrated,
+    everyone,
+  });
   return (
     <div className={cn("rounded-lg border p-3 transition-colors duration-100", access ? "border-link/40 bg-link/5" : "bg-transparent")}>
       <div className="flex items-center gap-3">
@@ -385,7 +415,7 @@ function AppRoles({
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
             <span className="truncate text-sm font-semibold">{appName}</span>
-            {access && (
+            {access && !everyone && (
               <Badge tone="info" dot={false} className="shrink-0">
                 Só desta pessoa
               </Badge>
@@ -396,7 +426,10 @@ function AppRoles({
         {/* by a group only, the person already enters: no switch, a role more gives them their own access */}
         {showSwitch && (
           <Tip text={access ? "Tira o acesso que é só desta pessoa" : "Dá acesso só a esta pessoa, fora dos grupos"}>
-            <Switch checked={access} onCheckedChange={setAccess} disabled={act.busy} aria-label={`Acesso só desta pessoa a ${appName}`} />
+            {/* the tooltip writes its own data-state, which the switch uses for "on": the span takes it */}
+            <span className="inline-flex">
+              <Switch checked={access} onCheckedChange={setAccess} disabled={act.busy} aria-label={`Acesso só desta pessoa a ${appName}`} />
+            </span>
           </Tip>
         )}
       </div>
@@ -436,8 +469,9 @@ function AppRoles({
   );
 }
 
-/** true when the member enters the app, on their own or by a group */
-const entersApp = (mine?: { direct: boolean; groups: unknown[] }) => !!mine && (mine.direct || mine.groups.length > 0);
+/** true when the member enters the app, on their own, by a group or as any member */
+const entersApp = (mine?: { direct: boolean; everyone: boolean; groups: unknown[] }) =>
+  !!mine && (mine.direct || mine.everyone || mine.groups.length > 0);
 
 /** the org's apps a member does not enter yet, each with "Adicionar" */
 function AppsToAdd({
@@ -549,10 +583,11 @@ function MemberApps({
                 member={member}
                 appId={a}
                 appName={appName(a)}
-                roles={roles[a] ?? []}
+                roles={roles[a] === undefined ? [] : roles[a]}
                 current={mine?.roleIds ?? []}
                 currentGrants={mine?.permissionIds ?? []}
                 hasAccess={!!mine?.direct}
+                everyone={!!mine?.everyone}
                 viaGroups={mine?.groups ?? []}
                 onSaved={saved}
               />
@@ -691,7 +726,7 @@ function Invite({
       </div>
       <InviteGroups
         groups={groups}
-        apps={appIds.map((a) => ({ id: a, name: appName(a), iconUrl: null, roles: roles[a] ?? [] }))}
+        apps={appIds.map((a) => ({ id: a, name: appName(a), iconUrl: null, roles: roles[a] === undefined ? [] : roles[a] }))}
         value={inGroups}
         onChange={setInGroups}
       />
@@ -1318,7 +1353,7 @@ function Members({
   );
 }
 
-type CardApp = { id: string; name: string; slug: string; iconUrl: string | null };
+type CardApp = { id: string; name: string; slug: string; iconUrl: string | null; kind?: AppKind };
 type Entitled = Res<"/admin/orgs/{id}/apps", "get">[number];
 /** An app that can manage organizations: whether it manages this one, and whether it closed it for itself. */
 function ManagedByApp({ a, orgId, act, reload }: { a: Entitled; orgId: string; act: ReturnType<typeof useAct>; reload: () => void }) {
@@ -1371,7 +1406,8 @@ function EntitledAppCard({
   reload: () => void;
 }) {
   const can = useCan();
-  const entitled = { reload };
+  const [asking, setAsking] = useState(false);
+  const integrated = (link ?? a).kind === "INTEGRATED";
   return (
     <>
       <SettingsRow
@@ -1385,6 +1421,7 @@ function EntitledAppCard({
               disabled={act.busy}
               aria-label={`${on ? "Tirar" : "Liberar"} ${a.name}`}
               onCheckedChange={async (v) => {
+                if (v && integrated) return setAsking(true); // who enters?
                 // turning an app off takes it from every member of the org: it asks first
                 if (
                   !v &&
@@ -1400,7 +1437,7 @@ function EntitledAppCard({
                         ? client.PUT("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a.id } } })
                         : client.DELETE("/admin/orgs/{id}/apps/{appId}", { params: { path: { id, appId: a.id } } }),
                     ),
-                  entitled.reload,
+                  reload,
                 );
               }}
             />
@@ -1412,6 +1449,8 @@ function EntitledAppCard({
           )
         }
       />
+      <ReleaseDialog orgId={id} app={a} open={asking} onOpenChange={setAsking} reload={reload} />
+      {on && link && integrated && <EveryoneRow orgId={id} app={link} act={act} reload={reload} />}
       {on && link && (link.provisioning || link.managed) && <ManagedByApp a={link} orgId={id} act={act} reload={reload} />}
     </>
   );
@@ -1535,6 +1574,14 @@ function OrgTabs({ members, groups, invites, apps }: { members?: number; groups?
   );
 }
 
+const appChoices = (apps: Res<"/admin/orgs/{id}/apps", "get"> = [], roles: RolesByApp = {}): AppChoice[] =>
+  apps.map((a) => ({
+    id: a.id,
+    name: a.name,
+    iconUrl: a.iconUrl,
+    roles: a.kind === "INTEGRATED" ? null : (roles[a.id] ?? []),
+  }));
+
 export default function OrgDetail({ id }: { id: string }) {
   const p = { params: { path: { id } } };
   const { can } = usePermissions(id);
@@ -1558,17 +1605,10 @@ export default function OrgDetail({ id }: { id: string }) {
   const names = new Map([...(apps.data ?? []), ...(entitled.data ?? [])].map((a) => [a.id, a.name]));
   const appName = (a: string) => names.get(a) ?? a;
   const roles = useLoad(async (): Promise<RolesByApp> => {
-    if (!assigns) return {};
-    const all = await Promise.all(appIds.map((a) => unwrap(client.GET("/admin/apps/{id}/roles", { params: { path: { id: a } } }))));
-    return Object.fromEntries(appIds.map((a, i) => [a, all[i] ?? []]));
-  }, [appIds.join(","), assigns]);
+    return assigns ? loadRoles(entitled.data ?? []) : {};
+  }, [(entitled.data ?? []).map((a) => a.id + a.kind).join(","), assigns]);
 
-  const choices: AppChoice[] = (entitled.data ?? []).map((a) => ({
-    id: a.id,
-    name: a.name,
-    iconUrl: a.iconUrl,
-    roles: roles.data?.[a.id] ?? [],
-  }));
+  const choices = appChoices(entitled.data, roles.data);
 
   const o = org.data;
   // the URL hash may name a tab and its first filter (a link from elsewhere): only known names count
