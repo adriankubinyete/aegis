@@ -2275,6 +2275,19 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
      "type": "string",
      "maxLength": 100
     },
+    "q": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "status": {
+     "type": "string",
+     "enum": [
+      "2xx",
+      "3xx",
+      "4xx",
+      "5xx"
+     ]
+    },
     "cursor": {
      "type": "string",
      "maxLength": 200

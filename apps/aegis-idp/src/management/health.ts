@@ -6,7 +6,7 @@ import type { AuditService } from "../audit";
 import type { Guards } from "../common/guards";
 import { op } from "../common/openapi";
 import { uuid } from "../common/schemas";
-import { type History, readLogs } from "../observability";
+import { type History, readLogs, STATUS_CLASS } from "../observability";
 
 import type { OidcService } from "../oidc";
 import type { WebhooksService } from "../webhooks";
@@ -134,13 +134,15 @@ export const healthPageRoutes =
             tag: "Observability",
             summary: "The IdP's log lines",
             description:
-              "The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). Each line carries the name of its file in `logFile`. Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.",
+              "The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). `q` looks in the message, the route, the error and the start of the request id; `status` keeps the requests answered with that class. Each line carries the name of its file in `logFile`. Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.",
             who: "logs:read.",
           },
           {
             querystring: z.object({
               level: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
               reqId: z.string().trim().max(100).optional(),
+              q: z.string().trim().max(100).optional(),
+              status: z.enum(STATUS_CLASS).optional(),
               cursor: z.string().max(200).optional(),
               limit: z.coerce.number().int().min(1).max(200).default(100),
             }),

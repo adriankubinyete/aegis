@@ -14706,7 +14706,7 @@ export interface paths {
         };
         /**
          * The IdP's log lines
-         * @description The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). Each line carries the name of its file in `logFile`. Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.
+         * @description The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). `q` looks in the message, the route, the error and the start of the request id; `status` keeps the requests answered with that class. Each line carries the name of its file in `logFile`. Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.
          *
          *     **Who may call:** logs:read.
          *
@@ -14717,6 +14717,8 @@ export interface paths {
                 query?: {
                     level?: "trace" | "debug" | "info" | "warn" | "error" | "fatal";
                     reqId?: string;
+                    q?: string;
+                    status?: "2xx" | "3xx" | "4xx" | "5xx";
                     cursor?: string;
                     limit?: number;
                 };

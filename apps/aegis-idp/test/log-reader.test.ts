@@ -37,6 +37,22 @@ test("pages newest first across files, by level and request id prefix", async ()
   expect(await all(d, { level: "trace", reqId: "abcdef12", limit: 10 })).toEqual([2]);
 });
 
+test("text and status class, in every file", async () => {
+  const http = (route: string, status: number, reqId: string) => ({ msg: "request", method: "GET", route, status, reqId });
+  const d = dir({
+    "aegis.2026-12-21.1.log":
+      line(1, 30, http("/admin/apps", 200, "abc1")) + line(2, 50, { msg: "unhandled", err: { message: "No Column" } }),
+    "aegis.2026-12-22.1.log": line(3, 40, http("/admin/users", 404, "def2")) + line(4, 50, http("/admin/apps", 503, "abd3")),
+  });
+  const find = (q: Partial<Parameters<typeof readLogs>[1]>) => all(d, { level: "info", limit: 10, ...q });
+  expect(await find({ q: "get /ADMIN/apps" })).toEqual([4, 1]);
+  expect(await find({ q: "no column" })).toEqual([2]);
+  expect(await find({ q: "ab" })).toEqual([4, 1]);
+  expect(await find({ q: "bc1" })).toEqual([]); // the id only by its start
+  expect(await find({ status: "5xx" })).toEqual([4]);
+  expect(await find({ status: "2xx", q: "apps" })).toEqual([1]);
+});
+
 test("each line names its file, whatever the line itself says", async () => {
   const d = dir({ "aegis.2026-12-21.1.log": line(1, 30, { logFile: "forged" }), "aegis.2026-12-22.1.log": line(2) + line(3) });
   const p = await readLogs(d, { level: "info", limit: 10 });
