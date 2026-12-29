@@ -162,7 +162,7 @@ export async function buildApp(
   const hasSecondFactor = async (userId: string) => hasFactor(await factors(userId));
   const oidc: OidcService = new PrismaOidcService(db, { env, users, orgs, apps, authz, auth, metrics, hasSecondFactor, hasAegisAccess });
   const invitations: InvitationsService = new PrismaInvitationsService(db, { orgs, authz, groups, users, credentials, policy });
-  const provisioning: ProvisioningService = new PrismaProvisioningService(db, { invitations });
+  const provisioning: ProvisioningService = new PrismaProvisioningService(db, { invitations, issuer: env.ISSUER });
   const webhooks: WebhooksService = new PrismaWebhooksService(db, {
     apps,
     orgs,

@@ -9,7 +9,9 @@ export interface UsersService {
   setAvatar(userId: string, img: { type: string; data: Uint8Array<ArrayBuffer> }): Promise<User>;
   removeAvatar(userId: string): Promise<User>;
   rename(userId: string, name: string): Promise<User>;
-  avatar(userId: string): Promise<{ type: string; data: Uint8Array } | null>;
+  avatar(by: { userId: string } | { key: string }): Promise<{ type: string; data: Uint8Array } | null>;
+  /** for `pictureUrl`; null: no picture */
+  pictureKey(userId: string): Promise<string | null>;
   create(input: { email: string; name: string; kind?: PrincipalKind }): Promise<User>;
   byId(id: string): Promise<User | null>;
   byEmail(email: string): Promise<User | null>;

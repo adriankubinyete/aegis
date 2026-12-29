@@ -3504,6 +3504,10 @@
                     "name": {
                       "type": "string"
                     },
+                    "picture": {
+                      "description": "address of the person's picture; absent without one",
+                      "type": "string"
+                    },
                     "email": {
                       "type": "string"
                     },
@@ -3574,6 +3578,10 @@
                       "type": "string"
                     },
                     "name": {
+                      "type": "string"
+                    },
+                    "picture": {
+                      "description": "address of the person's picture; absent without one",
                       "type": "string"
                     },
                     "email": {
@@ -16476,6 +16484,11 @@
                           "name": {
                             "type": "string"
                           },
+                          "picture": {
+                            "nullable": true,
+                            "description": "address of the person's picture, new when it changes; null = none",
+                            "type": "string"
+                          },
                           "roles": {
                             "type": "array",
                             "items": {
@@ -16500,6 +16513,7 @@
                           "user_id",
                           "email",
                           "name",
+                          "picture",
                           "roles",
                           "active",
                           "blocked",
@@ -17040,6 +17054,11 @@
                     "name": {
                       "type": "string"
                     },
+                    "picture": {
+                      "nullable": true,
+                      "description": "address of the person's picture, new when it changes; null = none",
+                      "type": "string"
+                    },
                     "roles": {
                       "type": "array",
                       "items": {
@@ -17064,6 +17083,7 @@
                     "user_id",
                     "email",
                     "name",
+                    "picture",
                     "roles",
                     "active",
                     "blocked",
@@ -22241,6 +22261,95 @@
             },
             "in": "path",
             "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pictures/{key}": {
+      "get": {
+        "summary": "Get a person's picture by its public address",
+        "tags": [
+          "Users"
+        ],
+        "description": "The `picture` that applications receive. The address is random, and it stops working when the person changes or removes the picture (caches keep it for up to 5 minutes).\n\n**Who may call:** Anyone with the address.\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "key",
             "required": true
           }
         ],

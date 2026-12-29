@@ -31,6 +31,7 @@ Second factors, OIDC choices and invitations, in detail. Back to the [README](..
 ## OIDC choices
 
 - Which org is in the token: `/authorize` offers the user's orgs that are entitled to the app and where they have access to it (directly or through an access group). One eligible org is used automatically; several show a picker, or pass `org=<slug>`. `prompt=none` returns `interaction_required` when a choice is needed.
-- Refresh tokens are issued with scope `offline_access`; rotate on every use; reuse (or a race) revokes the family. One unused for 30 days expires (`REFRESH_TOKEN_TTL`), and 90 days after the sign-in (`auth_time`) none works, however often it was used. Auth codes: 60 s, single use (atomic claim), SHA-256 at rest; replay revokes what the code produced.
+- Refresh tokens are issued with scope `offline_access`; rotate on every use; reuse (or a race) revokes the family. One unused for 30 days expires (`REFRESH_TOKEN_TTL`), and 90 days after the sign-in (`auth_time`) none works, however often it was used.
+- Pictures: applications get `{ISSUER}/pictures/{key}`, which opens without a session. The key is random (UUID v4) and new with each picture, so a changed or removed one stops opening. Auth codes: 60 s, single use (atomic claim), SHA-256 at rest; replay revokes what the code produced.
 - RS256 signing keys in DB; private JWK AES-GCM encrypted with `KEY_ENCRYPTION_KEY`. `POST /admin/signing-keys/rotate` retires the old key; it stays in the JWKS for `ACCESS_TOKEN_TTL + 5 min`.
 - `/authorize` with a bad `client_id`/`redirect_uri` renders an error page and never redirects. `/token` uses RFC 6749 errors with `Cache-Control: no-store`. Not supported list: `docs/integration-guide.md`.

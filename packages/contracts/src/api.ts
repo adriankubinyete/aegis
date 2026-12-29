@@ -2377,6 +2377,8 @@ export interface paths {
                         "application/json": {
                             sub: string;
                             name?: string;
+                            /** @description address of the person's picture; absent without one */
+                            picture?: string;
                             email?: string;
                             email_verified?: boolean;
                             org_id: string;
@@ -2428,6 +2430,8 @@ export interface paths {
                         "application/json": {
                             sub: string;
                             name?: string;
+                            /** @description address of the person's picture; absent without one */
+                            picture?: string;
                             email?: string;
                             email_verified?: boolean;
                             org_id: string;
@@ -9920,6 +9924,8 @@ export interface paths {
                                 user_id: string;
                                 email: string;
                                 name: string;
+                                /** @description address of the person's picture, new when it changes; null = none */
+                                picture: string | null;
                                 /** @description always empty for an `INTEGRATED` application */
                                 roles: string[];
                                 /** @description false: your application suspended this person for itself */
@@ -10323,6 +10329,8 @@ export interface paths {
                             user_id: string;
                             email: string;
                             name: string;
+                            /** @description address of the person's picture, new when it changes; null = none */
+                            picture: string | null;
                             /** @description always empty for an `INTEGRATED` application */
                             roles: string[];
                             /** @description false: your application suspended this person for itself */
@@ -13539,6 +13547,78 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pictures/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a person's picture by its public address
+         * @description The `picture` that applications receive. The address is random, and it stops working when the person changes or removes the picture (caches keep it for up to 5 minutes).
+         *
+         *     **Who may call:** Anyone with the address.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    key: string;
                 };
                 cookie?: never;
             };

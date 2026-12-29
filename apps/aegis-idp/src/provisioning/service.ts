@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { opensApp } from "../common/app-access";
 import { conflict, forbidden, notFound, unprocessable } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
+import { pictureUrl } from "../common/images";
 import { INVITE_TTL_MS } from "../common/invite-ttl";
 import { afterCursor, cursorOf, orderOf, toPage } from "../common/paging";
 import type { Application, Db } from "../database";
@@ -26,7 +27,7 @@ function slugFor(name: string) {
 export class PrismaProvisioningService implements ProvisioningService {
   constructor(
     private db: Db,
-    private d: { invitations: InvitationsService },
+    private d: { invitations: InvitationsService; issuer: string },
   ) {}
 
   // ---- the boundary: an org this application manages, or a 404
@@ -146,7 +147,9 @@ export class PrismaProvisioningService implements ProvisioningService {
     return this.db.orgMember.findMany({
       where: { AND: [{ orgId, ...opensApp(app.id) }, where] },
       include: {
-        user: { include: { password: { select: { userId: true } }, federated: { select: { id: true } } } },
+        user: {
+          include: { password: { select: { userId: true } }, federated: { select: { id: true } }, avatar: { select: { key: true } } },
+        },
         access: { where: { applicationId: app.id }, include: { roles: { include: { role: { select: { id: true, name: true } } } } } },
         suspensions: { where: { applicationId: app.id } },
         groups: {
@@ -170,6 +173,7 @@ export class PrismaProvisioningService implements ProvisioningService {
     user_id: m.userId,
     email: m.user.email,
     name: m.user.name,
+    picture: m.user.avatar && pictureUrl(this.d.issuer, m.user.avatar.key),
     roles:
       app.kind === "INTEGRATED"
         ? []

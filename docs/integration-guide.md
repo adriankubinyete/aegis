@@ -114,7 +114,9 @@ Each response carries a **new** refresh token; store it and discard the old one.
 
 `GET {issuer}/logout?id_token_hint=<id_token>&post_logout_redirect_uri=<registered URI>&state=…`. The redirect URI must be pre-registered (exact match). This ends the Aegis session and revokes its refresh tokens; access tokens already issued live until `exp`.
 
-`GET {issuer}/userinfo` with the access token returns `sub`, org claims and (by scope) `name`/`email`.
+`GET {issuer}/userinfo` with the access token returns `sub`, org claims and (by scope) `name`, `picture` and `email`.
+
+`picture` (also in the id_token and in the members of `/v1`) is the address of the person's picture, absent without one. It opens without a session, so it works in an `<img>`. It changes with the picture and the old address stops working: take the new one at each sign-in.
 
 ## 7. Manage organizations and people from your server
 

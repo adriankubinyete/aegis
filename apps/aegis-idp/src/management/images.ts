@@ -7,7 +7,7 @@ import { notFound } from "../common/errors";
 import type { Guards } from "../common/guards";
 import { decodeImage, imageBody, sendImage } from "../common/images";
 import { op } from "../common/openapi";
-import { idParam } from "../common/schemas";
+import { idParam, uuid } from "../common/schemas";
 import type { OrganizationsService } from "../organizations";
 import { orgDto } from "../organizations";
 import type { UsersService } from "../users";
@@ -38,9 +38,31 @@ export function imageRoutes(app: App, d: ImageDeps, g: Guards) {
       ),
     },
     async (req, reply) => {
-      const img = await d.users.avatar(req.params.id);
+      const img = await d.users.avatar({ userId: req.params.id });
       if (!img) throw notFound("Picture");
       return sendImage(reply, img, !!req.query.v, "private");
+    },
+  );
+  app.get(
+    "/pictures/:key",
+    {
+      schema: op(
+        {
+          tag: "Users",
+          summary: "Get a person's picture by its public address",
+          description:
+            "The `picture` that applications receive. The address is random, and it stops working when the person changes or removes the picture (caches keep it for up to 5 minutes).",
+          who: "Anyone with the address.",
+          errors: [404],
+        },
+        { params: z.object({ key: uuid }) },
+      ),
+    },
+    async (req, reply) => {
+      const img = await d.users.avatar({ key: req.params.key });
+      if (!img) throw notFound("Picture");
+      reply.header("cross-origin-resource-policy", "cross-origin"); // the applications show it on their own pages
+      return sendImage(reply, img, false, "public");
     },
   );
 }

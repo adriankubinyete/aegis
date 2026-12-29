@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { type Usage, usageWhere } from "../common/attention";
 import { conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
@@ -20,8 +21,9 @@ export class PrismaUsersService implements UsersService {
   constructor(private db: Db) {}
 
   async setAvatar(userId: string, img: { type: string; data: Uint8Array<ArrayBuffer> }) {
+    const row = { ...img, key: randomUUID() }; // the address of the old picture stops working
     const [, user] = await this.db.$transaction([
-      this.db.userAvatar.upsert({ where: { userId }, create: { userId, ...img }, update: img }),
+      this.db.userAvatar.upsert({ where: { userId }, create: { userId, ...row }, update: row }),
       this.db.user.update({ where: { id: userId }, data: { avatarUpdatedAt: new Date() } }),
     ]);
     return user;
@@ -36,8 +38,11 @@ export class PrismaUsersService implements UsersService {
   rename(userId: string, name: string) {
     return this.db.user.update({ where: { id: userId }, data: { name } });
   }
-  avatar(userId: string) {
-    return this.db.userAvatar.findUnique({ where: { userId }, select: { type: true, data: true } });
+  avatar(by: { userId: string } | { key: string }) {
+    return this.db.userAvatar.findUnique({ where: by, select: { type: true, data: true } });
+  }
+  async pictureKey(userId: string) {
+    return (await this.db.userAvatar.findUnique({ where: { userId }, select: { key: true } }))?.key ?? null;
   }
 
   async create(input: { email: string; name: string; kind?: Kind }) {

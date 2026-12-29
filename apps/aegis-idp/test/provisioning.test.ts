@@ -353,6 +353,15 @@ describe("audit and input", () => {
   });
 });
 
+test("the members of /v1 come with their picture", async () => {
+  const org = await newOrg(tv, "pictures");
+  const { user_id } = (await add(tv, org, "pic@v1.test")).json();
+  const listed = async () => (await v1(tv, "GET", `/orgs/${org}/members`)).json().items[0].picture;
+  expect(await listed()).toBeNull();
+  await c.services.users.setAvatar(user_id, { type: "image/png", data: new Uint8Array([1]) });
+  expect(await listed()).toBe(`https://auth.test/pictures/${await c.services.users.pictureKey(user_id)}`);
+});
+
 describe("roles are optional", () => {
   const setKind = (a: App, kind: string) => owner.req("PATCH", `/admin/apps/${a.id}`, { json: { kind } });
   const NONE = { roles: [], permissions: [] };

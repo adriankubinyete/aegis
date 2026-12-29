@@ -16,6 +16,7 @@ export const memberView = z.object({
   user_id: uuid.describe("the `sub` of this person's tokens"),
   email: z.string(),
   name: z.string(),
+  picture: z.string().nullable().describe("address of the person's picture, new when it changes; null = none"),
   roles: z.array(z.string()).describe("always empty for an `INTEGRATED` application"),
   active: z.boolean().describe("false: your application suspended this person for itself"),
   blocked: z.boolean().describe("the account or the membership is suspended in Aegis"),

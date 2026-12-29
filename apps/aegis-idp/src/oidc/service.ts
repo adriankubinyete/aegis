@@ -4,6 +4,7 @@ import type { ApplicationsService } from "../applications";
 import type { AuthService } from "../auth";
 import type { AuthorizationService } from "../authorization";
 import { ACR, acrOf, atLeast } from "../common/acr";
+import { pictureUrl } from "../common/images";
 import type { Application, Db } from "../database";
 import type { Env } from "../env";
 import type { Metrics } from "../observability";
@@ -98,6 +99,7 @@ export class PrismaOidcService implements OidcService {
         "amr",
         "acr",
         "name",
+        "picture",
         "email",
         "org_id",
         "org_slug",
@@ -312,7 +314,7 @@ export class PrismaOidcService implements OidcService {
         {
           ...base,
           ...(nonce ? { nonce } : {}),
-          ...(scopes.includes("profile") ? { name: ctx.user.name } : {}),
+          ...(scopes.includes("profile") ? await this.profile(ctx.user) : {}),
           ...(scopes.includes("email") ? { email: ctx.user.email, email_verified: ctx.user.emailVerifiedAt !== null } : {}),
         },
         "JWT",
@@ -330,6 +332,12 @@ export class PrismaOidcService implements OidcService {
       out.refresh_token = rt;
     }
     return out as TokenBody;
+  }
+
+  /** what the scope `profile` gives, in the id_token and in /userinfo */
+  private async profile(u: { id: string; name: string; avatarUpdatedAt: Date | null }) {
+    const key = u.avatarUpdatedAt && (await this.d.users.pictureKey(u.id));
+    return { name: u.name, ...(key ? { picture: pictureUrl(this.issuer, key) } : {}) };
   }
 
   private async sign(payload: JWTPayload, typ: string) {
@@ -365,7 +373,7 @@ export class PrismaOidcService implements OidcService {
       org_id: m.orgId,
       org_slug: m.orgSlug,
       org_role: m.orgRole,
-      ...(scopes.includes("profile") ? { name: user.name } : {}),
+      ...(scopes.includes("profile") ? await this.profile(user) : {}),
       ...(scopes.includes("email") ? { email: user.email, email_verified: user.emailVerifiedAt !== null } : {}),
     };
   }

@@ -135,6 +135,7 @@ model OrgIcon {
 
 model UserAvatar {
   userId String @id @db.Uuid
+  key    String @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid // its public address (/pictures/{key}); new with each picture
   type   String
   data   Bytes
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)

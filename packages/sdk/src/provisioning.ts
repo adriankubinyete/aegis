@@ -15,6 +15,8 @@ export type AppMember = {
   user_id: string;
   email: string;
   name: string;
+  /** address of the picture: do not store it for long, it changes with the picture */
+  picture: string | null;
   roles: string[];
   active: boolean;
   blocked: boolean;

@@ -21,6 +21,7 @@ export type Userinfo = {
   org_slug: string;
   org_role: string;
   name?: string;
+  picture?: string;
   email?: string;
   email_verified?: boolean;
 };

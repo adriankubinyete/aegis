@@ -152,14 +152,15 @@ Cada `Ida` serve para **um** retorno: apague-a da sessão assim que usar.
 
 O que vem em `pessoa`:
 
-| Campo                            | O que é                                                                                                  |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `sub`                            | A pessoa. Guarde este                                                                                    |
-| `name`, `email`                  | Para mostrar na tela. O e-mail pode mudar e até passar para outra pessoa                                 |
-| `email_verified`                 | `true` se a pessoa já abriu um link que o Aegis mandou para esse e-mail                                  |
-| `org_id`, `org_slug`, `org_role` | A organização, e o papel dela **na organização** (`OWNER`, `ADMIN`, `MEMBER`)                            |
-| `auth_time`                      | Quando ela se autenticou, em segundos. Guarde na sessão                                                  |
-| `acr`                            | A força do login: `urn:aegis:acr:password`, `urn:aegis:acr:mfa` ou `urn:aegis:acr:phr` (chave de acesso) |
+| Campo                            | O que é                                                                                                     |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `sub`                            | A pessoa. Guarde este                                                                                       |
+| `name`, `email`                  | Para mostrar na tela. O e-mail pode mudar e até passar para outra pessoa                                    |
+| `picture`                        | O link da foto, para usar num `<img>`. Só vem se houver foto, e muda quando ela muda: atualize a cada login |
+| `email_verified`                 | `true` se a pessoa já abriu um link que o Aegis mandou para esse e-mail                                     |
+| `org_id`, `org_slug`, `org_role` | A organização, e o papel dela **na organização** (`OWNER`, `ADMIN`, `MEMBER`)                               |
+| `auth_time`                      | Quando ela se autenticou, em segundos. Guarde na sessão                                                     |
+| `acr`                            | A força do login: `urn:aegis:acr:password`, `urn:aegis:acr:mfa` ou `urn:aegis:acr:phr` (chave de acesso)    |
 
 ## Controlado pelo Aegis
 

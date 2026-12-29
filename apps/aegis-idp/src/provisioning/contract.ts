@@ -16,6 +16,8 @@ export type AppMember = {
   user_id: string;
   email: string;
   name: string;
+  /** opens without a session; null: none */
+  picture: string | null;
   roles: string[];
   /** false: the application suspended this person for itself */
   active: boolean;

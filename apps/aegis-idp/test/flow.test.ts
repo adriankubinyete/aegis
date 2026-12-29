@@ -514,6 +514,22 @@ describe("OIDC", () => {
     expect(metrics).toMatch(/aegis_refresh_token_reuse_total \d+/);
     expect(metrics).not.toMatch(/aegis_refresh_token_reuse_total 0\n/);
   });
+  test("the picture goes in the id_token and in userinfo, only when there is one", async () => {
+    const bodyOf = (jwt: string) => JSON.parse(Buffer.from(jwt.split(".")[1]!, "base64url").toString());
+    const info = async (at: string) => (await newClient().req("GET", "/userinfo", { headers: { authorization: `Bearer ${at}` } })).json();
+    const before = await getTokens(carol);
+    expect(bodyOf(before.id_token).picture).toBeUndefined();
+    expect((await info(before.access_token)).picture).toBeUndefined();
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8)]);
+    ok(await carol.req("PUT", "/me/avatar", { json: { image: png.toString("base64") } }));
+    const t = (await refreshReq(before.refresh_token)).json(); // a refresh brings it too
+    const { picture } = bodyOf(t.id_token);
+    expect(picture).toMatch(/^https:\/\/auth\.test\/pictures\/[0-9a-f-]{36}$/);
+    expect((await info(t.access_token)).picture).toBe(picture);
+    ok(await newClient().req("GET", new URL(picture).pathname));
+    expect(bodyOf(t.access_token).picture).toBeUndefined();
+    ok(await carol.req("DELETE", "/me/avatar"));
+  });
   test("90 days after the sign-in no refresh works, however often it was used", async () => {
     const DAY = 24 * 3600_000;
     const { db } = c.services;
