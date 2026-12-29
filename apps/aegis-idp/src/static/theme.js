@@ -52,10 +52,10 @@
 
   /** The logo follows the chosen scheme too (the <picture> alone would follow the system). */
   function swapLogo(dark) {
-    const pic = document.querySelector(".brand picture");
-    if (!pic) return;
-    pic.querySelector("source")?.remove();
-    pic.querySelector("img").src = `/static/brand/logo-horizontal-${dark ? "escuro" : "claro"}.svg`;
+    for (const pic of document.querySelectorAll(".brand picture, .by picture")) {
+      pic.querySelector("source")?.remove();
+      pic.querySelector("img").src = `/static/brand/logo-horizontal-${dark ? "escuro" : "claro"}.svg`;
+    }
   }
 
   const p = read();

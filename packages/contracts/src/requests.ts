@@ -288,7 +288,8 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
    "type": "object",
    "properties": {
     "code": {
-     "type": "string"
+     "type": "string",
+     "maxLength": 64
     },
     "return_to": {
      "type": "string",

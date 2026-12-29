@@ -141,6 +141,6 @@ describe("max_age", () => {
 test("the ordinary sign-in page says nothing about confirming, and knows no email", async () => {
   const b = await browser();
   const p = (await b.req("GET", `/login?return_to=${encodeURIComponent(url({}))}`)).body;
-  expect(p).toContain("<h1>Entrar</h1>");
+  expect(p).toContain("<h1><small>Entre para continuar em</small>");
   expect(p).not.toContain("re@re.test");
 });

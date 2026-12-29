@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { returnTo, uuid } from "../common/schemas";
 
+/** a real one has a few KB, more with the certificates of a security key; the inner fields have no limit of their own */
+const CREDENTIAL_MAX = 32 * 1024;
 /** PublicKeyCredential.toJSON() output; SimpleWebAuthn checks the inner structure. */
 const credentialJson = z
   .object({
@@ -11,7 +13,8 @@ const credentialJson = z
     clientExtensionResults: z.object({}).passthrough().default({}),
     authenticatorAttachment: z.string().max(32).optional(),
   })
-  .passthrough();
+  .passthrough()
+  .refine((v) => JSON.stringify(v).length <= CREDENTIAL_MAX, "too large");
 const label = z.string().trim().min(1).max(64);
 
 export const optionsJson = z

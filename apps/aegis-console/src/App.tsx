@@ -1,3 +1,4 @@
+import { Loader2Icon } from "lucide-react";
 import type * as React from "react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
@@ -68,8 +69,23 @@ function Route({ route, staff, can }: { route: R; staff: boolean | undefined; ca
   return page(route.id);
 }
 
-/** nothing to show yet; reading again something already on screen keeps the page */
-const firstLoad = (l: { loading: boolean; data?: unknown }) => l.loading && !l.data;
+/** Nobody is known to be signed in yet: nothing of the console shows. */
+function Opening({ session }: { session: { error: unknown; reload: () => void } }) {
+  return (
+    <main className="grid min-h-svh place-items-center p-4">
+      {session.error ? (
+        <PageError error={session.error} onRetry={session.reload} />
+      ) : (
+        <div role="status" className="animate-enter-late">
+          <Loader2Icon className="size-6 animate-spin text-muted-foreground" aria-hidden />
+          <span className="sr-only">Carregando…</span>
+        </div>
+      )}
+      <Toaster />
+      <ErrorDetailsHost />
+    </main>
+  );
+}
 
 export default function App() {
   const path = usePath();
@@ -134,7 +150,7 @@ export default function App() {
   const trail = crumbs(route, { org: viewedOrg?.name, app: app?.name, user: viewedUser.data?.name });
 
   // a page some people may open: wait for the permissions before answering "not found"
-  const waiting = firstLoad(session) || (!canOpen(route.section, staff, perms.can) && (!inAegis.loaded || !perms.loaded));
+  const waiting = !canOpen(route.section, staff, perms.can) && (!inAegis.loaded || !perms.loaded);
 
   if (refusedIp)
     return (
@@ -147,6 +163,7 @@ export default function App() {
         error={session.error ?? out.error}
       />
     );
+  if (!session.data) return <Opening session={session} />;
   return (
     <SidebarProvider>
       <AppSidebar
@@ -170,7 +187,7 @@ export default function App() {
             // a trial: these lists in the same centered column as the account pages
             <div key={path} data-page className={pageClass(route.section)}>
               <MeChanged.Provider value={session.reload}>
-                <MailContext.Provider value={session.data?.mailEnabled === true}>
+                <MailContext.Provider value={session.data.mailEnabled === true}>
                   <Route route={route} staff={staff} can={perms.can} />
                 </MailContext.Provider>
               </MeChanged.Provider>

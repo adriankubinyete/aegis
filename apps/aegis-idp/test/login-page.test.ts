@@ -29,9 +29,10 @@ describe("sign-in page", () => {
     expect(body).toContain('maxlength="254"');
   });
 
-  test("password comes first, the passkey is the alternative below it", async () => {
+  test("the passkey is a shortcut above the password form, with its name when it is alone", async () => {
     const body = await page();
-    expect(body.indexOf('name="password"')).toBeLessThan(body.indexOf("data-passkey="));
+    expect(body.indexOf("data-passkey=")).toBeLessThan(body.indexOf('name="password"'));
+    expect(body).toContain("</svg>Chave de acesso</button>");
     expect(body).toContain("/static/login.js"); // disables the submit button while it posts
   });
 
@@ -65,13 +66,18 @@ describe("sign-in page", () => {
 
   test("names the app from return_to, escaped as text", async () => {
     const body = await page(`/authorize?response_type=code&client_id=${f.clientId}&scope=openid`);
-    expect(body).toContain('para continuar em<strong class="app-line">Demo &lt;b&gt;App&lt;/b&gt;</strong>');
+    expect(body).toContain("<h1><small>Entre para continuar em</small> Demo &lt;b&gt;App&lt;/b&gt;</h1>");
+    expect(body).toContain('<span class="app-icon" aria-hidden="true">D</span>'); // no icon: the first letter
+    expect(body).toContain('<p class="by">Login pelo');
+    expect(body).not.toContain("/static/hero.js");
     expect(body).not.toContain("<b>App</b>");
   });
 
-  test("without a known client (Aegis itself) there is no subtitle: the logo above already says it", async () => {
+  test("without a known client (Aegis itself) the page is the split one, with the Aegis half", async () => {
     for (const p of [await page(), await page("/authorize?client_id=app_unknown"), await page("/console/")]) {
-      expect(p).toContain("<h1>Entrar</h1>");
+      expect(p).toContain("<h1>Entre na sua conta</h1>");
+      expect(p).toContain('<body class="split">');
+      expect(p).toContain("/static/hero.js");
       expect(p).not.toContain("para continuar em");
     }
   });

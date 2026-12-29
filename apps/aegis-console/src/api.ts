@@ -46,7 +46,8 @@ const mw: Middleware = {
         .json()
         .catch(() => null);
       const code = (body as { error?: { code?: string } } | null)?.error?.code;
-      void toLogin(code === "mfa_required");
+      // on the way to the sign-in pages there is no answer: an error would flash until the browser changes page
+      if (await toLogin(code === "mfa_required")) await new Promise<never>(() => {});
     } else if (response.status === 403 && UNSAFE.has(request.method)) {
       csrf = null; // refetched lazily on the next unsafe call (may just be a stale token)
     }
