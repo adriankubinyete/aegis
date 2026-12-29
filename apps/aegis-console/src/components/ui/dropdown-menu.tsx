@@ -13,7 +13,7 @@ export const floatingClass =
   "z-50 overflow-x-hidden overflow-y-auto rounded-[10px] border bg-popover p-1.5 text-popover-foreground shadow-(--elev-pop) data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1 data-[side=top]:slide-in-from-bottom-1 data-[state=closed]:animate-out data-[state=closed]:fade-out-0";
 /** One row of a floating list: highlighted (mouse or keyboard) = the hover color. */
 export const itemClass =
-  "relative flex cursor-default items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap outline-none select-none data-[highlighted]:bg-hover data-[highlighted]:text-hover-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+  "relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap outline-none select-none data-[highlighted]:bg-hover data-[highlighted]:text-hover-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 export function DropdownMenuContent({ className, sideOffset = 6, ...rest }: React.ComponentProps<typeof M.Content>) {
   const p = useKeyboardRefocus(rest);

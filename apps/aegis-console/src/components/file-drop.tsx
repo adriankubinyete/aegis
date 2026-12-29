@@ -63,8 +63,8 @@ export function FileDrop({ upload }: { upload?: (file: File, progress: (p: numbe
         onDragLeave={() => setOver(false)}
         onDrop={(e) => (e.preventDefault(), setOver(false), add(e.dataTransfer.files))}
         className={cn(
-          "grid w-full place-items-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-input p-5.5 text-center text-muted-foreground hover:border-primary hover:bg-selected hover:text-foreground",
-          over && "border-primary bg-selected text-foreground",
+          "grid w-full place-items-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-input p-5.5 text-center text-muted-foreground hover:border-primary hover:bg-selected hover:text-selected-foreground",
+          over && "border-primary bg-selected text-selected-foreground",
         )}
       >
         <UploadIcon className="size-6.5" />
