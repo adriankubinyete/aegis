@@ -10,7 +10,9 @@ Issuer: `https://auth.example.com` (`ISSUER` env). Discovery: `{issuer}/.well-kn
 
 Done once, with the Management API (`/docs/admin`). In short: create the app (`POST /admin/apps`, exact redirect URIs: absolute `http` or `https`, no fragment; prefer `https`, the code travels in the URL; `confidential: true` for server-side apps, which returns a `clientSecret` once), create its permissions (`POST /admin/apps/:id/permissions`, `{resource, action}`; the full key is `<slug>:<resource>:<action>`, and the resource may have sub-resources joined by dots, `panel.alerts`), create roles and set the matrix (`PUT /admin/apps/:id/role-permissions`, every role in one call), entitle client orgs (`PUT /admin/orgs/:id/apps/:appId`), then org owners/admins assign roles to members. An org owner can also give one member a permission outside their roles (a direct grant).
 
-A user can only sign in to your app if their org is entitled to it **and** they have access to it, given to them or through an access group of the org (roles may be empty; the token has the sum). Access to Aegis itself gives none.
+An app has a `kind`. `CONTROLLED` (the default, "Controlado pelo Aegis"): Aegis says who enters and what each person may do. `INTEGRATED` ("Integrado ao Aegis"): Aegis only signs people in, the app keeps its own permissions, and `roles` and `permissions` are always empty, so skip the permissions, the roles and the matrix above.
+
+A user can only sign in to your app if their org is entitled to it **and** they have access to it, given to them or through an access group of the org (roles may be empty; the token has the sum). An org can also open an `INTEGRATED` app to every member. Access to Aegis itself gives none.
 
 ## 2. Login: Authorization Code + PKCE (S256 only)
 
@@ -134,6 +136,7 @@ PATCH /v1/orgs/{id}/members/{user_id}   { "roles": ["supervisor"] }   or   { "ac
 DELETE /v1/orgs/{id}/members/{user_id}
 ```
 
+- `roles` is optional: without it the person enters with no role. For an `INTEGRATED` app it is ignored, and always comes back empty.
 - You reach only organizations you created or that were handed to you (others are `404`), and only your own roles (`422`).
 - People may also come from an access group of the company. You see them with the roles the group gives. You can add roles and stop the person for yourself (`active: false`), but not take away what the group gives (`409`).
 - Adding a person answers `created` (a new account, waiting for activation), `invited` (they have an account and must accept; there is
