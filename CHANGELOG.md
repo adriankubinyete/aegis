@@ -2,6 +2,21 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.4.9](https://github.com/adriankubinyete/aegis/compare/v0.4.8...v0.4.9) (2026-12-29)
+
+### Funcionalidades
+
+- aceita pagina na auditoria e informa o arquivo de cada log ([8aa96fb](https://github.com/adriankubinyete/aegis/commit/8aa96fbb62b91af388ae24e656471f55342486ea))
+- explica o que muda ao dar ou tirar um acesso ([136ed62](https://github.com/adriankubinyete/aegis/commit/136ed6251c7a3597e5c50566cdf0ece9547fb476))
+- mostra as listas do console em paginas de 20 ([b55a292](https://github.com/adriankubinyete/aegis/commit/b55a2925550ff71867a7ec86f87153af13570601))
+- mostra o tipo do aplicativo no console ([6b9973e](https://github.com/adriankubinyete/aegis/commit/6b9973e3aedbac34bbd251a7ac8dc0413176356a))
+- refaz a gaveta dos logs ([ed1b8d0](https://github.com/adriankubinyete/aegis/commit/ed1b8d0781bbfe219ebb2f7aca859db47e38bf10))
+- separa os aplicativos em controlados e integrados ([dc3c63d](https://github.com/adriankubinyete/aegis/commit/dc3c63d149ce7ebbf818d20c887c62c0db4ea47a))
+
+### Correções
+
+- corrige o contraste e o cursor do console ([c42c882](https://github.com/adriankubinyete/aegis/commit/c42c88236f5c257398aca559733d231b736ffd1c))
+
 ## [0.4.8](https://github.com/adriankubinyete/aegis/compare/v0.4.7...v0.4.8) (2026-12-28)
 
 ### Correções
