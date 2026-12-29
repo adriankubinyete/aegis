@@ -26,21 +26,26 @@ async function enterPath(to: string, reason = "") {
 let leaving = false;
 /** this page had a session: losing it now means it ended, not that nobody signed in yet */
 let worked = false;
-/** The session ended, or it needs a second factor: to the sign-in pages and back. */
-export async function toLogin(stepup: boolean) {
-  if (leaving) return; // many requests fail at once: one trip
+// back to this page from the browser's memory (the Back button): what waited for the sign-in would wait forever
+if (typeof window !== "undefined") window.addEventListener("pageshow", (e) => e.persisted && leaving && location.reload());
+
+/** The session ended, or it needs a second factor: to the sign-in pages and back. False: the page stays. */
+export async function toLogin(stepup: boolean): Promise<boolean> {
+  if (leaving) return true; // many requests fail at once: one trip
   leaving = true;
   const reason = worked && !stepup ? "&reason=expired" : "";
   if (!SPLIT) {
     location.assign(`${stepup ? "/login/stepup" : "/login"}?return_to=${encodeURIComponent(here())}${reason}`);
-    return;
+    return true;
   }
   if (!stepup && sessionStorage.getItem(OPENED)) {
     sessionStorage.removeItem(OPENED); // a reload tries again
-    return;
+    leaving = false;
+    return false;
   }
   const enter = await enterPath(here(), reason);
   location.assign(authUrl(stepup ? `/login/stepup?return_to=${encodeURIComponent(enter)}` : enter));
+  return true;
 }
 
 /** The API answered with the session. */
