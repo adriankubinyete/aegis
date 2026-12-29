@@ -1,5 +1,6 @@
 import type { FastifyRequest } from "fastify";
 import { badRequest } from "../common/errors";
+import { cursorOf } from "../common/paging";
 import type { Db, Prisma } from "../database";
 import type { AuditFilter, AuditInput, AuditService } from "./contract";
 
@@ -52,7 +53,8 @@ export class PrismaAuditService implements AuditService {
     return rows.map((r) => ({ hour: r.hour, action: r.action, count: Number(r.count) }));
   }
   async list(q: AuditFilter) {
-    const c = q.cursor ? decodeCursor(q.cursor) : null;
+    const cursor = cursorOf(q);
+    const c = cursor ? decodeCursor(cursor) : null;
     const where = {
       orgId: q.orgId,
       applicationId: q.applicationId,
@@ -63,9 +65,10 @@ export class PrismaAuditService implements AuditService {
     };
     const [rows, total] = await Promise.all([
       this.db.auditEvent.findMany({
-        // keyset pagination on (at, id): stable while new events keep arriving
+        // by cursor (keyset on at, id) it is stable while new events keep arriving; by offset it is a numbered page
         where: { AND: [where, ...(c ? [{ OR: [{ at: { lt: c.at } }, { at: c.at, id: { lt: c.id } }] }] : [])] },
         orderBy: [{ at: "desc" }, { id: "desc" }],
+        skip: q.offset,
         take: q.limit + 1,
       }),
       this.db.auditEvent.count({ where }),

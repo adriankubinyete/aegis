@@ -11294,7 +11294,7 @@ export interface paths {
         };
         /**
          * List audit events
-         * @description Business events recorded in the database (not application logs), newest first. Filters: `orgId`, `actor` (email), `action` (prefix), `from`/`to` (ISO dates). Pages: pass `nextCursor` back as `cursor`. Metadata never contains secrets or tokens.
+         * @description Business events recorded in the database (not application logs), newest first. Filters: `orgId`, `actor` (email), `action` (prefix), `from`/`to` (ISO dates). Pages: pass `nextCursor` back as `cursor`, or ask for one by number with `offset`. Metadata never contains secrets or tokens.
          *
          *     **Who may call:** audit:read in Aegis; with `orgId`, audit:read in that org (its own events only).
          *
@@ -11312,6 +11312,8 @@ export interface paths {
                     to?: unknown;
                     /** @description `nextCursor` of the previous page */
                     cursor?: string;
+                    /** @description rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored */
+                    offset?: number;
                     limit?: number;
                 };
                 header?: never;
@@ -11406,7 +11408,7 @@ export interface paths {
         };
         /**
          * List one application's audit events
-         * @description The events about this application only (the app itself, its roles and permissions, members' access to it, sign-ins to it), newest first. The application is fixed by the server: the filters (`orgId`, `actor`, `action`, `from`/`to`) narrow inside it and never widen it. Pages: pass `nextCursor` back as `cursor`.
+         * @description The events about this application only (the app itself, its roles and permissions, members' access to it, sign-ins to it), newest first. The application is fixed by the server: the filters (`orgId`, `actor`, `action`, `from`/`to`) narrow inside it and never widen it. Pages: pass `nextCursor` back as `cursor`, or ask for one by number with `offset`.
          *
          *     **Who may call:** audit:read in Aegis (later: whoever manages this application).
          *
@@ -11424,6 +11426,8 @@ export interface paths {
                     to?: unknown;
                     /** @description `nextCursor` of the previous page */
                     cursor?: string;
+                    /** @description rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored */
+                    offset?: number;
                     limit?: number;
                 };
                 header?: never;
@@ -14702,7 +14706,7 @@ export interface paths {
         };
         /**
          * The IdP's log lines
-         * @description The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.
+         * @description The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). Each line carries the name of its file in `logFile`. Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.
          *
          *     **Who may call:** logs:read.
          *

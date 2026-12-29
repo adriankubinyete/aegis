@@ -18676,7 +18676,7 @@
         "tags": [
           "Audit"
         ],
-        "description": "Business events recorded in the database (not application logs), newest first. Filters: `orgId`, `actor` (email), `action` (prefix), `from`/`to` (ISO dates). Pages: pass `nextCursor` back as `cursor`. Metadata never contains secrets or tokens.\n\n**Who may call:** audit:read in Aegis; with `orgId`, audit:read in that org (its own events only).\n\n**Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Business events recorded in the database (not application logs), newest first. Filters: `orgId`, `actor` (email), `action` (prefix), `from`/`to` (ISO dates). Pages: pass `nextCursor` back as `cursor`, or ask for one by number with `offset`. Metadata never contains secrets or tokens.\n\n**Who may call:** audit:read in Aegis; with `orgId`, audit:read in that org (its own events only).\n\n**Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -18731,6 +18731,17 @@
             "name": "cursor",
             "required": false,
             "description": "`nextCursor` of the previous page"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "description": "rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored"
           },
           {
             "schema": {
@@ -18915,7 +18926,7 @@
         "tags": [
           "Audit"
         ],
-        "description": "The events about this application only (the app itself, its roles and permissions, members' access to it, sign-ins to it), newest first. The application is fixed by the server: the filters (`orgId`, `actor`, `action`, `from`/`to`) narrow inside it and never widen it. Pages: pass `nextCursor` back as `cursor`.\n\n**Who may call:** audit:read in Aegis (later: whoever manages this application).\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "description": "The events about this application only (the app itself, its roles and permissions, members' access to it, sign-ins to it), newest first. The application is fixed by the server: the filters (`orgId`, `actor`, `action`, `from`/`to`) narrow inside it and never widen it. Pages: pass `nextCursor` back as `cursor`, or ask for one by number with `offset`.\n\n**Who may call:** audit:read in Aegis (later: whoever manages this application).\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -18970,6 +18981,17 @@
             "name": "cursor",
             "required": false,
             "description": "`nextCursor` of the previous page"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "description": "rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored"
           },
           {
             "schema": {
@@ -24140,7 +24162,7 @@
         "tags": [
           "Observability"
         ],
-        "description": "The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.\n\n**Who may call:** logs:read.\n\n**Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).",
+        "description": "The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). Each line carries the name of its file in `logFile`. Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.\n\n**Who may call:** logs:read.\n\n**Errors:** `400`, `401`, `403`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {

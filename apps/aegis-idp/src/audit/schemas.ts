@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pageQuery } from "../common/paging";
 import { uuid } from "../common/schemas";
 
 export const auditDto = z.object({
@@ -20,6 +21,7 @@ export const auditQuery = z.object({
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
   cursor: z.string().max(200).optional().describe("`nextCursor` of the previous page"),
+  offset: pageQuery.shape.offset,
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 export const auditPage = z.object({

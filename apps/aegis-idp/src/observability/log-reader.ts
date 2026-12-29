@@ -57,13 +57,13 @@ async function scanFile(path: string, name: string, end: number | null, q: LogQu
       // split on the newline byte, never on decoded text: a multibyte character can sit across two chunks
       let lineEnd = data.length;
       for (let nl = data.lastIndexOf(0x0a); nl >= 0; nl = nl > 0 ? data.lastIndexOf(0x0a, nl - 1) : -1) {
-        take(data.subarray(nl + 1, lineEnd), q, out.items);
+        take(data.subarray(nl + 1, lineEnd), name, q, out.items);
         lineEnd = nl;
         if (out.items.length >= q.limit) return `${name}:${pos + nl}`;
       }
       tail = data.subarray(0, lineEnd);
     }
-    take(tail, q, out.items); // the file's first line
+    take(tail, name, q, out.items); // the file's first line
     return null;
   } finally {
     await fh.close();
@@ -86,10 +86,11 @@ export async function readLogs(dir: string, q: LogQuery): Promise<LogPage> {
   return { ...out, nextCursor: null };
 }
 
-function take(line: Buffer, q: LogQuery, items: Record<string, unknown>[]) {
+/** Adds the line when it matches, with the name of its file in `logFile` (set last: a line cannot claim another file). */
+function take(line: Buffer, name: string, q: LogQuery, items: Record<string, unknown>[]) {
   if (!line.length) return;
   try {
     const r = JSON.parse(line.toString("utf8")) as Record<string, unknown>;
-    if (r && typeof r === "object" && matches(r, q)) items.push(r);
+    if (r && typeof r === "object" && matches(r, q)) items.push({ ...r, logFile: name });
   } catch {} // the line being written right now, or a broken one: skipped
 }

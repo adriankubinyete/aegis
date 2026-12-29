@@ -1942,6 +1942,11 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
      "type": "string",
      "maxLength": 200
     },
+    "offset": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
     "limit": {
      "default": 50,
      "type": "integer",
@@ -1976,6 +1981,11 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
     "cursor": {
      "type": "string",
      "maxLength": 200
+    },
+    "offset": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
     },
     "limit": {
      "default": 50,
