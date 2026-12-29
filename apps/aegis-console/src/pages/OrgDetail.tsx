@@ -45,6 +45,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tip } from "@/components/ui/tooltip";
+import { accessGiven, integratedLeft, JOIN_HINT, removeAccessQuestion, takeAppQuestion } from "@/lib/access-text";
 import { orgIcon, userAvatar } from "@/lib/avatar";
 import { useMail } from "@/lib/mail";
 import { resourceTree, setMany } from "@/lib/matrix";
@@ -354,7 +355,7 @@ function AppRoles({
   onSaved,
 }: {
   orgId: string;
-  member: { id: string };
+  member: Member;
   appId: string;
   appName: string;
   /** null: an integrated app */
@@ -392,11 +393,15 @@ function AppRoles({
   const pending = accessDiff + (access ? roleDiff + grantDiff : 0);
   useLeaveGuard(pending > 0);
   const path = { params: { path: { id: orgId, memberId: member.id, appId } } };
-  const save = () =>
+  const who = member.name || member.email;
+  const save = async () => {
+    const question = removeAccessQuestion({ who, app: appName, integrated, groups: viaGroups.map((g) => g.name) });
+    if (!access && !(await askConfirm(question, { actionLabel: "Tirar acesso", danger: true }))) return;
     act.run(
       () => saveAccess(path, { access, hasAccess, accessDiff, roleDiff, grantDiff, roleIds: [...sel], permissionIds: [...grants] }),
-      () => (notify("success", access ? `Acesso a ${appName} aplicado.` : `Acesso a ${appName} removido.`), onSaved()),
+      () => (notify("success", access ? `Acesso a ${appName} aplicado.` : `Acesso individual de ${who} a ${appName} removido.`), onSaved()),
     );
+  };
   // what the selected roles already give, and through which role (shown greyed, not editable)
   const via = viaRoles(roles, new Set([...sel, ...viaGroups.flatMap((g) => g.roleIds)]));
   const { hint, showSwitch, showBody, locked } = cardView({
@@ -521,7 +526,7 @@ function MemberApps({
   onChange,
 }: {
   orgId: string;
-  member: { id: string };
+  member: Member;
   appIds: string[];
   appName: (id: string) => string;
   roles: RolesByApp;
@@ -561,7 +566,18 @@ function MemberApps({
             body: { roleIds: [] },
           }),
         ),
-      () => (notify("success", `Acesso a ${appName(a)} dado.`), saved()),
+      () => (
+        notify(
+          "success",
+          accessGiven({
+            who: member.name || member.email,
+            app: appName(a),
+            integrated: roles[a] === null,
+            suspended: member.status !== "ACTIVE",
+          }),
+        ),
+        saved()
+      ),
     );
   return (
     <div className="grid gap-3">
@@ -656,6 +672,7 @@ function AddExisting({ orgId, memberUserIds, onDone }: { orgId: string; memberUs
           </Select>
         )}
       </Field>
+      <p className="text-xs text-muted-foreground">{JOIN_HINT}</p>
     </FormDialog>
   );
 }
@@ -1085,8 +1102,14 @@ export function MemberModal({
   const canManage = can("members:manage") && (can("members.roles:manage") || m.orgRole === "MEMBER");
   const active = m.status === "ACTIVE";
   const who = m.name || m.email;
+  const left = integratedLeft(appIds.filter((a) => roles[a] === null).map(appName));
   const suspend = async (on: boolean) => {
-    if (on && !(await askConfirm(`Suspender ${who}? A pessoa deixa de entrar nos aplicativos desta organização até ser reativada.`)))
+    if (
+      on &&
+      !(await askConfirm(
+        `Suspender ${who}? A pessoa deixa de entrar pelo Aegis nos aplicativos desta organização até ser reativada${left}.`,
+      ))
+    )
       return;
     act.run(
       () =>
@@ -1099,9 +1122,7 @@ export function MemberModal({
     );
   };
   const remove = async () =>
-    (await askConfirm(
-      `Remover ${who} da organização? A pessoa perde o acesso aos aplicativos desta organização e só volta com um novo convite.`,
-    )) &&
+    (await askConfirm(`Remover ${who} da organização? A pessoa não entra mais pelo Aegis nos aplicativos desta organização${left}.`)) &&
     act.run(
       () => unwrap(client.DELETE("/admin/orgs/{id}/members/{memberId}", mp)),
       () => (notify("success", `${who} saiu da organização.`), onGone(), reload()),
@@ -1176,7 +1197,7 @@ export function MemberModal({
         </TabsContent>
         <TabsContent value="groups" className={canAccess ? undefined : "flex flex-col"}>
           {canAccess ? (
-            <GroupPills orgId={orgId} memberId={m.id} onChange={onAccess} />
+            <GroupPills orgId={orgId} memberId={m.id} who={who} onChange={onAccess} />
           ) : (
             <Empty bare icon={<LockIcon />} hint="Falta a permissão access:assign.">
               Você não pode mudar o acesso desta pessoa
@@ -1425,7 +1446,7 @@ function EntitledAppCard({
                 // turning an app off takes it from every member of the org: it asks first
                 if (
                   !v &&
-                  !(await askConfirm(`Tirar ${a.name} desta organização? Os membros perdem o acesso a ele e os papéis que tinham nele.`, {
+                  !(await askConfirm(takeAppQuestion(a.name, integrated), {
                     actionLabel: "Tirar acesso",
                   }))
                 )

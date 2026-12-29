@@ -16,6 +16,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { notify } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { groupChanged } from "@/lib/access-text";
 import { flip } from "@/lib/aegis-perms";
 import { useCan } from "@/lib/perms";
 import { useDebounced } from "@/lib/search";
@@ -431,7 +432,7 @@ function GroupMembers({ orgId, g, manages, onChange }: { orgId: string; g: OrgGr
             ? client.PUT("/admin/orgs/{id}/groups/{groupId}/members/{memberId}", p)
             : client.DELETE("/admin/orgs/{id}/groups/{groupId}/members/{memberId}", p),
         ),
-      () => (notify("success", adding ? `${name} entrou no grupo.` : `${name} saiu do grupo.`), list.reload(), onChange()),
+      () => (notify("success", groupChanged(name, g.name, adding)), list.reload(), onChange()),
     );
   };
   return (
@@ -500,7 +501,7 @@ export function InviteGroups({
 }
 
 /** The groups of the company as pills: on = the person is in it; a click puts them in or takes them out. */
-export function GroupPills({ orgId, memberId, onChange }: { orgId: string; memberId: string; onChange: () => void }) {
+export function GroupPills({ orgId, memberId, who, onChange }: { orgId: string; memberId: string; who: string; onChange: () => void }) {
   const act = useAct();
   const path = { params: { path: { id: orgId } } };
   const groups = useLoad(async () => {
@@ -519,7 +520,7 @@ export function GroupPills({ orgId, memberId, onChange }: { orgId: string; membe
             ? client.PUT("/admin/orgs/{id}/groups/{groupId}/members/{memberId}", p)
             : client.DELETE("/admin/orgs/{id}/groups/{groupId}/members/{memberId}", p),
         ),
-      () => (groups.reload(), onChange()),
+      () => (notify("success", groupChanged(who, g.name, on)), groups.reload(), onChange()),
     );
   };
   if (groups.error) return <ErrorBanner error={groups.error} onRetry={groups.reload} />;

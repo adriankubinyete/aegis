@@ -34,6 +34,7 @@ import { notify } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { UserDeleteDialog } from "@/components/user-delete";
+import { JOIN_HINT } from "@/lib/access-text";
 import { orgIcon, userAvatar } from "@/lib/avatar";
 import { plural } from "@/lib/chart";
 import { actorText, EVENT } from "@/lib/events";
@@ -569,7 +570,7 @@ function AddToOrg({ userId, memberOf, onDone }: { userId: string; memberOf: stri
                 </Select>
               )}
             </Field>
-            <p className="text-xs text-muted-foreground">O acesso aos aplicativos se configura depois, no cartão da organização.</p>
+            <p className="text-xs text-muted-foreground">{JOIN_HINT}</p>
             <FormErrorLine error={act.error ?? orgs.error} />
           </DialogBody>
           <DialogFooter>
