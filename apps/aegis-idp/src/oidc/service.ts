@@ -56,9 +56,11 @@ export class PrismaOidcService implements OidcService {
   activeKeySince() {
     return this.keys.activeSince();
   }
-  hasActiveKey() {
-    return this.keys.hasActive().then((ok) => {
-      if (!ok) throw new Error("no active signing key");
+  async hasActiveKey() {
+    if (!(await this.keys.hasActive())) throw new Error("no active signing key");
+    // a key that is there and does not open signs nothing: every sign-in to an application would fail
+    await this.keys.signer().catch((cause) => {
+      throw new Error("the active signing key does not open with this KEY_ENCRYPTION_KEY", { cause });
     });
   }
 

@@ -32,7 +32,7 @@ Development uses one file, `.env` at the root of the repository (`bun quickstart
 
 ## Deploy (Dokploy)
 
-`docker-compose.yml` has `aegis-db` and `aegis-idp` (unique service names, all config from env, required vars fail fast; no DB port published; dev Postgres lives in `docker-compose.dev.yml`). The database is either the bundled one (`AEGIS_DB_PASSWORD`, letters and digits only: it goes in a URL) or your own (`DATABASE_URL`, e.g. `postgresql://user:pass@host:5432/aegis?sslmode=require`; then `aegis-db` does not start). Set one of them, and `ISSUER`, `KEY_ENCRYPTION_KEY`, `METRICS_TOKEN`, `SEED_OWNER_*` (first boot), `TRUST_PROXY=1` (hops) is preset; the compose file publishes no ports, so route the domain to `aegis-idp:3000`. The container runs `prisma migrate deploy` then the TS source. Back up `KEY_ENCRYPTION_KEY` with the database: without it the stored signing keys are unreadable.
+`docker-compose.yml` has `aegis-db` and `aegis-idp` (unique service names, all config from env, required vars fail fast; no DB port published; dev Postgres lives in `docker-compose.dev.yml`). The database is either the bundled one (`AEGIS_DB_PASSWORD`, letters and digits only: it goes in a URL) or your own (`DATABASE_URL`, e.g. `postgresql://user:pass@host:5432/aegis?sslmode=require`; then `aegis-db` does not start). Set one of them, and `ISSUER`, `KEY_ENCRYPTION_KEY`, `METRICS_TOKEN`, `SEED_OWNER_*` (first boot), `TRUST_PROXY=1` (hops) is preset; the compose file publishes no ports, so route the domain to `aegis-idp:3000`. The container runs `prisma migrate deploy` then the TS source. Backups: "Backup and restore", below.
 
 The container runs as the user `bun`, not root. A log volume made by an older image belongs to root: remove it, or run `chown` on it once. Until then Aegis logs to the console only, and says so at the start.
 
@@ -55,8 +55,6 @@ Where the version shows: the console sidebar (under the user menu, for everyone)
 
 ## Before the first deploy
 
-Aegis has not been deployed yet. The image was tested on its own (healthy, not root, migrations, both database modes, the `root` owner, the real IP behind one proxy), but not behind the real Traefik with HTTPS.
-
 Decide first, because it is hard to change later:
 
 - **The domain** (`ISSUER`, `WEBAUTHN_RP_ID`). Passkeys are tied to it forever. Without `WEBAUTHN_RP_ID` it is the hostname of `ISSUER`; browsers show the domain when a passkey is used, so white label needs a neutral one.
@@ -64,12 +62,62 @@ Decide first, because it is hard to change later:
 
 Then, in this order:
 
-1. Set the variables (above) and back up `KEY_ENCRYPTION_KEY` outside the server.
+1. Set the variables (above) and keep a copy of them outside the server ("Backup and restore", below).
 2. Deploy with `STAFF_ALLOWED_IPS` empty. Sign in as `root`, enroll a second factor and keep the recovery codes.
 3. Open your own user page, Activity tab, and check that the IP is yours. If it is a private one (`10.x`, `172.x`), fix `TRUST_PROXY`. Only then set `STAFF_ALLOWED_IPS`, if you want it.
 4. Give full access to a second person with a real email (Aegis, Pessoas, "Administrador total"): `root` has none, so "forgot my password" does not work for it.
 5. Send an invitation to check the email, and enroll a passkey on the final domain.
 6. Google, if used: publish the consent screen and add the production redirect URI.
+
+## Backup and restore
+
+Two things bring Aegis back, and one without the other is useless. Keep them in different places, both outside the server:
+
+- **The database**: accounts, organizations, applications, images, audit. Dokploy copies it on a schedule (below).
+- **The variables** of the compose service, in the team's password manager: above all `KEY_ENCRYPTION_KEY`, which opens the signing keys, the authenticator apps, the webhook secrets and the email password. `ISSUER` and `WEBAUTHN_RP_ID` must also come back the same, or the passkeys stop working. Update the copy when a variable changes.
+
+The log files are not in the backup.
+
+### Automatic copy (Dokploy)
+
+This is for the bundled database. With `DATABASE_URL`, the copies are the job of whoever runs that database.
+
+1. Settings, S3 Destinations: add a private bucket that is not on this server. If your Dokploy offers encryption for the destination, turn it on and keep that key in the password manager too: without it the copies do not open.
+2. The compose service, Backups, new backup: type PostgreSQL, service `aegis-db`, database `aegis`, user `aegis`, schedule `0 3 * * *`, keep the latest 30.
+3. Run it once by hand and see the file in the bucket.
+4. Settings, Notifications: turn on the database backup notice, so a failure does not go unseen.
+
+What happens after the last copy is lost in a disaster: with one copy a day, up to a day.
+
+### Check a copy
+
+Once a month, and after the first one. Download the file and, on a computer with Docker and this repository:
+
+```sh
+read -rs BACKUP_KEY && export BACKUP_KEY   # paste the production KEY_ENCRYPTION_KEY from the password manager
+bun run backup:check ~/Downloads/<file>.sql.gz
+unset BACKUP_KEY
+```
+
+It restores the file in a temporary database, opens the signing key, the authenticator apps and the webhook secrets with that key, and shows how many users there are and the time of the last event. It does not touch production. The file has personal data: delete it afterwards. A file that ends in `.bin` was encrypted by Dokploy, and only a restore through Dokploy opens it.
+
+### Restore from zero
+
+1. In Dokploy, make the compose service again from this repository, on the version that was running or a newer one, with the variables from the password manager. Deploy. Aegis starts empty.
+2. In a terminal on the server, stop Aegis and empty the database (**this erases what is in it**):
+
+   ```sh
+   docker ps --format '{{.Names}}' | grep aegis   # the names of the two containers
+   docker stop <aegis-idp container>
+   docker exec <aegis-db container> sh -c 'dropdb -U aegis --force aegis && createdb -U aegis aegis'
+   ```
+
+3. In the compose service, Backups, Restore: the destination, the newest file, service `aegis-db`, database `aegis`, user `aegis`. Without Dokploy, with the file on the server: `gunzip -c <file>.sql.gz | docker exec -i <aegis-db container> pg_restore -U aegis -d aegis -O --clean --if-exists`.
+4. `docker start <aegis-idp container>`. It runs the migrations that are missing.
+5. Point the domains (DNS and Dokploy, Domains) to the new server, if it changed.
+6. Check: `GET /readyz` answers `ready`; sign in to the console with your second factor; sign in to one application. If only `signing_key` fails, `KEY_ENCRYPTION_KEY` is not the one of that database: fix the variable and deploy, do not make a new key.
+
+An older copy also brings back what was undone after it: a removed access, a blocked account, an old password. Compare with what people remember of those hours. Webhooks that were waiting in the copy are sent again.
 
 ## Three addresses (optional)
 
@@ -105,7 +153,7 @@ Google never creates an account. A person is found by the Google id; the first t
 - One access line per request: request id, method, route **template**, status, duration, actor id, org id and, when it was refused, `error` (a code) and `reason` (the error message with emails masked, the paths of the invalid fields, or for an unknown route its path, with emails and long values masked). Its level says how bad it is: `error` for 5xx, `warn` for a refused request (also an `/authorize` that goes back to the application with an error), `info` for the rest, with `debug` for page assets and probes that worked (`/static`, `/console`, `/healthz`, `/readyz`, `/metrics`), so only the file has those. The full request id is in the file, in the `x-request-id` response header and in every error body (`requestId`): its first 8 characters find the console lines in the Dokploy search. Incoming `x-request-id` is kept only if it is short and clean. Authorization/cookies/passwords/tokens/codes/secrets are redacted on both outputs; no request bodies or query strings are logged.
 - Each audit event also writes one `[audit]` line (`auth.login`, `org.create`...), with ids, and the IP of a sign-in: emails, names and user agents stay in the table. `*_failed` events are `warn`. At start, `[mail]` says `smtp ready`, why the SMTP sign-in failed, or that email is off; later it says when an email was sent or failed, and why a "forgot my password" request sent nothing.
 - `GET /metrics` (bearer `METRICS_TOKEN`, or private network when unset; required in production): `http_request_duration_seconds` (5 ms to 5 s buckets), `http_requests_total{status_class,status}`, `aegis_logins_total{method,result}`, `aegis_tokens_issued_total`, `aegis_refresh_token_reuse_total`, `aegis_rate_limit_hits_total`, `aegis_passkey_ceremonies_total` (Phase 2), `aegis_authz_denied_total{rule}`, `aegis_db_query_duration_seconds`, `aegis_db_pool_connections`, `aegis_readiness{check}`, default process metrics. Percentiles come from `histogram_quantile`.
-- `GET /healthz` (liveness, no deps) and `GET /readyz` (database, migrations applied, active signing key; per-check status and latency). The image HEALTHCHECK uses `/readyz`.
+- `GET /healthz` (liveness, no deps) and `GET /readyz` (database, migrations applied, active signing key that `KEY_ENCRYPTION_KEY` opens; per-check status and latency). The image HEALTHCHECK uses `/readyz`.
 - Business audit log is a DB table (`AuditEvent`), separate from logs. Who holds `audit:read` reads it in the console (Audit page) or with `GET /admin/audit`: every sign-in and failed one keeps its IP and user agent (the IP is right only with the right `TRUST_PROXY`), also shown in the Activity tab of the user page. Filters by organization, actor email, action prefix and dates; cursor pages of up to 200 (`{ items, nextCursor }`).
 - Optional stack: `AEGIS_GRAFANA_PASSWORD=... docker compose -f docker-compose.observability.yml up -d` (Prometheus :9090, Grafana :3001, dashboard "Aegis Overview" provisioned, 3 alert rules in `observability/alerts.yml`: down/not-ready, 5xx rate, refresh-token reuse).
 

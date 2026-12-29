@@ -31,7 +31,7 @@ export interface OidcService {
   /** First boot: creates the signing key when there is none. */
   ensureSigningKey(): Promise<void>;
   rotateKey(): Promise<string>;
-  /** Throws when there is no active signing key (readiness check). */
+  /** Throws when there is no active signing key, or KEY_ENCRYPTION_KEY does not open it (readiness check). */
   hasActiveKey(): Promise<void>;
   /** when the key that signs now was made; null: none */
   activeKeySince(): Promise<Date | null>;
