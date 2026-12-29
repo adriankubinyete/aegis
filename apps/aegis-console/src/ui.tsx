@@ -109,7 +109,7 @@ export function PageError({ error, onRetry }: { error: unknown; onRetry: () => v
               <RotateCwIcon />
               Tentar de novo
             </Button>
-            <Button variant="outline" onClick={() => showDetails?.(e)}>
+            <Button variant="outline" onClick={() => showDetails(e)}>
               <CodeXmlIcon />
               Detalhes
             </Button>
@@ -236,7 +236,7 @@ export function ErrorBanner({ error, onRetry }: { error: unknown; onRetry?: () =
               </Button>
             )}
             <Tip text="Detalhes técnicos">
-              <Button variant="outline" size="icon-sm" className="size-8" aria-label="Detalhes técnicos" onClick={() => showDetails?.(e)}>
+              <Button variant="outline" size="icon-sm" className="size-8" aria-label="Detalhes técnicos" onClick={() => showDetails(e)}>
                 <CodeXmlIcon />
               </Button>
             </Tip>
@@ -289,7 +289,10 @@ export function FormErrorLine({ error }: { error: unknown }) {
 }
 
 // ---- error toast + "Ver detalhes" dialog (one host in App, opened from any toast)
-let showDetails: ((e: ApiError) => void) | null = null;
+// an event of the page, not a variable of this module: a toast outlives what made it (the page that failed, or this file
+// when dev swaps it), and its button must still open the dialog
+const DETAILS = "aegis:error-details";
+const showDetails = (e: ApiError) => window.dispatchEvent(new CustomEvent(DETAILS, { detail: e }));
 
 /** Error toast in Portuguese; "Ver detalhes" opens the technical details (code, status, request id). */
 export function notifyError(error: unknown, title = "Não foi possível concluir.", id?: string | number) {
@@ -298,7 +301,7 @@ export function notifyError(error: unknown, title = "Não foi possível concluir
     id,
     // the toast's title is often this same text: then it goes once
     description: apiErrorText(e) === title ? undefined : apiErrorText(e),
-    action: { label: "Ver detalhes", onClick: () => showDetails?.(e) },
+    action: { label: "Ver detalhes", onClick: () => showDetails(e) },
   });
 }
 
@@ -306,10 +309,9 @@ export function notifyError(error: unknown, title = "Não foi possível concluir
 export function ErrorDetailsHost() {
   const [e, setE] = useState<ApiError | null>(null);
   useEffect(() => {
-    showDetails = setE;
-    return () => {
-      showDetails = null;
-    };
+    const open = (ev: Event) => setE((ev as CustomEvent<ApiError>).detail);
+    window.addEventListener(DETAILS, open);
+    return () => window.removeEventListener(DETAILS, open);
   }, []);
   return (
     <Dialog open={e !== null} onOpenChange={(open) => !open && setE(null)}>
