@@ -85,10 +85,18 @@ model OrgMember {
   @@unique([id, orgId])
 }
 
+/// CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; the application keeps
+/// its own permissions, so its tokens carry no roles and no permissions (the ones stored wait for a switch back).
+enum AppKind {
+  CONTROLLED
+  INTEGRATED
+}
+
 model Application {
   id               String   @id @default(uuid()) @db.Uuid
   slug             String   @unique // immutable: enforced by a DB trigger
   name             String
+  kind             AppKind  @default(CONTROLLED)
   clientId         String   @unique
   clientSecretHash String?  // null = public client (PKCE only)
   clientSecretHint String?  // the secret's first characters, so the console shows which one is set; null on apps made before it
@@ -137,6 +145,7 @@ model OrgApplication {
   applicationId String   @db.Uuid
   createdAt     DateTime @default(now())
   managed       Boolean  @default(false) // the application may manage this org through /v1
+  everyone      Boolean  @default(false) // every member of the org enters; only an INTEGRATED app that does not manage the org
   externalRef   String? // the application's own id for the org
   suspendedAt   DateTime? // the application closed the org for itself: no token for this app here
   org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)

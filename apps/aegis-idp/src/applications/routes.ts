@@ -41,7 +41,7 @@ export const applicationsRoutes =
           action: "application.create",
           targetType: "application",
           targetId: a.id,
-          metadata: { slug: a.slug },
+          metadata: { slug: a.slug, kind: a.kind },
         });
         return reply.status(201).send({ ...toDto(a), clientSecret });
       },
@@ -99,10 +99,10 @@ export const applicationsRoutes =
             tag,
             summary: "Update an application",
             description:
-              "Changes `name`, `redirectUris`, `postLogoutRedirectUris` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.",
+              "Changes `name`, `kind`, `redirectUris`, `postLogoutRedirectUris` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.",
             who,
             effects:
-              "Takes effect for new authorizations immediately. `requireMfa=true` makes every sign-in to this application require a passkey.",
+              "Takes effect for new authorizations immediately. `requireMfa=true` makes every sign-in to this application require a passkey. `kind=INTEGRATED` takes roles and permissions out of its tokens and keeps them stored; `kind=CONTROLLED` brings them back, and where every member could enter, each one keeps the access as their own.",
             audit: "application.update",
             errors: [404],
           },
@@ -115,7 +115,10 @@ export const applicationsRoutes =
           action: "application.update",
           targetType: "application",
           targetId: a.id,
-          metadata: req.body.provisioning === undefined ? {} : { provisioning: a.provisioning },
+          metadata: {
+            ...(req.body.provisioning === undefined ? {} : { provisioning: a.provisioning }),
+            ...(req.body.kind === undefined ? {} : { kind: a.kind }),
+          },
         });
         return toDto(a);
       },

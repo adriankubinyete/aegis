@@ -295,7 +295,14 @@ export class PrismaProvisioningService implements ProvisioningService {
       await tx.appSuspension.deleteMany({ where: { orgMemberId: m.id, applicationId: app.id } });
       // only a plain membership this application made, that no other application uses
       const gone = await tx.orgMember.deleteMany({
-        where: { id: m.id, createdByAppId: app.id, orgRole: "MEMBER", access: { none: {} }, groups: { none: {} } },
+        where: {
+          id: m.id,
+          createdByAppId: app.id,
+          orgRole: "MEMBER",
+          access: { none: {} },
+          groups: { none: {} },
+          org: { apps: { none: { everyone: true } } },
+        },
       });
       return gone.count === 1;
     });

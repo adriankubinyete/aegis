@@ -205,7 +205,7 @@ describe("management API: delegation over HTTP", () => {
     expect(members.find((m) => m.id === f.carol)?.customAccess).toBe(false);
     const access = (await alice.req("GET", `/admin/orgs/${f.acme}/members/${f.gina}/apps`)).json();
     expect(access).toEqual([
-      { applicationId: f.appId, suspendedByApp: false, direct: true, roleIds: [], permissionIds: [perm.id], groups: [] },
+      { applicationId: f.appId, everyone: false, suspendedByApp: false, direct: true, roleIds: [], permissionIds: [perm.id], groups: [] },
     ]);
 
     ok(await put(alice, [perm.id])); // no change: no event

@@ -184,6 +184,8 @@ describe("the apps of an org, for anyone who can see the org", () => {
       iconUrl: null,
       provisioning: false,
       managed: false,
+      kind: "CONTROLLED",
+      everyone: false,
       suspendedByApp: false,
     });
   });

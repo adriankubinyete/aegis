@@ -1,9 +1,11 @@
 import type { PageQuery, Sort } from "../common/paging";
-import type { Application } from "../database";
+import type { AppKind, Application } from "../database";
 
 export type NewApplication = {
   slug: string;
   name: string;
+  /** CONTROLLED when left out */
+  kind?: AppKind;
   confidential: boolean;
   redirectUris: string[];
   postLogoutRedirectUris: string[];
@@ -11,6 +13,7 @@ export type NewApplication = {
 };
 export type ApplicationChanges = {
   name?: string;
+  kind?: AppKind;
   redirectUris?: string[];
   postLogoutRedirectUris?: string[];
   requireMfa?: boolean;
@@ -29,7 +32,7 @@ export interface ApplicationsService {
   list(
     page: PageQuery & Sort & { orgId?: string; status?: "ACTIVE" | "SUSPENDED" },
   ): Promise<{ items: Application[]; nextCursor: string | null; total: number }>;
-  /** 409: provisioning needs a client secret */
+  /** 409: provisioning needs a client secret. Back to CONTROLLED, "every member enters" becomes access given to each one. */
   update(id: string, data: ApplicationChanges): Promise<Application>;
   rotateSecret(id: string): Promise<{ app: Application; clientSecret: string }>;
   /** Suspends (no sign-in, no token) or reactivates the app. */

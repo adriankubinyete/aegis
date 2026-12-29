@@ -4728,6 +4728,15 @@
                     "minLength": 1,
                     "maxLength": 120
                   },
+                  "kind": {
+                    "default": "CONTROLLED",
+                    "type": "string",
+                    "enum": [
+                      "CONTROLLED",
+                      "INTEGRATED"
+                    ],
+                    "description": "CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions"
+                  },
                   "confidential": {
                     "default": false,
                     "type": "boolean"
@@ -4765,6 +4774,7 @@
               "example": {
                 "slug": "uoe",
                 "name": "UOE",
+                "kind": "CONTROLLED",
                 "confidential": true,
                 "redirectUris": [
                   "https://app.example.com/callback"
@@ -4801,6 +4811,14 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "CONTROLLED",
+                        "INTEGRATED"
+                      ],
+                      "description": "CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions"
                     },
                     "clientId": {
                       "type": "string"
@@ -4868,6 +4886,7 @@
                     "id",
                     "slug",
                     "name",
+                    "kind",
                     "clientId",
                     "confidential",
                     "clientSecretHint",
@@ -5080,6 +5099,14 @@
                           "name": {
                             "type": "string"
                           },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "CONTROLLED",
+                              "INTEGRATED"
+                            ],
+                            "description": "CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions"
+                          },
                           "clientId": {
                             "type": "string"
                           },
@@ -5141,6 +5168,7 @@
                           "id",
                           "slug",
                           "name",
+                          "kind",
                           "clientId",
                           "confidential",
                           "clientSecretHint",
@@ -5271,6 +5299,14 @@
                     "name": {
                       "type": "string"
                     },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "CONTROLLED",
+                        "INTEGRATED"
+                      ],
+                      "description": "CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions"
+                    },
                     "clientId": {
                       "type": "string"
                     },
@@ -5332,6 +5368,7 @@
                     "id",
                     "slug",
                     "name",
+                    "kind",
                     "clientId",
                     "confidential",
                     "clientSecretHint",
@@ -5417,7 +5454,7 @@
         "tags": [
           "Applications"
         ],
-        "description": "Changes `name`, `redirectUris`, `postLogoutRedirectUris` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.\n\n**Who may call:** catalog:manage (reading: catalog:read).\n\n**Side effects:** Takes effect for new authorizations immediately. `requireMfa=true` makes every sign-in to this application require a passkey.\n\n**Audit event:** `application.update`\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Changes `name`, `kind`, `redirectUris`, `postLogoutRedirectUris` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.\n\n**Who may call:** catalog:manage (reading: catalog:read).\n\n**Side effects:** Takes effect for new authorizations immediately. `requireMfa=true` makes every sign-in to this application require a passkey. `kind=INTEGRATED` takes roles and permissions out of its tokens and keeps them stored; `kind=CONTROLLED` brings them back, and where every member could enter, each one keeps the access as their own.\n\n**Audit event:** `application.update`\n\n**Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -5446,6 +5483,14 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "CONTROLLED",
+                      "INTEGRATED"
+                    ],
+                    "description": "CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions"
                   },
                   "redirectUris": {
                     "minItems": 1,
@@ -5506,6 +5551,14 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "CONTROLLED",
+                        "INTEGRATED"
+                      ],
+                      "description": "CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions"
                     },
                     "clientId": {
                       "type": "string"
@@ -5568,6 +5621,7 @@
                     "id",
                     "slug",
                     "name",
+                    "kind",
                     "clientId",
                     "confidential",
                     "clientSecretHint",
@@ -5838,6 +5892,14 @@
                     "name": {
                       "type": "string"
                     },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "CONTROLLED",
+                        "INTEGRATED"
+                      ],
+                      "description": "CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions"
+                    },
                     "clientId": {
                       "type": "string"
                     },
@@ -5899,6 +5961,7 @@
                     "id",
                     "slug",
                     "name",
+                    "kind",
                     "clientId",
                     "confidential",
                     "clientSecretHint",
@@ -6022,6 +6085,14 @@
                     "name": {
                       "type": "string"
                     },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "CONTROLLED",
+                        "INTEGRATED"
+                      ],
+                      "description": "CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions"
+                    },
                     "clientId": {
                       "type": "string"
                     },
@@ -6083,6 +6154,7 @@
                     "id",
                     "slug",
                     "name",
+                    "kind",
                     "clientId",
                     "confidential",
                     "clientSecretHint",
@@ -6305,6 +6377,14 @@
                     "name": {
                       "type": "string"
                     },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "CONTROLLED",
+                        "INTEGRATED"
+                      ],
+                      "description": "CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions"
+                    },
                     "clientId": {
                       "type": "string"
                     },
@@ -6366,6 +6446,7 @@
                     "id",
                     "slug",
                     "name",
+                    "kind",
                     "clientId",
                     "confidential",
                     "clientSecretHint",
@@ -6506,6 +6587,14 @@
                     "name": {
                       "type": "string"
                     },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "CONTROLLED",
+                        "INTEGRATED"
+                      ],
+                      "description": "CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions"
+                    },
                     "clientId": {
                       "type": "string"
                     },
@@ -6567,6 +6656,7 @@
                     "id",
                     "slug",
                     "name",
+                    "kind",
                     "clientId",
                     "confidential",
                     "clientSecretHint",
@@ -6707,6 +6797,14 @@
                     "name": {
                       "type": "string"
                     },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "CONTROLLED",
+                        "INTEGRATED"
+                      ],
+                      "description": "CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions"
+                    },
                     "clientId": {
                       "type": "string"
                     },
@@ -6773,6 +6871,7 @@
                     "id",
                     "slug",
                     "name",
+                    "kind",
                     "clientId",
                     "confidential",
                     "clientSecretHint",
@@ -8548,6 +8647,13 @@
                       "name": {
                         "type": "string"
                       },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "CONTROLLED",
+                          "INTEGRATED"
+                        ]
+                      },
                       "iconUrl": {
                         "nullable": true,
                         "type": "string"
@@ -8560,6 +8666,10 @@
                         "type": "boolean",
                         "description": "it manages this one"
                       },
+                      "everyone": {
+                        "type": "boolean",
+                        "description": "every member of the organization enters it"
+                      },
                       "suspendedByApp": {
                         "type": "boolean",
                         "description": "the application closed this organization for itself"
@@ -8569,9 +8679,11 @@
                       "id",
                       "slug",
                       "name",
+                      "kind",
                       "iconUrl",
                       "provisioning",
                       "managed",
+                      "everyone",
                       "suspendedByApp"
                     ],
                     "additionalProperties": false
@@ -8663,6 +8775,160 @@
                 },
                 "required": [
                   "managed"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "appId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The resource does not exist, or belongs to another organization (existence is never revealed across tenants).",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar.",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/orgs/{id}/apps/{appId}/everyone": {
+      "put": {
+        "summary": "Open an application to every member",
+        "tags": [
+          "Entitlements"
+        ],
+        "description": "With `everyone: true` every member of the organization enters the application, today's and future ones. Only for an `INTEGRATED` application that does not manage this organization (`409`). With `false`, only who was chosen: whoever could already enter keeps the access as their own.\n\n**Who may call:** Who holds the permission in Aegis: orgs:create, or orgs.entitlements:manage for applications.\n\n**Audit event:** `org.app.everyone, org.app.chosen`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "everyone": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "everyone"
                 ]
               }
             }
@@ -11166,6 +11432,10 @@
                         },
                         "description": "the access groups of the organization that open it for this person; everything is summed"
                       },
+                      "everyone": {
+                        "type": "boolean",
+                        "description": "every member of the organization enters this application"
+                      },
                       "suspendedByApp": {
                         "type": "boolean",
                         "description": "the application itself stopped this person (through /v1): no sign-in to it, whatever the roles"
@@ -11177,6 +11447,7 @@
                       "roleIds",
                       "permissionIds",
                       "groups",
+                      "everyone",
                       "suspendedByApp"
                     ],
                     "additionalProperties": false

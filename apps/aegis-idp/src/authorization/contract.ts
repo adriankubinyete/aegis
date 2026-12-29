@@ -49,7 +49,8 @@ export interface AuthorizationService {
   setRolePermission(userId: string, roleId: string, permissionId: string, on: boolean): Promise<void>;
   /** Sets the exact permission set of each listed role of one app, in one transaction; other roles are untouched. */
   setMatrix(userId: string, appId: string, roles: { roleId: string; permissionIds: string[] }[]): Promise<MatrixChange[]>;
-  /** Roles + full permission keys of ONE app, given directly or by the access groups (the sum); null without access. */
+  /** Roles + full permission keys of ONE app, given directly or by the access groups (the sum); null without access. Both
+   *  empty for an INTEGRATED app. */
   claimsFor(orgMemberId: string, app: { id: string; slug: string }): Promise<AppClaims | null>;
   /** What these memberships open, directly or by a group, by app name. `open` false: suspended by the app, or the app itself is. */
   appsOf(
@@ -63,6 +64,7 @@ export interface AuthorizationService {
     {
       applicationId: string;
       suspendedByApp: boolean;
+      everyone: boolean;
       direct: boolean;
       roleIds: string[];
       permissionIds: string[];
@@ -72,7 +74,7 @@ export interface AuthorizationService {
   /** Replaces the member's role set for one app. The policy is evaluated on the diff. */
   /** Returns what changed, by role name (for the audit). */
   setAccess(userId: string, orgId: string, memberId: string, appId: string, roleIds: string[]): Promise<AccessChange>;
-  /** Removes the access record (roles and direct grants); returns what was lost. */
+  /** Removes the access record (roles and direct grants); returns what was lost. 409 while every member enters the app. */
   removeAccess(userId: string, orgId: string, memberId: string, appId: string): Promise<AccessChange>;
   /** Sets the member's direct permission grants in one app (exceptions to the roles). Needs access.grants:manage. */
   setGrants(userId: string, orgId: string, memberId: string, appId: string, permissionIds: string[]): Promise<GrantChange>;

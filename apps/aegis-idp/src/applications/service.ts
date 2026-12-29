@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { closeEveryone } from "../common/app-access";
 import { type Cache, cached } from "../common/cache";
 import { conflict, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
@@ -33,6 +34,7 @@ export class PrismaApplicationsService implements ApplicationsService {
         data: {
           slug: i.slug,
           name: i.name,
+          kind: i.kind,
           redirectUris: i.redirectUris,
           postLogoutRedirectUris: i.postLogoutRedirectUris,
           requireMfa: i.requireMfa,
@@ -104,7 +106,11 @@ export class PrismaApplicationsService implements ApplicationsService {
     const app = await this.mustGet(id);
     if (data.provisioning && app.clientSecretHash === null)
       throw conflict("Only an application with a client secret can manage organizations");
-    const updated = await this.db.application.update({ where: { id: app.id }, data });
+    const updated = await this.db.$transaction(async (tx) => {
+      const row = await tx.application.update({ where: { id: app.id }, data }); // locks the row: see setEveryone
+      if (data.kind === "CONTROLLED") await closeEveryone(tx, app.id);
+      return row;
+    });
     await this.forget(updated);
     return updated;
   }
