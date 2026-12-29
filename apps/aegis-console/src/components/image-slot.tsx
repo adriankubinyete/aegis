@@ -46,8 +46,8 @@ export function ImageSlot({ label, onChange }: { label: string; onChange?: (file
         onDragLeave={() => setOver(false)}
         onDrop={(e) => (e.preventDefault(), setOver(false), pick(e.dataTransfer.files[0]))}
         className={cn(
-          "grid size-22 shrink-0 place-items-center overflow-hidden rounded-[14px] border-[1.5px] border-dashed border-input bg-surface-2 text-muted-foreground hover:border-primary hover:bg-selected",
-          over && "border-primary bg-selected",
+          "grid size-22 shrink-0 place-items-center overflow-hidden rounded-[14px] border-[1.5px] border-dashed border-input bg-surface-2 text-muted-foreground hover:border-primary hover:bg-selected hover:text-selected-foreground",
+          over && "border-primary bg-selected text-selected-foreground",
           file && "border-solid",
         )}
       >

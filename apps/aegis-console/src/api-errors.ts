@@ -37,6 +37,10 @@ export const BY_MESSAGE: Record<string, string> = {
   "Only an application with a client secret can manage organizations":
     "Só um aplicativo confidencial (com client secret) pode gerenciar empresas.",
   "This application cannot manage organizations": "Este aplicativo não está liberado para gerenciar empresas.",
+  "Every member of the organization enters this application":
+    "Todos os membros da organização entram neste aplicativo. Mude para só quem for escolhido antes.",
+  "Only an integrated application can be open to every member": "Só um aplicativo integrado pode ser aberto a todos os membros.",
+  "This application manages who enters here": "Este aplicativo gerencia os membros desta organização, então ele decide quem entra.",
   "An access group with this name already exists": "Já existe um grupo de acesso com esse nome.",
   "The first account always has full access": "A primeira conta não perde o acesso total.",
   "Aegis needs at least one person with full access": "O Aegis precisa de pelo menos uma pessoa com acesso total.",

@@ -3,7 +3,6 @@ import {
   CircleAlertIcon,
   CloudOffIcon,
   CodeXmlIcon,
-  CopyIcon,
   InboxIcon,
   Loader2Icon,
   LockIcon,
@@ -28,7 +27,7 @@ import { HelpTip, Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ApiError } from "./api";
 import { apiErrorText, browserErrorText, noResponse } from "./api-errors";
-import { CopyField } from "./components/copy-button";
+import { CodeBlock, CopyChip } from "./components/copy-button";
 import { notify } from "./components/ui/sonner";
 import { fieldErrors } from "./field-errors";
 
@@ -326,27 +325,9 @@ export function ErrorDetailsHost() {
               <span className="rounded-md bg-destructive-bg px-2.5 py-1.5 font-mono text-xs text-destructive">
                 {noResponse(e) ? "sem resposta" : `${e.status} // ${e.code}`}
               </span>
-              {e.requestId && (
-                <CopyField
-                  value={e.requestId}
-                  done="ID da requisição copiado."
-                  label="Copiar o ID da requisição"
-                  className="mx-0 bg-foreground/6 px-2.5 py-1.5 hover:bg-foreground/11"
-                />
-              )}
+              {e.requestId && <CopyChip value={e.requestId} done="ID da requisição copiado." label="Copiar o ID da requisição" />}
             </div>
-            <div className="overflow-hidden rounded-lg border">
-              <div className="flex items-center justify-between bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
-                Resposta da API
-                <Button size="sm" variant="ghost" className="-my-1 h-7" onClick={() => copyText(errorJson(e), "Resposta copiada.")}>
-                  <CopyIcon />
-                  Copiar tudo
-                </Button>
-              </div>
-              <pre className="max-h-72 overflow-auto bg-background/60 px-3 py-2.5 font-mono text-xs leading-5 break-all whitespace-pre-wrap text-foreground/85">
-                {errorJson(e)}
-              </pre>
-            </div>
+            <CodeBlock title="Resposta da API" code={errorJson(e)} done="Resposta copiada." />
           </DialogBody>
           <DialogFooter>
             <DialogClose asChild>
@@ -362,12 +343,6 @@ export function ErrorDetailsHost() {
 /** the whole error as the API sent it, for a bug report */
 const errorJson = (e: ApiError) =>
   JSON.stringify({ error: e.code, message: e.message, status: e.status, requestId: e.requestId, details: e.details }, null, 2);
-
-const copyText = (text: string, done: string) =>
-  navigator.clipboard.writeText(text).then(
-    () => notify("success", done),
-    () => notify("warning", "Não foi possível copiar.", { description: "Selecione o texto e copie com Ctrl C." }),
-  );
 
 /** Loads data on mount / when deps change. */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
@@ -702,6 +677,7 @@ export const when = (iso: string) => new Date(iso).toLocaleString("pt-BR");
 /** Dialog with a form; closes on successful submit, shows API errors inline. */
 export function FormDialog({
   trigger,
+  triggerIcon,
   title,
   description,
   submitLabel = "Salvar",
@@ -729,6 +705,8 @@ export function FormDialog({
   className?: string;
   /** the button that opens it; without one, `open` and `onOpenChange` drive it (e.g. from a menu item) */
   trigger?: string;
+  /** an icon-only trigger: `trigger` becomes its name and tooltip */
+  triggerIcon?: ReactNode;
   title: string;
   description?: string;
   submitLabel?: string;
@@ -751,10 +729,16 @@ export function FormDialog({
     <Dialog open={open} onOpenChange={(o) => (setOpen(o), act.run(async () => undefined))}>
       {trigger && (
         <DialogTrigger asChild>
-          <Button variant={danger ? "danger" : create ? "default" : "outline"} className={triggerClassName}>
-            {create && <PlusIcon />}
-            {trigger}
-          </Button>
+          {triggerIcon ? (
+            <Button size="icon" aria-label={trigger} title={trigger}>
+              {triggerIcon}
+            </Button>
+          ) : (
+            <Button variant={danger ? "danger" : create ? "default" : "outline"} className={triggerClassName}>
+              {create && <PlusIcon />}
+              {trigger}
+            </Button>
+          )}
         </DialogTrigger>
       )}
       <DialogContent

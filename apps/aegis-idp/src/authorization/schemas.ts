@@ -54,6 +54,7 @@ export const accessDto = z.object({
   groups: z
     .array(z.object({ id: uuid, name: z.string(), roleIds: z.array(uuid) }))
     .describe("the access groups of the organization that open it for this person; everything is summed"),
+  everyone: z.boolean().describe("every member of the organization enters this application"),
   suspendedByApp: z.boolean().describe("the application itself stopped this person (through /v1): no sign-in to it, whatever the roles"),
 });
 export const setGrantsBody = ex(

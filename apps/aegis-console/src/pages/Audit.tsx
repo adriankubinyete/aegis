@@ -4,17 +4,16 @@ import { useState } from "react";
 import { AppIcon } from "@/components/app-icon";
 import { Avatar } from "@/components/avatar";
 import { CopyField } from "@/components/copy-button";
-import { ListCount, LoadMore } from "@/components/load-more";
 import { Badge } from "@/components/ui/badge";
 import { Combobox } from "@/components/ui/combobox";
 import { DateRangePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
+import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
 import { userAvatar } from "@/lib/avatar";
 import { actionsOf, actorText, RESOURCES, resourceOf, verbOf } from "@/lib/events";
 import { deviceText } from "@/lib/origin";
-import { type PagedList, usePagedList } from "@/lib/paged";
+import { type PageArgs, type PagedList, usePagedList } from "@/lib/paged";
 import { useDebounced } from "@/lib/search";
 import { useUrlState } from "@/lib/url-state";
 import { client, type Res, unwrap } from "../api";
@@ -37,10 +36,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // sent only once it is a whole address: a half-typed one would only come back refused
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** every event, or one application's (its own route: the server fixes the app, a filter cannot widen it) */
-const fetchPage = (f: Filter, cursor?: string, appId?: string) =>
+const fetchPage = (f: Filter, { limit, offset }: PageArgs, appId?: string) =>
   appId
-    ? unwrap(client.GET("/admin/apps/{id}/audit", { params: { path: { id: appId }, query: { ...f, cursor, limit: 50 } } }))
-    : unwrap(client.GET("/admin/audit", { params: { query: { ...f, cursor, limit: 50 } } }));
+    ? unwrap(client.GET("/admin/apps/{id}/audit", { params: { path: { id: appId }, query: { ...f, limit, offset } } }))
+    : unwrap(client.GET("/admin/audit", { params: { query: { ...f, limit, offset } } }));
 
 /**
  * The filters, in one row and without labels (each control says what it is). They apply by themselves: the selects at
@@ -292,7 +291,7 @@ function Row({ e, onOpen }: { e: Event; onOpen: () => void }) {
   );
 }
 
-/** The events: skeleton while loading, an empty state, or the table; the next page loads as the end scrolls in. */
+/** The events: skeleton while loading, an empty state, or the table, one page at a time. */
 function EventList({ list, onOpen }: { list: PagedList<Event>; onOpen: (e: Event) => void }) {
   if (list.loading) return <Loading what="eventos" />;
   if (list.items.length === 0)
@@ -319,14 +318,7 @@ function EventList({ list, onOpen }: { list: PagedList<Event>; onOpen: (e: Event
           ))}
         </TableBody>
       </Table>
-      <LoadMore
-        shown={list.items.length}
-        total={list.total}
-        noun="eventos"
-        hasMore={list.hasMore}
-        busy={list.loadingMore}
-        onMore={list.loadMore}
-      />
+      <Pager paged={list} noun="eventos" />
     </>
   );
 }
@@ -352,17 +344,16 @@ export function AuditEvents({ appId }: { appId?: string }) {
   // scoped: only the chosen org's events (the org filter is then hidden)
   const filter: Filter = scope ? { ...f.filter, orgId: scope } : f.filter;
   const key = JSON.stringify(filter);
-  const list = usePagedList((a) => fetchPage(filter, a.cursor, appId), [key, appId]);
+  const list = usePagedList((a) => fetchPage(filter, a, appId), [key, appId]);
   const [open, setOpen] = useState<Event | null>(null);
   const slugs = Object.fromEntries((orgs.data ?? []).map((o) => [o.id, o.slug]));
 
   if (isForbidden(list.error)) return <NoAccess what="a auditoria" />;
   return (
     <>
-      {/* one line: the filters on the left, how many on the right */}
+      {/* one line: the filters */}
       <TableToolbar>
         <Filters f={f} orgs={orgs.data ?? []} scoped={!!scope} />
-        <ListCount shown={list.items.length} total={list.total} noun="eventos" />
       </TableToolbar>
       <ErrorBanner error={list.error} onRetry={list.reload} />
       <EventList list={list} onOpen={setOpen} />

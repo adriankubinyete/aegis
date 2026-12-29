@@ -219,9 +219,11 @@ export const organizationsRoutes =
                   id: uuid,
                   slug: z.string(),
                   name: z.string(),
+                  kind: z.enum(["CONTROLLED", "INTEGRATED"]),
                   iconUrl: z.string().nullable(),
                   provisioning: z.boolean().describe("the application can manage organizations (switched on in the catalog)"),
                   managed: z.boolean().describe("it manages this one"),
+                  everyone: z.boolean().describe("every member of the organization enters it"),
                   suspendedByApp: z.boolean().describe("the application closed this organization for itself"),
                 }),
               ),
@@ -254,6 +256,35 @@ export const organizationsRoutes =
         await orgs.setManaged(actorOf(req).userId, req.params.id, req.params.appId, req.body.managed);
         await audit.recordFrom(req, {
           action: req.body.managed ? "org.app.managed" : "org.app.unmanaged",
+          orgId: req.params.id,
+          targetType: "application",
+          targetId: req.params.appId,
+        });
+        return { ok: true as const };
+      },
+    );
+
+    app.put(
+      "/admin/orgs/:id/apps/:appId/everyone",
+      {
+        preHandler: pre,
+        schema: op(
+          {
+            tag: "Entitlements",
+            summary: "Open an application to every member",
+            description:
+              "With `everyone: true` every member of the organization enters the application, today's and future ones. Only for an `INTEGRATED` application that does not manage this organization (`409`). With `false`, only who was chosen: whoever could already enter keeps the access as their own.",
+            who: holder,
+            audit: "org.app.everyone, org.app.chosen",
+            errors: [404, 409],
+          },
+          { params: entitlementParams, body: z.object({ everyone: z.boolean() }), response: { 200: okSchema } },
+        ),
+      },
+      async (req) => {
+        await orgs.setEveryone(actorOf(req).userId, req.params.id, req.params.appId, req.body.everyone);
+        await audit.recordFrom(req, {
+          action: req.body.everyone ? "org.app.everyone" : "org.app.chosen",
           orgId: req.params.id,
           targetType: "application",
           targetId: req.params.appId,

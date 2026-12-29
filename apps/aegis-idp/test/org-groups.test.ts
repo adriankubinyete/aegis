@@ -70,6 +70,7 @@ describe("the access adds up", () => {
     const acc = (await boss.req("GET", `/admin/orgs/${f.acme}/members/${f.ana}/apps`)).json() as Record<string, unknown>[];
     expect(acc.find((a) => a.applicationId === tv.id)).toEqual({
       applicationId: tv.id,
+      everyone: false,
       suspendedByApp: false,
       direct: true,
       roleIds: [tv.roles.agent],

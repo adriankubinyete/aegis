@@ -1,5 +1,10 @@
 /** Every table in the console shows this many rows per page. */
-export const PAGE_SIZE = 15;
+export const PAGE_SIZE = 20;
+
+/** the most rows the API skips (`offset`): a longer list ends there */
+const OFFSET_MAX = 1_000_000;
+/** how many pages a list of the API has; an empty one has one */
+export const pagesOf = (total: number) => Math.max(1, Math.ceil(Math.min(total, OFFSET_MAX + PAGE_SIZE) / PAGE_SIZE));
 
 export interface Page<T> {
   items: T[];

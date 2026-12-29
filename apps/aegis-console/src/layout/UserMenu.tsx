@@ -64,7 +64,11 @@ export function UserMenu({
       <SidebarMenuItem>
         <DropdownMenu onOpenChange={(open) => open && setA(loadAppearance())}>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" tooltip={name} className="h-10 gap-2 data-[state=open]:bg-hover">
+            <SidebarMenuButton
+              size="lg"
+              tooltip={name}
+              className="h-10 gap-2 data-[state=open]:bg-hover data-[state=open]:text-hover-foreground"
+            >
               <Avatar url={user && userAvatar(user.userId, user.avatarUpdatedAt)} name={name} seed={user?.userId ?? name} size={26} round />
               <span className="grid min-w-0 flex-1 text-left leading-tight">
                 <span className="truncate text-[13px] font-medium">{user?.name}</span>

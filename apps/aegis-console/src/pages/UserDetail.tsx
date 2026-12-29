@@ -34,6 +34,7 @@ import { notify } from "@/components/ui/sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { UserDeleteDialog } from "@/components/user-delete";
+import { JOIN_HINT } from "@/lib/access-text";
 import { orgIcon, userAvatar } from "@/lib/avatar";
 import { plural } from "@/lib/chart";
 import { actorText, EVENT } from "@/lib/events";
@@ -61,7 +62,7 @@ import {
   useLoad,
   when,
 } from "../ui";
-import { type Member, MemberModal, type RolesByApp } from "./OrgDetail";
+import { loadRoles, type Member, MemberModal, type RolesByApp } from "./OrgDetail";
 
 type Overview = Res<"/admin/users/{id}/overview", "get">;
 type Membership = Overview["memberships"][number];
@@ -461,9 +462,8 @@ function OrgMemberDialog({
   const entitled = useLoad(() => unwrap(client.GET("/admin/orgs/{id}/apps", { params: { path: { id: m.orgId } } })), [m.orgId]);
   const appIds = (entitled.data ?? []).map((a) => a.id);
   const roles = useLoad(async (): Promise<RolesByApp> => {
-    const all = await Promise.all(appIds.map((a) => unwrap(client.GET("/admin/apps/{id}/roles", { params: { path: { id: a } } }))));
-    return Object.fromEntries(appIds.map((a, i) => [a, all[i] ?? []]));
-  }, [appIds.join(",")]);
+    return loadRoles(entitled.data ?? []);
+  }, [entitled.data]);
   const names = new Map(entitled.data?.map((a) => [a.id, a.name]));
   const member: Member = {
     id: m.memberId,
@@ -570,7 +570,7 @@ function AddToOrg({ userId, memberOf, onDone }: { userId: string; memberOf: stri
                 </Select>
               )}
             </Field>
-            <p className="text-xs text-muted-foreground">O acesso aos aplicativos se configura depois, no cartão da organização.</p>
+            <p className="text-xs text-muted-foreground">{JOIN_HINT}</p>
             <FormErrorLine error={act.error ?? orgs.error} />
           </DialogBody>
           <DialogFooter>

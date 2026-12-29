@@ -644,7 +644,7 @@ function MembersTable() {
   const paged = usePaged(rows);
   return (
     <>
-      <TableToolbar pager={<Pager paged={paged} noun="membros" />}>
+      <TableToolbar>
         <Input
           aria-label="Buscar membro"
           placeholder="Buscar membro…"
@@ -736,6 +736,7 @@ function MembersTable() {
           ))}
         </TableBody>
       </Table>
+      <Pager paged={paged} noun="membros" />
       {rows.length === 0 && <EmptyState text="Ninguém com esses filtros." />}
     </>
   );
@@ -760,7 +761,6 @@ function AppsTable() {
   const paged = usePaged(SAMPLE_APPS);
   return (
     <>
-      <TableToolbar pager={<Pager paged={paged} noun="aplicativos" />} />
       <Table>
         <TableHeader>
           <TableRow>
@@ -779,6 +779,7 @@ function AppsTable() {
           ))}
         </TableBody>
       </Table>
+      <Pager paged={paged} noun="aplicativos" />
     </>
   );
 }

@@ -3111,6 +3111,11 @@ export interface paths {
                                 id: string;
                                 slug: string;
                                 name: string;
+                                /**
+                                 * @description CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions
+                                 * @enum {string}
+                                 */
+                                kind: "CONTROLLED" | "INTEGRATED";
                                 clientId: string;
                                 confidential: boolean;
                                 /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
@@ -3196,6 +3201,7 @@ export interface paths {
                      * @example {
                      *       "slug": "uoe",
                      *       "name": "UOE",
+                     *       "kind": "CONTROLLED",
                      *       "confidential": true,
                      *       "redirectUris": [
                      *         "https://app.example.com/callback"
@@ -3209,6 +3215,12 @@ export interface paths {
                     "application/json": {
                         slug: string;
                         name: string;
+                        /**
+                         * @description CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions
+                         * @default CONTROLLED
+                         * @enum {string}
+                         */
+                        kind?: "CONTROLLED" | "INTEGRATED";
                         /** @default false */
                         confidential?: boolean;
                         redirectUris: string[];
@@ -3234,6 +3246,11 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
+                            /**
+                             * @description CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions
+                             * @enum {string}
+                             */
+                            kind: "CONTROLLED" | "INTEGRATED";
                             clientId: string;
                             confidential: boolean;
                             /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
@@ -3342,6 +3359,11 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
+                            /**
+                             * @description CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions
+                             * @enum {string}
+                             */
+                            kind: "CONTROLLED" | "INTEGRATED";
                             clientId: string;
                             confidential: boolean;
                             /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
@@ -3493,11 +3515,11 @@ export interface paths {
         head?: never;
         /**
          * Update an application
-         * @description Changes `name`, `redirectUris`, `postLogoutRedirectUris` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.
+         * @description Changes `name`, `kind`, `redirectUris`, `postLogoutRedirectUris` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.
          *
          *     **Who may call:** catalog:manage (reading: catalog:read).
          *
-         *     **Side effects:** Takes effect for new authorizations immediately. `requireMfa=true` makes every sign-in to this application require a passkey.
+         *     **Side effects:** Takes effect for new authorizations immediately. `requireMfa=true` makes every sign-in to this application require a passkey. `kind=INTEGRATED` takes roles and permissions out of its tokens and keeps them stored; `kind=CONTROLLED` brings them back, and where every member could enter, each one keeps the access as their own.
          *
          *     **Audit event:** `application.update`
          *
@@ -3523,6 +3545,11 @@ export interface paths {
                         /** @description let its server manage organizations and members through /v1 (needs a client secret) */
                         provisioning?: boolean;
                         name?: string;
+                        /**
+                         * @description CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions
+                         * @enum {string}
+                         */
+                        kind?: "CONTROLLED" | "INTEGRATED";
                         redirectUris?: string[];
                         postLogoutRedirectUris?: string[];
                     };
@@ -3540,6 +3567,11 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
+                            /**
+                             * @description CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions
+                             * @enum {string}
+                             */
+                            kind: "CONTROLLED" | "INTEGRATED";
                             clientId: string;
                             confidential: boolean;
                             /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
@@ -3654,6 +3686,11 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
+                            /**
+                             * @description CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions
+                             * @enum {string}
+                             */
+                            kind: "CONTROLLED" | "INTEGRATED";
                             clientId: string;
                             confidential: boolean;
                             /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
@@ -3750,6 +3787,11 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
+                            /**
+                             * @description CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions
+                             * @enum {string}
+                             */
+                            kind: "CONTROLLED" | "INTEGRATED";
                             clientId: string;
                             confidential: boolean;
                             /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
@@ -3933,6 +3975,11 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
+                            /**
+                             * @description CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions
+                             * @enum {string}
+                             */
+                            kind: "CONTROLLED" | "INTEGRATED";
                             clientId: string;
                             confidential: boolean;
                             /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
@@ -4052,6 +4099,11 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
+                            /**
+                             * @description CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions
+                             * @enum {string}
+                             */
+                            kind: "CONTROLLED" | "INTEGRATED";
                             clientId: string;
                             confidential: boolean;
                             /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
@@ -4173,6 +4225,11 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
+                            /**
+                             * @description CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions
+                             * @enum {string}
+                             */
+                            kind: "CONTROLLED" | "INTEGRATED";
                             clientId: string;
                             confidential: boolean;
                             /** @description the client secret's first characters (aegis_cs_ and 4 more); null: a public client or a secret made before this field */
@@ -5182,11 +5239,15 @@ export interface paths {
                             id: string;
                             slug: string;
                             name: string;
+                            /** @enum {string} */
+                            kind: "CONTROLLED" | "INTEGRATED";
                             iconUrl: string | null;
                             /** @description the application can manage organizations (switched on in the catalog) */
                             provisioning: boolean;
                             /** @description it manages this one */
                             managed: boolean;
+                            /** @description every member of the organization enters it */
+                            everyone: boolean;
                             /** @description the application closed this organization for itself */
                             suspendedByApp: boolean;
                         }[];
@@ -5272,6 +5333,108 @@ export interface paths {
                 content: {
                     "application/json": {
                         managed: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict with current state: duplicate slug/name, last-owner protection, cannot suspend yourself, and similar. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orgs/{id}/apps/{appId}/everyone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Open an application to every member
+         * @description With `everyone: true` every member of the organization enters the application, today's and future ones. Only for an `INTEGRATED` application that does not manage this organization (`409`). With `false`, only who was chosen: whoever could already enter keeps the access as their own.
+         *
+         *     **Who may call:** Who holds the permission in Aegis: orgs:create, or orgs.entitlements:manage for applications.
+         *
+         *     **Audit event:** `org.app.everyone, org.app.chosen`
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    appId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        everyone: boolean;
                     };
                 };
             };
@@ -6811,6 +6974,8 @@ export interface paths {
                                 name: string;
                                 roleIds: string[];
                             }[];
+                            /** @description every member of the organization enters this application */
+                            everyone: boolean;
                             /** @description the application itself stopped this person (through /v1): no sign-in to it, whatever the roles */
                             suspendedByApp: boolean;
                         }[];
@@ -11129,7 +11294,7 @@ export interface paths {
         };
         /**
          * List audit events
-         * @description Business events recorded in the database (not application logs), newest first. Filters: `orgId`, `actor` (email), `action` (prefix), `from`/`to` (ISO dates). Pages: pass `nextCursor` back as `cursor`. Metadata never contains secrets or tokens.
+         * @description Business events recorded in the database (not application logs), newest first. Filters: `orgId`, `actor` (email), `action` (prefix), `from`/`to` (ISO dates). Pages: pass `nextCursor` back as `cursor`, or ask for one by number with `offset`. Metadata never contains secrets or tokens.
          *
          *     **Who may call:** audit:read in Aegis; with `orgId`, audit:read in that org (its own events only).
          *
@@ -11147,6 +11312,8 @@ export interface paths {
                     to?: unknown;
                     /** @description `nextCursor` of the previous page */
                     cursor?: string;
+                    /** @description rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored */
+                    offset?: number;
                     limit?: number;
                 };
                 header?: never;
@@ -11241,7 +11408,7 @@ export interface paths {
         };
         /**
          * List one application's audit events
-         * @description The events about this application only (the app itself, its roles and permissions, members' access to it, sign-ins to it), newest first. The application is fixed by the server: the filters (`orgId`, `actor`, `action`, `from`/`to`) narrow inside it and never widen it. Pages: pass `nextCursor` back as `cursor`.
+         * @description The events about this application only (the app itself, its roles and permissions, members' access to it, sign-ins to it), newest first. The application is fixed by the server: the filters (`orgId`, `actor`, `action`, `from`/`to`) narrow inside it and never widen it. Pages: pass `nextCursor` back as `cursor`, or ask for one by number with `offset`.
          *
          *     **Who may call:** audit:read in Aegis (later: whoever manages this application).
          *
@@ -11259,6 +11426,8 @@ export interface paths {
                     to?: unknown;
                     /** @description `nextCursor` of the previous page */
                     cursor?: string;
+                    /** @description rows to skip, for numbered pages (page n = offset (n-1)*limit); with it, cursor is ignored */
+                    offset?: number;
                     limit?: number;
                 };
                 header?: never;
@@ -14537,7 +14706,7 @@ export interface paths {
         };
         /**
          * The IdP's log lines
-         * @description The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.
+         * @description The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). Each line carries the name of its file in `logFile`. Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.
          *
          *     **Who may call:** logs:read.
          *

@@ -153,6 +153,14 @@ body {
   ::after {
     border-color: var(--border);
   }
+  /* what a click acts on shows the hand; Tailwind leaves buttons with the arrow */
+  :where(button, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"]):not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled="true"]
+  ) {
+    cursor: pointer;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -258,6 +266,10 @@ body {
 [data-style="cgit"] tbody tr:hover .text-muted-foreground {
   color: color-mix(in oklab, var(--hover-foreground) 75%, transparent);
 }
+/* a tone or a link picked for the page's ground is lost on the block */
+[data-style="cgit"] tbody tr:hover :is([data-slot="badge"], [data-slot="badge"] *, .text-link, .text-destructive, .text-warn, .text-ok) {
+  color: inherit;
+}
 /* the header in a color of its own, also inside a card (whose ground is the first row's) */
 [data-style="cgit"] thead {
   border: 0;
@@ -315,7 +327,8 @@ body {
   background: color-mix(in srgb, var(--tone) 16%, transparent);
   color: var(--tone);
 }
-/* anything inside a hovered item takes the item's ink (an accent check mark vanished on the c30 block) */
+/* anything inside a hovered item takes the item's ink (an accent check mark vanished on the c30 block); white text has a
+   ground of its own (an avatar) */
 [data-style="cgit"]
   :where(
     [data-slot="button"]:hover:not(:disabled),
@@ -324,9 +337,11 @@ body {
     [data-slot="dropdown-menu-item"][data-highlighted],
     [data-slot="select-item"][data-highlighted],
     [data-slot="command-item"][data-selected="true"],
-    [data-slot="icon-button"]:hover
+    [data-slot="icon-button"]:hover,
+    [data-slot="sidebar-menu-button"][data-state="open"],
+    [data-slot="pick"]:is(:hover, :focus-visible, [aria-pressed="true"], [aria-current="true"])
   )
-  * {
+  :not(.text-white) {
   color: inherit;
 }
 

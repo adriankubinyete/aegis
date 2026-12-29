@@ -3,14 +3,13 @@ import { useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { askConfirm } from "@/components/confirm-host";
 import { activeCount, type FilterField, FilterMenu, known } from "@/components/filter-menu";
-import { ListCount, LoadMore } from "@/components/load-more";
 import { OrgDeleteDialog } from "@/components/org-delete";
 import { type RowAction, RowActions } from "@/components/row-actions";
 import { type BulkAction, BulkActions, SelectAllBox, SelectBox } from "@/components/selection-bar";
 import { SortHead, useSort } from "@/components/sort-head";
 import { Badge } from "@/components/ui/badge";
 import { SearchInput } from "@/components/ui/search-input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
+import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
 import { HelpTip } from "@/components/ui/tooltip";
 import { orgIcon } from "@/lib/avatar";
 import { usePagedList } from "@/lib/paged";
@@ -253,11 +252,10 @@ export default function Orgs() {
       <ErrorBanner error={orgs.error} onRetry={orgs.reload} />
       {/* the search and the filters stay while loading, so a new filter never makes them jump */}
       <TableToolbar hidden={sel.count > 0}>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar organizações..." />
           <FilterMenu fields={STATUS_FILTERS} value={filters} onChange={setFilters} />
         </div>
-        <ListCount shown={orgs.items.length} total={orgs.total} noun="organizações" />
       </TableToolbar>
       {manage && (
         <BulkActions
@@ -293,14 +291,7 @@ export default function Orgs() {
           />
         )}
         <ActionError error={act.error} />
-        <LoadMore
-          shown={orgs.items.length}
-          total={orgs.total}
-          noun="organizações"
-          hasMore={orgs.hasMore}
-          busy={orgs.loadingMore}
-          onMore={orgs.loadMore}
-        />
+        <Pager paged={orgs} noun="organizações" />
       </ListBody>
     </>
   );

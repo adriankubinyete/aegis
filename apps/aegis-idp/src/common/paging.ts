@@ -1,5 +1,6 @@
-// Server-side paging for every list that grows with use: keyset ("after the last row I saw"), never offset, so a row
-// added or removed between two pages neither repeats nor skips one. The cursor is opaque to clients.
+// Server-side paging for every list that grows with use: by default keyset ("after the last row I saw"), so a
+// row added or removed between two pages neither repeats nor skips one. The cursor is opaque to clients. The console
+// asks for numbered pages, by offset.
 import { z } from "zod";
 import { badRequest } from "./errors";
 

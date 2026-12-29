@@ -681,6 +681,14 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
      "minLength": 1,
      "maxLength": 120
     },
+    "kind": {
+     "default": "CONTROLLED",
+     "type": "string",
+     "enum": [
+      "CONTROLLED",
+      "INTEGRATED"
+     ]
+    },
     "confidential": {
      "default": false,
      "type": "boolean"
@@ -793,6 +801,13 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
      "type": "string",
      "minLength": 1,
      "maxLength": 120
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "CONTROLLED",
+      "INTEGRATED"
+     ]
     },
     "redirectUris": {
      "minItems": 1,
@@ -1051,6 +1066,19 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
    },
    "required": [
     "managed"
+   ]
+  }
+ },
+ "PUT /admin/orgs/{id}/apps/{appId}/everyone": {
+  "body": {
+   "type": "object",
+   "properties": {
+    "everyone": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "everyone"
    ]
   }
  },
@@ -1914,6 +1942,11 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
      "type": "string",
      "maxLength": 200
     },
+    "offset": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
     "limit": {
      "default": 50,
      "type": "integer",
@@ -1948,6 +1981,11 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
     "cursor": {
      "type": "string",
      "maxLength": 200
+    },
+    "offset": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
     },
     "limit": {
      "default": 50,

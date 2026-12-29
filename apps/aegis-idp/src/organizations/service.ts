@@ -1,5 +1,5 @@
 import type { AegisPermissionsService, OrgRole, PolicyActor, PolicyService } from "../authorization";
-import { opensApp } from "../common/app-access";
+import { closeEveryone, opensApp } from "../common/app-access";
 import { activePerson, noApp, noFactor } from "../common/attention";
 import { conflict, forbidden, notFound } from "../common/errors";
 import { isUniqueViolation } from "../common/guards";
@@ -305,18 +305,21 @@ export class PrismaOrganizationsService implements OrganizationsService {
       where: { orgId },
       select: {
         managed: true,
+        everyone: true,
         suspendedAt: true,
-        application: { select: { id: true, slug: true, name: true, clientId: true, iconUpdatedAt: true, provisioning: true } },
+        application: { select: { id: true, slug: true, name: true, kind: true, clientId: true, iconUpdatedAt: true, provisioning: true } },
       },
       orderBy: { application: { name: "asc" } },
     });
-    return rows.map(({ application: a, managed, suspendedAt }) => ({
+    return rows.map(({ application: a, managed, everyone, suspendedAt }) => ({
       id: a.id,
       slug: a.slug,
       name: a.name,
+      kind: a.kind,
       iconUrl: iconUrl(a),
       provisioning: a.provisioning,
       managed,
+      everyone,
       suspendedByApp: suspendedAt !== null,
     }));
   }
@@ -329,7 +332,25 @@ export class PrismaOrganizationsService implements OrganizationsService {
     });
     if (!l) throw notFound("Application");
     if (managed && !l.application.provisioning) throw conflict("This application cannot manage organizations");
-    await this.db.orgApplication.update({ where: { orgId_applicationId: { orgId, applicationId } }, data: { managed } });
+    // the condition is in the write: a concurrent setEveryone cannot leave both on
+    const { count } = await this.db.orgApplication.updateMany({
+      where: { orgId, applicationId, ...(managed ? { everyone: false } : {}) },
+      data: { managed },
+    });
+    if (!count) throw conflict("Every member of the organization enters this application");
+  }
+  async setEveryone(userId: string, orgId: string, applicationId: string, everyone: boolean) {
+    this.policy.assert(this.policy.manageEntitlements(await this.actorFacts(userId, orgId)));
+    if (!(await this.entitled(orgId, applicationId))) throw notFound("Application");
+    await this.db.$transaction(async (tx) => {
+      if (!everyone) return closeEveryone(tx, applicationId, orgId);
+      // held until the end: a switch to CONTROLLED waits for this, then closes it
+      const [app] = await tx.$queryRaw<{ kind: string }[]>`
+        SELECT "kind"::text AS kind FROM "Application" WHERE id = ${applicationId}::uuid FOR SHARE`;
+      if (app?.kind !== "INTEGRATED") throw conflict("Only an integrated application can be open to every member");
+      const { count } = await tx.orgApplication.updateMany({ where: { orgId, applicationId, managed: false }, data: { everyone } });
+      if (!count) throw conflict("This application manages who enters here");
+    });
   }
   async entitled(orgId: string, applicationId: string) {
     return !!(await this.db.orgApplication.findUnique({ where: { orgId_applicationId: { orgId, applicationId } } }));

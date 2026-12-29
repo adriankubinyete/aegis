@@ -54,6 +54,8 @@ export const EVENT: Record<string, string> = {
   "app_access.grants.set": "Exceções mudaram",
   "org.app.managed": "Aplicativo passou a gerenciar a organização",
   "org.app.unmanaged": "Aplicativo deixou de gerenciar a organização",
+  "org.app.everyone": "Aplicativo aberto a todos os membros",
+  "org.app.chosen": "Aplicativo restrito a quem for escolhido",
   "org.app.suspend": "Organização fechada pelo aplicativo",
   "org.app.unsuspend": "Organização reaberta pelo aplicativo",
   "app_access.suspend": "Acesso suspenso pelo aplicativo",

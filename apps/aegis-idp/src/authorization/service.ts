@@ -179,7 +179,7 @@ export class PrismaAuthorizationService implements AuthorizationService {
           org: { members: { some: { id: orgMemberId } } },
           suspensions: { none: { orgMemberId } },
         },
-        select: { orgId: true },
+        select: { everyone: true, application: { select: { kind: true } } },
       }),
       this.db.appAccess.findUnique({
         where: { orgMemberId_applicationId: { orgMemberId, applicationId } },
@@ -190,7 +190,8 @@ export class PrismaAuthorizationService implements AuthorizationService {
         include: { roles: roleRows },
       }),
     ]);
-    if (!link || (!access && !groups.length)) return null;
+    if (!link || (!access && !groups.length && !link.everyone)) return null;
+    if (link.application.kind === "INTEGRATED") return { roles: [], permissions: [] }; // the application decides
     const roles = [...(access?.roles ?? []), ...groups.flatMap((g) => g.roles)].map((r) => r.role);
     // the roles' permissions plus the member's direct grants (exceptions; never removals)
     const fromRoles = roles.flatMap((r) => r.permissions.map((rp) => permKey(app.slug, rp.permission)));
@@ -204,23 +205,31 @@ export class PrismaAuthorizationService implements AuthorizationService {
     const roles = { select: { role: { select: { name: true } } } } as const;
     const way = { applicationId: true, roles } as const;
     const of = { orgMemberId: { in: memberIds } };
-    const [direct, viaGroup, stopped] = await Promise.all([
+    const [direct, viaGroup, open, stopped] = await Promise.all([
       this.db.appAccess.findMany({ where: of, select: { orgMemberId: true, orgId: true, ...way } }),
       this.db.orgGroupMember.findMany({
         where: of,
         select: { orgMemberId: true, orgId: true, group: { select: { apps: { select: way } } } },
       }),
+      this.db.orgMember.findMany({
+        where: { id: { in: memberIds }, org: { apps: { some: { everyone: true } } } },
+        select: { id: true, orgId: true, org: { select: { apps: { where: { everyone: true }, select: { applicationId: true } } } } },
+      }),
       this.db.appSuspension.findMany({ where: of, select: { orgMemberId: true, applicationId: true } }),
     ]);
     const key = (m: string, a: string) => `${m}.${a}`;
-    const ways = [...direct, ...viaGroup.flatMap((m) => m.group.apps.map((a) => ({ ...a, orgMemberId: m.orgMemberId, orgId: m.orgId })))];
+    const ways = [
+      ...direct,
+      ...viaGroup.flatMap((m) => m.group.apps.map((a) => ({ ...a, orgMemberId: m.orgMemberId, orgId: m.orgId }))),
+      ...open.flatMap((m) => m.org.apps.map((a) => ({ ...a, roles: [], orgMemberId: m.id, orgId: m.orgId }))),
+    ];
     const links = await this.db.orgApplication.findMany({
       where: { orgId: { in: uniq(ways.map((w) => w.orgId)) }, applicationId: { in: uniq(ways.map((w) => w.applicationId)) } },
       select: {
         orgId: true,
         applicationId: true,
         suspendedAt: true,
-        application: { select: { name: true, clientId: true, iconUpdatedAt: true, status: true } },
+        application: { select: { name: true, clientId: true, iconUpdatedAt: true, status: true, kind: true } },
       },
     });
     const linkOf = new Map(links.map((l) => [key(l.orgId, l.applicationId), l]));
@@ -234,7 +243,7 @@ export class PrismaAuthorizationService implements AuthorizationService {
           id: applicationId,
           name: a.name,
           iconUrl: appIconUrl(a),
-          roles: uniq(all.flatMap((w) => w.roles.map((r) => r.role.name))).sort(),
+          roles: a.kind === "INTEGRATED" ? [] : uniq(all.flatMap((w) => w.roles.map((r) => r.role.name))).sort(),
           open: !off.has(k) && !suspendedAt && a.status === "ACTIVE",
         };
       })
@@ -244,16 +253,17 @@ export class PrismaAuthorizationService implements AuthorizationService {
     const facts = await this.d.orgs.assertCanRead(userId, orgId);
     const member = await this.d.orgs.getMemberById(orgId, memberId);
     if (member.userId !== userId) this.d.policy.assert(this.d.policy.readMembers(facts)); // your own is always yours to see
-    const [direct, viaGroup, stopped] = await Promise.all([
+    const [direct, viaGroup, open, stopped] = await Promise.all([
       this.db.appAccess.findMany({ where: { orgMemberId: memberId, orgId }, include: { roles: true, permissions: true } }),
       this.db.orgGroup.findMany({
         where: { orgId, members: { some: { orgMemberId: memberId } } },
         include: { apps: { include: { roles: true } } },
         orderBy: { name: "asc" },
       }),
+      this.db.orgApplication.findMany({ where: { orgId, everyone: true }, select: { applicationId: true } }),
       this.db.appSuspension.findMany({ where: { orgMemberId: memberId }, select: { applicationId: true } }),
     ]);
-    const appIds = uniq([...direct, ...viaGroup.flatMap((g) => g.apps)].map((a) => a.applicationId));
+    const appIds = uniq([...direct, ...viaGroup.flatMap((g) => g.apps), ...open].map((a) => a.applicationId));
     return appIds.map((applicationId) => {
       const mine = direct.find((x) => x.applicationId === applicationId);
       const ids = (g: (typeof viaGroup)[number]) =>
@@ -261,6 +271,7 @@ export class PrismaAuthorizationService implements AuthorizationService {
       return {
         applicationId,
         suspendedByApp: stopped.some((s) => s.applicationId === applicationId),
+        everyone: open.some((o) => o.applicationId === applicationId),
         direct: !!mine,
         roleIds: mine?.roles.map((r) => r.roleId) ?? [],
         permissionIds: mine?.permissions.map((p) => p.permissionId) ?? [],
@@ -315,6 +326,9 @@ export class PrismaAuthorizationService implements AuthorizationService {
     return change;
   }
   async removeAccess(userId: string, orgId: string, memberId: string, appId: string): Promise<AccessChange> {
+    await this.d.orgs.assertCanRead(userId, orgId); // before the 409 below, which says something about the org
+    if (await this.db.orgApplication.count({ where: { orgId, applicationId: appId, everyone: true } }))
+      throw conflict("Every member of the organization enters this application");
     const change = await this.setAccess(userId, orgId, memberId, appId, []);
     const access = await this.db.appAccess.findUnique({
       where: { orgMemberId_applicationId: { orgMemberId: memberId, applicationId: appId } },

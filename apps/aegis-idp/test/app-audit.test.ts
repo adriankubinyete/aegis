@@ -66,6 +66,13 @@ describe("an application's own audit", () => {
     expect(p1.total).toBe((await actions(f.a)).length);
     const p2 = (await owner.req("GET", `/admin/apps/${f.a}/audit?limit=2&cursor=${encodeURIComponent(p1.nextCursor)}`)).json();
     expect(p2.total).toBe(p1.total);
+    // a numbered page is the same page, and the last one says there is no more
+    const numbered = (await owner.req("GET", `/admin/apps/${f.a}/audit?limit=2&offset=2`)).json();
+    expect(numbered.items).toEqual(p2.items);
+    const last = (await owner.req("GET", `/admin/apps/${f.a}/audit?limit=2&offset=${p1.total - 1}`)).json();
+    expect(last.items).toHaveLength(1);
+    expect(last.nextCursor).toBeNull();
+    ok(await owner.req("GET", `/admin/apps/${f.a}/audit?offset=-1`), 400);
   });
   test("an unknown app is a 404; a person outside platform staff is refused", async () => {
     ok(await owner.req("GET", "/admin/apps/00000000-0000-4000-8000-000000000000/audit"), 404);

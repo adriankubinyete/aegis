@@ -37,6 +37,12 @@ test("pages newest first across files, by level and request id prefix", async ()
   expect(await all(d, { level: "trace", reqId: "abcdef12", limit: 10 })).toEqual([2]);
 });
 
+test("each line names its file, whatever the line itself says", async () => {
+  const d = dir({ "aegis.2026-12-21.1.log": line(1, 30, { logFile: "forged" }), "aegis.2026-12-22.1.log": line(2) + line(3) });
+  const p = await readLogs(d, { level: "info", limit: 10 });
+  expect(p.items.map((r) => r.logFile)).toEqual(["aegis.2026-12-22.1.log", "aegis.2026-12-22.1.log", "aegis.2026-12-21.1.log"]);
+});
+
 test("a multibyte character across chunks, a half-written last line", async () => {
   const big = "é".repeat(40_000); // 80 KB: crosses the 64 KB chunk
   const d = dir({ "aegis.2026-12-22.1.log": line(1, 30, { big }) + line(2) + '{"level":30,"n":3' });

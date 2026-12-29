@@ -15,10 +15,16 @@ export const redirectUri = z
     }
   }, "must be an absolute http or https URI without fragment");
 
+export const appKind = z
+  .enum(["CONTROLLED", "INTEGRATED"])
+  .describe(
+    "CONTROLLED: Aegis says who enters and what each one may do. INTEGRATED: Aegis only signs people in; tokens carry no roles and no permissions",
+  );
 export const appDto = z.object({
   id: uuid,
   slug: z.string(),
   name: z.string(),
+  kind: appKind,
   clientId: z.string(),
   confidential: z.boolean(),
   clientSecretHint: z
@@ -40,6 +46,7 @@ export const createAppBody = ex(
   z.object({
     slug: segment,
     name: z.string().min(1).max(120),
+    kind: appKind.default("CONTROLLED"),
     confidential: z.boolean().default(false),
     redirectUris: z.array(redirectUri).min(1).max(20),
     postLogoutRedirectUris: z.array(redirectUri).max(20).default([]),
@@ -48,6 +55,7 @@ export const createAppBody = ex(
   {
     slug: "uoe",
     name: "UOE",
+    kind: "CONTROLLED",
     confidential: true,
     redirectUris: ["https://app.example.com/callback"],
     postLogoutRedirectUris: ["https://app.example.com/"],
@@ -66,6 +74,7 @@ export const updateAppBody = z
     googleLogin: z.boolean().optional().describe("offer Google on its sign-in page (Google shows the name of the Aegis project there)"),
     provisioning: z.boolean().optional().describe("let its server manage organizations and members through /v1 (needs a client secret)"),
     name: z.string().min(1).max(120).optional(),
+    kind: appKind.optional(),
     redirectUris: z.array(redirectUri).min(1).max(20).optional(),
     postLogoutRedirectUris: z.array(redirectUri).max(20).optional(),
   })

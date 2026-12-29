@@ -27,6 +27,8 @@ export type AuditFilter = {
   from?: Date;
   to?: Date;
   cursor?: string;
+  /** rows to skip (numbered pages); with it, cursor is ignored */
+  offset?: number;
   limit: number;
 };
 

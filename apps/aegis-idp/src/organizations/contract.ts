@@ -1,6 +1,6 @@
 import type { OrgRole, PolicyActor } from "../authorization";
 import type { PageQuery, Sort } from "../common/paging";
-import type { Organization, OrgMember } from "../database";
+import type { AppKind, Organization, OrgMember } from "../database";
 
 export type OrgStatus = "ACTIVE" | "SUSPENDED";
 export type MemberView = {
@@ -97,10 +97,23 @@ export interface OrganizationsService {
     userId: string,
     orgId: string,
   ): Promise<
-    { id: string; slug: string; name: string; iconUrl: string | null; provisioning: boolean; managed: boolean; suspendedByApp: boolean }[]
+    {
+      id: string;
+      slug: string;
+      name: string;
+      kind: AppKind;
+      iconUrl: string | null;
+      provisioning: boolean;
+      managed: boolean;
+      everyone: boolean;
+      suspendedByApp: boolean;
+    }[]
   >;
-  /** Lets the app manage this org through /v1, or stops it. 404 without the entitlement; 409 for an app with provisioning off. */
+  /** Lets the app manage this org through /v1, or stops it. 404 without the entitlement; 409 for an app with provisioning off, or open to everyone. */
   setManaged(userId: string, orgId: string, applicationId: string, managed: boolean): Promise<void>;
+  /** Every member of the org enters the app, or only who was chosen (whoever was in keeps the access). 404 without the
+   *  entitlement; 409 for a CONTROLLED app and for one that manages the org. */
+  setEveryone(userId: string, orgId: string, applicationId: string, everyone: boolean): Promise<void>;
   entitled(orgId: string, applicationId: string): Promise<boolean>;
   setEntitlement(userId: string, orgId: string, applicationId: string, on: boolean): Promise<void>;
 }

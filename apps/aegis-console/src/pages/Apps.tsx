@@ -1,16 +1,16 @@
 import { AppWindowIcon, PauseCircleIcon, PlayCircleIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { AppIcon } from "@/components/app-icon";
+import { type AppKind, KindField } from "@/components/app-kind";
 import { ChipInput } from "@/components/chip-input";
 import { activeCount, type FilterField, FilterMenu, known } from "@/components/filter-menu";
 import { WIDE_MODAL } from "@/components/group-parts";
 import { showLink } from "@/components/link-host";
-import { ListCount, LoadMore } from "@/components/load-more";
 import { type BulkAction, BulkActions, SelectAllBox, SelectBox } from "@/components/selection-bar";
 import { SortHead, useSort } from "@/components/sort-head";
 import { Badge } from "@/components/ui/badge";
 import { SearchInput } from "@/components/ui/search-input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
+import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
 import { HelpTip } from "@/components/ui/tooltip";
 import { isRedirectUri, redirectUriProblem } from "@/lib/chips";
 import { usePagedList } from "@/lib/paged";
@@ -119,6 +119,7 @@ export default function Apps() {
   );
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
+  const [kind, setKind] = useState<AppKind>("CONTROLLED");
   const [confidential, setConfidential] = useState(true);
   const [slugTouched, setSlugTouched] = useState(false);
   const [redirects, setRedirects] = useState<string[]>([]);
@@ -148,7 +149,7 @@ export default function Apps() {
             submit={async () => {
               const a = await unwrap(
                 client.POST("/admin/apps", {
-                  body: { slug, name, confidential, redirectUris: redirects, postLogoutRedirectUris: logout, requireMfa: mfa },
+                  body: { slug, name, kind, confidential, redirectUris: redirects, postLogoutRedirectUris: logout, requireMfa: mfa },
                 }),
               );
               if (a.clientSecret)
@@ -159,7 +160,9 @@ export default function Apps() {
                   clientId: a.clientId,
                 });
             }}
-            onDone={() => (setSlug(""), setSlugTouched(false), setName(""), setRedirects([]), setLogout([]), apps.reload())}
+            onDone={() => (
+              setSlug(""), setSlugTouched(false), setName(""), setKind("CONTROLLED"), setRedirects([]), setLogout([]), apps.reload()
+            )}
           >
             <TextField
               label="Nome"
@@ -181,6 +184,7 @@ export default function Apps() {
               value={slug}
               onChange={(e) => (setSlugTouched(true), setSlug(e.target.value))}
             />
+            <KindField value={kind} onChange={setKind} />
             <Field
               label="URIs de redirecionamento"
               name="redirectUris"
@@ -247,11 +251,10 @@ export default function Apps() {
       <ErrorBanner error={apps.error} onRetry={apps.reload} />
       {/* the search and the filters stay while loading, so a new filter never makes them jump */}
       <TableToolbar hidden={sel.count > 0}>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar aplicativos..." />
           <FilterMenu fields={STATUS_FILTERS} value={filters} onChange={setFilters} />
         </div>
-        <ListCount shown={apps.items.length} total={apps.total} noun="aplicativos" />
       </TableToolbar>
       {manage && (
         <BulkActions
@@ -335,14 +338,7 @@ export default function Apps() {
             ))}
           </TableBody>
         </Table>
-        <LoadMore
-          shown={apps.items.length}
-          total={apps.total}
-          noun="aplicativos"
-          hasMore={apps.hasMore}
-          busy={apps.loadingMore}
-          onMore={apps.loadMore}
-        />
+        <Pager paged={apps} noun="aplicativos" />
       </ListBody>
     </>
   );
