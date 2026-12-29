@@ -65,30 +65,16 @@ export const TableCell = ({ className, ...p }: React.ComponentProps<"td">) => (
   // h-10: every row as tall as one with a ⋯ button, so a row without it does not come out shorter
   <td className={cn("h-10 px-3 py-1.5 align-middle", className)} {...p} />
 );
-/**
- * Above a table: filters (children) on the left, the pager on the right. Paging controls live on top so that a
- * shorter last page never moves them out from under the mouse.
- */
-/**
- * Search and filters, then `end` (e.g. the create button) right after them on the left; the pager alone on the
- * right. The button never moves: the search before it has a fixed width, and the pager arriving is on the other side.
- */
-export const TableToolbar = ({
-  className,
-  children,
-  pager,
-  end,
-  ...p
-}: React.ComponentProps<"div"> & { pager?: React.ReactNode; end?: React.ReactNode }) => (
-  <div className={cn("mb-3 flex flex-wrap items-center gap-2 [&>[data-slot=pager]]:contents", className)} {...p}>
+/** Above a table: search and filters on the left; `end` (its buttons, the create one last) on the right. */
+export const TableToolbar = ({ className, children, end, ...p }: React.ComponentProps<"div"> & { end?: React.ReactNode }) => (
+  <div className={cn("mb-3 flex flex-wrap items-center gap-2", className)} {...p}>
     {children}
-    {end}
-    {pager}
+    {end && <div className="ml-auto flex flex-wrap items-center gap-2">{end}</div>}
   </div>
 );
 
 /**
- * Client-side paging of a loaded list, PAGE_SIZE (15) rows per page. A list that shrinks (a filter) goes back to the
+ * Client-side paging of a loaded list, PAGE_SIZE rows per page. A list that shrinks (a filter) goes back to the
  * first page; a list that grows ("Carregar mais") keeps the page the user is on.
  */
 export function usePaged<T>(rows: readonly T[] | undefined, size = PAGE_SIZE) {
@@ -101,68 +87,127 @@ export function usePaged<T>(rows: readonly T[] | undefined, size = PAGE_SIZE) {
   }, [list.length]);
   const p = paginate(list, page, size);
   const go = (n: number) => setPage(Math.min(Math.max(0, n), p.pages - 1));
-  return { ...p, go, first: () => go(0), prev: () => go(p.page - 1), next: () => go(p.page + 1), last: () => go(p.pages - 1) };
+  return { ...p, go };
 }
 
-/**
- * Counter + navigation. Inside a TableToolbar the counter goes to the far left and the navigation to the far right:
- * "31–45 de 170 membros" ........ «  ‹  [ 3 ]  de 12  ›  »   (the page number is typed: Enter or leaving the field)
- */
-/** "1–15 de 42 membros": the range shown and the total. */
-export function PagerCount({ paged, noun, className }: { paged: ReturnType<typeof usePaged<unknown>>; noun?: string; className?: string }) {
+const ONE: Record<string, string> = {
+  organizações: "organização",
+  aplicativos: "aplicativo",
+  usuários: "usuário",
+  membros: "membro",
+  convites: "convite",
+  eventos: "evento",
+  papéis: "papel",
+  permissões: "permissão",
+};
+
+/** Under a table: the range shown on the left ("21–40 de 170 membros"), the navigation on the right. */
+function PagerRow({
+  from,
+  to,
+  total,
+  noun,
+  children,
+  busy,
+}: {
+  from: number;
+  to: number;
+  total: number;
+  noun: string;
+  children: React.ReactNode;
+  busy?: boolean;
+}) {
   return (
-    <span className={cn("text-xs whitespace-nowrap text-muted-foreground tabular-nums", className)}>
-      {paged.total === 0 ? "0" : `${paged.from}–${paged.to}`} de {paged.total}
-      {noun ? ` ${noun}` : ""}
-    </span>
+    <div data-slot="pager" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+      <span className="whitespace-nowrap" aria-live="polite">
+        {from}–{to} de {total} {total === 1 ? (ONE[noun] ?? noun) : noun}
+      </span>
+      <nav
+        aria-label="Paginação"
+        aria-busy={busy}
+        className="ml-auto flex items-stretch divide-x overflow-hidden rounded-md border transition-opacity aria-busy:opacity-60"
+      >
+        {children}
+      </nav>
+    </div>
   );
 }
 
-/** Page navigation; the counter sits at its left unless `countBelow` (then render <PagerCount> under the table). */
-export function Pager({ paged, noun, countBelow }: { paged: ReturnType<typeof usePaged<unknown>>; noun?: string; countBelow?: boolean }) {
-  const atStart = paged.page === 0;
-  const atEnd = paged.page >= paged.pages - 1;
+const PagerButton = ({ label, ...p }: React.ComponentProps<"button"> & { label: string }) => (
+  <button
+    type="button"
+    aria-label={label}
+    className="inline-grid h-7 w-7 place-items-center text-muted-foreground hover:bg-hover hover:text-hover-foreground focus-visible:relative focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 max-sm:size-10 [&_svg]:size-3.5"
+    {...p}
+  />
+);
+
+type Paged = {
+  page: number;
+  pages: number;
+  from: number;
+  to: number;
+  total: number | undefined;
+  go: (page: number) => void;
+  /** a page is on its way */
+  turning?: boolean;
+};
+
+/** «  ‹  3 / 12  ›  »: the page number is typed (Enter or leaving the field). Nothing for an empty list. */
+export function Pager({ paged, noun }: { paged: Paged; noun: string }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const { page, pages, go } = paged;
+  const atStart = page === 0;
+  const atEnd = page >= pages - 1;
+  const shown = draft ?? String(page + 1);
   const commit = () => {
-    if (draft === null) return;
-    const n = Number.parseInt(draft, 10);
-    if (Number.isFinite(n)) paged.go(n - 1);
+    const n = Number.parseInt(draft ?? "", 10);
+    if (Number.isFinite(n)) go(n - 1);
     setDraft(null);
   };
-  const seg =
-    "inline-grid h-7 w-7 place-items-center text-muted-foreground hover:bg-hover hover:text-hover-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:relative focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5";
+  if (!paged.total) return null;
   return (
-    <div data-slot="pager" className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-      {!countBelow && <PagerCount paged={paged} noun={noun} className="-order-1 mr-1" />}
-      <nav aria-label="Paginação" className="ml-auto flex items-stretch divide-x overflow-hidden rounded-md border">
-        <button type="button" className={seg} aria-label="Primeira página" onClick={paged.first} disabled={atStart}>
-          <ChevronsLeftIcon />
-        </button>
-        <button type="button" className={seg} aria-label="Página anterior" onClick={paged.prev} disabled={atStart}>
-          <ChevronLeftIcon />
-        </button>
+    <PagerRow from={paged.from} to={paged.to} total={paged.total} noun={noun} busy={paged.turning}>
+      <PagerButton label="Primeira página" onClick={() => go(0)} disabled={atStart}>
+        <ChevronsLeftIcon />
+      </PagerButton>
+      <PagerButton label="Página anterior" onClick={() => go(page - 1)} disabled={atStart}>
+        <ChevronLeftIcon />
+      </PagerButton>
+      {/* the whole cell is the label: a click anywhere on "1 / 4" edits the number */}
+      <label
+        className={cn(
+          "flex items-center gap-1.5 px-3 whitespace-nowrap text-foreground focus-within:bg-surface-2 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring",
+          pages > 1 && "cursor-pointer hover:bg-hover hover:text-hover-foreground",
+        )}
+      >
         <input
-          aria-label="Página"
+          aria-label={`Página, de 1 a ${pages}`}
           inputMode="numeric"
           maxLength={6}
-          value={draft ?? String(paged.page + 1)}
+          value={shown}
+          style={{ width: `${Math.max(1, shown.length)}ch` }}
+          onFocus={(e) => e.target.select()}
           onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))}
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === "Enter") commit();
             if (e.key === "Escape") setDraft(null);
           }}
-          disabled={paged.pages <= 1}
-          className="h-7 w-10 bg-transparent text-center text-foreground outline-none focus:bg-surface-2 disabled:opacity-60"
+          disabled={pages <= 1}
+          className="cursor-[inherit] bg-transparent text-right text-inherit outline-none"
         />
-        <span className="flex items-center px-2.5 whitespace-nowrap">de {paged.pages}</span>
-        <button type="button" className={seg} aria-label="Próxima página" onClick={paged.next} disabled={atEnd}>
-          <ChevronRightIcon />
-        </button>
-        <button type="button" className={seg} aria-label="Última página" onClick={paged.last} disabled={atEnd}>
-          <ChevronsRightIcon />
-        </button>
-      </nav>
-    </div>
+        <span aria-hidden className="opacity-50">
+          /
+        </span>
+        {pages}
+      </label>
+      <PagerButton label="Próxima página" onClick={() => go(page + 1)} disabled={atEnd}>
+        <ChevronRightIcon />
+      </PagerButton>
+      <PagerButton label="Última página" onClick={() => go(pages - 1)} disabled={atEnd}>
+        <ChevronsRightIcon />
+      </PagerButton>
+    </PagerRow>
   );
 }

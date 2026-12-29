@@ -25,7 +25,6 @@ import { MODAL_TABS, WIDE_MODAL } from "@/components/group-parts";
 import { type Delivery, DeliveryField, INVITE_LINK, useInviteActions } from "@/components/link-actions";
 import { announceLink } from "@/components/link-host";
 import { usePage } from "@/components/list-pager";
-import { ListCount, LoadMore } from "@/components/load-more";
 import { type Attention, activeFilters, type MemberFilter, MemberFilters } from "@/components/member-filters";
 import { OrgDeleteDialog } from "@/components/org-delete";
 import { type AppChoice, GroupPills, InviteGroups, type OrgGroup, OrgGroups } from "@/components/org-groups";
@@ -42,7 +41,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { notify } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
+import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tip } from "@/components/ui/tooltip";
 import { accessGiven, integratedLeft, JOIN_HINT, removeAccessQuestion, takeAppQuestion } from "@/lib/access-text";
@@ -621,7 +620,7 @@ function MemberApps({
   );
 }
 
-function AddExisting({ orgId, memberUserIds, onDone }: { orgId: string; memberUserIds: Set<string>; onDone: () => void }) {
+function AddExisting({ orgId, onDone }: { orgId: string; onDone: () => void }) {
   const [q, setQ] = useState("");
   const [userId, setUserId] = useState("");
   const [orgRole, setOrgRole] = useState<OrgRole>("MEMBER");
@@ -632,7 +631,7 @@ function AddExisting({ orgId, memberUserIds, onDone }: { orgId: string; memberUs
     [search],
   );
   const candidates = (users.data ?? [])
-    .filter((u) => !memberUserIds.has(u.id))
+    .filter((u) => !u.orgs.some((o) => o.id === orgId))
     .map((u) => ({ userId: u.id, name: u.name, email: u.email, avatarUpdatedAt: u.avatarUpdatedAt }));
   const picked = users.data?.find((u) => u.id === userId);
   return (
@@ -1012,11 +1011,10 @@ function Invitations({
       <ErrorBanner error={invites.error} onRetry={invites.reload} />
       <ActionError error={invite.act.error} />
       <TableToolbar>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por e-mail..." label="Buscar convites" />
           <FilterMenu fields={INVITE_FILTERS} value={filters} onChange={setFilters} />
         </div>
-        <ListCount shown={invites.items.length} total={invites.total} noun="convites" />
       </TableToolbar>
       {invites.loading ? (
         <Loading what="convites" />
@@ -1059,14 +1057,7 @@ function Invitations({
               })}
             </TableBody>
           </Table>
-          <LoadMore
-            shown={invites.items.length}
-            total={invites.total}
-            noun="convites"
-            hasMore={invites.hasMore}
-            busy={invites.loadingMore}
-            onMore={invites.loadMore}
-          />
+          <Pager paged={invites} noun="convites" />
         </>
       )}
     </div>
@@ -1296,7 +1287,7 @@ function Members({
           canManage={can("members:manage")}
         />
         <span className="flex-1" />
-        {addsExisting && <AddExisting orgId={orgId} memberUserIds={new Set((members.data ?? []).map((m) => m.userId))} onDone={reload} />}
+        {addsExisting && <AddExisting orgId={orgId} onDone={reload} />}
         {can("members:invite") && (
           <Invite orgId={orgId} appIds={appIds} appName={appName} roles={roles} groups={groups} onDone={() => {}} />
         )}
@@ -1329,14 +1320,7 @@ function Members({
           ))}
           {!shown?.length && <SettingsRow title={q.trim() ? `Nenhum resultado para “${q}”.` : "Ninguém com esses filtros."} />}
         </ul>
-        <LoadMore
-          shown={members.items.length}
-          total={members.total}
-          noun="membros"
-          hasMore={members.hasMore}
-          busy={members.loadingMore}
-          onMore={members.loadMore}
-        />
+        <Pager paged={members} noun="membros" />
       </ListState>
       <Dialog open={!!current} onOpenChange={(o) => !o && setOpenMember(undefined)}>
         {current && (

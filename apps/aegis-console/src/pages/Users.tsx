@@ -5,7 +5,6 @@ import { askConfirm } from "@/components/confirm-host";
 import { activeCount, type FilterField, FilterMenu, type Filters, known } from "@/components/filter-menu";
 import { ACTIVATION_LINK, type Delivery, DeliveryField, useInviteActions, usePasswordLinks } from "@/components/link-actions";
 import { announceLink } from "@/components/link-host";
-import { ListCount, LoadMore } from "@/components/load-more";
 import { bandTab, TabCount } from "@/components/page-tabs";
 import { type RowAction, RowActions } from "@/components/row-actions";
 import { SelectAllBox, SelectBox } from "@/components/selection-bar";
@@ -16,7 +15,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui
 import { SearchInput } from "@/components/ui/search-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { notify } from "@/components/ui/sonner";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
+import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tip } from "@/components/ui/tooltip";
 import { UserDeleteDialog } from "@/components/user-delete";
@@ -412,11 +411,10 @@ function InviteList({ scope, tick, onChanged }: { scope: string | null; tick: nu
       <ErrorBanner error={list.error} onRetry={list.reload} />
       <ActionError error={invite.act.error} />
       <TableToolbar>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por e-mail..." />
           <FilterMenu fields={INVITE_STATES} value={filters} onChange={setFilters} />
         </div>
-        <ListCount shown={list.items.length} total={list.total} noun="convites" />
       </TableToolbar>
       {list.loading ? (
         <Loading what="convites" />
@@ -441,14 +439,7 @@ function InviteList({ scope, tick, onChanged }: { scope: string | null; tick: nu
               ))}
             </TableBody>
           </Table>
-          <LoadMore
-            shown={list.items.length}
-            total={list.total}
-            noun="convites"
-            hasMore={list.hasMore}
-            busy={list.loadingMore}
-            onMore={list.loadMore}
-          />
+          <Pager paged={list} noun="convites" />
         </>
       )}
     </>
@@ -599,7 +590,7 @@ function userFilters(staff: boolean, scope: string | null, orgs: { id: string; n
   ];
 }
 
-/** The accounts: sorted by a click on a column, filtered by status and kind, 50 at a time as the list scrolls. */
+/** The accounts: sorted by a click on a column, filtered by status and kind, a page at a time. */
 function UserList({
   scope,
   tick,
@@ -687,11 +678,10 @@ function UserList({
       <ActionError error={links.act.error} />
       {/* the search and the filters stay while loading, so a new filter never makes them jump */}
       <TableToolbar hidden={sel.count > 0}>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SearchInput value={q} onChange={setQ} shortcut placeholder="Buscar por nome ou e-mail..." />
           <FilterMenu fields={fields} value={filters} onChange={setFilters} />
         </div>
-        <ListCount shown={users.items.length} total={users.total} noun="usuários" />
       </TableToolbar>
       {mayDelete && (
         <UsersBulkDelete sel={sel} emailOf={(id) => users.items.find((u) => u.id === id)?.email ?? id} act={act} onDone={onChanged} />
@@ -724,14 +714,7 @@ function UserList({
           {orgAction && (
             <OrgMembershipDialog u={orgAction.u} mode={orgAction.mode} onClose={() => setOrgAction(null)} onDone={users.reload} />
           )}
-          <LoadMore
-            shown={users.items.length}
-            total={users.total}
-            noun="usuários"
-            hasMore={users.hasMore}
-            busy={users.loadingMore}
-            onMore={users.loadMore}
-          />
+          <Pager paged={users} noun="usuários" />
         </>
       )}
     </>

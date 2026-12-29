@@ -1,5 +1,15 @@
 import type { paths } from "@aegis/contracts";
-import { ChevronRightIcon, ListChecksIcon, PauseCircleIcon, PencilIcon, PlayCircleIcon, SearchXIcon, Trash2Icon } from "lucide-react";
+import {
+  ChevronRightIcon,
+  DownloadIcon,
+  ListChecksIcon,
+  PauseCircleIcon,
+  PencilIcon,
+  PlayCircleIcon,
+  SearchXIcon,
+  Trash2Icon,
+  UploadIcon,
+} from "lucide-react";
 import type * as React from "react";
 import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AppIcon, AppIconEditor } from "@/components/app-icon";
@@ -30,18 +40,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { notify } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
-import {
-  Pager,
-  PagerCount,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  TableToolbar,
-  usePaged,
-} from "@/components/ui/table";
+import { Pager, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableToolbar, usePaged } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { HelpTip } from "@/components/ui/tooltip";
 import { ACCESS_FILE_MAX_BYTES, exportAccess, parseAccess, planImport } from "@/lib/access-file";
@@ -331,12 +330,6 @@ function AppSettingRows({
   );
 }
 
-/** The pager, only once the list has rows (not while loading or empty). */
-const pagerIfAny = (paged: ReturnType<typeof usePaged<unknown>>, noun: string) =>
-  paged.total > 0 ? <Pager paged={paged} noun={noun} countBelow /> : undefined;
-const countIfAny = (paged: ReturnType<typeof usePaged<unknown>>, noun: string) =>
-  paged.total > 0 ? <PagerCount paged={paged} noun={noun} className="mt-2 block" /> : null;
-
 type Role = Res<"/admin/apps/{id}/roles", "get">[number];
 type Perm = Res<"/admin/apps/{id}/permissions", "get">[number];
 
@@ -541,13 +534,25 @@ function AccessFileButtons({
   return (
     <div className="flex items-center gap-2">
       <ActionError error={act.error} />
-      <Button variant="outline" disabled={!perms.length && !roles.length} onClick={download}>
-        Exportar
+      <Button
+        size="icon"
+        aria-label="Exportar papéis e permissões"
+        title="Exportar papéis e permissões"
+        disabled={!perms.length && !roles.length}
+        onClick={download}
+      >
+        <DownloadIcon />
       </Button>
       {manage && (
         <>
-          <Button variant="outline" disabled={act.busy} onClick={() => input.current?.click()}>
-            Importar
+          <Button
+            size="icon"
+            aria-label="Importar papéis e permissões"
+            title="Importar papéis e permissões"
+            disabled={act.busy}
+            onClick={() => input.current?.click()}
+          >
+            <UploadIcon />
           </Button>
           <input
             ref={input}
@@ -910,7 +915,8 @@ function DeleteResource({ appId, perms, onDone }: { appId: string; perms: Perm[]
   const going = perms.filter((p) => p.resource === resource || p.resource.startsWith(`${resource}.`));
   return (
     <FormDialog
-      trigger="Excluir recurso…"
+      trigger="Excluir um recurso"
+      triggerIcon={<Trash2Icon />}
       title="Excluir um recurso"
       description="Apaga todas as permissões do recurso e dos sub-recursos dele. Os papéis perdem essas permissões."
       submitLabel={going.length ? `Excluir ${going.length} permiss${going.length === 1 ? "ão" : "ões"}` : "Excluir"}
@@ -1231,9 +1237,8 @@ export default function AppDetail({ id }: { id: string }) {
           <TabsContent value="roles">
             <TableToolbar
               className="mb-2"
-              pager={pagerIfAny(pagedRoles, "papéis")}
               end={
-                <div className="ml-auto flex flex-wrap items-center gap-2">
+                <>
                   <AccessFileButtons app={a} perms={perms.data} roles={roles.data} manage={manage} onDone={reloadAll} />
                   {manage && (
                     <FormDialog
@@ -1261,7 +1266,7 @@ export default function AppDetail({ id }: { id: string }) {
                       />
                     </FormDialog>
                   )}
-                </div>
+                </>
               }
             >
               <SearchInput value={qRoles} onChange={setQRoles} shortcut label="Buscar papéis" placeholder="Buscar papéis..." />
@@ -1341,19 +1346,19 @@ export default function AppDetail({ id }: { id: string }) {
                 </Table>
               </IfResults>
             </ListState>
-            {countIfAny(pagedRoles, "papéis")}
+            <Pager paged={pagedRoles} noun="papéis" />
             <RolePermsSheet appId={id} role={permsOf} perms={perms.data ?? []} onClose={() => setPermsOfId(null)} onSaved={roles.reload} />
             {editing && <EditRole role={editing} open onOpenChange={(o) => !o && setEditing(null)} onDone={reloadAll} />}
           </TabsContent>
           <TabsContent value="perms">
             <TableToolbar
               className="mb-2"
-              pager={pagerIfAny(pagedPerms, "permissões")}
               end={
-                <div className="ml-auto flex flex-wrap items-center gap-2">
+                <>
                   <AccessFileButtons app={a} perms={perms.data} roles={roles.data} manage={manage} onDone={reloadAll} />
                   {manage && (
                     <>
+                      {(perms.data?.length ?? 0) > 0 && <DeleteResource appId={id} perms={perms.data ?? []} onDone={reloadAll} />}
                       <FormDialog
                         trigger="Nova permissão"
                         create
@@ -1383,10 +1388,9 @@ export default function AppDetail({ id }: { id: string }) {
                           onChange={(e) => setAction(e.target.value)}
                         />
                       </FormDialog>
-                      {(perms.data?.length ?? 0) > 0 && <DeleteResource appId={id} perms={perms.data ?? []} onDone={reloadAll} />}
                     </>
                   )}
-                </div>
+                </>
               }
             >
               <SearchInput value={qPerms} onChange={setQPerms} shortcut label="Buscar permissões" placeholder="Buscar permissões..." />
@@ -1449,7 +1453,7 @@ export default function AppDetail({ id }: { id: string }) {
                 </Table>
               </IfResults>
             </ListState>
-            {countIfAny(pagedPerms, "permissões")}
+            <Pager paged={pagedPerms} noun="permissões" />
           </TabsContent>
           <TabsContent value="matrix">
             <MatrixSection appId={id} roles={roles.data} perms={perms.data} onSaved={roles.reload} />
