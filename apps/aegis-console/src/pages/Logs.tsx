@@ -1,10 +1,12 @@
 import { RefreshCwIcon, ScrollTextIcon, SearchXIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CopyField } from "@/components/copy-button";
-import { Badge, type Tone } from "@/components/ui/badge";
+import { CodeBlock, CopyChip, CopyField } from "@/components/copy-button";
+import { ResizeHandle } from "@/components/resize-handle";
+import type { Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { loadWidth, saveWidth } from "@/lib/panel-width";
 import { useDebounced } from "@/lib/search";
 import { useUrlState } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
@@ -32,6 +34,16 @@ const levelOf = (r: Log) => NAME[r.level as number] ?? { name: String(r.level), 
 const isAccess = (r: Log) => r.msg === "request" && typeof r.method === "string";
 const statusTone = (s: unknown) =>
   typeof s !== "number" ? "text-muted-foreground" : s >= 500 ? "text-destructive" : s >= 400 ? "text-warn" : "text-ok";
+const statusLevel = (s: unknown): Tone => (typeof s !== "number" ? "neutral" : s >= 500 ? "error" : s >= 400 ? "warning" : "success");
+// the chips at the top of the open line, as in the error details dialog
+const CHIP = "rounded-md px-2.5 py-1.5 font-mono text-xs";
+const CHIP_TONE: Partial<Record<Tone, string>> = {
+  neutral: "bg-foreground/6",
+  info: "bg-foreground/6",
+  success: "bg-ok-bg text-ok",
+  warning: "bg-warn-bg text-warn",
+  error: "bg-destructive-bg text-destructive",
+};
 const PAGE = 100;
 // the search box takes up to 100 characters, as the API (a request id has 36)
 const REQ_MAX = 100;
@@ -43,7 +55,21 @@ const time = (t: unknown) =>
 /** what the line says: the access line as "GET /route", any other by its message */
 const say = (r: Log) => (isAccess(r) ? `${r.method} ${String(r.route)}` : String(r.msg ?? ""));
 // shown in their own place in the sheet; everything else goes in "Campos"
-const SHOWN = new Set(["level", "time", "msg", "reqId", "ns", "err", "method", "route", "status", "durationMs", "pid", "hostname"]);
+const SHOWN = new Set([
+  "level",
+  "time",
+  "msg",
+  "reqId",
+  "ns",
+  "err",
+  "method",
+  "route",
+  "status",
+  "durationMs",
+  "pid",
+  "hostname",
+  "logFile",
+]);
 
 /** One page after the other, newest first. Zero lines with a cursor means "the scan stopped there", not "nothing". */
 function useLogs(level: Level, reqId: string) {
@@ -90,62 +116,66 @@ const text = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
 
 /** The line in full, beside the list: the request, the message, the error with its stack, the other fields, the JSON. */
 function Details({ r, onClose }: { r: Log | null; onClose: () => void }) {
+  const [width, setWidth] = useState(loadWidth);
   const lv = r ? levelOf(r) : null;
   const err = r?.err as { type?: string; message?: string; stack?: string } | undefined;
   const rest = r ? Object.entries(r).filter(([k]) => !SHOWN.has(k)) : [];
   return (
     <Sheet open={!!r} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full gap-0 p-0 sm:max-w-xl">
+      <SheetContent
+        style={{ "--panel": `${width}px` } as React.CSSProperties}
+        className="w-full gap-0 p-0 sm:w-[min(var(--panel),85vw)] sm:max-w-none"
+      >
         {r && lv && (
           <>
             <SheetHeader className="border-b">
-              <div className="flex items-center gap-2">
-                <Badge tone={lv.tone} dot={false}>
-                  {lv.name}
-                </Badge>
-                {typeof r.ns === "string" && <code className="font-mono text-xs text-muted-foreground">{r.ns}</code>}
-                <span className="text-xs text-muted-foreground tabular-nums">{time(r.time)}</span>
+              <div className="flex items-start gap-2.5 pr-8">
+                <span className={cn(CHIP, CHIP_TONE[lv.tone], "shrink-0")}>
+                  {typeof r.ns === "string" ? `${lv.name} // ${r.ns}` : lv.name}
+                </span>
+                <SheetTitle className="min-w-0 py-1 font-mono text-sm leading-5 wrap-anywhere">{say(r)}</SheetTitle>
               </div>
-              <SheetTitle className="font-mono text-sm break-all">{say(r)}</SheetTitle>
+              <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground tabular-nums">
+                {time(r.time)}
+                {typeof r.logFile === "string" && (
+                  <CopyField value={r.logFile} done="Nome do arquivo copiado." label="Copiar o nome do arquivo de log" />
+                )}
+              </div>
               <SheetDescription className="sr-only">A linha de log inteira</SheetDescription>
             </SheetHeader>
-            <div className="flex-1 overflow-y-auto px-4 py-3">
-              <dl className="divide-y">
-                {typeof r.reqId === "string" && (
-                  <Field k="Pedido">
-                    <CopyField value={r.reqId} done="ID do pedido copiado." label="Copiar o ID do pedido" wrap />
-                  </Field>
-                )}
-                {isAccess(r) && (
-                  <>
-                    <Field k="Status">
-                      <span className={cn("font-mono font-medium", statusTone(r.status))}>{String(r.status)}</span>
-                    </Field>
-                    <Field k="Duração">{String(r.durationMs)} ms</Field>
-                  </>
-                )}
-                {rest.map(([k, v]) => (
-                  <Field key={k} k={k}>
-                    <span className="font-mono text-xs">{text(v)}</span>
-                  </Field>
-                ))}
-              </dl>
-              {err && (
-                <section className="mt-4 grid gap-2">
-                  <h3 className="text-sm font-medium">Erro</h3>
-                  <pre className="overflow-x-auto rounded-lg border border-danger-solid/30 bg-destructive-bg/40 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
-                    {err.stack ?? `${err.type ?? "Error"}: ${err.message ?? ""}`}
-                  </pre>
-                </section>
+            <div className="flex-1 space-y-4 overflow-y-auto p-4">
+              {(isAccess(r) || typeof r.reqId === "string") && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {isAccess(r) && (
+                    <span className={cn(CHIP, CHIP_TONE[statusLevel(r.status)])}>
+                      {String(r.status)} {"//"} {String(r.durationMs)}ms
+                    </span>
+                  )}
+                  {typeof r.reqId === "string" && <CopyChip value={r.reqId} done="ID do pedido copiado." label="Copiar o ID do pedido" />}
+                </div>
               )}
-              <details className="mt-4 group">
-                <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">JSON da linha</summary>
-                {/* React escapes it: nothing in a log is ever rendered as HTML */}
-                <pre className="mt-2 overflow-x-auto rounded-lg border bg-surface-2/60 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
-                  {JSON.stringify(r, null, 2)}
-                </pre>
-              </details>
+              {rest.length > 0 && (
+                <dl className="divide-y">
+                  {rest.map(([k, v]) => (
+                    <Field key={k} k={k}>
+                      <span className="font-mono text-xs">{text(v)}</span>
+                    </Field>
+                  ))}
+                </dl>
+              )}
+              {err && (
+                <CodeBlock
+                  danger
+                  fold="open"
+                  title="Erro"
+                  code={err.stack ?? `${err.type ?? "Error"}: ${err.message ?? ""}`}
+                  done="Erro copiado."
+                />
+              )}
+              <CodeBlock fold="closed" title="Metadados" code={JSON.stringify(r, null, 2)} done="Metadados copiados." />
             </div>
+            {/* last, so the panel does not open with the focus on it */}
+            <ResizeHandle width={width} onWidth={setWidth} onDone={saveWidth} />
           </>
         )}
       </SheetContent>
@@ -185,12 +215,14 @@ function Line({ r, active, first, last, onOpen }: { r: Log; active: boolean; fir
   return (
     <button
       type="button"
+      data-slot="pick"
+      aria-current={active}
       onClick={onOpen}
       className={cn(
-        "relative grid w-full grid-cols-[8.5rem_5.5rem_3.5rem_6rem_minmax(0,1fr)_4.5rem] items-center gap-3 px-4 py-1.5 text-left font-mono text-xs hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
+        "relative grid w-full grid-cols-[8.5rem_5.5rem_3.5rem_6rem_minmax(0,1fr)_4.5rem] items-center gap-3 px-4 py-1.5 text-left font-mono text-xs hover:bg-hover hover:text-hover-foreground focus-visible:bg-hover focus-visible:text-hover-foreground focus-visible:outline-none",
         last ? "border-b" : "border-b border-transparent",
         grouped && "bg-foreground/[0.02]",
-        active && "bg-selected",
+        active && "bg-selected text-selected-foreground",
       )}
     >
       <span className={cn("absolute inset-y-0 left-0 w-0.5", lv.bar)} aria-hidden />
@@ -239,14 +271,16 @@ export default function Logs() {
               <button
                 key={l.value}
                 type="button"
+                data-slot="pick"
                 aria-pressed={level === l.value}
                 onClick={() => setLevel(l.value)}
                 className={cn(
-                  "flex h-8 items-center gap-2.5 rounded-md px-2 text-left text-sm text-muted-foreground hover:bg-hover hover:text-foreground",
-                  level === l.value && "bg-selected font-medium text-foreground",
+                  "flex h-8 items-center gap-2.5 rounded-md px-2 text-left text-sm text-muted-foreground hover:bg-hover hover:text-hover-foreground",
+                  level === l.value && "bg-selected font-medium text-selected-foreground",
                 )}
               >
-                <span className={cn("size-2 shrink-0 rounded-full", l.dot)} aria-hidden />
+                {/* selected, the dot takes the text's color: its own may be the block's */}
+                <span className={cn("size-2 shrink-0 rounded-full", level === l.value ? "bg-current" : l.dot)} aria-hidden />
                 {l.label}
               </button>
             ))}
@@ -258,11 +292,12 @@ export default function Logs() {
                 <button
                   key={a ?? "all"}
                   type="button"
+                  data-slot="pick"
                   aria-pressed={ns === a}
                   onClick={() => setNs(a)}
                   className={cn(
-                    "flex h-7 items-center rounded-md px-2 text-left font-mono text-xs text-muted-foreground hover:bg-hover hover:text-foreground",
-                    ns === a && "bg-selected font-medium text-foreground",
+                    "flex h-7 items-center rounded-md px-2 text-left font-mono text-xs text-muted-foreground hover:bg-hover hover:text-hover-foreground",
+                    ns === a && "bg-selected font-medium text-selected-foreground",
                   )}
                 >
                   {a ?? "todas"}
