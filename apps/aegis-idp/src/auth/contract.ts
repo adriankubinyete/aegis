@@ -8,8 +8,7 @@ export const CONSOLE_COOKIE = "__Host-aegis_console";
 export type ResolvedSession = { sid: string; userId: string; amr: string[]; authTime: Date };
 export type SessionToken = { token: string; expiresAt: Date };
 /** `wait`: too many wrong passwords for this email, nothing was checked. `userId`: the account tried, for the audit only. */
-export type PasswordLogin =
-  { error: "bad_credentials" | "wait"; userId?: string } | ({ error?: undefined; user: User; known: string } & SessionToken);
+export type PasswordLogin = { error: "bad_credentials" | "wait"; userId?: string } | ({ error?: undefined; user: User } & SessionToken);
 
 /** Browser SSO sessions (the cookie holds a random token; only its hash is stored). */
 export interface AuthService {

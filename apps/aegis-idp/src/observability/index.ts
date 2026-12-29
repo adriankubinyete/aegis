@@ -8,7 +8,7 @@ import { VERSION } from "../common/version";
 import type { Metrics } from "./metrics";
 
 export { createHistory, type History } from "./history";
-export { readLogs } from "./log-reader";
+export { readLogs, STATUS_CLASS } from "./log-reader";
 export { createMetrics, type Metrics } from "./metrics";
 
 export type Check = { name: string; run: () => Promise<unknown> };

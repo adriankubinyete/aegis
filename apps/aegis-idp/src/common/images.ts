@@ -44,6 +44,9 @@ export function sendImage(reply: FastifyReply, img: StoredImage, versioned: bool
     .send(Buffer.from(img.data));
 }
 
+/** a person's picture as the applications get it: opens without a session, so the address is the secret */
+export const pictureUrl = (issuer: string, key: string) => `${issuer.replace(/\/$/, "")}/pictures/${key}`;
+
 /** an app's public icon URL; its version makes a new icon a new URL (served with a long cache) */
 export const appIconUrl = (a: { clientId: string; iconUpdatedAt: Date | null }) =>
   a.iconUpdatedAt ? `/apps/${a.clientId}/icon?v=${new Date(a.iconUpdatedAt).getTime()}` : null;

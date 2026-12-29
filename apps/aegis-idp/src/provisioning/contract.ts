@@ -16,6 +16,8 @@ export type AppMember = {
   user_id: string;
   email: string;
   name: string;
+  /** opens without a session; null: none */
+  picture: string | null;
   roles: string[];
   /** false: the application suspended this person for itself */
   active: boolean;
@@ -35,6 +37,8 @@ export type AddResult =
 
 /** What an application may do to the organizations it manages and the people in them. Every method stays inside that: anything else is a 404. */
 export interface ProvisioningService {
+  /** Access and roles are separate: a person may enter with none. An INTEGRATED app has no roles here: what it sends is
+   *  ignored, what is stored waits for a switch back, and every answer says none, like its tokens. */
   roles(app: Application): Promise<{ name: string; permissions: string[] }[]>;
   /** The person an application acts for must have access to it: 422 otherwise. */
   assertOnBehalf(app: Application, userId: string): Promise<void>;

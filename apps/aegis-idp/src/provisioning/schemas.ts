@@ -16,7 +16,8 @@ export const memberView = z.object({
   user_id: uuid.describe("the `sub` of this person's tokens"),
   email: z.string(),
   name: z.string(),
-  roles: z.array(z.string()),
+  picture: z.string().nullable().describe("address of the person's picture, new when it changes; null = none"),
+  roles: z.array(z.string()).describe("always empty for an `INTEGRATED` application"),
   active: z.boolean().describe("false: your application suspended this person for itself"),
   blocked: z.boolean().describe("the account or the membership is suspended in Aegis"),
   activated: z.boolean().describe("false: the person has not chosen a password yet"),
@@ -26,7 +27,10 @@ export const pageOut = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item), next_cursor: z.string().nullable(), total: z.number().int() });
 
 const name = z.string().trim().min(1).max(120);
-const roles = z.array(z.string().min(1).max(64)).min(1).max(50).describe("role names of your application");
+const roles = z
+  .array(z.string().min(1).max(64))
+  .max(50)
+  .describe("role names of your application; none is access without a role. Ignored for an `INTEGRATED` application");
 export const externalRef = z.string().trim().min(1).max(200);
 const something = (b: object) => Object.values(b).some((v) => v !== undefined);
 
@@ -40,7 +44,7 @@ export const updateOrgBody = z
   .object({ name: name.optional(), active: z.boolean().optional() })
   .strict()
   .refine(something, "nothing to change");
-export const addMemberBody = z.object({ email, name, roles, delivery: delivery.default("email") });
+export const addMemberBody = z.object({ email, name, roles: roles.default([]), delivery: delivery.default("email") });
 export const updateMemberBody = z
   .object({ roles: roles.optional(), active: z.boolean().optional() })
   .strict()

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
 import { Client, type Ctx, giveAegis, pkce, setup } from "./helpers";
 
@@ -512,6 +513,44 @@ describe("OIDC", () => {
     const metrics = (await newClient().req("GET", "/metrics", { headers: { authorization: "Bearer test-metrics-token-1234" } })).body;
     expect(metrics).toMatch(/aegis_refresh_token_reuse_total \d+/);
     expect(metrics).not.toMatch(/aegis_refresh_token_reuse_total 0\n/);
+  });
+  test("the picture goes in the id_token and in userinfo, only when there is one", async () => {
+    const bodyOf = (jwt: string) => JSON.parse(Buffer.from(jwt.split(".")[1]!, "base64url").toString());
+    const info = async (at: string) => (await newClient().req("GET", "/userinfo", { headers: { authorization: `Bearer ${at}` } })).json();
+    const before = await getTokens(carol);
+    expect(bodyOf(before.id_token).picture).toBeUndefined();
+    expect((await info(before.access_token)).picture).toBeUndefined();
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8)]);
+    ok(await carol.req("PUT", "/me/avatar", { json: { image: png.toString("base64") } }));
+    const t = (await refreshReq(before.refresh_token)).json(); // a refresh brings it too
+    const { picture } = bodyOf(t.id_token);
+    expect(picture).toMatch(/^https:\/\/auth\.test\/pictures\/[0-9a-f-]{36}$/);
+    expect((await info(t.access_token)).picture).toBe(picture);
+    ok(await newClient().req("GET", new URL(picture).pathname));
+    expect(bodyOf(t.access_token).picture).toBeUndefined();
+    ok(await carol.req("DELETE", "/me/avatar"));
+  });
+  test("90 days after the sign-in no refresh works, however often it was used", async () => {
+    const DAY = 24 * 3600_000;
+    const { db } = c.services;
+    const rowOf = (rt: string) =>
+      db.refreshToken.findUniqueOrThrow({ where: { tokenHash: createHash("sha256").update(rt).digest("hex") }, include: { family: true } });
+    const t = await getTokens(carol);
+    const { familyId, expiresAt } = await rowOf(t.refresh_token);
+    expect(Math.round((expiresAt.getTime() - Date.now()) / DAY)).toBe(30); // unused: 30 days
+    const signedIn = (daysAgo: number) =>
+      db.refreshFamily.update({ where: { id: familyId }, data: { authTime: new Date(Date.now() - daysAgo * DAY) } });
+
+    await signedIn(80);
+    const r = await refreshReq(t.refresh_token);
+    ok(r);
+    const next = await rowOf(r.json().refresh_token);
+    expect(next.expiresAt.getTime()).toBe(next.family.authTime.getTime() + 90 * DAY); // 10 days left, not 30 more
+
+    await signedIn(90); // a token made before the limit existed may still say it is valid
+    const late = await refreshReq(r.json().refresh_token);
+    ok(late, 400);
+    expect(late.json().error).toBe("invalid_grant");
   });
   test("concurrent use of one refresh token lets exactly one win", async () => {
     const t = await getTokens(carol);

@@ -20,30 +20,36 @@ export function useSort<F extends string>(initial: SortState<F>, dateFields: rea
   return { ...s, toggle };
 }
 
-/** A column header that sorts: the arrow shows the current order; the others show a faint double arrow on hover. */
-export function SortHead<F extends string>({
-  field,
-  children,
-  sort,
-  className,
-}: {
+type Props<F extends string> = {
   field: F;
   children: React.ReactNode;
   sort: SortState<F> & { toggle: (f: F) => void };
   className?: string;
-}) {
+};
+
+/** The button of a header that sorts: the arrow shows the current order; the others show a faint double arrow on hover. */
+export function SortButton<F extends string>({ field, children, sort, className }: Props<F>) {
   const on = sort.sort === field;
   const Icon = !on ? ArrowUpDownIcon : sort.dir === "asc" ? ArrowUpIcon : ArrowDownIcon;
   return (
-    <TableHead className={className} aria-sort={on ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button
-        type="button"
-        onClick={() => sort.toggle(field)}
-        className="group -mx-1 inline-flex items-center gap-1 rounded px-1 hover:text-foreground"
-      >
+    <button
+      type="button"
+      onClick={() => sort.toggle(field)}
+      className={cn("group -mx-1 inline-flex items-center gap-1 rounded px-1 hover:text-foreground", className)}
+    >
+      {children}
+      <Icon className={cn("size-3", on ? "opacity-100" : "opacity-0 transition-opacity group-hover:opacity-50")} />
+    </button>
+  );
+}
+
+/** A column header that sorts. */
+export function SortHead<F extends string>({ field, children, sort, className }: Props<F>) {
+  return (
+    <TableHead className={className} aria-sort={sort.sort !== field ? "none" : sort.dir === "asc" ? "ascending" : "descending"}>
+      <SortButton field={field} sort={sort}>
         {children}
-        <Icon className={cn("size-3", on ? "opacity-100" : "opacity-0 transition-opacity group-hover:opacity-50")} />
-      </button>
+      </SortButton>
     </TableHead>
   );
 }

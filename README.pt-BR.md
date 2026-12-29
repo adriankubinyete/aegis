@@ -101,7 +101,7 @@ A [documentação do SDK](packages/sdk/README.md#português) cobre renovação d
 | Escopos                 | `openid profile email`                        |
 | Autenticação do cliente | `client_secret_basic` ou `client_secret_post` |
 
-**Seu sistema já tem usuários e senhas próprios?** Siga o [tipo 2 do manual](docs/manual-de-integracao.md#tipo-2-seu-sistema-já-tem-usuários).
+**Seu sistema já tem usuários e permissões próprios?** Cadastre-o como integrado e siga [essa parte do manual](docs/manual-de-integracao.md#integrado-ao-aegis).
 
 ### 3. Reaja quando um acesso mudar
 

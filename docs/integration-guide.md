@@ -10,7 +10,9 @@ Issuer: `https://auth.example.com` (`ISSUER` env). Discovery: `{issuer}/.well-kn
 
 Done once, with the Management API (`/docs/admin`). In short: create the app (`POST /admin/apps`, exact redirect URIs: absolute `http` or `https`, no fragment; prefer `https`, the code travels in the URL; `confidential: true` for server-side apps, which returns a `clientSecret` once), create its permissions (`POST /admin/apps/:id/permissions`, `{resource, action}`; the full key is `<slug>:<resource>:<action>`, and the resource may have sub-resources joined by dots, `panel.alerts`), create roles and set the matrix (`PUT /admin/apps/:id/role-permissions`, every role in one call), entitle client orgs (`PUT /admin/orgs/:id/apps/:appId`), then org owners/admins assign roles to members. An org owner can also give one member a permission outside their roles (a direct grant).
 
-A user can only sign in to your app if their org is entitled to it **and** they have access to it, given to them or through an access group of the org (roles may be empty; the token has the sum). Access to Aegis itself gives none.
+An app has a `kind`. `CONTROLLED` (the default, "Controlado pelo Aegis"): Aegis says who enters and what each person may do. `INTEGRATED` ("Integrado ao Aegis"): Aegis only signs people in, the app keeps its own permissions, and `roles` and `permissions` are always empty, so skip the permissions, the roles and the matrix above.
+
+A user can only sign in to your app if their org is entitled to it **and** they have access to it, given to them or through an access group of the org (roles may be empty; the token has the sum). An org can also open an `INTEGRATED` app to every member. Access to Aegis itself gives none.
 
 ## 2. Login: Authorization Code + PKCE (S256 only)
 
@@ -106,13 +108,29 @@ Request `offline_access` to receive a refresh token. Rotate on every use:
 body: new URLSearchParams({ grant_type: "refresh_token", refresh_token, client_id: CLIENT_ID });
 ```
 
-Each response carries a **new** refresh token; store it and discard the old one. Using an old one again (or two requests racing with the same token) is treated as theft: the whole token family is revoked and the user must sign in again. So serialize refreshes per session. `invalid_grant` means: send the user through login.
+Each response carries a **new** refresh token; store it and discard the old one. Using an old one again (or two requests racing with the same token) is treated as theft: the whole token family is revoked and the user must sign in again. So serialize refreshes per session. A refresh token expires after 30 days without use, and 90 days after the sign-in none works, however often it was used. `invalid_grant` means: send the user through login.
 
 ## 6. Logout
 
-`GET {issuer}/logout?id_token_hint=<id_token>&post_logout_redirect_uri=<registered URI>&state=…`. The redirect URI must be pre-registered (exact match). This ends the Aegis session and revokes its refresh tokens; access tokens already issued live until `exp`.
+`GET {issuer}/logout?id_token_hint=<id_token>&post_logout_redirect_uri=<registered URI>&state=…`. The redirect URI must be pre-registered (exact match). This ends the Aegis session, revokes its refresh tokens and tells every application the person entered with it; access tokens already issued live until `exp`.
 
-`GET {issuer}/userinfo` with the access token returns `sub`, org claims and (by scope) `name`/`email`.
+An `INTEGRATED` application only ends its own session: it needs no call to Aegis. If it does call `/logout`, only its own refresh tokens end, and the person stays signed in to Aegis and to the other applications.
+
+**Being told** ([OpenID Connect Back-Channel Logout](https://openid.net/specs/openid-connect-backchannel-1_0.html)): with an address in "Aviso de saída", on the application's page, your server gets a `POST` with the form field `logout_token` when the person leaves Aegis or another controlled application.
+
+```ts
+const { sub, sid } = await aegis.verifyLogoutToken(String((await req.formData()).get("logout_token"))); // throws if it is not from Aegis
+```
+
+- Keep the `sid` claim in your session. End every session that has it, and answer `200` even when there is none.
+- A session opened with a password of your own has no `sid` and stays.
+- Without the SDK: a JWT signed like the others, with `typ` `logout+jwt`, `iss`, `aud` (your `client_id`), `sub`, `sid`, `events` with the member `http://schemas.openid.net/event/backchannel-logout`, and never a `nonce`. It lives two minutes.
+- Anything but `2xx` within 10 seconds is tried again for about two days, with a new token each time.
+- A session that only expires, a suspension or a new password sends no logout token: section 8 covers the last two.
+
+`GET {issuer}/userinfo` with the access token returns `sub`, org claims and (by scope) `name`, `picture` and `email`.
+
+`picture` (also in the id_token and in the members of `/v1`) is the address of the person's picture, absent without one. It opens without a session, so it works in an `<img>`. It changes with the picture and the old address stops working: take the new one at each sign-in.
 
 ## 7. Manage organizations and people from your server
 
@@ -134,6 +152,7 @@ PATCH /v1/orgs/{id}/members/{user_id}   { "roles": ["supervisor"] }   or   { "ac
 DELETE /v1/orgs/{id}/members/{user_id}
 ```
 
+- `roles` is optional: without it the person enters with no role. For an `INTEGRATED` app it is ignored, and always comes back empty.
 - You reach only organizations you created or that were handed to you (others are `404`), and only your own roles (`422`).
 - People may also come from an access group of the company. You see them with the roles the group gives. You can add roles and stop the person for yourself (`active: false`), but not take away what the group gives (`409`).
 - Adding a person answers `created` (a new account, waiting for activation), `invited` (they have an account and must accept; there is
@@ -177,4 +196,4 @@ A small application that uses all of this is in `examples/demo-ramal`: run it wi
 
 ## Not supported (v1)
 
-Implicit/hybrid flows, `response_mode` other than `query`, `plain` PKCE, `prompt=consent|select_account`, request objects (`request`, `request_uri`), dynamic client registration, token introspection/revocation endpoints (RFC 7662/7009), `client_secret_jwt`/`private_key_jwt`, device flow, front/back-channel logout, `at_hash`/`c_hash`, claims parameter, pairwise subjects, encrypted tokens, alg other than RS256, SCIM/provisioning. Unknown scopes are ignored. `email_verified` is `true` once the person used a link that Aegis sent by email.
+Implicit/hybrid flows, `response_mode` other than `query`, `plain` PKCE, `prompt=consent|select_account`, request objects (`request`, `request_uri`), dynamic client registration, token introspection/revocation endpoints (RFC 7662/7009), `client_secret_jwt`/`private_key_jwt`, device flow, front-channel logout, `at_hash`/`c_hash`, claims parameter, pairwise subjects, encrypted tokens, alg other than RS256, SCIM/provisioning. Unknown scopes are ignored. `email_verified` is `true` once the person used a link that Aegis sent by email.

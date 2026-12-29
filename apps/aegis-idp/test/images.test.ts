@@ -85,3 +85,32 @@ describe("user avatar", () => {
     expect(orgActions).toContain("org.icon_update");
   });
 });
+
+describe("the picture for applications", () => {
+  test("a public address nobody can guess, new with each picture and gone with it", async () => {
+    const me = await member("pic@img.test", "MEMBER");
+    const keyOf = () => c.services.users.pictureKey(me.id);
+    const get = (key: string | null) => new Client(c.app).req("GET", `/pictures/${key}`); // no session
+    expect(await keyOf()).toBeNull();
+    ok(await me.cl.req("PUT", "/me/avatar", image(PNG)));
+    const first = await keyOf();
+    const got = await get(first);
+    ok(got);
+    expect(Buffer.from(got.rawPayload).equals(PNG)).toBe(true);
+    expect(got.headers).toMatchObject({
+      "content-type": "image/png",
+      "cross-origin-resource-policy": "cross-origin",
+      "x-content-type-options": "nosniff",
+      "cache-control": "public, max-age=300",
+    });
+    ok(await get(me.id), 404); // the person's id opens nothing
+    ok(await get("nope"), 400);
+    ok(await me.cl.req("PUT", "/me/avatar", image(PNG)));
+    const second = await keyOf();
+    expect(second).not.toBe(first);
+    ok(await get(first), 404);
+    ok(await get(second));
+    ok(await me.cl.req("DELETE", "/me/avatar"));
+    ok(await get(second), 404);
+  });
+});

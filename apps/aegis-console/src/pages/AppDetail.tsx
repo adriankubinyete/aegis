@@ -194,6 +194,7 @@ function AppSettingRows({
 }) {
   const [redirects, setRedirects] = useState(a.redirectUris);
   const [logout, setLogout] = useState(a.postLogoutRedirectUris);
+  const [backchannel, setBackchannel] = useState(a.backchannelLogoutUri ?? "");
   const [color, setColor] = useState(a.brandColor);
   const act = useAct();
   const patch = (body: paths["/admin/apps/{id}"]["patch"]["requestBody"]["content"]["application/json"]) =>
@@ -322,6 +323,27 @@ function AppSettingRows({
                 setLogout,
                 "opcional",
               )}
+            </EditValue>
+          </KvRow>
+          <KvRow label="Aviso de saída" help="O endereço que o Aegis chama quando a pessoa sai, para o aplicativo encerrar a sessão dela.">
+            <EditValue
+              manage={manage}
+              label="Aviso de saída"
+              onOpen={() => setBackchannel(a.backchannelLogoutUri ?? "")}
+              submit={() => patch({ backchannelLogoutUri: backchannel.trim() || null })}
+              onDone={onDone}
+              value={<UriList uris={a.backchannelLogoutUri ? [a.backchannelLogoutUri] : []} empty="nenhum" />}
+            >
+              <TextField
+                label="URL"
+                name="backchannelLogoutUri"
+                type="url"
+                maxLength={URI_MAX}
+                help="Deixe vazio para o aplicativo não ser avisado."
+                placeholder="https://app.exemplo.com.br/auth/aegis/saida"
+                value={backchannel}
+                onChange={(e) => setBackchannel(e.target.value)}
+              />
             </EditValue>
           </KvRow>
         </>

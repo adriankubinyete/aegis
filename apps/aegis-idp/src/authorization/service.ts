@@ -427,9 +427,9 @@ export class PrismaAuthorizationService implements AuthorizationService {
     return roles;
   }
   /** Applies already-approved roles (invitation accept). Entitlement is still enforced by the DB. */
-  async grantApproved(orgId: string, memberId: string, roleIds: string[]) {
+  async grantApproved(orgId: string, memberId: string, roleIds: string[], invitedBy: string | null) {
     const roles = await this.db.role.findMany({ where: { id: { in: roleIds } } });
-    for (const appId of uniq(roles.map((r) => r.applicationId))) {
+    for (const appId of uniq([...roles.map((r) => r.applicationId), ...(invitedBy ? [invitedBy] : [])])) {
       if (!(await this.d.orgs.entitled(orgId, appId))) continue; // entitlement removed since the invite: skip
       const mine = roles.filter((r) => r.applicationId === appId).map((r) => r.id);
       const cur = await this.db.appAccess.findUnique({

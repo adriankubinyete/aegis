@@ -28,6 +28,7 @@ type Row = {
   type: string;
   orgId: string | null;
   userId: string | null;
+  sid: string | null;
   messageId: string;
   attempts: number;
   createdAt: Date;
@@ -49,6 +50,7 @@ export class PrismaWebhooksService implements WebhooksService {
       users: UsersService;
       authz: AuthorizationService;
       sealer: Sealer;
+      logoutToken: (clientId: string, sub: string, sid: string) => Promise<string>;
       metrics: Metrics;
       production: boolean;
       warn: (msg: string, err: unknown) => void;
@@ -89,12 +91,12 @@ export class PrismaWebhooksService implements WebhooksService {
   }
   async status(applicationId: string) {
     await this.d.apps.mustGet(applicationId);
-    const open = { applicationId, deliveredAt: null };
+    const open = { applicationId, sid: null, deliveredAt: null };
     const [e, pending, failed, rows] = await Promise.all([
       this.db.webhookEndpoint.findUnique({ where: { applicationId }, select: { url: true } }),
       this.db.webhookDelivery.count({ where: { ...open, failedAt: null } }),
       this.db.webhookDelivery.count({ where: { ...open, failedAt: { not: null } } }),
-      this.db.webhookDelivery.findMany({ where: { applicationId }, orderBy: { createdAt: "desc" }, take: RECENT }),
+      this.db.webhookDelivery.findMany({ where: { applicationId, sid: null }, orderBy: { createdAt: "desc" }, take: RECENT }),
     ]);
     return {
       url: e?.url ?? null,
@@ -133,7 +135,7 @@ export class PrismaWebhooksService implements WebhooksService {
   async remove(applicationId: string) {
     await this.db.$transaction([
       this.db.webhookEndpoint.deleteMany({ where: { applicationId } }),
-      this.db.webhookDelivery.deleteMany({ where: { applicationId } }),
+      this.db.webhookDelivery.deleteMany({ where: { applicationId, sid: null } }),
     ]);
   }
   async test(applicationId: string) {
@@ -142,7 +144,7 @@ export class PrismaWebhooksService implements WebhooksService {
   }
   async retryFailed(applicationId: string) {
     await this.endpoint(applicationId);
-    const failed = await this.db.webhookDelivery.findMany({ where: { applicationId, failedAt: { not: null } } });
+    const failed = await this.db.webhookDelivery.findMany({ where: { applicationId, sid: null, failedAt: { not: null } } });
     await this.db.$transaction(async (tx) => {
       await tx.webhookDelivery.deleteMany({ where: { id: { in: failed.map((r) => r.id) } } });
       for (const r of failed) {
@@ -160,6 +162,16 @@ export class PrismaWebhooksService implements WebhooksService {
     await this.db.$executeRaw`
       SELECT aegis_webhook(x."applicationId", 'user.signed_out', NULL, ${userId}::uuid)
       FROM (SELECT DISTINCT a."applicationId" FROM "AppMember" a WHERE a."userId" = ${userId}::uuid) x`;
+  }
+
+  async sessionEnded(sid: string) {
+    // a family is made at every sign-in, with or without a refresh token; a revoked one may still have a session in the app
+    await this.db.$executeRaw`
+      INSERT INTO "WebhookDelivery" ("applicationId", "type", "userId", "sid")
+      SELECT DISTINCT f."applicationId", 'logout', f."userId", f."sid"
+      FROM "RefreshFamily" f JOIN "Application" a ON a."id" = f."applicationId"
+      WHERE f."sid" = ${sid}::uuid AND a."backchannelLogoutUri" IS NOT NULL
+      ON CONFLICT DO NOTHING`;
   }
 
   // ---- sending
@@ -200,24 +212,28 @@ export class PrismaWebhooksService implements WebhooksService {
         .digest("base64");
     return secrets.map((s) => `v1,${sign(s)}`).join(" ");
   }
-  /** One call (Standard Webhooks headers). Redirects are not followed and the answer's body is not read. */
+  /** One webhook (Standard Webhooks headers). */
   private async post(e: Endpoint, id: string, body: string): Promise<Attempt> {
-    const refused = await checkTarget(e.url, this.d.production); // again: the name may point elsewhere now
-    if (refused) return { ok: false, status: null, error: refused };
     const ts = String(Math.floor(Date.now() / 1000));
     const signature = await this.signatures(e, `${id}.${ts}.${body}`);
+    const headers = { "webhook-id": id, "webhook-timestamp": ts, "webhook-signature": signature };
+    return this.call(e.url, { "content-type": "application/json", ...headers }, body);
+  }
+  /** The token is signed at each try: it lives two minutes, and the tries go on for two days. */
+  private async postLogout(uri: string, clientId: string, r: Row) {
+    const body = new URLSearchParams({ logout_token: await this.d.logoutToken(clientId, r.userId!, r.sid!) });
+    return this.call(uri, { "content-type": "application/x-www-form-urlencoded" }, body.toString());
+  }
+  /** One call. Redirects are not followed and the answer's body is not read. */
+  private async call(url: string, headers: Record<string, string>, body: string): Promise<Attempt> {
+    const refused = await checkTarget(url, this.d.production); // again: the name may point elsewhere now
+    if (refused) return { ok: false, status: null, error: refused };
     try {
-      const res = await fetch(e.url, {
+      const res = await fetch(url, {
         method: "POST",
         redirect: "manual",
         signal: AbortSignal.timeout(TIMEOUT),
-        headers: {
-          "content-type": "application/json",
-          "user-agent": "Aegis-Webhooks",
-          "webhook-id": id,
-          "webhook-timestamp": ts,
-          "webhook-signature": signature,
-        },
+        headers: { "user-agent": "Aegis-Webhooks", ...headers },
         body,
       });
       await res.body?.cancel();
@@ -244,13 +260,25 @@ export class PrismaWebhooksService implements WebhooksService {
               AND f."orgId" IS NOT DISTINCT FROM w."orgId" AND f."userId" IS NOT DISTINCT FROM w."userId"
               AND f."deliveredAt" IS NULL AND f."failedAt" IS NULL AND f."claimedAt" >= timezone('utc', now()) - interval '1 minute')
         ORDER BY w."nextAt" LIMIT ${BATCH} FOR UPDATE OF w SKIP LOCKED)
-      RETURNING "id", "applicationId", "type", "orgId", "userId", "messageId", "attempts", "createdAt"`;
+      RETURNING "id", "applicationId", "type", "orgId", "userId", "sid", "messageId", "attempts", "createdAt"`;
+  }
+  /** null: the application does not listen any more */
+  private async attempt(r: Row): Promise<Attempt | null> {
+    if (r.sid) {
+      const app = await this.d.apps.getById(r.applicationId);
+      return app?.backchannelLogoutUri ? this.postLogout(app.backchannelLogoutUri, app.clientId, r) : null;
+    }
+    const e = await this.db.webhookEndpoint.findUnique({ where: { applicationId: r.applicationId } });
+    if (!e) return null;
+    const body = JSON.stringify({ type: r.type, timestamp: new Date().toISOString(), data: await this.data(r) });
+    return this.post(e, `msg_${r.messageId}`, body);
   }
   private async send(r: Row) {
-    const e = await this.db.webhookEndpoint.findUnique({ where: { applicationId: r.applicationId } });
-    if (!e) return; // removed meanwhile: its queue went with it
-    const body = JSON.stringify({ type: r.type, timestamp: new Date().toISOString(), data: await this.data(r) });
-    const a = await this.post(e, `msg_${r.messageId}`, body);
+    const a = await this.attempt(r);
+    if (!a) {
+      await this.db.webhookDelivery.deleteMany({ where: { id: r.id } });
+      return;
+    }
     this.d.metrics.webhooks.inc({ result: a.ok ? "sent" : "failed" });
     const where = { id: r.id };
     const last = { lastStatus: a.status, lastError: a.error };

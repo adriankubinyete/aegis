@@ -21,6 +21,7 @@ export type Userinfo = {
   org_slug: string;
   org_role: string;
   name?: string;
+  picture?: string;
   email?: string;
   email_verified?: boolean;
 };
@@ -31,7 +32,7 @@ export interface OidcService {
   /** First boot: creates the signing key when there is none. */
   ensureSigningKey(): Promise<void>;
   rotateKey(): Promise<string>;
-  /** Throws when there is no active signing key (readiness check). */
+  /** Throws when there is no active signing key, or KEY_ENCRYPTION_KEY does not open it (readiness check). */
   hasActiveKey(): Promise<void>;
   /** when the key that signs now was made; null: none */
   activeKeySince(): Promise<Date | null>;
@@ -57,6 +58,8 @@ export interface OidcService {
   provisioningClient(token: string): Promise<Application | null>;
   verify(token: string, opts?: { typ?: string; ignoreExpiry?: boolean }): Promise<JWTPayload>;
   userinfo(token: string): Promise<Userinfo>;
+  /** What tells an application that a session ended (OpenID Connect Back-Channel Logout 1.0). Lives two minutes. */
+  logoutToken(clientId: string, sub: string, sid: string): Promise<string>;
   /** Revokes refresh-token families. Access tokens die by TTL. */
   revoke(w: { familyId?: string; userId?: string; orgId?: string; sid?: string; applicationId?: string }): Promise<void>;
   /** A member suspended or removed from one org. */

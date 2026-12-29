@@ -123,7 +123,6 @@ describe("the boundary", () => {
   });
   test("only its own roles", async () => {
     ok(await add(tv, acme, "r@x.test", { roles: ["boss"] }), 422); // another app's
-    ok(await add(tv, acme, "r@x.test", { roles: [] }), 400);
     expect(await c.services.users.byEmail("r@x.test")).toBeNull();
     expect((await v1(tv, "GET", "/roles")).json().items.map((r: { name: string }) => r.name)).toEqual(["admin", "agent", "supervisor"]);
   });
@@ -351,5 +350,87 @@ describe("audit and input", () => {
     const q = (await v1(tv, "GET", `/orgs/${acme}/members?limit=2&cursor=${p.next_cursor}`)).json();
     expect(q.items[0].user_id).not.toBe(p.items[1].user_id);
     expect(q.total).toBe(p.total);
+  });
+});
+
+test("the members of /v1 come with their picture", async () => {
+  const org = await newOrg(tv, "pictures");
+  const { user_id } = (await add(tv, org, "pic@v1.test")).json();
+  const listed = async () => (await v1(tv, "GET", `/orgs/${org}/members`)).json().items[0].picture;
+  expect(await listed()).toBeNull();
+  await c.services.users.setAvatar(user_id, { type: "image/png", data: new Uint8Array([1]) });
+  expect(await listed()).toBe(`https://auth.test/pictures/${await c.services.users.pictureKey(user_id)}`);
+});
+
+describe("roles are optional", () => {
+  const setKind = (a: App, kind: string) => owner.req("PATCH", `/admin/apps/${a.id}`, { json: { kind } });
+  const NONE = { roles: [], permissions: [] };
+  const accept = async (email: string, link: string) => {
+    const who = await new Client(c.app).login(email, PASS);
+    ok(await who.req("POST", "/invitations/accept", { json: { token: tokenOf(link) } }));
+  };
+
+  test("a controlled app: access without a role, and [] takes the roles but not the access", async () => {
+    const org = await newOrg(tv, "noroles");
+    const a = await add(tv, org, "none@opt.test", { roles: undefined });
+    ok(a, 201);
+    expect(await claims(tv, org, a.json().user_id)).toEqual(NONE);
+    const b = (await add(tv, org, "some@opt.test")).json().user_id;
+    ok(await v1(tv, "PATCH", `/orgs/${org}/members/${b}`, { roles: [] }));
+    expect(await claims(tv, org, b)).toEqual(NONE);
+    const uid = await person("invited@opt.test");
+    const inv = await add(tv, org, "invited@opt.test", { roles: [] });
+    ok(inv, 202);
+    await accept("invited@opt.test", inv.json().link);
+    expect(await claims(tv, org, uid)).toEqual(NONE);
+  });
+
+  test("an integrated app: the three ways in need no role, and what it sends is ignored", async () => {
+    const app = await makeApp("intapp", []);
+    ok(await setKind(app, "INTEGRATED"));
+    const org = await newOrg(app, "int");
+    await c.services.db.webhookEndpoint.create({ data: { applicationId: app.id, url: "https://hook.test/", secret: "unused" } });
+    const created = await add(app, org, "new@int.test", { roles: undefined });
+    ok(created, 201);
+    const uid = created.json().user_id;
+    expect(await claims(app, org, uid)).toEqual(NONE);
+    const told = await c.services.db.webhookDelivery.findMany({ where: { applicationId: app.id, userId: uid } });
+    expect(told.map((d) => d.type)).toContain("member.updated");
+
+    const invited = await person("has@int.test");
+    const inv = await add(app, org, "has@int.test", { roles: ["unknown"] }); // it still sends roles: not an error
+    ok(inv, 202);
+    await accept("has@int.test", inv.json().link);
+    expect(await claims(app, org, invited)).toEqual(NONE);
+
+    const inside = await person("inside@int.test");
+    await c.services.orgs.addMember(org, inside, "MEMBER");
+    expect(await claims(app, org, inside)).toBeNull();
+    ok(await add(app, org, "inside@int.test", { roles: undefined }));
+    expect(await claims(app, org, inside)).toEqual(NONE);
+  });
+
+  test("switched to integrated, the stored roles hide and wait, whatever the app sends", async () => {
+    const app = await makeApp("switchapp", ["agent", "lead"]);
+    const org = await newOrg(app, "switch");
+    const { user_id } = (await add(app, org, "both@int.test")).json();
+    const m = (await c.services.orgs.getMember(org, user_id))!;
+    const lead = await c.services.db.role.findFirstOrThrow({ where: { applicationId: app.id, name: "lead" } });
+    const g = await c.services.db.orgGroup.create({ data: { orgId: org, name: "g", apps: { create: { applicationId: app.id } } } });
+    await c.services.db.orgGroupRole.create({ data: { groupId: g.id, applicationId: app.id, roleId: lead.id } });
+    await c.services.db.orgGroupMember.create({ data: { groupId: g.id, orgId: org, orgMemberId: m.id } });
+    const url = `/orgs/${org}/members`;
+    const listed = async () => (await v1(app, "GET", url)).json().items[0].roles;
+    expect(await listed()).toEqual(["agent", "lead"]);
+    ok(await v1(app, "PATCH", `${url}/${user_id}`, { roles: [] }), 409); // the group gives one of them
+
+    ok(await setKind(app, "INTEGRATED"));
+    expect(await listed()).toEqual([]);
+    expect((await v1(app, "GET", "/roles")).json().items).toEqual([]);
+    ok(await v1(app, "PATCH", `${url}/${user_id}`, { roles: [] }));
+    expect(await claims(app, org, user_id)).toEqual(NONE);
+
+    ok(await setKind(app, "CONTROLLED"));
+    expect(await listed()).toEqual(["agent", "lead"]);
   });
 });

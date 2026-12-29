@@ -4,6 +4,7 @@ import type { ApplicationsService } from "../applications";
 import type { AuthService } from "../auth";
 import type { AuthorizationService } from "../authorization";
 import { ACR, acrOf, atLeast } from "../common/acr";
+import { pictureUrl } from "../common/images";
 import type { Application, Db } from "../database";
 import type { Env } from "../env";
 import type { Metrics } from "../observability";
@@ -18,6 +19,8 @@ const rand = (prefix: string) => `${prefix}${randomBytes(32).toString("base64url
 const VERIFIER = /^[A-Za-z0-9\-._~]{43,128}$/;
 
 const PROVISIONING = "provisioning";
+/** However much a refresh token is used, 90 days after the sign-in the person signs in again. */
+const signInEnds = (authTime: Date) => authTime.getTime() + 90 * 24 * 3600_000;
 
 type App = Application;
 
@@ -56,9 +59,11 @@ export class PrismaOidcService implements OidcService {
   activeKeySince() {
     return this.keys.activeSince();
   }
-  hasActiveKey() {
-    return this.keys.hasActive().then((ok) => {
-      if (!ok) throw new Error("no active signing key");
+  async hasActiveKey() {
+    if (!(await this.keys.hasActive())) throw new Error("no active signing key");
+    // a key that is there and does not open signs nothing: every sign-in to an application would fail
+    await this.keys.signer().catch((cause) => {
+      throw new Error("the active signing key does not open with this KEY_ENCRYPTION_KEY", { cause });
     });
   }
 
@@ -71,6 +76,8 @@ export class PrismaOidcService implements OidcService {
       userinfo_endpoint: `${i}/userinfo`,
       jwks_uri: `${i}/jwks.json`,
       end_session_endpoint: `${i}/logout`,
+      backchannel_logout_supported: true,
+      backchannel_logout_session_supported: true,
       response_types_supported: ["code"],
       response_modes_supported: ["query"],
       grant_types_supported: ["authorization_code", "refresh_token", "client_credentials"],
@@ -94,6 +101,7 @@ export class PrismaOidcService implements OidcService {
         "amr",
         "acr",
         "name",
+        "picture",
         "email",
         "org_id",
         "org_slug",
@@ -238,7 +246,8 @@ export class PrismaOidcService implements OidcService {
       throw new OAuthError("invalid_grant", "Refresh token reuse detected; session revoked", 400, tok.family.userId);
     };
     if (tok.usedAt) return reuse();
-    if (tok.family.revokedAt || tok.expiresAt <= now) throw new OAuthError("invalid_grant", "Invalid refresh token");
+    if (tok.family.revokedAt || tok.expiresAt <= now || signInEnds(tok.family.authTime) <= now.getTime())
+      throw new OAuthError("invalid_grant", "Invalid refresh token");
     const claimed = await this.db.refreshToken.updateMany({ where: { id: tok.id, usedAt: null }, data: { usedAt: now } });
     if (claimed.count !== 1) return reuse(); // lost a race with a concurrent use of the same token
 
@@ -307,7 +316,7 @@ export class PrismaOidcService implements OidcService {
         {
           ...base,
           ...(nonce ? { nonce } : {}),
-          ...(scopes.includes("profile") ? { name: ctx.user.name } : {}),
+          ...(scopes.includes("profile") ? await this.profile(ctx.user) : {}),
           ...(scopes.includes("email") ? { email: ctx.user.email, email_verified: ctx.user.emailVerifiedAt !== null } : {}),
         },
         "JWT",
@@ -316,11 +325,21 @@ export class PrismaOidcService implements OidcService {
     if (scopes.includes("offline_access")) {
       const rt = rand("aegis_rt_");
       await this.db.refreshToken.create({
-        data: { familyId, tokenHash: sha(rt), expiresAt: new Date(Date.now() + env.REFRESH_TOKEN_TTL * 1000) },
+        data: {
+          familyId,
+          tokenHash: sha(rt),
+          expiresAt: new Date(Math.min(Date.now() + env.REFRESH_TOKEN_TTL * 1000, signInEnds(g.authTime))),
+        },
       });
-      out.refresh_token = rt; // ponytail: sliding expiry, no absolute family lifetime cap; add one if policy needs it
+      out.refresh_token = rt;
     }
     return out as TokenBody;
+  }
+
+  /** what the scope `profile` gives, in the id_token and in /userinfo */
+  private async profile(u: { id: string; name: string; avatarUpdatedAt: Date | null }) {
+    const key = u.avatarUpdatedAt && (await this.d.users.pictureKey(u.id));
+    return { name: u.name, ...(key ? { picture: pictureUrl(this.issuer, key) } : {}) };
   }
 
   private async sign(payload: JWTPayload, typ: string) {
@@ -329,6 +348,11 @@ export class PrismaOidcService implements OidcService {
   }
 
   // ---- /userinfo, logout
+  logoutToken(clientId: string, sub: string, sid: string) {
+    const iat = Math.floor(Date.now() / 1000);
+    const events = { "http://schemas.openid.net/event/backchannel-logout": {} };
+    return this.sign({ iss: this.issuer, sub, aud: clientId, iat, exp: iat + 120, jti: crypto.randomUUID(), sid, events }, "logout+jwt");
+  }
   async verify(token: string, opts: { typ?: string; ignoreExpiry?: boolean } = {}) {
     const { payload, protectedHeader } = await jwtVerify(token, createLocalJWKSet(await this.keys.jwks()), {
       issuer: this.issuer,
@@ -356,7 +380,7 @@ export class PrismaOidcService implements OidcService {
       org_id: m.orgId,
       org_slug: m.orgSlug,
       org_role: m.orgRole,
-      ...(scopes.includes("profile") ? { name: user.name } : {}),
+      ...(scopes.includes("profile") ? await this.profile(user) : {}),
       ...(scopes.includes("email") ? { email: user.email, email_verified: user.emailVerifiedAt !== null } : {}),
     };
   }

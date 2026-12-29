@@ -18,6 +18,7 @@
     "db:reset": "bun run --cwd apps/aegis-idp db:reset",
     "db:seed": "bun run --cwd apps/aegis-idp db:seed",
     "db:studio": "bun run --cwd apps/aegis-idp db:studio",
+    "backup:check": "bun run --cwd apps/aegis-idp backup:check",
     "demo": "bun scripts/demo.ts",
     "e2e": "bun examples/e2e.ts",
     "test": "bun --filter '*' test",

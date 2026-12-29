@@ -44,6 +44,7 @@ export const oauthError = z.object({ error: z.string(), error_description: z.str
 export const userinfoResponse = z.object({
   sub: z.string(),
   name: z.string().optional(),
+  picture: z.string().optional().describe("address of the person's picture; absent without one"),
   email: z.string().optional(),
   email_verified: z.boolean().optional(),
   org_id: z.string(),

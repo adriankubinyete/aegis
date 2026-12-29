@@ -248,7 +248,7 @@ export class PrismaInvitationsService implements InvitationsService {
     if (emailed) await users.markEmailVerified(user.id);
     const member =
       (await orgs.getMember(inv.orgId, user.id)) ?? (await orgs.addMember(inv.orgId, user.id, inv.orgRole as OrgRole, inv.applicationId));
-    await authz.grantApproved(inv.orgId, member.id, inv.roleIds);
+    await authz.grantApproved(inv.orgId, member.id, inv.roleIds, inv.applicationId);
     await this.d.groups.joinApproved(inv.orgId, member.id, inv.groupIds);
     return { orgId: inv.orgId, userId: user.id, inviteId: inv.id };
   }

@@ -64,17 +64,18 @@ export async function deliver(mailer: Mailer | null, log: MailLog, m: Mail) {
   }
 }
 
-/** Tests: keeps what was sent; `fail` makes every send throw. */
+/** Tests: keeps what was sent (`alerts`: the emails about a new access, which any sign-in sends on its own time); `fail` makes every send throw. */
 export function fakeMailer(o: { fail?: boolean } = {}) {
-  const sent: Mail[] = [];
+  const sent: Mail[] = [],
+    alerts: Mail[] = [];
   const mailer: Mailer = {
     async send(m) {
       if (o.fail) throw new Error("smtp down");
-      sent.push(m);
+      (m.subject.startsWith("Novo acesso") ? alerts : sent).push(m);
     },
     async verify() {
       if (o.fail) throw new Error("smtp down");
     },
   };
-  return { mailer, sent };
+  return { mailer, sent, alerts };
 }

@@ -295,11 +295,11 @@ export interface paths {
         };
         /**
          * Sign out
-         * @description Revokes the current session and clears the cookie. On the console's own address it ends the sign-in session too.
+         * @description Ends the current session, clears the cookie and tells every application entered with it (back-channel logout). On the console's own address it ends the sign-in session too.
          *
          *     **Who may call:** Any authenticated user.
          *
-         *     **Side effects:** The session is revoked server-side; refresh tokens are unaffected.
+         *     **Side effects:** The session and its refresh tokens are revoked.
          *
          *     **Errors:** `401`, `403`; all use the uniform error body (`ErrorResponse`).
          */
@@ -2258,7 +2258,7 @@ export interface paths {
         put?: never;
         /**
          * Token endpoint
-         * @description Exchanges an authorization code (with the PKCE verifier) or a refresh token. With `client_credentials`, a confidential application with provisioning on gets its own token for `/v1` (no person, no refresh token). Confidential clients authenticate with `client_secret_basic` or `client_secret_post`; public clients send `client_id` only. Refresh tokens are issued only with the `offline_access` scope and rotate on every use; reusing a rotated token revokes the whole family. Responses carry `Cache-Control: no-store`. Errors follow RFC 6749 §5.2.
+         * @description Exchanges an authorization code (with the PKCE verifier) or a refresh token. With `client_credentials`, a confidential application with provisioning on gets its own token for `/v1` (no person, no refresh token). Confidential clients authenticate with `client_secret_basic` or `client_secret_post`; public clients send `client_id` only. Refresh tokens are issued only with the `offline_access` scope and rotate on every use; reusing a rotated token revokes the whole family. They expire after 30 days without use, and 90 days after the sign-in in any case: then `invalid_grant`. Responses carry `Cache-Control: no-store`. Errors follow RFC 6749 §5.2.
          *
          *     **Who may call:** Applications (server side).
          *
@@ -2377,6 +2377,8 @@ export interface paths {
                         "application/json": {
                             sub: string;
                             name?: string;
+                            /** @description address of the person's picture; absent without one */
+                            picture?: string;
                             email?: string;
                             email_verified?: boolean;
                             org_id: string;
@@ -2428,6 +2430,8 @@ export interface paths {
                         "application/json": {
                             sub: string;
                             name?: string;
+                            /** @description address of the person's picture; absent without one */
+                            picture?: string;
                             email?: string;
                             email_verified?: boolean;
                             org_id: string;
@@ -2467,7 +2471,7 @@ export interface paths {
         };
         /**
          * End session (GET)
-         * @description RP-initiated logout. Ends the Aegis session and revokes the refresh tokens of the session in `id_token_hint`. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.
+         * @description RP-initiated logout. Ends the Aegis session, revokes its refresh tokens and tells every application entered with it (back-channel logout). When the client in `id_token_hint` is `INTEGRATED`, only its own refresh tokens end and the Aegis session stays. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.
          *
          *     **Who may call:** Browsers.
          *
@@ -2501,7 +2505,7 @@ export interface paths {
         put?: never;
         /**
          * End session (POST)
-         * @description RP-initiated logout. Ends the Aegis session and revokes the refresh tokens of the session in `id_token_hint`. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.
+         * @description RP-initiated logout. Ends the Aegis session, revokes its refresh tokens and tells every application entered with it (back-channel logout). When the client in `id_token_hint` is `INTEGRATED`, only its own refresh tokens end and the Aegis session stays. Redirects to `post_logout_redirect_uri` only if it exactly matches one registered for the client in the hint; otherwise shows a signed-out page.
          *
          *     **Who may call:** Browsers.
          *
@@ -3122,6 +3126,8 @@ export interface paths {
                                 clientSecretHint: string | null;
                                 redirectUris: string[];
                                 postLogoutRedirectUris: string[];
+                                /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                                backchannelLogoutUri: string | null;
                                 requireMfa: boolean;
                                 /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                                 brandColor: string | null;
@@ -3257,6 +3263,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -3370,6 +3378,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -3515,7 +3525,7 @@ export interface paths {
         head?: never;
         /**
          * Update an application
-         * @description Changes `name`, `kind`, `redirectUris`, `postLogoutRedirectUris` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.
+         * @description Changes `name`, `kind`, `redirectUris`, `postLogoutRedirectUris`, `backchannelLogoutUri` or `requireMfa`. The `slug` cannot change: sending it is a validation error (`400`) and the database also refuses it.
          *
          *     **Who may call:** catalog:manage (reading: catalog:read).
          *
@@ -3523,7 +3533,7 @@ export interface paths {
          *
          *     **Audit event:** `application.update`
          *
-         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         *     **Errors:** `400`, `401`, `403`, `404`, `422`; all use the uniform error body (`ErrorResponse`).
          */
         patch: {
             parameters: {
@@ -3552,6 +3562,8 @@ export interface paths {
                         kind?: "CONTROLLED" | "INTEGRATED";
                         redirectUris?: string[];
                         postLogoutRedirectUris?: string[];
+                        /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                        backchannelLogoutUri?: string | null;
                     };
                 };
             };
@@ -3578,6 +3590,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -3626,6 +3640,15 @@ export interface paths {
                 };
                 /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Well-formed request that violates a domain rule, e.g. a role or permission of another application. */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3697,6 +3720,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -3798,6 +3823,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -3986,6 +4013,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -4110,6 +4139,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -4236,6 +4267,8 @@ export interface paths {
                             clientSecretHint: string | null;
                             redirectUris: string[];
                             postLogoutRedirectUris: string[];
+                            /** @description its server hears here that a session ended (OpenID Connect Back-Channel Logout); null: it is not told */
+                            backchannelLogoutUri: string | null;
                             requireMfa: boolean;
                             /** @description the sign-in pages and emails take this app's icon, name and color; null: the Aegis look */
                             brandColor: string | null;
@@ -9373,7 +9406,7 @@ export interface paths {
         };
         /**
          * List your application's roles
-         * @description The names to use in `roles`, with their permissions.
+         * @description The names to use in `roles`, with their permissions. Empty for an `INTEGRATED` application.
          *
          *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
          *
@@ -9920,6 +9953,9 @@ export interface paths {
                                 user_id: string;
                                 email: string;
                                 name: string;
+                                /** @description address of the person's picture, new when it changes; null = none */
+                                picture: string | null;
+                                /** @description always empty for an `INTEGRATED` application */
                                 roles: string[];
                                 /** @description false: your application suspended this person for itself */
                                 active: boolean;
@@ -9983,7 +10019,7 @@ export interface paths {
         put?: never;
         /**
          * Add a person
-         * @description By email. `201 created`: there was no account; it waits for activation, with the link in the answer or emailed. `202 invited`: the person has an account, so they must accept the invitation. `200 member`: already in the organization; without access to your application they get it now, with access nothing changes (use PATCH for roles). Safe to repeat: no second account, invitation or mail. Everyone enters as a plain MEMBER of the organization in Aegis.
+         * @description By email. `201 created`: there was no account; it waits for activation, with the link in the answer or emailed. `202 invited`: the person has an account, so they must accept the invitation. `200 member`: already in the organization; without access to your application they get it now, with access nothing changes (use PATCH for roles). Safe to repeat: no second account, invitation or mail. `roles` may be left out: the person enters without a role. Everyone enters as a plain MEMBER of the organization in Aegis.
          *
          *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
          *
@@ -10006,8 +10042,11 @@ export interface paths {
                         /** Format: email */
                         email: string;
                         name: string;
-                        /** @description role names of your application */
-                        roles: string[];
+                        /**
+                         * @description role names of your application; none is access without a role. Ignored for an `INTEGRATED` application
+                         * @default []
+                         */
+                        roles?: string[];
                         /**
                          * @default email
                          * @enum {string}
@@ -10275,7 +10314,7 @@ export interface paths {
         head?: never;
         /**
          * Change a person's roles, or turn their access off and on
-         * @description `roles` replaces the person's roles in your application. `active: false` stops them in your application only. `409`: an access group of the company gives a role that `roles` leaves out.
+         * @description `roles` replaces the person's roles in your application (`[]` takes them all, the access stays; ignored for an `INTEGRATED` application). `active: false` stops them in your application only. `409`: an access group of the company gives a role that `roles` leaves out.
          *
          *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
          *
@@ -10298,7 +10337,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        /** @description role names of your application */
+                        /** @description role names of your application; none is access without a role. Ignored for an `INTEGRATED` application */
                         roles?: string[];
                         active?: boolean;
                     };
@@ -10319,6 +10358,9 @@ export interface paths {
                             user_id: string;
                             email: string;
                             name: string;
+                            /** @description address of the person's picture, new when it changes; null = none */
+                            picture: string | null;
+                            /** @description always empty for an `INTEGRATED` application */
                             roles: string[];
                             /** @description false: your application suspended this person for itself */
                             active: boolean;
@@ -13585,6 +13627,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pictures/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a person's picture by its public address
+         * @description The `picture` that applications receive. The address is random, and it stops working when the person changes or removes the picture (caches keep it for up to 5 minutes).
+         *
+         *     **Who may call:** Anyone with the address.
+         *
+         *     **Errors:** `400`, `401`, `403`, `404`; all use the uniform error body (`ErrorResponse`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Validation failed (malformed params, query or body). `error.details` lists `{ path, message }` per field. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No valid session: the `__Host-aegis_sid` cookie is missing, expired or revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Authenticated but not allowed: a delegation rule denied the action (see the API introduction), or the `x-csrf-token` header is missing/invalid on an unsafe method. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The resource does not exist, or belongs to another organization (existence is never revealed across tenants). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/feedback": {
         parameters: {
             query?: never;
@@ -14706,7 +14820,7 @@ export interface paths {
         };
         /**
          * The IdP's log lines
-         * @description The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). Each line carries the name of its file in `logFile`. Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.
+         * @description The JSON lines in `LOG_DIR` (newest first) of the instance that answered, at or above `level`. `reqId` matches a prefix (the terminal shows 8 characters). `q` looks in the message, the route, the error and the start of the request id; `status` keeps the requests answered with that class. Each line carries the name of its file in `logFile`. Reads at most 5 MB per call: with few matches, follow `nextCursor`. `available` is false when `LOG_FILE=false` or the folder cannot be read.
          *
          *     **Who may call:** logs:read.
          *
@@ -14717,6 +14831,8 @@ export interface paths {
                 query?: {
                     level?: "trace" | "debug" | "info" | "warn" | "error" | "fatal";
                     reqId?: string;
+                    q?: string;
+                    status?: "2xx" | "3xx" | "4xx" | "5xx";
                     cursor?: string;
                     limit?: number;
                 };

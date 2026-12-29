@@ -825,6 +825,11 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
       "type": "string",
       "maxLength": 2000
      }
+    },
+    "backchannelLogoutUri": {
+     "nullable": true,
+     "type": "string",
+     "maxLength": 2000
     }
    },
    "additionalProperties": false
@@ -1827,7 +1832,7 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
      "maxLength": 120
     },
     "roles": {
-     "minItems": 1,
+     "default": [],
      "maxItems": 50,
      "type": "array",
      "items": {
@@ -1847,8 +1852,7 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
    },
    "required": [
     "email",
-    "name",
-    "roles"
+    "name"
    ]
   }
  },
@@ -1857,7 +1861,6 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
    "type": "object",
    "properties": {
     "roles": {
-     "minItems": 1,
      "maxItems": 50,
      "type": "array",
      "items": {
@@ -2274,6 +2277,19 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
     "reqId": {
      "type": "string",
      "maxLength": 100
+    },
+    "q": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "status": {
+     "type": "string",
+     "enum": [
+      "2xx",
+      "3xx",
+      "4xx",
+      "5xx"
+     ]
     },
     "cursor": {
      "type": "string",

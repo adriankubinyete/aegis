@@ -80,7 +80,7 @@ The access token lasts 5 minutes by default. Roles and permissions only change i
 const renewed = await aegis.refresh(tokens.refresh_token!);
 ```
 
-Store the new `refresh_token` and discard the old one. Run one refresh at a time per session: using the same token twice counts as theft, and the person has to sign in again.
+Store the new `refresh_token` and discard the old one. Run one refresh at a time per session: using the same token twice counts as theft, and the person has to sign in again. The same happens after 30 days without a refresh, and always 90 days after the sign-in.
 
 #### Confirm who it is before something sensitive
 
@@ -97,6 +97,15 @@ const logout = aegis.logoutUrl(tokens.id_token!, "https://app.example.com/");
 ```
 
 End your own session and redirect to `logout`. The return address must be registered too.
+
+This leaves everything, so it is for applications controlled by Aegis. An integrated one only ends its own session.
+
+When the person leaves Aegis, it calls the "Aviso de saída" address of your application. Keep the `sid` claim in your session, end every session that has it, and answer `200` even when there is none:
+
+```ts
+const form = await req.formData();
+const { sid } = await aegis.verifyLogoutToken(String(form.get("logout_token")));
+```
 
 ### Organizations and people
 
@@ -128,6 +137,7 @@ try {
 
 - `external_ref` is the company's id in your system. Repeating the call with the same value does not create another one.
 - With `delivery: "link"`, Aegis sends no email: the link comes in `added.link` for you to deliver.
+- `roles` is optional. Leave it out if your application is integrated: it keeps its own permissions, and Aegis ignores roles.
 
 | Method                                             | What it does                                            |
 | -------------------------------------------------- | ------------------------------------------------------- |
@@ -252,7 +262,7 @@ O access token dura 5 minutos por padrão. Papéis e permissões só mudam em um
 const renewed = await aegis.refresh(tokens.refresh_token!);
 ```
 
-Guarde o novo `refresh_token` e descarte o antigo. Faça uma renovação por vez em cada sessão: usar o mesmo token duas vezes conta como roubo, e a pessoa precisa entrar de novo.
+Guarde o novo `refresh_token` e descarte o antigo. Faça uma renovação por vez em cada sessão: usar o mesmo token duas vezes conta como roubo, e a pessoa precisa entrar de novo. O mesmo acontece após 30 dias sem renovar e, em qualquer caso, 90 dias depois do login.
 
 #### Confirmar quem é antes de algo sensível
 
@@ -269,6 +279,15 @@ const logout = aegis.logoutUrl(tokens.id_token!, "https://app.example.com/");
 ```
 
 Encerre a sua sessão e redirecione para `logout`. O endereço de retorno também precisa estar cadastrado.
+
+Isso sai de tudo, então é para aplicativos controlados pelo Aegis. Um integrado só encerra a própria sessão.
+
+Quando a pessoa sai do Aegis, ele chama o endereço de "Aviso de saída" do seu aplicativo. Guarde o `sid` do token na sua sessão, encerre todas as que têm esse `sid` e responda `200` mesmo se não houver nenhuma:
+
+```ts
+const form = await req.formData();
+const { sid } = await aegis.verifyLogoutToken(String(form.get("logout_token")));
+```
 
 ### Organizações e pessoas
 
@@ -300,6 +319,7 @@ try {
 
 - `external_ref` é o id da empresa no seu sistema. Repetir a chamada com o mesmo valor não cria outra.
 - Com `delivery: "link"`, o Aegis não envia o e-mail: o link vem em `added.link` para você entregar.
+- `roles` é opcional. Se o seu aplicativo é integrado, não o envie: as permissões são suas, e o Aegis ignora os papéis.
 
 | Método                                             | O que faz                                              |
 | -------------------------------------------------- | ------------------------------------------------------ |

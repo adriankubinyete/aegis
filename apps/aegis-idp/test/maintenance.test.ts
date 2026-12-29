@@ -41,7 +41,7 @@ test("sessions: expired or ended more than 30 days ago go; the others stay", asy
 
 test("a sign-in kept alive for months loses its old tokens, not itself", async () => {
   const { db, maintenance } = c.services;
-  const family = (o: { revokedAt?: Date; createdAt?: Date }, tokens: Date[]) =>
+  const family = (o: { revokedAt?: Date; createdAt?: Date; sid?: string }, tokens: Date[]) =>
     db.refreshFamily.create({
       data: {
         ...base(),
@@ -57,9 +57,12 @@ test("a sign-in kept alive for months loses its old tokens, not itself", async (
   const ended = await family({ createdAt: at(-200), revokedAt: at(-31) }, [at(20)]);
   const justEnded = await family({ revokedAt: at(-1) }, [at(20)]);
   const starting = await family({}, []); // between its creation and its first token
+  // no refresh token at all, but the session lives: a logout still has to find the application
+  const session = await db.session.create({ data: { tokenHash: randomUUID(), userId: f.user, amr: ["pwd"], expiresAt: at(5) } });
+  const quiet = await family({ createdAt: at(-60), sid: session.id }, []);
   await maintenance.purge();
   const left = await db.refreshFamily.findMany({ where: { userId: f.user }, include: { tokens: true } });
-  expect(left.map((x) => x.id).sort()).toEqual([alive.id, justEnded.id, starting.id].sort());
+  expect(left.map((x) => x.id).sort()).toEqual([alive.id, justEnded.id, starting.id, quiet.id].sort());
   expect(left.find((x) => x.id === alive.id)!.tokens).toHaveLength(2);
   expect([dead.id, ended.id].some((id) => left.some((x) => x.id === id))).toBe(false);
 });

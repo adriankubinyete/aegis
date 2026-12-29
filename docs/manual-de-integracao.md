@@ -2,8 +2,10 @@
 
 Como colocar o botão **"Entrar com o Aegis"** no seu sistema. Você não precisa conhecer o código do Aegis: ele é um provedor **OpenID Connect** (OIDC) comum, e qualquer biblioteca OIDC conversa com ele.
 
-- **Seu sistema nasce com o Aegis**, e ele controla quem entra e o que cada um pode fazer: leia o [tipo 1](#tipo-1-o-aegis-controla-o-acesso).
-- **Seu sistema já tem usuários, login e permissões**, e você quer só mais uma forma de entrar: leia o [tipo 2](#tipo-2-seu-sistema-já-tem-usuários).
+Há dois tipos de aplicativo, com os mesmos nomes no console:
+
+- **[Controlado pelo Aegis](#controlado-pelo-aegis)**: o Aegis decide quem entra e o que cada pessoa pode fazer.
+- **[Integrado ao Aegis](#integrado-ao-aegis)**: o Aegis só faz o login, como um "Entrar com o Google", e o seu sistema cuida das próprias permissões.
 
 A referência técnica completa, com todos os campos e erros, é o [guia de integração](integration-guide.md) (em inglês).
 
@@ -11,17 +13,17 @@ A referência técnica completa, com todos os campos e erros, é o [guia de inte
 
 A diferença está em **quem decide o que a pessoa pode fazer**.
 
-|                               | Tipo 1: o Aegis controla               | Tipo 2: base própria, vinculada      |
+|                               | Controlado                             | Integrado                            |
 | ----------------------------- | -------------------------------------- | ------------------------------------ |
 | Quem é a pessoa               | Aegis                                  | Aegis (no login por ele)             |
 | Quem pode entrar pelo Aegis   | Aegis                                  | Aegis **e** o seu sistema            |
 | O que ela pode fazer          | Papéis e permissões do Aegis, no token | As regras que você já tem            |
 | Cadastro de usuários          | Só no Aegis                            | No seu sistema, com um vínculo       |
 | Login próprio (senha)         | Não existe                             | Continua funcionando, se você quiser |
-| Matriz de papéis × permissões | Você usa                               | **Você ignora**                      |
+| Matriz de papéis × permissões | Você usa                               | Não existe: o console a esconde      |
 | O que muda no seu banco       | Guardar o `sub` e o `org_id`           | Uma tabela nova de vínculos          |
 
-Ficou entre os dois? Se o seu sistema já está em produção com usuários, comece pelo tipo 2. Dá para migrar depois.
+Ficou entre os dois? Se o seu sistema já tem usuários ou permissões próprias, escolha o integrado. A equipe do Aegis pode trocar o tipo depois, na página do aplicativo. Ao passar para integrado, os papéis e as permissões param de ir no token.
 
 ## O que vale para os dois
 
@@ -31,7 +33,7 @@ Ficou entre os dois? Se o seu sistema já está em produção com usuários, com
 - **`sub`**: o identificador da pessoa no Aegis. Nunca muda. **É por ele que você reconhece alguém**, nunca pelo e-mail.
 - **`org_id`**: a organização em que ela entrou desta vez.
 - **ID token**: diz quem entrou e quando. Serve para abrir a sessão.
-- **Access token**: diz o que a pessoa pode fazer no seu app. Interessa ao tipo 1.
+- **Access token**: diz o que a pessoa pode fazer no seu app. Só o controlado precisa dele.
 
 ### O caminho do login
 
@@ -57,7 +59,9 @@ Quem faz é a equipe do Aegis, no console. Mande para ela:
 1. O **nome** do sistema e um apelido curto e definitivo (o _slug_, por exemplo `vendas`).
 2. A **URL de retorno**, por exemplo `https://vendas.exemplo.com.br/auth/aegis/callback`. Precisa ser idêntica à que o seu código envia, até a barra no final. Mande também a de desenvolvimento.
 3. A **URL pós-logout**, para onde a pessoa vai depois de sair. É opcional.
-4. Se o sistema tem servidor (**confidencial**) ou roda só no navegador ou celular (**público**).
+4. O **endereço do aviso de saída**, por exemplo `https://vendas.exemplo.com.br/auth/aegis/saida`. É opcional; veja [Sair](#sair).
+5. O **tipo**: controlado ou integrado.
+6. Se o sistema tem servidor (**confidencial**) ou roda só no navegador ou celular (**público**).
 
 Você recebe:
 
@@ -72,7 +76,9 @@ Você recebe:
 Ter conta no Aegis **não basta** para entrar no seu sistema. No console:
 
 1. Em **Organizações → a empresa → Aplicativos**, alguém da equipe do Aegis libera o seu aplicativo para ela.
-2. Em **Membros**, o dono ou administrador da empresa liga o aplicativo para cada pessoa.
+2. Quem entra depende do tipo:
+   - **Controlado:** só quem recebeu o acesso. O dono ou administrador da empresa o dá a cada pessoa, em **Membros**, ou a um grupo.
+   - **Integrado:** ao liberar, o console pergunta quem pode entrar. **Todos os membros** vale também para quem chegar depois; com **Só quem eu escolher**, é como no controlado.
 
 Quem não tiver isso volta para o seu sistema com `error=access_denied`. Mostre uma mensagem clara, como "Sua conta não tem acesso a este sistema. Fale com o administrador da sua empresa".
 
@@ -147,16 +153,18 @@ Cada `Ida` serve para **um** retorno: apague-a da sessão assim que usar.
 
 O que vem em `pessoa`:
 
-| Campo                            | O que é                                                                                                  |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `sub`                            | A pessoa. Guarde este                                                                                    |
-| `name`, `email`                  | Para mostrar na tela. O e-mail pode mudar e até passar para outra pessoa                                 |
-| `email_verified`                 | `true` se a pessoa já abriu um link que o Aegis mandou para esse e-mail                                  |
-| `org_id`, `org_slug`, `org_role` | A organização, e o papel dela **na organização** (`OWNER`, `ADMIN`, `MEMBER`)                            |
-| `auth_time`                      | Quando ela se autenticou, em segundos. Guarde na sessão                                                  |
-| `acr`                            | A força do login: `urn:aegis:acr:password`, `urn:aegis:acr:mfa` ou `urn:aegis:acr:phr` (chave de acesso) |
+| Campo                            | O que é                                                                                                     |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `sub`                            | A pessoa. Guarde este                                                                                       |
+| `name`, `email`                  | Para mostrar na tela. O e-mail pode mudar e até passar para outra pessoa                                    |
+| `picture`                        | O link da foto, para usar num `<img>`. Só vem se houver foto, e muda quando ela muda: atualize a cada login |
+| `email_verified`                 | `true` se a pessoa já abriu um link que o Aegis mandou para esse e-mail                                     |
+| `org_id`, `org_slug`, `org_role` | A organização, e o papel dela **na organização** (`OWNER`, `ADMIN`, `MEMBER`)                               |
+| `sid`                            | A sessão dela no Aegis. Guarde na sua sessão: o aviso de saída usa                                          |
+| `auth_time`                      | Quando ela se autenticou, em segundos. Guarde na sessão                                                     |
+| `acr`                            | A força do login: `urn:aegis:acr:password`, `urn:aegis:acr:mfa` ou `urn:aegis:acr:phr` (chave de acesso)    |
 
-## Tipo 1: o Aegis controla o acesso
+## Controlado pelo Aegis
 
 O seu sistema não tem tela de cadastro, de senha nem de permissões. Você define **quais permissões existem**, e o Aegis diz quem tem cada uma.
 
@@ -170,7 +178,7 @@ O dono da empresa dá os papéis às pessoas. Os papéis marcados como delegáve
 
 As permissões vêm no **access token**. Confira a assinatura e o `aud` antes de confiar nele:
 
-```ts title=tipo1.ts
+```ts title=controlado.ts
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { type Ida, volta } from "./aegis";
 
@@ -227,13 +235,13 @@ Duas regras:
 O que está na sessão envelhece. Se alguém perder um papel, o seu sistema só descobre de um destes jeitos:
 
 - **[Avisos do Aegis](#saber-na-hora-quando-um-acesso-muda)** (recomendado): chegam em segundos.
-- **Renovar o token:** peça também o escopo `offline_access` e troque o `refresh_token` a cada poucos minutos. A resposta traz as permissões atuais e um `refresh_token` **novo**, que substitui o anterior. Nunca use o mesmo duas vezes nem em paralelo: o Aegis trata como roubo e encerra tudo. Se a resposta for `invalid_grant`, mande a pessoa entrar de novo.
+- **Renovar o token:** peça também o escopo `offline_access` e troque o `refresh_token` a cada poucos minutos. A resposta traz as permissões atuais e um `refresh_token` **novo**, que substitui o anterior. Nunca use o mesmo duas vezes nem em paralelo: o Aegis trata como roubo e encerra tudo. Ele vence com 30 dias sem uso e, em qualquer caso, 90 dias depois do login. Se a resposta for `invalid_grant`, mande a pessoa entrar de novo.
 
-## Tipo 2: seu sistema já tem usuários
+## Integrado ao Aegis
 
-É o caso de quem já tem cadastro, login e permissões prontos. O Aegis responde a **uma pergunta só: quem é esta pessoa?** Todo o resto continua como está.
+É o caso de quem tem o próprio cadastro e as próprias permissões. O Aegis responde a **uma pergunta só: quem é esta pessoa?** Todo o resto continua como está.
 
-Você **não** precisa criar papéis nem permissões no Aegis, e pode ignorar `roles`, `permissions` e o access token.
+Não há papéis nem permissões no Aegis: `roles` e `permissions` chegam vazios, e você pode ignorar o access token.
 
 ```mermaid
 flowchart TD
@@ -243,8 +251,9 @@ flowchart TD
   C -- não --> E[Recusa]
   B -- não --> F{Existe um usuário<br/>com este e-mail?}
   F -- sim --> G[Pede a senha do seu sistema<br/>uma vez e cria o vínculo]
-  F -- não --> H[Recusa, ou cria o usuário<br/>se for essa a sua regra]
+  F -- não --> H[Cria o usuário sem<br/>privilégios, já vinculado]
   G --> D
+  H --> D
 ```
 
 ### 1. Uma tabela de vínculos
@@ -273,15 +282,26 @@ As duas restrições são importantes: elas impedem vínculos duplicados mesmo c
 Há dois caminhos seguros, e o ideal é oferecer os dois:
 
 - **Pelo perfil.** A pessoa já está logada no seu sistema e clica em "Conectar o Aegis". É o mais simples.
-- **No primeiro login pelo Aegis.** O e-mail bate com um usuário seu. Você pede a senha **do seu sistema**, uma única vez, e cria o vínculo.
+- **No primeiro login pelo Aegis.** O e-mail bate com um usuário seu. Você pede a senha **do seu sistema**, uma única vez, e cria o vínculo. Se esse usuário não tem senha, mande um link de confirmação para o e-mail **do seu cadastro**.
 
 Para muitos usuários, você também pode gravar os vínculos em lote, se a equipe do Aegis lhe passar os pares de `sub` e pessoa.
 
-### 3. O código
+### 3. Quem ainda não tem usuário
+
+No primeiro login, se não houver vínculo nem usuário com o mesmo e-mail, crie o usuário na hora:
+
+- **Sem privilégios.** Quem dá as permissões é um administrador do seu sistema.
+- **Junto com o vínculo, na mesma transação.** Senão, uma falha no meio deixa um usuário que ninguém consegue abrir.
+- **Sem senha.** Ele entra pelo Aegis. Se quiser uma senha do seu sistema, a pessoa a cria depois, já logada.
+- **Com o e-mail único no seu banco**, sem diferenciar maiúsculas. Se dois logins chegarem juntos, só um cria.
+
+O `email_verified` diz se o e-mail foi confirmado no Aegis. Se for `false`, confirme-o você antes de mandar dados para ele.
+
+### 4. O código
 
 A regra inteira cabe numa função. Ela não sabe nada do Aegis além do `sub`, e o seu RBAC nem aparece:
 
-```ts title=tipo2.ts
+```ts title=integrado.ts
 import type { IDToken } from "openid-client";
 
 export type Usuario = { id: string; email: string; ativo: boolean };
@@ -293,13 +313,15 @@ export interface Banco {
   usuarioPorEmail(email: string): Promise<Usuario | null>;
   /** INSERT ... ON CONFLICT DO NOTHING. false: um dos dois lados já tinha outro vínculo. */
   vincular(v: { provedor: string; sub: string; usuarioId: string; email: string | null }): Promise<boolean>;
+  /** Cria o usuário, sem privilégios nem senha, e o vínculo, numa transação. null: o e-mail ou o `sub` acabou de ser usado. */
+  criarVinculado(v: { provedor: string; sub: string; email: string; nome: string }): Promise<Usuario | null>;
 }
 
 export type Resultado =
   | { tipo: "entrou"; usuario: Usuario }
   /** peça a senha do seu sistema e chame `confirmarVinculo` */
   | { tipo: "confirmar_senha"; usuario: Usuario }
-  | { tipo: "recusado"; motivo: "sem_conta" | "inativo" | "ja_vinculado" };
+  | { tipo: "recusado"; motivo: "sem_email" | "inativo" | "ja_vinculado" | "tente_de_novo" };
 
 /**
  * A pessoa voltou do Aegis. `conectarA`: o usuário logado que clicou em "Conectar o Aegis", ou null num login comum.
@@ -313,8 +335,12 @@ export async function aoVoltar(banco: Banco, pessoa: IDToken, conectarA: string 
   }
   if (dono) return entrar(dono);
   const email = typeof pessoa.email === "string" ? pessoa.email.toLowerCase() : null;
-  const usuario = email ? await banco.usuarioPorEmail(email) : null;
-  if (!usuario) return { tipo: "recusado", motivo: "sem_conta" }; // ou crie o usuário aqui, sem privilégios
+  if (!email) return { tipo: "recusado", motivo: "sem_email" };
+  const usuario = await banco.usuarioPorEmail(email);
+  if (!usuario) {
+    const novo = await banco.criarVinculado({ provedor: pessoa.iss, sub: pessoa.sub, email, nome: String(pessoa.name ?? email) });
+    return novo ? entrar(novo) : { tipo: "recusado", motivo: "tente_de_novo" }; // outro login chegou junto
+  }
   if (!usuario.ativo) return { tipo: "recusado", motivo: "inativo" };
   return { tipo: "confirmar_senha", usuario };
 }
@@ -360,25 +386,25 @@ POST /auth/aegis/confirmar          a tela de senha
     confirmarVinculo(banco, pessoa, usuarioId);  apaga sessao.vinculo;  abre a sessão
 ```
 
-Guarde na sessão, além do usuário: o `sub`, o `org_id`, o `auth_time` e que ela foi aberta pelo Aegis. Você vai precisar disso para os avisos.
+Guarde na sessão, além do usuário: o `sub`, o `sid`, o `org_id`, o `auth_time` e que ela foi aberta pelo Aegis. Você vai precisar disso para os avisos.
 
-### 4. Decisões que são suas
+### 5. Decisões que são suas
 
 - **A senha antiga continua valendo?** Por padrão, sim: a pessoa entra dos dois jeitos. Mas atenção: quem for **desligado no Aegis ainda entra pela senha do seu sistema**. Se a empresa quer um controle só, desative a senha de quem já tem vínculo e mantenha um administrador local para emergências.
-- **E quem não tem usuário no seu sistema?** O exemplo recusa, que é o mais seguro. Se preferir criar na hora, crie sem privilégios e deixe um administrador dar o acesso.
+- **Criar o usuário no primeiro login?** O exemplo cria. Com **Todos os membros** no Aegis, isso vale para qualquer pessoa da empresa. Se só deve entrar quem você já cadastrou, recuse no lugar de chamar `criarVinculado`.
 - **Seu sistema atende várias empresas?** Guarde o `org_id` do Aegis no cadastro de cada empresa sua e confira que a pessoa entrou pela organização certa. Para fixar a empresa, envie `ida({ org: "slug-da-empresa" })`. Sem isso, quem está em várias escolhe numa tela do Aegis.
 - **Seu sistema tem segundo fator próprio?** Você pode dispensá-lo quando o `acr` for `urn:aegis:acr:mfa` ou `urn:aegis:acr:phr`. Com `urn:aegis:acr:password`, continue pedindo.
 - **Desconectar.** Ofereça no perfil, mas só se a pessoa tiver outra forma de entrar.
 
 ## Saber na hora quando um acesso muda
 
-A sessão é sua, então suspender alguém no Aegis **não derruba** quem já está dentro do seu sistema. Para isso existem os avisos (webhooks), que valem para os dois tipos.
+A sessão é sua, então suspender alguém no Aegis **não derruba** quem já está dentro do seu sistema. Para isso existem os avisos (webhooks), que valem para os dois tipos de aplicativo.
 
 A equipe do Aegis cadastra o endereço em **Aplicativos → o seu → Avisos ao aplicativo** e lhe entrega um segredo `whsec_...`. Em produção, o endereço precisa ser `https`.
 
 | Aviso             | Quando                                         | O que fazer                                                                                              |
 | ----------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `member.updated`  | O acesso ou os papéis da pessoa mudaram        | `access: false`: encerre as sessões dela nessa organização. Tipo 1: guarde `roles`                       |
+| `member.updated`  | O acesso ou os papéis da pessoa mudaram        | `access: false`: encerre as sessões dela nessa organização. Controlado: guarde `roles`                   |
 | `org.updated`     | A empresa foi suspensa, reaberta ou renomeada  | `access: false`: encerre as sessões da empresa                                                           |
 | `user.signed_out` | A senha ou o segundo fator dela foi redefinido | Encerre as sessões com `auth_time` **menor** que `before`                                                |
 | `user.deleted`    | A conta foi excluída do Aegis, de vez          | Encerre as sessões, remova o vínculo e apague ou anonimize os dados pessoais que você não precisa manter |
@@ -419,7 +445,7 @@ export function sessoesParaEncerrar(corpo: string, headers: Record<string, strin
 - Quando a empresa inteira perde o acesso, chega um `org.updated` só, e não um aviso por pessoa.
 - Mudança de nome ou e-mail não gera aviso. Você recebe os dados novos no próximo login.
 
-### Tipo 2: desativar também o usuário local
+### Integrado: desativar também o usuário local
 
 Encerrar as sessões do Aegis não impede a pessoa de entrar com a senha do **seu** sistema. Se quem é desligado no Aegis deve sair do seu sistema também, desative o usuário quando o `reason` for `inactive`. Com `not_authorized`, só encerre as sessões: a pessoa continua na empresa.
 
@@ -464,16 +490,47 @@ Não apague o usuário com `access: false`, porque pode ser temporário. Com `us
 
 ## Sair
 
-Há duas escolhas:
+Seu sistema tem **um** botão de sair. O que ele faz depende do tipo:
 
-- **Sair só do seu sistema:** apague a sua sessão. A pessoa segue conectada no Aegis, e o próximo login pode nem pedir a senha. É o comum no tipo 2.
-- **Sair de tudo:** apague a sua sessão e redirecione para
+- **Integrado:** apague a sua sessão, e só. A pessoa segue conectada no Aegis, e o próximo login pode nem pedir a senha.
+- **Controlado:** sai de tudo. Apague a sua sessão e redirecione para
 
   ```
   {issuer}/logout?id_token_hint=<id_token>&post_logout_redirect_uri=<a URL pós-logout cadastrada>
   ```
 
-  Para isso, guarde o `id_token` na sessão.
+  Para isso, guarde o `id_token` na sessão. O Aegis encerra a sessão dele e avisa os outros sistemas em que a pessoa entrou.
+
+> **Computador compartilhado:** no integrado, sair do seu sistema não sai do Aegis. Quem usa um computador de todos precisa sair também pelo Aegis.
+
+### Receber o aviso de saída
+
+Quando a pessoa sai do Aegis, ou de um aplicativo controlado, o Aegis chama o seu **aviso de saída**. Vale para os dois tipos. É um `POST` de formulário com um campo, `logout_token`, no padrão [OpenID Connect Back-Channel Logout](https://openid.net/specs/openid-connect-backchannel-1_0.html).
+
+```ts title=saida.ts
+import { createRemoteJWKSet, jwtVerify } from "jose";
+
+const issuer = process.env.AEGIS_ISSUER!;
+const chaves = createRemoteJWKSet(new URL(`${issuer}/jwks.json`));
+const EVENTO = "http://schemas.openid.net/event/backchannel-logout";
+
+/** Devolve o `sid` das sessões a encerrar. Lança um erro se o aviso não veio do Aegis. */
+export async function sessaoEncerrada(logoutToken: string): Promise<string> {
+  const { payload } = await jwtVerify(logoutToken, chaves, {
+    issuer,
+    audience: process.env.AEGIS_CLIENT_ID!,
+    algorithms: ["RS256"],
+    typ: "logout+jwt",
+    requiredClaims: ["exp", "sid", "events"],
+  });
+  if (!(payload.events as Record<string, unknown>)[EVENTO] || "nonce" in payload) throw new Error("não é um aviso de saída");
+  return payload.sid as string;
+}
+```
+
+- Encerre todas as sessões com esse `sid` e responda `200`, mesmo se não houver nenhuma. Se o token não for válido, responda `400`.
+- Quem entrou com a senha do **seu** sistema não tem `sid` e continua conectado.
+- Responda em até 10 segundos. Se falhar, o Aegis tenta de novo por cerca de dois dias.
 
 ## Confirmar a identidade antes de algo sensível
 
@@ -489,7 +546,7 @@ A empresa também pode dar acesso por **grupos de acesso** (Suporte, Comercial).
 - trocar os papéis deixando de fora um que o grupo dá, ou remover essa pessoa, responde `409`;
 - para parar a pessoa só no seu sistema, use `active: false`, que vale mesmo com o grupo.
 
-No tipo 2, isso exige **um** papel no Aegis, porque a API pede ao menos um por pessoa. Crie um chamado `usuario`, sem nenhuma permissão, e use-o para todos.
+No integrado, não envie `roles`: a API dá só o acesso, e as permissões continuam no seu sistema.
 
 ## Testar antes de publicar
 
@@ -501,7 +558,7 @@ docker compose -f docker-compose.dev.yml up -d
 bun quickstart
 ```
 
-Ele sobe em `http://localhost:3000` e mostra a senha do `root`. Cadastre o seu aplicativo com uma URL de retorno `http://localhost:...`. Há também um produto de exemplo do tipo 1, com tela de equipe e avisos: `bun run demo`.
+Ele sobe em `http://localhost:3000` e mostra a senha do `root`. Cadastre o seu aplicativo com uma URL de retorno `http://localhost:...`. Há também um produto de exemplo, controlado, com tela de equipe e avisos: `bun run demo`.
 
 Confira estes casos:
 
@@ -510,19 +567,20 @@ Confira estes casos:
 - [ ] Abrir a URL de retorno direto, ou recarregá-la: nada quebra e ninguém entra.
 - [ ] Suspender a pessoa no Aegis: a sessão dela cai em segundos.
 - [ ] Redefinir a senha dela no Aegis: a sessão antiga cai, e a nova continua.
-- [ ] **Tipo 1:** tirar um papel muda o que a pessoa vê.
-- [ ] **Tipo 1:** entrar por outra organização não mostra dados da primeira.
-- [ ] **Tipo 2:** e-mail igual, mas sem vínculo: pede a senha do seu sistema.
-- [ ] **Tipo 2:** usuário desativado no seu sistema não entra, mesmo com o Aegis dizendo que sim.
-- [ ] **Tipo 2:** tirar só o acesso ao aplicativo (`not_authorized`) encerra a sessão e mantém o usuário ativo.
-- [ ] **Tipo 2:** conectar uma conta do Aegis que já é de outro usuário é recusado.
+- [ ] **Controlado:** tirar um papel muda o que a pessoa vê.
+- [ ] **Controlado:** entrar por outra organização não mostra dados da primeira.
+- [ ] **Integrado:** pessoa nova: o usuário nasce sem privilégios, e o segundo login abre o mesmo usuário.
+- [ ] **Integrado:** e-mail igual, mas sem vínculo: pede a senha do seu sistema.
+- [ ] **Integrado:** usuário desativado no seu sistema não entra, mesmo com o Aegis dizendo que sim.
+- [ ] **Integrado:** tirar só o acesso ao aplicativo (`not_authorized`) encerra a sessão e mantém o usuário ativo.
+- [ ] **Integrado:** conectar uma conta do Aegis que já é de outro usuário é recusado.
 
 ## Problemas comuns
 
 | Sintoma                                          | Causa provável                                                                                              |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | "Aplicativo ou endereço de retorno desconhecido" | `client_id` errado, aplicativo suspenso, ou a URL de retorno não é idêntica à cadastrada                    |
-| `access_denied`                                  | A empresa não tem o aplicativo, ou a pessoa não tem o acesso ligado (passo 2)                               |
+| `access_denied`                                  | A empresa não tem o aplicativo, ou a pessoa não tem acesso a ele (passo 2)                                  |
 | `invalid_request` falando de PKCE                | A biblioteca não está enviando PKCE `S256`                                                                  |
 | `invalid_client`                                 | `client_secret` errado, ou trocado no console                                                               |
 | `invalid_grant` ao trocar o `code`               | O `code` vale 60 segundos e uma vez só. Também acontece se a URL de retorno ou o verificador PKCE for outro |

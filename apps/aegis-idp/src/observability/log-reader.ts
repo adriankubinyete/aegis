@@ -10,7 +10,17 @@ export const SCAN_MAX = 5 * 1024 * 1024;
 const LEVEL = { trace: 10, debug: 20, info: 30, warn: 40, error: 50, fatal: 60 } as const;
 export type LogLevel = keyof typeof LEVEL;
 
-export type LogQuery = { level: LogLevel; reqId?: string; limit: number; cursor?: string };
+/** the first digit of an HTTP status: only the request lines have one */
+export const STATUS_CLASS = ["2xx", "3xx", "4xx", "5xx"] as const;
+
+export type LogQuery = {
+  level: LogLevel;
+  reqId?: string;
+  q?: string;
+  status?: (typeof STATUS_CLASS)[number];
+  limit: number;
+  cursor?: string;
+};
 export type LogPage = { items: Record<string, unknown>[]; nextCursor: string | null; scanned: number };
 
 /** newest first: by date, then by the roll number (numeric: .10 after .9) */
@@ -32,8 +42,24 @@ const parseCursor = (c: string | undefined, files: string[]): { i: number; end: 
   return { i, end: Number(m[2]) };
 };
 
+/** `q` is in the message, in "GET /route", in the error's message, or starts the request id. Case does not matter. */
+function hasText(r: Record<string, unknown>, q: string) {
+  const text = q.toLowerCase();
+  const err = r.err as { message?: unknown } | null | undefined;
+  return (
+    String(r.reqId ?? "")
+      .toLowerCase()
+      .startsWith(text) ||
+    [r.msg, r.route && `${r.method} ${r.route}`, err?.message].some((v) => typeof v === "string" && v.toLowerCase().includes(text))
+  );
+}
+
 const matches = (r: Record<string, unknown>, q: LogQuery) =>
-  typeof r.level === "number" && r.level >= LEVEL[q.level] && (!q.reqId || (typeof r.reqId === "string" && r.reqId.startsWith(q.reqId)));
+  typeof r.level === "number" &&
+  r.level >= LEVEL[q.level] &&
+  (!q.reqId || (typeof r.reqId === "string" && r.reqId.startsWith(q.reqId))) &&
+  (!q.status || (typeof r.status === "number" && Math.floor(r.status / 100) === Number(q.status[0]))) &&
+  (!q.q || hasText(r, q.q));
 
 type Scan = { items: Record<string, unknown>[]; scanned: number };
 

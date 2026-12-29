@@ -15,6 +15,8 @@ export type AppMember = {
   user_id: string;
   email: string;
   name: string;
+  /** address of the picture: do not store it for long, it changes with the picture */
+  picture: string | null;
   roles: string[];
   active: boolean;
   blocked: boolean;
@@ -94,7 +96,8 @@ export function createProvisioning(cfg: { issuer: string; apiUrl?: string; clien
     updateOrg: (id: string, o: { name?: string; active?: boolean }, { as }: As = {}) => call<AppOrg>("PATCH", org(id), o, as),
     members: (orgId: string, q: { q?: string; cursor?: string; limit?: number } = {}) =>
       call<Page<AppMember>>("GET", `${org(orgId)}/members${query(q)}`),
-    addMember: (orgId: string, m: { email: string; name: string; roles: string[]; delivery?: Delivery }, { as }: As = {}) =>
+    /** `roles`: leave it out for an integrated application, which keeps its own permissions */
+    addMember: (orgId: string, m: { email: string; name: string; roles?: string[]; delivery?: Delivery }, { as }: As = {}) =>
       call<AddedMember>("POST", `${org(orgId)}/members`, m, as),
     updateMember: (orgId: string, userId: string, m: { roles?: string[]; active?: boolean }, { as }: As = {}) =>
       call<AppMember>("PATCH", member(orgId, userId), m, as),
