@@ -9373,7 +9373,7 @@ export interface paths {
         };
         /**
          * List your application's roles
-         * @description The names to use in `roles`, with their permissions.
+         * @description The names to use in `roles`, with their permissions. Empty for an `INTEGRATED` application.
          *
          *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
          *
@@ -9920,6 +9920,7 @@ export interface paths {
                                 user_id: string;
                                 email: string;
                                 name: string;
+                                /** @description always empty for an `INTEGRATED` application */
                                 roles: string[];
                                 /** @description false: your application suspended this person for itself */
                                 active: boolean;
@@ -9983,7 +9984,7 @@ export interface paths {
         put?: never;
         /**
          * Add a person
-         * @description By email. `201 created`: there was no account; it waits for activation, with the link in the answer or emailed. `202 invited`: the person has an account, so they must accept the invitation. `200 member`: already in the organization; without access to your application they get it now, with access nothing changes (use PATCH for roles). Safe to repeat: no second account, invitation or mail. Everyone enters as a plain MEMBER of the organization in Aegis.
+         * @description By email. `201 created`: there was no account; it waits for activation, with the link in the answer or emailed. `202 invited`: the person has an account, so they must accept the invitation. `200 member`: already in the organization; without access to your application they get it now, with access nothing changes (use PATCH for roles). Safe to repeat: no second account, invitation or mail. `roles` may be left out: the person enters without a role. Everyone enters as a plain MEMBER of the organization in Aegis.
          *
          *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
          *
@@ -10006,8 +10007,11 @@ export interface paths {
                         /** Format: email */
                         email: string;
                         name: string;
-                        /** @description role names of your application */
-                        roles: string[];
+                        /**
+                         * @description role names of your application; none is access without a role. Ignored for an `INTEGRATED` application
+                         * @default []
+                         */
+                        roles?: string[];
                         /**
                          * @default email
                          * @enum {string}
@@ -10275,7 +10279,7 @@ export interface paths {
         head?: never;
         /**
          * Change a person's roles, or turn their access off and on
-         * @description `roles` replaces the person's roles in your application. `active: false` stops them in your application only. `409`: an access group of the company gives a role that `roles` leaves out.
+         * @description `roles` replaces the person's roles in your application (`[]` takes them all, the access stays; ignored for an `INTEGRATED` application). `active: false` stops them in your application only. `409`: an access group of the company gives a role that `roles` leaves out.
          *
          *     **Who may call:** An application with provisioning on, with its own token (`grant_type=client_credentials`), inside the organizations it manages.
          *
@@ -10298,7 +10302,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        /** @description role names of your application */
+                        /** @description role names of your application; none is access without a role. Ignored for an `INTEGRATED` application */
                         roles?: string[];
                         active?: boolean;
                     };
@@ -10319,6 +10323,7 @@ export interface paths {
                             user_id: string;
                             email: string;
                             name: string;
+                            /** @description always empty for an `INTEGRATED` application */
                             roles: string[];
                             /** @description false: your application suspended this person for itself */
                             active: boolean;

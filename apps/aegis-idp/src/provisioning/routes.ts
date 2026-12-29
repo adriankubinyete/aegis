@@ -132,7 +132,7 @@ export const provisioningRoutes =
           orgId,
           targetType: "invitation",
           targetId: r.invitationId,
-          metadata: { email: r.email, roles, emailed: s.emailed },
+          metadata: { email: r.email, roles: appOf(req).kind === "INTEGRATED" ? [] : roles, emailed: s.emailed },
         });
       return { status: r.status, user_id: null, invitation_id: r.invitationId, roles: null, emailed: s.emailed, link: s.link };
     };
@@ -170,7 +170,10 @@ export const provisioningRoutes =
       {
         ...route,
         schema: op(
-          { summary: "List your application's roles", description: "The names to use in `roles`, with their permissions." },
+          {
+            summary: "List your application's roles",
+            description: "The names to use in `roles`, with their permissions. Empty for an `INTEGRATED` application.",
+          },
           { response: { 200: z.object({ items: z.array(z.object({ name: z.string(), permissions: z.array(z.string()) })) }) } },
         ),
       },
@@ -286,7 +289,7 @@ export const provisioningRoutes =
           {
             summary: "Add a person",
             description:
-              "By email. `201 created`: there was no account; it waits for activation, with the link in the answer or emailed. `202 invited`: the person has an account, so they must accept the invitation. `200 member`: already in the organization; without access to your application they get it now, with access nothing changes (use PATCH for roles). Safe to repeat: no second account, invitation or mail. Everyone enters as a plain MEMBER of the organization in Aegis.",
+              "By email. `201 created`: there was no account; it waits for activation, with the link in the answer or emailed. `202 invited`: the person has an account, so they must accept the invitation. `200 member`: already in the organization; without access to your application they get it now, with access nothing changes (use PATCH for roles). Safe to repeat: no second account, invitation or mail. `roles` may be left out: the person enters without a role. Everyone enters as a plain MEMBER of the organization in Aegis.",
             audit: "user.create, org.member.add, app_access.set, invitation.create, user.password_link",
             errors: [404, 409, 422],
           },
@@ -309,7 +312,7 @@ export const provisioningRoutes =
           {
             summary: "Change a person's roles, or turn their access off and on",
             description:
-              "`roles` replaces the person's roles in your application. `active: false` stops them in your application only. `409`: an access group of the company gives a role that `roles` leaves out.",
+              "`roles` replaces the person's roles in your application (`[]` takes them all, the access stays; ignored for an `INTEGRATED` application). `active: false` stops them in your application only. `409`: an access group of the company gives a role that `roles` leaves out.",
             effects:
               "Turning off revokes the person's refresh tokens of your application in this org. New roles apply at the next refresh.",
             audit: "app_access.set, app_access.suspend, app_access.unsuspend",

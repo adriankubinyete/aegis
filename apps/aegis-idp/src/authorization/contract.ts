@@ -81,8 +81,8 @@ export interface AuthorizationService {
   /** Policy check for the roles an invitation would grant. Returns the role rows. `again`: an invitation made before, whose
    *  deleted roles and apps no longer released are left out (accepting skips them too). */
   checkInviteRoles(userId: string, orgId: string, invitedRole: OrgRole, roleIds: string[], again?: boolean): Promise<Role[]>;
-  /** Applies already-approved roles (invitation accept). */
-  grantApproved(orgId: string, memberId: string, roleIds: string[]): Promise<void>;
+  /** Applies already-approved roles (invitation accept). `invitedBy`: the application that invited, which opens even with no role. */
+  grantApproved(orgId: string, memberId: string, roleIds: string[], invitedBy: string | null): Promise<void>;
 }
 
 export type AegisGroupView = { id: string; name: string; permissions: string[]; members: number };

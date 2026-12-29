@@ -49,6 +49,7 @@ export class PrismaProvisioningService implements ProvisioningService {
   });
   /** Role names of this application to ids; another application's role is unknown. */
   private async roleIds(app: Application, names: string[]) {
+    if (app.kind === "INTEGRATED") return [];
     const wanted = [...new Set(names)];
     const rows = await this.db.role.findMany({ where: { applicationId: app.id, name: { in: wanted } } });
     if (rows.length !== wanted.length) throw unprocessable("Unknown role or role of another application");
@@ -56,6 +57,7 @@ export class PrismaProvisioningService implements ProvisioningService {
   }
 
   async roles(app: Application) {
+    if (app.kind === "INTEGRATED") return [];
     const rows = await this.db.role.findMany({
       where: { applicationId: app.id },
       include: { permissions: { include: { permission: true } } },
@@ -164,11 +166,14 @@ export class PrismaProvisioningService implements ProvisioningService {
   }
   private groupRoles = (m: Awaited<ReturnType<PrismaProvisioningService["members"]>>[number]) =>
     m.groups.flatMap((g) => g.group.apps.flatMap((a) => a.roles.map((r) => r.role)));
-  private memberView = (m: Awaited<ReturnType<PrismaProvisioningService["members"]>>[number]): AppMember => ({
+  private memberView = (app: Application, m: Awaited<ReturnType<PrismaProvisioningService["members"]>>[number]): AppMember => ({
     user_id: m.userId,
     email: m.user.email,
     name: m.user.name,
-    roles: [...new Set([...(m.access[0]?.roles ?? []).map((r) => r.role), ...this.groupRoles(m)].map((r) => r.name))].sort(),
+    roles:
+      app.kind === "INTEGRATED"
+        ? []
+        : [...new Set([...(m.access[0]?.roles ?? []).map((r) => r.role), ...this.groupRoles(m)].map((r) => r.name))].sort(),
     active: !m.suspensions.length,
     blocked: m.status !== "ACTIVE" || m.user.status !== "ACTIVE",
     activated: m.user.password !== null || m.user.federated.length > 0 || m.user.kind === "SERVICE",
@@ -194,7 +199,7 @@ export class PrismaProvisioningService implements ProvisioningService {
       this.db.orgMember.count({ where: { AND: [{ orgId, ...opensApp(app.id) }, where] } }),
     ]);
     const p = toPage(rows, page.limit, (m) => m.createdAt.toISOString(), total);
-    return { items: p.items.map(this.memberView), next_cursor: p.nextCursor, total: p.total };
+    return { items: p.items.map((m) => this.memberView(app, m)), next_cursor: p.nextCursor, total: p.total };
   }
 
   private async giveAccess(tx: Tx, app: Application, orgId: string, orgMemberId: string, roleIds: string[]) {
@@ -236,8 +241,8 @@ export class PrismaProvisioningService implements ProvisioningService {
     }
     const m = await this.member(app, orgId, r.userId);
     return r.status === "created"
-      ? { status: "created", member: this.memberView(m), memberId: m.id }
-      : { status: "member", member: this.memberView(m), memberId: m.id, changed: r.changed };
+      ? { status: "created", member: this.memberView(app, m), memberId: m.id }
+      : { status: "member", member: this.memberView(app, m), memberId: m.id, changed: r.changed };
   }
   /** Someone with an account is asked, never added. An invitation of this application still open is used again. */
   private async invite(tx: Tx, app: Application, orgId: string, email: string, roleIds: string[]) {
@@ -254,8 +259,8 @@ export class PrismaProvisioningService implements ProvisioningService {
   async updateMember(app: Application, orgId: string, userId: string, i: { roles?: string[]; active?: boolean }) {
     await this.managed(app, orgId);
     const old = await this.member(app, orgId, userId);
-    const before = this.memberView(old);
-    const roleIds = i.roles && (await this.roleIds(app, i.roles));
+    const before = this.memberView(app, old);
+    const roleIds = app.kind === "INTEGRATED" ? undefined : i.roles && (await this.roleIds(app, i.roles));
     const access = old.access[0];
     const fromGroups = new Set(this.groupRoles(old).map((r) => r.id));
     if (roleIds && [...fromGroups].some((r) => !roleIds.includes(r)))
@@ -278,7 +283,7 @@ export class PrismaProvisioningService implements ProvisioningService {
       if (i.active === true) await tx.appSuspension.deleteMany({ where: key });
     });
     const m = await this.member(app, orgId, userId);
-    const member = this.memberView(m);
+    const member = this.memberView(app, m);
     return {
       member,
       memberId: m.id,

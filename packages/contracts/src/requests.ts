@@ -1827,7 +1827,7 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
      "maxLength": 120
     },
     "roles": {
-     "minItems": 1,
+     "default": [],
      "maxItems": 50,
      "type": "array",
      "items": {
@@ -1847,8 +1847,7 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
    },
    "required": [
     "email",
-    "name",
-    "roles"
+    "name"
    ]
   }
  },
@@ -1857,7 +1856,6 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
    "type": "object",
    "properties": {
     "roles": {
-     "minItems": 1,
      "maxItems": 50,
      "type": "array",
      "items": {

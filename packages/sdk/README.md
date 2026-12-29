@@ -128,6 +128,7 @@ try {
 
 - `external_ref` is the company's id in your system. Repeating the call with the same value does not create another one.
 - With `delivery: "link"`, Aegis sends no email: the link comes in `added.link` for you to deliver.
+- `roles` is optional. Leave it out if your application is integrated: it keeps its own permissions, and Aegis ignores roles.
 
 | Method                                             | What it does                                            |
 | -------------------------------------------------- | ------------------------------------------------------- |
@@ -300,6 +301,7 @@ try {
 
 - `external_ref` é o id da empresa no seu sistema. Repetir a chamada com o mesmo valor não cria outra.
 - Com `delivery: "link"`, o Aegis não envia o e-mail: o link vem em `added.link` para você entregar.
+- `roles` é opcional. Se o seu aplicativo é integrado, não o envie: as permissões são suas, e o Aegis ignora os papéis.
 
 | Método                                             | O que faz                                              |
 | -------------------------------------------------- | ------------------------------------------------------ |
