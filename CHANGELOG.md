@@ -2,6 +2,17 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.5.2](https://github.com/adriankubinyete/aegis/compare/v0.5.1...v0.5.2) (2026-12-29)
+
+### Funcionalidades
+
+- redesenha as telas de login com fundo animado ([4ba87f2](https://github.com/adriankubinyete/aegis/commit/4ba87f245e0af96847baa3898c3890299cf802a9))
+
+### Correções
+
+- console nao aparece mais antes do login ([868be25](https://github.com/adriankubinyete/aegis/commit/868be2587f3d6dbc1dcd174049a5d5fee3cb82cd))
+- limita o tamanho das ultimas entradas da API ([f0ae698](https://github.com/adriankubinyete/aegis/commit/f0ae698079b6a90822ad4af80a2422189e8ba71f))
+
 ## [0.5.1](https://github.com/adriankubinyete/aegis/compare/v0.5.0...v0.5.1) (2026-12-29)
 
 ### Correções
