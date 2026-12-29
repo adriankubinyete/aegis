@@ -2,7 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
-import { type AuthService, cookieOpts, type MfaState, SID_COOKIE } from "../auth";
+import { type AuthService, cookieOpts, type MfaState, type RememberBrowser, SID_COOKIE } from "../auth";
 import { AMR } from "../common/acr";
 import { actorOf } from "../common/auth";
 import { type Brand, clientIdOf } from "../common/brand";
@@ -38,12 +38,13 @@ type Deps = {
   brandOf: (clientId: string | null) => Promise<Brand | null>;
   mfaState: (userId: string, amr: readonly string[]) => Promise<MfaState>;
   passkeys: (userId: string) => Promise<number>;
+  remember: RememberBrowser;
 };
 
 export const federationRoutes =
   (d: Deps, g: Guards, env: Pick<Env, "RATE_LIMIT_MAX">): FastifyPluginAsyncZod =>
   async (app) => {
-    const { federation, auth, audit } = d;
+    const { federation, auth, audit, remember } = d;
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
     const tag = "Account security";
 
@@ -70,6 +71,7 @@ export const federationRoutes =
       await audit.record({ action: "auth.login", actorId: r.userId, requestId: req.id, metadata: { method: "google", ...originOf(req) } });
       const s = await auth.createSession(r.userId, [...AMR.google], req.cookies[SID_COOKIE]);
       reply.setCookie(SID_COOKIE, s.token, cookieOpts(s.expiresAt));
+      remember(req, reply, r.userId, r.returnTo);
       const mfa = await d.mfaState(r.userId, AMR.google);
       return reply.redirect(mfa.required ? `/login/stepup?return_to=${encodeURIComponent(r.returnTo)}` : r.returnTo, 303);
     };

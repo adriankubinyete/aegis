@@ -14,3 +14,28 @@ export function originOf(req: FastifyRequest): { ip: string; userAgent?: string 
   const userAgent = req.headers["user-agent"]?.trim().slice(0, 300);
   return { ip: req.ip, ...(userAgent ? { userAgent } : {}) };
 }
+
+// the same lists as the console's lib/origin.ts
+const BROWSERS: [RegExp, string][] = [
+  [/\bEdg(A|iOS)?\//, "Edge"],
+  [/\bOPR\//, "Opera"],
+  [/\bSamsungBrowser\//, "Samsung Internet"],
+  [/\b(Firefox|FxiOS)\//, "Firefox"],
+  [/\b(Chrome|CriOS)\//, "Chrome"],
+  [/\bVersion\/.*\bSafari\//, "Safari"],
+];
+const SYSTEMS: [RegExp, string][] = [
+  [/\bWindows\b/, "Windows"],
+  [/\bAndroid\b/, "Android"],
+  [/\biPhone\b/, "iPhone"],
+  [/\biPad\b/, "iPad"],
+  [/\bCrOS\b/, "ChromeOS"],
+  [/\bMac OS X\b/, "macOS"],
+  [/\bLinux\b/, "Linux"],
+];
+
+/** "Chrome no Windows", for an email. Only names from the lists: a client can write anything in its user agent, a link too. */
+export function deviceName(ua = ""): string {
+  const [browser, system] = [BROWSERS, SYSTEMS].map((l) => l.find(([re]) => re.test(ua))?.[1]);
+  return browser ? (system ? `${browser} no ${system}` : browser) : "navegador desconhecido";
+}

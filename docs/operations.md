@@ -20,7 +20,7 @@ Development uses one file, `.env` at the root of the repository (`bun quickstart
 | `WEBAUTHN_ORIGINS`                         |                | Origins that may use passkeys, comma separated. Default: the one of `ISSUER`                                    |
 | `SERVICE_NAME`                             |                | Name in the authenticator app and in the passkey. Default: `Aegis Identity Provider`                            |
 | `HELP_URL`, `PRIVACY_URL`                  |                | Links under the sign-in pages (`https://`). Empty: the link does not show                                       |
-| `SMTP_HOST`, `MAIL_FROM`                   |                | Invitation, activation and password emails. Without them, the console shows the link                            |
+| `SMTP_HOST`, `MAIL_FROM`                   |                | Invitation, activation, password and new access emails. Without them, the console shows the link                |
 | `SMTP_PORT`                                |                | Default 587 (STARTTLS). Use 465 for direct TLS. In production TLS is required                                   |
 | `SMTP_USER`, `SMTP_PASSWORD`               |                | Sign-in to the SMTP server. For Gmail, use an app password                                                      |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |                | [Sign-in with Google](#sign-in-with-google-optional)                                                            |

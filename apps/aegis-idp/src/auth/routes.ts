@@ -6,13 +6,15 @@ import { AMR, atLeast, canManageFactors, hasFactor, onlyGoogle, recoveryCodesPag
 import { actorOf } from "../common/auth";
 import { AppError, notFound, unauthorized } from "../common/errors";
 import type { Guards, Hook } from "../common/guards";
-import { KNOWN_COOKIE, KNOWN_MS } from "../common/known-browser";
+import { KNOWN_COOKIE } from "../common/known-browser";
 import { op } from "../common/openapi";
 import { originOf } from "../common/origin";
 import type { Sites } from "../common/sites";
 import type { Env } from "../env";
 import type { UsersService } from "../users";
 import { type AuthService, CONSOLE_COOKIE, type PasswordLogin, SID_COOKIE } from "./contract";
+import { cookieOpts } from "./cookies";
+import type { RememberBrowser } from "./new-access";
 import {
   addFactorParams,
   addFactorQuery,
@@ -53,8 +55,6 @@ const REASON: Record<"out" | "expired", Notice> = {
   out: { tone: "ok", text: "Você saiu da sua conta." },
   expired: { tone: "info", text: "Sua sessão expirou. Entre de novo para continuar de onde parou." },
 };
-
-export const cookieOpts = (expires?: Date) => ({ httpOnly: true, secure: true, sameSite: "lax" as const, path: "/", expires });
 
 const noticeOf = (google: string | undefined, reason: keyof typeof REASON | undefined): Notice | null => {
   const failed = GOOGLE_ERROR[google ?? ""];
@@ -103,15 +103,16 @@ export const authRoutes =
     /** the address this person may not use the console from, or null */
     refusedIp: (userId: string, ip: string) => Promise<string | null>,
     sites: Sites,
+    remember: RememberBrowser,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
 
     const browserOf = (req: FastifyRequest) => ({ current: req.cookies[SID_COOKIE], known: req.cookies[KNOWN_COOKIE] });
-    const signedIn = (reply: FastifyReply, r: Extract<PasswordLogin, { user: unknown }>) =>
-      reply
-        .setCookie(SID_COOKIE, r.token, cookieOpts(r.expiresAt))
-        .setCookie(KNOWN_COOKIE, r.known, cookieOpts(new Date(Date.now() + KNOWN_MS)));
+    const signedIn = (req: FastifyRequest, reply: FastifyReply, r: Extract<PasswordLogin, { user: unknown }>, returnTo?: string) => {
+      reply.setCookie(SID_COOKIE, r.token, cookieOpts(r.expiresAt));
+      remember(req, reply, r.user.id, returnTo);
+    };
     const recordLogin = (req: FastifyRequest, userId: string) =>
       audit.record({ action: "auth.login", actorId: userId, requestId: req.id, metadata: { method: "password", ...originOf(req) } });
     /** which account was tried and from where; what was typed is never kept */
@@ -198,7 +199,7 @@ export const authRoutes =
       }
       await recordLogin(req, r.user.id);
       if (req.body.google) await connectGoogle(req, reply, r.user.id);
-      signedIn(reply, r);
+      signedIn(req, reply, r, returnTo);
       const mfa = await mfaState(r.user.id, AMR.password);
       const next = mfa.required ? `/login/stepup?return_to=${encodeURIComponent(returnTo)}` : returnTo;
       return wantsJson ? { redirect: next } : reply.redirect(next, 303);
@@ -298,7 +299,7 @@ export const authRoutes =
           throw unauthorized("Invalid email or password");
         }
         await recordLogin(req, r.user.id);
-        signedIn(reply, r);
+        signedIn(req, reply, r);
         return {
           userId: r.user.id,
           email: r.user.email,

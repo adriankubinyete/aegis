@@ -13,7 +13,7 @@ import { type ApplicationsService, applicationsPlugin } from "./applications";
 import { PrismaApplicationsService, toDto as toAppDto } from "./applications/service";
 import { type AuditService, auditPlugin } from "./audit";
 import { PrismaAuditService } from "./audit/service";
-import { type AuthService, authPlugin, CONSOLE_COOKIE, SID_COOKIE } from "./auth";
+import { type AuthService, authPlugin, CONSOLE_COOKIE, rememberBrowser, SID_COOKIE } from "./auth";
 import { PrismaAuthService } from "./auth/service";
 import {
   type AegisPermissionsService,
@@ -136,12 +136,13 @@ export async function buildApp(
           .filter(Boolean)
       : [issuer.origin],
   });
+  const known = knownBrowser(env.KEY_ENCRYPTION_KEY);
   const auth: AuthService = new PrismaAuthService(db, {
     users,
     credentials,
     metrics,
     sessionTtl: env.SESSION_TTL,
-    known: knownBrowser(env.KEY_ENCRYPTION_KEY),
+    known,
   });
   const settings: SettingsService = new PrismaSettingsService(db, cache, sealer(env.KEY_ENCRYPTION_KEY), env);
   const totp: TotpService = new PrismaTotpService(db, { sealer: sealer(env.KEY_ENCRYPTION_KEY), issuer: env.SERVICE_NAME, metrics, cache });
@@ -364,6 +365,7 @@ export async function buildApp(
     const home = redirectUris[0] ? new URL(redirectUris[0]).origin : null;
     return { name, clientId: a.clientId, iconUrl: toAppDto(a).iconUrl, color, ink: inkOn(color ?? "#000000"), home, googleLogin };
   };
+  const remember = rememberBrowser({ known, users, mailer, issuer: env.ISSUER, brandOf });
   const appNameFor = (returnTo: string) => brandOf(clientIdOf(returnTo));
   // every page rendered on the way to an application knows it (`it.brand`): the layout shows its look when it has one
   app.addHook("preHandler", async (req, reply) => {
@@ -391,10 +393,15 @@ export async function buildApp(
       },
       refusedIp,
       sites,
+      remember,
     ),
   );
   await app.register(
-    federationPlugin({ federation, auth, credentials, audit, brandOf, mfaState, passkeys: (id) => passkeys.count(id) }, guards, env),
+    federationPlugin(
+      { federation, auth, credentials, audit, brandOf, mfaState, passkeys: (id) => passkeys.count(id), remember },
+      guards,
+      env,
+    ),
   );
   await app.register(
     credentialsPlugin(
@@ -413,7 +420,9 @@ export async function buildApp(
       brandOf,
     ),
   );
-  await app.register(passkeysPlugin(passkeys, auth, users, audit, metrics, guards, env, factors, (id) => orgs.needsSecondFactor(id)));
+  await app.register(
+    passkeysPlugin(passkeys, auth, users, audit, metrics, guards, env, factors, (id) => orgs.needsSecondFactor(id), remember),
+  );
   await app.register(totpPlugin(totp, auth, users, audit, guards, env, factors, (id) => orgs.needsSecondFactor(id)));
   await app.register(recoveryPlugin(recovery, auth, audit, guards, env, factors));
   await app.register(oidcPlugin(oidc, apps, auth, audit, env));

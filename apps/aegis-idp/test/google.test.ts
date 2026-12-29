@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import { fakeMailer } from "../src/common/mailer";
 import { googleClient } from "../src/federation/google";
 import { Client, type Ctx, setup } from "./helpers";
 
 // Sign-in with Google against a fake Google that signs real tokens. The accounts already exist: Google never makes one,
 // and an equal email address alone never opens one.
 let c: Ctx, owner: Client;
+const mail = fakeMailer();
 const keys = await generateKeyPair("RS256");
 const other = await generateKeyPair("RS256");
 const jwk = { ...(await exportJWK(keys.publicKey)), kid: "g", alg: "RS256" };
@@ -42,6 +44,7 @@ const ok = (r: { statusCode: number; body: string }, code = 200) => expect(r.sta
 
 beforeAll(async () => {
   c = await setup({}, undefined, {
+    mailer: mail.mailer,
     google: googleClient({
       clientId: "client",
       clientSecret: "secret",
@@ -109,6 +112,19 @@ describe("signing in", () => {
     // the address at Google changed: still the same person
     expect(await me((await signIn({ sub: "g-ana", email: "ana.nova@gmail.com" })).b)).toBe(id);
     expect(await actions(id)).toEqual(["user.google_link", "auth.login", "auth.login"]);
+  });
+  test("a new browser sends the email about it, the same browser does not", async () => {
+    await user("novo@gmail.com", { password: true, verified: true });
+    const alerts = async () => {
+      await Bun.sleep(150); // it goes out after the answer
+      return mail.alerts.filter((m) => m.to === "novo@gmail.com").length;
+    };
+    const { b } = await signIn({ sub: "g-novo", email: "novo@gmail.com" });
+    expect(await alerts()).toBe(1);
+    await signIn({ sub: "g-novo", email: "novo@gmail.com" }, b);
+    expect(await alerts()).toBe(1);
+    await signIn({ sub: "g-novo", email: "novo@gmail.com" });
+    expect(await alerts()).toBe(2);
   });
   test("nobody with that address, or suspended: no account is made, and the page says why", async () => {
     const before = await c.services.db.user.count();

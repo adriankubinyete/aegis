@@ -3,7 +3,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AuditService } from "../audit";
-import { type AuthService, cookieOpts, SID_COOKIE } from "../auth";
+import { type AuthService, cookieOpts, type RememberBrowser, SID_COOKIE } from "../auth";
 import { AMR, canManageFactors, type Factors, hasFactor, recoveryCodesPage, usedRecovery } from "../common/acr";
 import { actorOf } from "../common/auth";
 import { conflict, mfaRequired, notFound } from "../common/errors";
@@ -33,6 +33,7 @@ export const passkeyRoutes =
     env: Pick<Env, "RATE_LIMIT_MAX">,
     factors: (userId: string) => Promise<Factors>,
     needsSecondFactor: (userId: string) => Promise<boolean>,
+    remember: RememberBrowser,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     const limit = { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } };
@@ -107,7 +108,9 @@ export const passkeyRoutes =
         }
         metrics.logins.inc({ method: "passkey", result: "success" });
         await audit.record({ action: "auth.login", actorId: userId, requestId: req.id, metadata: { method: "passkey", ...originOf(req) } });
-        return done(reply, await auth.createSession(userId, PASSKEY_AMR, req.cookies[SID_COOKIE]), req.body.return_to);
+        const s = await auth.createSession(userId, PASSKEY_AMR, req.cookies[SID_COOKIE]);
+        remember(req, reply, userId, req.body.return_to);
+        return done(reply, s, req.body.return_to);
       },
     );
 

@@ -44,7 +44,7 @@ export class PrismaAuthService implements AuthService {
     if (result !== "success") return { error: "bad_credentials" as const, userId: user?.id };
     await this.throttle.clear(email);
     const session = await this.createSession(user!.id, [...AMR.password], browser.current);
-    return { user: user!, known: this.d.known.issue(user!.id), ...session };
+    return { user: user!, ...session };
   }
   /** After a step-up: adds amr values, resets auth_time and rotates the cookie token (same session id, so `sid` claims stay valid). */
   async elevate(sid: string, amr: string[]) {
