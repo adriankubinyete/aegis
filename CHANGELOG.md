@@ -2,6 +2,26 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.5.0](https://github.com/adriankubinyete/aegis/compare/v0.4.9...v0.5.0) (2026-12-29)
+
+### Funcionalidades
+
+- avisa por e-mail quando ha um novo acesso a conta ([607562c](https://github.com/adriankubinyete/aegis/commit/607562c442d4fe2b96e68bd9e7a14e326ade9d3a))
+- confere e documenta o backup do aegis ([3826d52](https://github.com/adriankubinyete/aegis/commit/3826d526ed399d85340ce178534f4ce2819d0676))
+- deixa os papeis opcionais na api v1 ([b70aee8](https://github.com/adriankubinyete/aegis/commit/b70aee8977a229a23d431e4fb12feb0dce8c5dd9))
+- envia a foto da pessoa aos aplicativos ([5b0367c](https://github.com/adriankubinyete/aegis/commit/5b0367c6db08409f5b129e7cb17a2f971994bb4e))
+- limita o refresh token a 90 dias depois do login ([31239c9](https://github.com/adriankubinyete/aegis/commit/31239c9a33ae4a5edd4addf3a4f48e0c6b9201d7))
+- ordena, busca e relaciona os erros nos logs ([726c5bd](https://github.com/adriankubinyete/aegis/commit/726c5bdb627ec2606804f8fbd78b965ecf837934))
+- sai de todos os sistemas ao sair do aegis ([77dcec2](https://github.com/adriankubinyete/aegis/commit/77dcec2b49bcb54cda03b6eeb519a16386ad4cc2))
+
+### Correções
+
+- abre os detalhes de um erro a partir de qualquer aviso ([2b11491](https://github.com/adriankubinyete/aegis/commit/2b11491e2743a730a5eed97b5be8641396ec92c3))
+
+### Documentação
+
+- explica os aplicativos controlados e integrados no manual ([923f275](https://github.com/adriankubinyete/aegis/commit/923f275efc15bd6f49abed18bed25f37d3695a51))
+
 ## [0.4.9](https://github.com/adriankubinyete/aegis/compare/v0.4.8...v0.4.9) (2026-12-29)
 
 ### Funcionalidades
