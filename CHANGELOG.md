@@ -2,6 +2,12 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.5.1](https://github.com/adriankubinyete/aegis/compare/v0.5.0...v0.5.1) (2026-12-29)
+
+### Correções
+
+- tela de login nao rola mais no celular ([2fd7f79](https://github.com/adriankubinyete/aegis/commit/2fd7f79468744b27ec989e24a8438fb3c7165989))
+
 ## [0.5.0](https://github.com/adriankubinyete/aegis/compare/v0.4.9...v0.5.0) (2026-12-29)
 
 ### Funcionalidades
