@@ -70,7 +70,7 @@ async function useWith(b) {
   current?.abort();
   const mine = new AbortController();
   current = mine;
-  paint(true, "Confirme no seu dispositivo", "Use a digital, o rosto, o PIN ou a sua chave de segurança.");
+  paint(true, "Confirme no seu dispositivo", "Digital, rosto, PIN ou chave física.");
   showView("passkey");
   try {
     const { redirect } = await flows[b.dataset.passkey](b, mine.signal);

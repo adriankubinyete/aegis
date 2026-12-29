@@ -1,0 +1,3 @@
+<%/* the Aegis half of its own sign-in page, on wide screens only: the logo over the moving background of static/hero.js */%>
+<div class="side" data-hero><img src="/static/brand/logo-horizontal-escuro.svg" alt="" width="310" height="80"></div>
+<script type="module" src="/static/hero.js?v=<%= it.v %>"></script>

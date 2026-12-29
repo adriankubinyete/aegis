@@ -1,0 +1,23 @@
+backgrounds.js holds third-party code. The MIT license of Aegis does not cover it:
+
+- React Bits (https://github.com/DavidHDev/react-bits, commit 957dd1c336252fd04179a8b912cb6ddb2b8fd17b): Orb, GradientASCII,
+  MagicRings, Topography. MIT + Commons Clause, LICENSE.react-bits: free inside an application, also a commercial one;
+  the components themselves may not be sold or redistributed on their own.
+- @paper-design/shaders and shaders-react 0.0.84 (https://github.com/paper-design/shaders): SmokeRing, ColorPanels,
+  PulsingBorder. Apache-2.0, LICENSE.paper-shaders.
+  Paper Shaders, Copyright 2026 Paper. Powered by Paper Shaders: https://shaders.paper.design
+- preact 11.3.0 (https://github.com/preactjs/preact), in the place of React. MIT, LICENSE.preact.
+
+To rebuild: bundle this entry with "bun build --minify --format=esm --target=browser", with react and react-dom resolved
+to preact/compat, react/jsx-runtime to preact/jsx-runtime, and the .css imports left out (views/layout.eta has the rule).
+
+    import { h, render } from "preact";
+    import Orb from "./rb/Orb.jsx";
+    import GradientASCII from "./rb/GradientASCII.jsx";
+    import MagicRings from "./rb/MagicRings.jsx";
+    import Topography from "./rb/Topography.jsx";
+    import { SmokeRing } from "./node_modules/@paper-design/shaders-react/dist/shaders/smoke-ring.js";
+    import { ColorPanels } from "./node_modules/@paper-design/shaders-react/dist/shaders/color-panels.js";
+    import { PulsingBorder } from "./node_modules/@paper-design/shaders-react/dist/shaders/pulsing-border.js";
+    const all = { Orb, GradientASCII, MagicRings, Topography, SmokeRing, ColorPanels, PulsingBorder };
+    export const mount = (box, name, props) => { render(h(all[name], props), box); return () => render(null, box); };

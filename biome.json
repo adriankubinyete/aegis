@@ -10,6 +10,7 @@
       "**",
       "!**/generated",
       "!**/dist",
+      "!**/static/vendor",
       "!packages/contracts/src/api.ts",
       "!packages/contracts/src/index.ts",
       "!packages/contracts/src/requests.ts",

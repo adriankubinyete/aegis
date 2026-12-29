@@ -192,6 +192,13 @@ bun run lint:fix
 
 Work on `dev` or on a `feature/*` branch. Commits follow [Conventional Commits](https://www.conventionalcommits.org), in Portuguese.
 
+## Credits
+
+The moving backgrounds of the sign-in page are the work of others:
+
+- [React Bits](https://github.com/DavidHDev/react-bits), by David Haz: Orb, Gradient ASCII, Magic Rings and Topography.
+- [Paper Shaders](https://github.com/paper-design/shaders), by Paper: Smoke Ring, Color Panels and Pulsing Border.
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except the third-party code in `apps/aegis-idp/src/static/vendor`, which keeps its own licenses ([NOTICE](apps/aegis-idp/src/static/vendor/NOTICE)).

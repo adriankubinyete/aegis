@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<% const own = it.brand?.color ? it.brand : null /* the application's look instead of the Aegis one */ %>
+<% const own = it.brand?.color ? it.brand : null /* the application's look instead of the Aegis one */; const via = it.brand && !own /* on the way to an application: it leads, and Aegis signs below the card */ %>
 <% if (own) { %><title><%= own.name %></title>
 <% if (own.iconUrl) { %><link rel="icon" href="<%= own.iconUrl %>"><% } else { %><link rel="icon" href="data:,"><% } %>
 <meta name="theme-color" content="<%= own.color %>"><% } else { %><title>Aegis</title>
@@ -16,17 +16,17 @@
 @media (prefers-color-scheme:dark){:root{--bg:#0b0b0d;--card:#18181b;--text:#ededf0;--muted:#9a9aa5;--label:#d4d4da;--line:#35353d;--field:#3f3f48;--accent:#1e3a8a;--ring:#22d3ee55;--err:#ff7a6e;--err-bg:#3a1414;--ok:#86efac;--ok-bg:#12301d;--soft:#232328;--link:#8fb0ff}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px 16px;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-.wrap{width:min(100%,360px)}
+.wrap{width:min(100%,400px)}
 .brand{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:16px;font-weight:600;font-size:16px}
 .brand img{display:block;height:32px;width:auto}
-main{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px;box-shadow:0 1px 2px #0000000d}
-h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
+main{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:36px 32px 32px;box-shadow:0 1px 2px #0000000d}
+h1{margin:0;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.01em}
 .sub{margin:4px 0 20px;color:var(--muted);font-size:14px}.sub strong{color:var(--text);font-weight:600}
-label{display:block;margin:12px 0 5px;font-size:13px;font-weight:500;color:var(--label)}
-input{width:100%;height:40px;padding:0 11px;border:1px solid var(--field);border-radius:8px;background:var(--card);color:var(--text);font:inherit}
+label{display:block;margin:18px 0 7px;font-size:13px;font-weight:500;color:var(--label)}
+input{width:100%;height:46px;padding:0 13px;border:1px solid var(--field);border-radius:10px;background:var(--card);color:var(--text);font:inherit}
 input[aria-invalid=true]{border-color:var(--err)}
 input:focus{outline:none;border-color:var(--link);box-shadow:0 0 0 3px var(--ring)}
-button,a.btn{display:block;width:100%;min-height:40px;margin-top:14px;padding:8px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:var(--accent-text);font:500 15px system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
+button,a.btn{display:block;width:100%;min-height:46px;margin-top:22px;padding:8px 12px;border:1px solid var(--accent);border-radius:10px;background:var(--accent);color:var(--accent-text);font:500 15px system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
 button:hover,a.btn:hover{filter:brightness(1.08)}
 button:focus-visible,a.btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ring)}
 button.secondary,a.btn.secondary{background:transparent;color:var(--text);border-color:var(--field)}
@@ -38,8 +38,7 @@ button.with-icon,a.btn.with-icon{display:flex;align-items:center;justify-content
 .alt a{color:var(--link);font-size:13px;text-decoration:none}.alt a:hover{text-decoration:underline;text-underline-offset:3px}
 button.link{display:inline;width:auto;min-height:0;margin:0;padding:4px 0;border:0;background:none;color:var(--link);font:inherit;font-size:13px}
 button.link:hover{filter:none;text-decoration:underline;text-underline-offset:3px}
-/* a field with something on its label row ("Esqueci minha senha"): after the input in the DOM, so Tab goes to the input first */
-.field{position:relative}.field .aux{position:absolute;top:0;right:0;font-size:13px;color:var(--link);text-decoration:none}.field .aux:hover{text-decoration:underline;text-underline-offset:3px}
+.field .aux{display:inline-block;margin-top:10px;font-size:14px;color:var(--link);text-decoration:none}.field .aux:hover{text-decoration:underline;text-underline-offset:3px}
 .in{position:relative;display:block}.in.has-eye input{padding-right:44px}
 button.eye{position:absolute;top:50%;right:4px;display:grid;place-items:center;width:34px;height:34px;min-height:0;margin:-17px 0 0;padding:0;border:0;border-radius:6px;background:none;color:var(--muted)}
 button.eye:hover{filter:none;background:var(--soft);color:var(--text)}
@@ -69,24 +68,35 @@ button.row:first-child{border-top:0}button.row:hover{filter:none;background:var(
 .code.long i.at{position:relative;box-shadow:0 0 0 2px var(--ring)}.code.long i.at:empty::after{height:18px}
 .code.long::before,.code.long::after{content:"";grid-row:1;grid-column:5;place-self:center;width:8px;height:2px;background:var(--field)}.code.long::after{grid-column:10}
 @keyframes blink{50%{opacity:0}}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-.head-icon.wait{animation:wait 1.6s ease-in-out infinite}@keyframes wait{50%{box-shadow:0 0 0 8px var(--ring)}}
-@media (prefers-reduced-motion:reduce){.code.bad,.code i.at:empty::after,.head-icon.wait{animation:none}}
+/* waiting for the passkey: the ring grows out of the icon and has its own room */
+.head-icon.big{position:relative;width:72px;height:72px;margin:6px auto 28px}
+.head-icon.wait::after{content:"";position:absolute;inset:0;border:2px solid;border-radius:50%;animation:wait 1.8s ease-out infinite}@keyframes wait{from{opacity:.55}to{opacity:0;transform:scale(1.28)}}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:32px}.pair button{margin:0;padding-inline:6px;font-size:14.5px}
+@media (prefers-reduced-motion:reduce){.code.bad,.code i.at:empty::after,.head-icon.wait::after{animation:none}.head-icon.wait::after{opacity:.3}}
 .legal{display:flex;justify-content:center;gap:16px;margin:14px 0 0;font-size:13px}.legal a{padding:4px 0;color:var(--muted);text-decoration:none}.legal a:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
-@media (max-width:480px){input{height:44px;font-size:16px}button,a.btn{min-height:44px}}
+@media (max-width:480px){main{padding:30px 22px 24px}input{font-size:16px}}
 .hint{margin:8px 0 0;color:var(--muted);font-size:12.5px}
 .foot{margin:14px 0 0;text-align:center;font-size:13px}.foot a{color:var(--muted);text-underline-offset:3px;text-decoration:none}.foot a:hover{color:var(--text);text-decoration:underline}
 .or{display:flex;align-items:center;gap:12px;margin:14px 0 0;color:var(--muted);font-size:13px}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
-.or + button{margin-top:14px}
-.choices{display:grid;gap:8px;margin-top:14px}.choices.two{grid-template-columns:2fr 3fr}.two > *{padding-inline:8px;font-size:14px;white-space:nowrap}.choices:empty{display:none}.choices > button,.choices > a.btn{margin:0}
+.or + button{margin-top:14px}.choices + .or{margin:24px 0}
+.choices{display:grid;gap:8px;margin-top:14px}.choices.two{grid-template-columns:1fr 1fr;gap:12px}.choices:empty{display:none}.choices > button,.choices > a.btn{margin:0}
 .err{margin:16px 0 0;padding:10px 12px;border-radius:8px;background:var(--err-bg);color:var(--err);font-size:14px}
 .muted{color:var(--muted);font-size:14px}
 details{margin-top:20px}summary{cursor:pointer}
 .qr{display:block;width:12rem;height:12rem;margin:1rem auto;background:#fff;border-radius:8px}
 code.secret{display:block;word-break:break-all;text-align:center;font-size:.9rem}
-.head{text-align:center;margin-bottom:16px}.head h1{text-wrap:balance}.head .sub{margin:6px 0 0;text-wrap:balance}
-.app-line{display:block;margin-top:2px}
-.app-icon{display:inline-block;width:20px;height:20px;margin-right:7px;vertical-align:-5px;border-radius:5px;object-fit:cover}
+.head{text-align:center;margin-bottom:28px}.head h1{text-wrap:balance}.head .sub{margin:6px 0 0;text-wrap:balance}
+/* the application the person is going to: its icon, or the first letter of its name */
+.app-icon{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 18px;border:1px solid var(--line);border-radius:14px;background:var(--soft);font-size:24px;font-weight:600;object-fit:cover}img.app-icon{border:0;background:none}
+h1 small{display:block;margin-bottom:2px;color:var(--muted);font-size:14px;font-weight:400;letter-spacing:0}h1{overflow-wrap:anywhere}
+.by{display:flex;align-items:center;justify-content:center;gap:7px;margin:22px 0 0;color:var(--muted);font-size:13px}.by img{display:block;height:20px;width:auto}
+/* the sign-in to Aegis itself: the brand, and the form in a column beside it; narrower than that it is the card with the logo above */
+.side{display:none}
+@media (min-width:900px){body.split{grid-template-columns:minmax(0,1fr) max(25%,360px);padding:0;place-items:stretch;background:var(--card)}.split .side{user-select:none;-webkit-user-select:none;position:sticky;top:0;display:grid;place-items:center;height:100vh;height:100svh;overflow:hidden;background:radial-gradient(circle at 30% 20%,#1e3a8a,#070a18 70%)}.side .bg{position:absolute;inset:0;opacity:0;transition:opacity 2.5s}.side .bg.on{opacity:1}.side .bg :is(div,canvas){position:absolute;inset:0;display:block;width:100%;height:100%}.side::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 340px 170px,#060a18b3,#060a1800)}.side img{pointer-events:none;position:relative;z-index:1;width:min(28vw,380px);height:auto}.split .wrap{place-self:center;padding:32px 0;width:min(100% - 48px,360px)}.split .brand{display:none}.split main{padding:0;border:0;box-shadow:none}}
+/* the background picker (static/hero.js): its button only shows with the pointer over the panel, or with focus */
+button.bg-open{position:absolute;right:14px;bottom:14px;z-index:2;display:grid;place-items:center;width:40px;height:40px;min-height:0;margin:0;padding:0;border:0;border-radius:10px;background:#0b0b0d80;color:#ededf0;opacity:0;transition:opacity .2s}.side:hover .bg-open{opacity:.35}@media (hover:none){button.bg-open{opacity:.35}}.side .bg-open:is(:hover,:focus-visible),.bg-open:has(+ :popover-open){opacity:1}
+.bg-list{position:fixed;inset:auto calc(max(25%,360px) + 14px) 62px auto;width:210px;max-height:calc(100vh - 90px);margin:0;padding:6px;overflow:auto;border:1px solid #35353d;border-radius:12px;background:#18181bf2;color:#ededf0}.bg-list label{display:flex;align-items:center;gap:9px;margin:0;padding:6px 9px;border-radius:7px;color:inherit;font-weight:400;cursor:pointer}.bg-list label:is(:hover,:focus-within){background:#ffffff14}.bg-list input{width:15px;height:15px;margin:0;box-shadow:none;accent-color:#22d3ee}
 [data-style="cgit"] .app-icon{border-radius:0}
 /* recovery codes */
 .codes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0;padding:0;list-style:none}
@@ -143,15 +153,16 @@ button.t-close:hover{filter:none;background:color-mix(in srgb,var(--tone,var(--m
 [data-style="cgit"] h1{font-size:17px}
 [data-style="cgit"] button:hover,[data-style="cgit"] a.btn:hover{filter:none;text-decoration:underline;text-underline-offset:3px}
 [data-style="cgit"] input:focus,[data-style="cgit"] input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-[data-style="cgit"] :is(.code,.code i,.head-icon.wait),[data-style="cgit"] .code i::after{animation:none!important}
+[data-style="cgit"] :is(.code,.code i),[data-style="cgit"] :is(.code i,.head-icon)::after{animation:none!important}
 [data-style="cgit"] .code i.at{outline:2px solid var(--link);outline-offset:-1px}
 [data-style="cgit"] .toast{border-left:3px solid var(--muted);animation:none}[data-style="cgit"] .t-bar{opacity:0}
 [data-style="cgit"] .toast.success{border-left-color:var(--ok)}
 [data-style="cgit"] .toast.error{border-left-color:var(--err)}
 <% if (own) { %>:root:root{--link:var(--text);--accent:<%= own.color %>;--accent-text:<%= own.ink %>;--ring:<%= own.color %>55}.head-icon{color:var(--text)}.brand{font-size:20px;gap:10px}.brand img{width:36px;height:36px;border-radius:9px;object-fit:cover}<% } %>
-</style></head><body><div class="wrap">
+</style></head><body<% if (it.split) { %> class="split"<% } %>><% if (it.split) { %><%~ include("./side") %><% } %><div class="wrap">
 <% if (own) { %><div class="brand"><% if (own.iconUrl) { %><img src="<%= own.iconUrl %>" alt="" width="36" height="36"><% } %><span><%= own.name %></span></div>
-<% } else { %><div class="brand"><picture><source srcset="/static/brand/logo-horizontal-escuro.svg" media="(prefers-color-scheme: dark)"><img src="/static/brand/logo-horizontal-claro.svg" alt="Aegis" height="32"></picture></div><% } %>
+<% } else if (!via) { %><div class="brand"><picture><source srcset="/static/brand/logo-horizontal-escuro.svg" media="(prefers-color-scheme: dark)"><img src="/static/brand/logo-horizontal-claro.svg" alt="Aegis" height="32"></picture></div><% } %>
 <main><%~ it.body %></main>
+<% if (via) { %><p class="by">Login pelo <picture><source srcset="/static/brand/logo-horizontal-escuro.svg" media="(prefers-color-scheme: dark)"><img src="/static/brand/logo-horizontal-claro.svg" alt="Aegis" height="20"></picture></p><% } %>
 <% if (it.helpUrl || it.privacyUrl) { %><p class="legal"><% if (it.helpUrl) { %><a href="<%= it.helpUrl %>">Ajuda</a><% } %><% if (it.privacyUrl) { %><a href="<%= it.privacyUrl %>">Privacidade</a><% } %></p><% } %>
 </div></body></html>

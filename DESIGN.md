@@ -147,6 +147,7 @@ Tokens live in the front matter above. The prose below explains them and holds t
 
 - **Mood**: calm, technical, exact. A security product with an engineer's voice, not a bank and not a toy.
 - **Two surfaces**: the IdP pages (`apps/aegis-idp/src/views/*.eta`: login, step-up, recovery, invitations) and the console (`apps/aegis-console`). They share the palette and the mark; the console also has the `cgit` style (below).
+- **Sign-in**: on the way to an application, the application leads (its icon and name) and "Login pelo aegis" signs below the card. The sign-in to Aegis itself is split on wide screens, with the form in a column of 25% (360 px at least): the logo over a moving background (`static/hero.js`: ready-made components of React Bits and `@paper-design/shaders`, in the brand blues, with a hidden picker in the corner) and the form; below 900 px it is the card with the logo above.
 - **Cyan is rare**: it appears in small points (the Δ, the dot in "aegis.", a status dot, the focus ring on dark). When cyan starts to cover large areas, the design loses the sobriety of the night blue.
 
 ## The mark
