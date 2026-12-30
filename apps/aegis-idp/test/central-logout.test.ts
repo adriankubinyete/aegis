@@ -116,8 +116,9 @@ test("leaving an integrated application leaves only it", async () => {
   const crm = await enter(cl, apps.crm);
   const page = await cl.req("GET", `/logout?id_token_hint=${scale.id_token}`);
   ok(page);
-  expect(page.body).toContain("Você saiu: SCALE");
-  expect(page.body).toContain("continua conectada");
+  expect(page.body).toContain("Sessão encerrada");
+  expect(page.body).toContain("Você saiu de <strong>SCALE</strong>.");
+  expect(page.body).toContain(`href="${new URL(CB).origin}">Entrar novamente`); // the application, not Aegis
   expect(await signedIn(cl)).toBe(true);
   expect([await refresh(apps.scale, scale.refresh_token), await refresh(apps.crm, crm.refresh_token)]).toEqual([400, 200]);
   expect(await told()).toEqual([]);
@@ -131,7 +132,12 @@ test("leaving Aegis tells everyone: from the console, and from /logout with no o
     const cl = await signIn();
     const crm = await enter(cl, apps.crm);
     if (leave === "console") ok(await cl.req("DELETE", "/admin/session"), 204);
-    else ok(await cl.req("GET", leave));
+    else {
+      const page = await cl.req("GET", leave);
+      ok(page);
+      expect(page.body).toContain("Você saiu da sua conta com segurança.");
+      expect(page.body).toContain('href="/login">Entrar novamente');
+    }
     expect(await signedIn(cl)).toBe(false);
     expect(await refresh(apps.crm, crm.refresh_token)).toBe(400);
     expect((await told()).map((h) => h.app)).toEqual(["crm"]);

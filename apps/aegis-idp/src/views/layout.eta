@@ -48,6 +48,7 @@ button.eye:hover{filter:none;background:var(--soft);color:var(--text)}
 .eye svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .msg{margin:6px 0 0;font-size:13px}.msg.bad{color:var(--err)}.msg.caps{color:light-dark(#854d0e,#fbbf24)}
 .note{margin:0 0 14px;padding:9px 11px;border-radius:8px;background:var(--soft);font-size:14px}.note.ok{background:var(--ok-bg);color:var(--ok)}.note.bad{background:var(--err-bg);color:var(--err)}
+.head{text-align:center;margin-bottom:28px}.head h1{text-wrap:balance}.head .sub{margin:6px 0 0;text-wrap:balance}
 /* the header of a card: a tile with an icon, a picture or a letter, and beside it the title and one line */
 .lead{display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center;margin-bottom:22px;text-align:left}
 .lead > :is(.head-icon,.app-icon){grid-row:1/3;width:48px;height:48px;margin:0;border:1px solid var(--line);border-radius:13px;font-size:20px}.lead > img.app-icon{border:0}
@@ -100,8 +101,7 @@ input.recovery{height:52px;text-align:center;font:400 19px Consolas,Menlo,ui-mon
 .muted{color:var(--muted);font-size:14px}
 details{margin-top:20px}summary{cursor:pointer}
 .qr{display:block;width:12rem;height:12rem;margin:1rem auto;background:#fff;border-radius:8px}
-code.secret{display:block;word-break:break-all;text-align:center;font-size:.9rem}
-.head{text-align:center;margin-bottom:28px}.head h1{text-wrap:balance}.head .sub{margin:6px 0 0;text-wrap:balance}
+code.secret{display:block;margin-bottom:22px;word-break:break-all;text-align:center;font-size:.9rem}
 /* the application the person is going to: its icon, or the first letter of its name */
 .app-icon{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 18px;border:1px solid var(--line);border-radius:14px;background:var(--soft);font-size:24px;font-weight:600;object-fit:cover}img.app-icon{border:0;background:none}
 h1 small{display:block;margin-bottom:2px;color:var(--muted);font-size:14px;font-weight:400;letter-spacing:0}h1{overflow-wrap:anywhere}
@@ -113,23 +113,10 @@ h1 small{display:block;margin-bottom:2px;color:var(--muted);font-size:14px;font-
 button.bg-open{position:absolute;right:14px;bottom:14px;z-index:2;display:grid;place-items:center;width:40px;height:40px;min-height:0;margin:0;padding:0;border:0;border-radius:10px;background:#0b0b0d80;color:#ededf0;opacity:0;transition:opacity .2s}.side:hover .bg-open{opacity:.35}@media (hover:none){button.bg-open{opacity:.35}}.side .bg-open:is(:hover,:focus-visible),.bg-open:has(+ :popover-open){opacity:1}
 .bg-list{position:fixed;inset:auto calc(max(25%,360px) + 14px) 62px auto;width:210px;max-height:calc(100vh - 90px);margin:0;padding:6px;overflow:auto;border:1px solid #35353d;border-radius:12px;background:#18181bf2;color:#ededf0}.bg-list label{display:flex;align-items:center;gap:9px;margin:0;padding:6px 9px;border-radius:7px;color:inherit;font-weight:400;cursor:pointer}.bg-list label:is(:hover,:focus-within){background:#ffffff14}.bg-list input{width:15px;height:15px;margin:0;box-shadow:none;accent-color:#22d3ee}
 /* recovery codes */
-.codes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0;padding:0;list-style:none}
-.codes button{margin:0;padding:8px 0;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font:13.5px ui-monospace,Consolas,monospace;letter-spacing:.03em;text-align:center}
-.codes button:hover{filter:none;border-color:var(--accent);background:var(--ring)}
-.codes button.ok,.actions button.ok{border-color:var(--ok);color:var(--ok);background:var(--ok-bg)}
-.actions{display:flex;gap:8px;margin-top:14px}
-.actions button{display:flex;align-items:center;justify-content:center;gap:7px;margin:0;padding:9px 10px;background:var(--soft);border-color:var(--field);color:var(--text);font-size:14px}
-.actions button:hover{filter:none;border-color:var(--muted)}
-.actions svg{width:15px;height:15px;flex:none}
-.check{display:flex;align-items:center;gap:12px;margin:18px 0 0;padding:11px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-weight:400;color:var(--text);cursor:pointer;user-select:none}
-.check:hover{border-color:var(--field)}
-.check input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
-.check .box{width:18px;height:18px;flex:none;border:1.5px solid var(--muted);border-radius:5px;display:grid;place-items:center}
-.check .box svg{width:12px;height:12px;opacity:0}
-.check input:checked + .box{background:var(--accent);border-color:var(--accent)}
-.check input:checked + .box svg{opacity:1}
-.check input:focus-visible + .box{box-shadow:0 0 0 3px var(--ring)}
-.check:has(input:checked){border-color:var(--accent);background:var(--ring)}
+.codes{display:grid;grid-template-columns:1fr 1fr;gap:6px 0;margin:0;padding:16px 6px;border-radius:12px;background:var(--bg);list-style:none;text-align:center}
+.codes button{width:auto;min-height:0;margin:0 auto;padding:3px 6px;border:0;border-radius:6px;background:none;color:var(--text);font:400 14.5px Consolas,Menlo,ui-monospace,monospace;letter-spacing:.03em}.codes button:hover{filter:none;background:var(--soft)}.codes button span{margin:0 2px;color:var(--muted);opacity:.6}
+.codes + .err + .pair{margin-top:20px}.pair .with-icon{gap:9px}.with-icon > svg:not([width]){width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.codes button.ok,.pair button.ok{color:var(--ok)}[data-recovery-unsaved]{margin-top:14px;text-align:center}[data-recovery-continue]{margin-top:12px}
 a.btn[aria-disabled="true"]{opacity:.4;pointer-events:none}
 /* toasts (static/toast.js), in the console's look */
 .toasts{position:fixed;right:16px;bottom:16px;z-index:50;display:grid;gap:8px;width:min(92vw,360px)}

@@ -14,15 +14,25 @@ const fail = (text) => {
   $("error").textContent = text;
   $("error").hidden = !text;
 };
+/** Nothing to do here: the page without its card. */
+const end = (title, text) => {
+  root.hidden = true;
+  const page = $("end");
+  page.querySelector("h1").textContent = title;
+  page.querySelector("p").textContent = text;
+  page.hidden = false;
+};
+const gone = () => end("Link inválido ou expirado", "Este link não pode mais ser utilizado.");
 
 async function main() {
-  if (!token) return status("Este link está incompleto. Abra o link de novo, exatamente como você recebeu.");
+  if (!token) return gone();
   let p;
   try {
     p = await post("/password/preview", csrf, { token });
   } catch (e) {
-    $("again").hidden = false;
-    return status(e.message);
+    if (e.code === "link_invalid") return gone();
+    $("again").hidden = true; // too many tries, no network: the link may still be good
+    return end("Não foi possível abrir o link", e.message);
   }
   const activate = p.kind === "activate";
   $("title").textContent = activate ? "Ativar conta" : "Nova senha";

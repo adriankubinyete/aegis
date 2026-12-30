@@ -133,9 +133,7 @@ const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyReques
   const client = await d.oidc.clientForAuthorize(q.client_id, q.redirect_uri);
   if (!client) {
     req.logError = { error: "unknown_client", reason: "Unknown client_id, or redirect_uri not registered" };
-    return reply
-      .status(400)
-      .view("message.eta", { title: "Requisição inválida", message: "Aplicativo ou endereço de retorno desconhecido." });
+    return reply.status(400).view("message.eta", { title: "Requisição inválida", message: "Não foi possível identificar o aplicativo." });
   }
   const fail = (f: Fail) => {
     req.logError = { error: f.error, reason: f.description }; // the answer is a 303: without this it looks like a success
@@ -392,12 +390,19 @@ export const oidcRoutes =
       if (by) await audit.record({ action: "oidc.logout", actorId: by.userId, applicationId: client?.id, requestId: reqId });
       const uri = q.post_logout_redirect_uri; // only an exactly registered one
       if (uri && client?.postLogoutRedirectUris.includes(uri)) return reply.redirect(withParams(uri, { state: q.state }), 303);
-      return onlyIt
-        ? reply.view("message.eta", {
-            title: `Você saiu: ${client!.name}`,
-            message: "Sua conta do Aegis continua conectada neste navegador.",
-          })
-        : reply.view("message.eta", { title: "Você saiu", message: "Você já pode fechar esta página." });
+      if (!onlyIt)
+        return reply.view("message.eta", {
+          title: "Sessão encerrada",
+          message: "Você saiu da sua conta com segurança.",
+          action: { href: "/login", label: "Entrar novamente" },
+        });
+      const home = client!.redirectUris[0]; // http(s) only (redirectUri in applications/schemas.ts)
+      return reply.view("message.eta", {
+        title: "Sessão encerrada",
+        message: "Você saiu de",
+        app: client!.name,
+        action: home && { href: new URL(home).origin, label: "Entrar novamente" },
+      });
     };
     const lo = <P extends Parts>(summary: string, parts: P) =>
       op(

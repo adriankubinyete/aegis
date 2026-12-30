@@ -100,9 +100,10 @@ describe("recovery codes", () => {
     ok(page);
     expect(page.body).toContain("/static/recovery.js");
     expect(page.body).toContain('href="/x"');
-    // design A: copy all, download, and "Continuar" locked until "Salvei estes códigos" is ticked
-    for (const t of ["Códigos de recuperação", "Copiar tudo", "Baixar", "Salvei estes códigos"]) expect(page.body).toContain(t);
-    expect(page.body).toMatch(/data-recovery-continue aria-disabled="true">Continuar/);
+    // copy all, download, and a warning for who leaves with neither; the way on is locked until the codes are there
+    for (const t of ["Códigos de Recuperação", "Copiar", "Baixar", "Você ainda não copiou nem baixou os códigos."])
+      expect(page.body).toContain(t);
+    expect(page.body).toMatch(/data-recovery-continue aria-disabled="true">Já salvei os códigos/);
 
     const g1 = await cl.req("POST", "/me/recovery-codes");
     ok(g1);

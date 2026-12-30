@@ -1,5 +1,7 @@
-<% layout("./layout", it) %>
-<div class="head" style="margin:0">
+<% layout("./layout", { ...it, bare: true, ends: true }) %>
+<%/* an end screen: `app` closes the sentence in bold; `action`: where the one link goes */%>
+<div class="end">
   <h1><%= it.title %></h1>
-  <p class="sub"><%= it.message %></p>
+  <p><%= it.message %><% if (it.app) { %> <strong><%= it.app %></strong>.<% } %></p>
+  <% if (it.action) { %><a href="<%= it.action.href %>"><%= it.action.label %></a><% } %>
 </div>

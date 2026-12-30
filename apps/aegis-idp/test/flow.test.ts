@@ -582,6 +582,15 @@ describe("OIDC", () => {
     expect((await newClient().req("GET", "/jwks.json")).json().keys.length).toBe(1);
   });
 
+  test("an unknown application ends on a page with nowhere to go", async () => {
+    const r = await newClient().req("GET", "/authorize?client_id=nope&redirect_uri=http://evil.test/cb&response_type=code");
+    ok(r, 400);
+    expect(r.body).toContain("Requisição inválida");
+    expect(r.body).toContain("Não foi possível identificar o aplicativo.");
+    expect(r.body).not.toContain("Entrar novamente");
+    expect(r.body).not.toContain("evil.test");
+  });
+
   test("multiple orgs: org picker, then org binds to the token and family", async () => {
     ok(await owner.req("PUT", `/admin/orgs/${f.globex}/apps/${f.appId}`));
     const u = await c.services.users.create({ email: "eve@multi.test", name: "Eve" });
