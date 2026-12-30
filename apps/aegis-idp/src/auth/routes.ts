@@ -213,7 +213,9 @@ export const authRoutes =
       const s = await auth.resolve(req.cookies[SID_COOKIE]);
       if (!s) return reply.redirect(`/login?return_to=${encodeURIComponent(req.url)}`, 303);
       const options = stepupChoices(await mfaState(s.userId, s.amr), s.amr, req.query.level === "phr");
-      return reply.view("stepup.eta", { csrf: await reply.generateCsrf(), returnTo, ...options });
+      const { email } = await users.mustGet(s.userId);
+      const account = { email, switchUrl: `/login?return_to=${encodeURIComponent(returnTo)}` };
+      return reply.view("stepup.eta", { csrf: await reply.generateCsrf(), returnTo, account, ...options });
     });
 
     const toStepup = (url: string) => `/login/stepup?return_to=${encodeURIComponent(url)}`;

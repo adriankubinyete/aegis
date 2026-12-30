@@ -1,0 +1,2 @@
+<%/* who is signed in, at the bottom of the page */%>
+<p class="who">Conectado como <%= it.account.email %><br><a href="<%= it.account.switchUrl %>">Trocar de conta</a></p>

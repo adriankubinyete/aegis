@@ -141,10 +141,10 @@ describe("recovery codes", () => {
     expect(page.body).toContain('data-view="recovery" hidden');
     expect(page.body).toContain('data-show-view="recovery"');
     expect(page.body).not.toContain("<details");
-    // the three ways are one list; the app code has its own view, which leads back to the list
+    // two cards and a link; the app code has its own view, which leads back to the choice
     expect(page.body).toContain('data-view="totp" hidden');
-    expect(page.body.match(/class="row"/g)).toHaveLength(3);
-    expect(page.body.match(/Usar outra forma/g)).toHaveLength(3); // app, recovery code, passkey
+    expect(page.body.match(/class="card-row"/g)).toHaveLength(2);
+    expect(page.body.match(/Usar outro método/g)).toHaveLength(3); // app, recovery code, passkey
     expect(errCode(await useCode(cl, "0000-0000-0000"))).toBe("recovery_failed");
     // typed carelessly: lower case, spaces, and the look-alike letters O / I / L for 0 / 1
     const typed = codes[3]!.toLowerCase().replaceAll("-", " ").replaceAll("0", "o").replaceAll("1", "l");

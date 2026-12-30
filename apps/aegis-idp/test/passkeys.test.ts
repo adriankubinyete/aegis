@@ -159,7 +159,7 @@ describe("a company that demands a second factor", () => {
     expect(page.statusCode).toBe(303);
     expect(page.headers.location).toBe("/login/stepup?return_to=%2Fconsole%2F");
     const stepPage = await ssr.req("GET", page.headers.location as string);
-    expect(stepPage.body).toContain('class="row" data-passkey="stepup"');
+    expect(stepPage.body).toContain('class="card-row" data-passkey="stepup"');
     expect(stepPage.body).not.toContain("data-totp");
     // wrong password still looks like a wrong password (no account probing through mfa_required)
     expect((await newClient().req("POST", "/admin/session", { json: { email, password: "nope-nope-nope" } })).statusCode).toBe(401);
@@ -273,7 +273,7 @@ describe("MFA policy on /authorize and refresh", () => {
     expect(back.startsWith("/authorize?")).toBe(true);
     const page = await cl.req("GET", r.url!.pathname + r.url!.search);
     ok(page);
-    expect(page.body).toContain("Configure um segundo fator");
+    expect(page.body).toContain("Verificação em duas etapas");
     expect(page.body).toContain("data-totp-setup");
     expect(page.body).toContain("/static/passkey.js");
 

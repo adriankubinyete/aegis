@@ -79,7 +79,7 @@ describe("invitations", () => {
   });
 
   test("a session still waiting for its second factor cannot accept", async () => {
-    // owner is a platform member: a password-only session is restricted
+    await owner.enroll("owner@example.com"); // from now on a password-only session of theirs is restricted
     const i = await invite("owner@example.com");
     const half = new Client(c.app);
     const s = await half.req("POST", "/admin/session", { json: { email: "owner@example.com", password: "owner-password-123" } });
