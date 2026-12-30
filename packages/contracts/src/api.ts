@@ -2153,6 +2153,8 @@ export interface paths {
                     acr_values?: string;
                     /** @description Aegis extension: slug of the organization to sign in to */
                     org?: string;
+                    /** @description internal: `org` was chosen in Aegis, not by the application */
+                    picked?: string;
                 };
                 header?: never;
                 path?: never;
@@ -2217,6 +2219,8 @@ export interface paths {
                         acr_values?: string;
                         /** @description Aegis extension: slug of the organization to sign in to */
                         org?: string;
+                        /** @description internal: `org` was chosen in Aegis, not by the application */
+                        picked?: string;
                     };
                 };
             };

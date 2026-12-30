@@ -15,6 +15,7 @@ export const authorizeQuery = z.object({
   auth_after: s.optional().describe("internal: a sign-in after this moment (ms) satisfies prompt=login or max_age"),
   acr_values: s.optional().describe("space-separated; `urn:aegis:acr:mfa` requires a passkey for this sign-in"),
   org: s.optional().describe("Aegis extension: slug of the organization to sign in to"),
+  picked: s.optional().describe("internal: `org` was chosen in Aegis, not by the application"),
 });
 export const tokenBody = z.object({
   grant_type: s,

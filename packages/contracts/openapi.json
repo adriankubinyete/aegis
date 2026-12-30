@@ -3189,6 +3189,16 @@
             "name": "org",
             "required": false,
             "description": "Aegis extension: slug of the organization to sign in to"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "in": "query",
+            "name": "picked",
+            "required": false,
+            "description": "internal: `org` was chosen in Aegis, not by the application"
           }
         ],
         "responses": {
@@ -3287,6 +3297,11 @@
                   },
                   "org": {
                     "description": "Aegis extension: slug of the organization to sign in to",
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "picked": {
+                    "description": "internal: `org` was chosen in Aegis, not by the application",
                     "type": "string",
                     "maxLength": 2048
                   }

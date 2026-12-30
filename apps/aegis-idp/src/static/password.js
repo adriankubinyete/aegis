@@ -30,7 +30,7 @@ async function main() {
   try {
     p = await post("/password/preview", csrf, { token });
   } catch (e) {
-    if (e.code === "link_invalid") return gone();
+    if (["link_invalid", "validation_error"].includes(e.code)) return gone(); // or a link cut short
     $("again").hidden = true; // too many tries, no network: the link may still be good
     return end("Não foi possível abrir o link", e.message);
   }

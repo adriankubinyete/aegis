@@ -31,6 +31,8 @@ export async function post(url, csrf, body) {
     credentials: "same-origin",
     headers: { "x-csrf-token": csrf, ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
+  }).catch((cause) => {
+    throw new Error("Sem conexão com o servidor. Tente de novo.", { cause });
   });
   const data = await r.json().catch(() => null);
   if (!r.ok) throw Object.assign(new Error(errorText(r.status, data?.error), { cause: data?.error?.message }), { code: data?.error?.code });

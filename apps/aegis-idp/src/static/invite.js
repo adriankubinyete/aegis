@@ -66,7 +66,7 @@ async function main() {
     p = await post("/invitations/preview", csrf, { token });
   } catch (e) {
     // anything else (too many tries, no network) may pass: the token stays for a reload
-    if (e.code !== "invitation_invalid") return end("Não foi possível abrir o convite", e.message);
+    if (!["invitation_invalid", "validation_error"].includes(e.code)) return end("Não foi possível abrir o convite", e.message);
     sessionStorage.removeItem(KEY);
     return gone();
   }

@@ -282,6 +282,22 @@ describe("MFA policy on /authorize and refresh", () => {
     expect(new URL(String(done.headers.location)).searchParams.get("code")).toBeTruthy();
   });
 
+  test("changing the account at step-up forgets an organization that Aegis chose, not one the application asked for", async () => {
+    await mkUser("swap@pk.test");
+    const cl = await pwSession("swap@pk.test");
+    const switchTo = async (extra: Record<string, string>) => {
+      const { url } = await authorize(cl, { acr_values: "urn:aegis:acr:mfa", ...extra });
+      expect(new URL(url!.searchParams.get("return_to")!, "http://x").searchParams.get("org")).toBe("pkorg"); // this account stays in it
+      const page = (await cl.req("GET", url!.pathname + url!.search)).body;
+      const href = /href="\/login\?return_to=([^"]+)">Trocar de conta/.exec(page)![1]!;
+      return new URL(decodeURIComponent(href), "http://x").searchParams;
+    };
+    const chosen = await switchTo({});
+    expect(chosen.get("org")).toBeNull();
+    expect(chosen.get("client_id")).toBe(f.clientId!);
+    expect((await switchTo({ org: "pkorg" })).get("org")).toBe("pkorg");
+  });
+
   test("acr_values=urn:aegis:acr:mfa asks for a second factor even when no policy does", async () => {
     await mkUser("acr@pk.test");
     const cl = await pwSession("acr@pk.test");

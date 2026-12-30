@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { AuditService } from "../audit";
 import { AMR, atLeast, canManageFactors, hasFactor, onlyGoogle, recoveryCodesPage, usedRecovery } from "../common/acr";
 import { actorOf } from "../common/auth";
+import { withoutPickedOrg } from "../common/brand";
 import { AppError, notFound, unauthorized } from "../common/errors";
 import type { Guards, Hook } from "../common/guards";
 import { KNOWN_COOKIE } from "../common/known-browser";
@@ -214,7 +215,7 @@ export const authRoutes =
       if (!s) return reply.redirect(`/login?return_to=${encodeURIComponent(req.url)}`, 303);
       const options = stepupChoices(await mfaState(s.userId, s.amr), s.amr, req.query.level === "phr");
       const { email } = await users.mustGet(s.userId);
-      const account = { email, switchUrl: `/login?return_to=${encodeURIComponent(returnTo)}` };
+      const account = { email, switchUrl: `/login?return_to=${encodeURIComponent(withoutPickedOrg(returnTo))}` };
       return reply.view("stepup.eta", { csrf: await reply.generateCsrf(), returnTo, account, ...options });
     });
 

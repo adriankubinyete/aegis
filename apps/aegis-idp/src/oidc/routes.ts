@@ -64,6 +64,8 @@ type Client = NonNullable<Awaited<ReturnType<OidcService["clientForAuthorize"]>>
 /** The same request as a GET URL: for the login round-trip (a POST body can't be replayed through a redirect) and the org picker. */
 const selfUrl = (q: AuthorizeQuery, extra: Record<string, string> = {}) =>
   `/authorize?${new URLSearchParams(Object.entries({ ...q, ...extra }).filter(([, v]) => v !== undefined) as [string, string][])}`;
+/** The same request in this organization; `picked` tells that Aegis put it there, not the application. */
+const inOrg = (q: AuthorizeQuery, org: string) => selfUrl(q, q.org ? {} : { org, picked: "1" });
 
 const forced = (q: AuthorizeQuery) => q.prompt === "login" || q.max_age !== undefined || q.auth_after !== undefined;
 /**
@@ -166,7 +168,7 @@ const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyReques
         name: o.orgName,
         orgRole: o.orgRole,
         icon: iconOf.get(o.orgId),
-        href: selfUrl(q, { org: o.orgSlug }),
+        href: inOrg(q, o.orgSlug),
       })),
       account: { email: await d.emailOf(session.userId), switchUrl: loginUrl(q) },
     });
@@ -178,7 +180,7 @@ const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyReques
   if (need)
     return silent
       ? fail({ error: "interaction_required", description: "A stronger sign-in is required" })
-      : reply.redirect(`/login/stepup?level=${need}&return_to=${encodeURIComponent(selfUrl(q, { org: picked.org.orgSlug }))}`, 303);
+      : reply.redirect(`/login/stepup?level=${need}&return_to=${encodeURIComponent(inOrg(q, picked.org.orgSlug))}`, 303);
   return issue(d, q, req, reply, grant);
 };
 

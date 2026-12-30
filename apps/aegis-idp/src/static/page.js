@@ -1,6 +1,6 @@
 // What the sign-in pages share: show the password, the Caps Lock warning, one box per character of a code, and the views
 // of a card. Imported by the script of each page, always by this same address: it must run once.
-import { formatRecoveryCode } from "./recovery-code.js";
+import { formatRecoveryCode, isWholeRecoveryCode } from "./recovery-code.js";
 
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const EYE = svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>');
@@ -46,7 +46,7 @@ for (const input of document.querySelectorAll("input.recovery"))
       input.setSelectionRange(before, before);
     }
     if (v) codeError(input.form, "");
-    if (v.length === 14 && !e.inputType?.startsWith("delete")) input.form.requestSubmit();
+    if (isWholeRecoveryCode(v) && !e.inputType?.startsWith("delete")) input.form.requestSubmit();
   });
 
 // a code: the real input is over the boxes, transparent; they only draw what it holds. A full code is sent by itself
