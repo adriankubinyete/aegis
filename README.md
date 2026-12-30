@@ -37,7 +37,7 @@ docker compose -f docker-compose.dev.yml up -d   # PostgreSQL on port 5433
 bun quickstart
 ```
 
-Open the console at <http://localhost:5173/console/> and sign in as `root`, with the password that `quickstart` shows. The first sign-in asks you to set up a second factor.
+Open the console at <http://localhost:5173/console/> and sign in as `root`, with the password that `quickstart` shows. A second factor is optional: add one in Segurança, in the console.
 
 Use Chrome: Safari refuses the session cookie on `http://localhost`.
 

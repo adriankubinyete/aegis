@@ -10,7 +10,7 @@ const ADMIN_INTRO = `
 The Management API administers organizations, members, applications, roles, permissions and entitlements. It is what the Aegis console uses.
 
 ## Authentication
-1. \`POST /admin/session\` with \`{ email, password }\` sets the \`__Host-aegis_sid\` cookie and returns a \`csrfToken\`. **People with access to Aegis** and every user who enrolled a second factor get a restricted session from the password alone: it must step up at \`/login/stepup\` (passkey, a code from the authenticator app, or a recovery code). Someone with access to Aegis and no factor enrolls the first one there. Every other management route answers \`401 mfa_required\` to a restricted session.
+1. \`POST /admin/session\` with \`{ email, password }\` sets the \`__Host-aegis_sid\` cookie and returns a \`csrfToken\`. Every user who enrolled a second factor, and every member of an organization with \`requireMfa\`, gets a restricted session from the password alone: it must step up at \`/login/stepup\` (passkey, a code from the authenticator app, or a recovery code). Someone with no factor enrolls the first one there. Every other management route answers \`401 mfa_required\` to a restricted session.
 2. Send the cookie on every request, and the CSRF token in the **\`x-csrf-token\`** header on every POST, PUT, PATCH and DELETE (the matching \`__Host-aegis_csrf\` cookie is set when the token is issued).
 3. Do not send \`content-type: application/json\` on requests without a body.
 
@@ -47,7 +47,7 @@ The ID token carries the same identity/org/amr/acr/auth_time/nonce claims, witho
 
 ## authorize behaviour
 - \`prompt=login\` forces re-authentication; \`prompt=none\` never shows UI (\`login_required\` / \`interaction_required\`); \`max_age\` (seconds) forces re-authentication when \`auth_time\` is older. Both travel through the browser: check \`auth_time\` in the ID token; \`acr_values\` containing \`urn:aegis:acr:mfa\` requires a passkey.
-- MFA (passkey) is required when the application or the organization sets \`requireMfa\`, or the user has access to Aegis.
+- MFA (passkey) is required when the application or the organization sets \`requireMfa\`, or the user has enrolled a factor.
 - A bad \`client_id\` or \`redirect_uri\` renders an error page and **never redirects**. Redirect URIs match exactly.
 
 ## Error codes
@@ -72,7 +72,7 @@ A confidential application with management switched on gets its own token with \
 const ADMIN_TAGS = [
   {
     name: "Session",
-    description: "Create, inspect and end a management session (cookie + CSRF token). People with access to Aegis need a second factor.",
+    description: "Create, inspect and end a management session (cookie + CSRF token). People who enrolled a second factor confirm with it.",
   },
   {
     name: "Aegis access",

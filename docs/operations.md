@@ -63,7 +63,7 @@ Decide first, because it is hard to change later:
 Then, in this order:
 
 1. Set the variables (above) and keep a copy of them outside the server ("Backup and restore", below).
-2. Deploy with `STAFF_ALLOWED_IPS` empty. Sign in as `root`, enroll a second factor and keep the recovery codes.
+2. Deploy with `STAFF_ALLOWED_IPS` empty. Sign in as `root`, then add a second factor in Segurança and keep the recovery codes. Nothing demands it, but without one the password alone opens the console.
 3. Open your own user page, Activity tab, and check that the IP is yours. If it is a private one (`10.x`, `172.x`), fix `TRUST_PROXY`. Only then set `STAFF_ALLOWED_IPS`, if you want it.
 4. Give full access to a second person with a real email (Aegis, Pessoas, "Administrador total"): `root` has none, so "forgot my password" does not work for it.
 5. Send an invitation to check the email, and enroll a passkey on the final domain.

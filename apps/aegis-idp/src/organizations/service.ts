@@ -52,9 +52,8 @@ export class PrismaOrganizationsService implements OrganizationsService {
   async platformFacts(userId: string): Promise<PolicyActor> {
     return { ...(await this.aegisPerms.actor(userId, null)), orgRole: null };
   }
-  /** Who has access to Aegis, and whoever belongs to an org that demands it: a password alone is not a session for them. */
+  /** Whoever belongs to an org that demands it: a password alone is not a session for them. */
   async needsSecondFactor(userId: string) {
-    if (await this.aegisPerms.hasAccess(userId)) return true;
     const strict = { userId, status: "ACTIVE" as const, org: { status: "ACTIVE" as const, requireMfa: true } };
     return (await this.db.orgMember.count({ where: strict })) > 0;
   }

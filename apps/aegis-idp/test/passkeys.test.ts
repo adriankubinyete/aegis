@@ -80,12 +80,51 @@ afterAll(async () => {
   await c.app.close();
 });
 
-describe("people with access to Aegis need a second factor", () => {
-  test("a password-only staff session is restricted until a passkey is enrolled", async () => {
+describe("the second factor is optional", () => {
+  test("access to Aegis alone does not demand one", async () => {
+    const { userId } = await mkUser("free@pk.test");
+    await giveAegis(c, userId, "admin");
+    const cl = newClient();
+    const s = await cl.req("POST", "/admin/session", { json: { email: "free@pk.test", password: PW } });
+    ok(s);
+    expect(s.json().mfa).toMatchObject({ required: false, passkeys: 0, totp: false });
+    ok(await cl.req("GET", "/admin/apps"));
+    const ssr = newClient();
+    await ssr.pageCsrf();
+    const page = await ssr.req("POST", "/login", {
+      form: { email: "free@pk.test", password: PW, _csrf: ssr.csrf, return_to: "/console/" },
+    });
+    expect(page.statusCode).toBe(303);
+    expect(page.headers.location).toBe("/console/");
+    expect((await tokens(ssr)).at.acr).toBe("urn:aegis:acr:password");
+  });
+
+  test("the application, acr_values or the company still demand one from people with access to Aegis", async () => {
+    const { userId } = await mkUser("asked@pk.test");
+    await giveAegis(c, userId, "admin");
+    const cl = await pwSession("asked@pk.test");
+    const asked = async (extra: Record<string, string> = {}) => (await authorize(cl, extra)).url!.pathname;
+    expect(await asked()).not.toBe("/login/stepup");
+    expect(await asked({ acr_values: "urn:aegis:acr:mfa" })).toBe("/login/stepup");
+    const demand = (path: string, requireMfa: boolean) => owner.req("PATCH", path, { json: { requireMfa } });
+    for (const path of [`/admin/apps/${f.appId}`, `/admin/orgs/${f.org}`]) {
+      ok(await demand(path, true));
+      expect(await asked()).toBe("/login/stepup");
+      ok(await demand(path, false));
+    }
+  });
+});
+
+describe("a company that demands a second factor", () => {
+  test("a password-only session of a member is restricted until a passkey is enrolled", async () => {
     const email = "staff@example.com";
     const u = await c.services.users.create({ email, name: "staff" });
     await c.services.credentials.setPassword(u.id, PW);
-    await giveAegis(c, u.id, ["health:read"]); // any access is enough to require MFA
+    await giveAegis(c, u.id, ["health:read"]); // a route to try
+    const strict = await owner.req("POST", "/admin/orgs", { json: { slug: "strictorg", name: "Strict Org" } });
+    ok(strict, 201);
+    ok(await owner.req("PATCH", `/admin/orgs/${strict.json().id}`, { json: { requireMfa: true } }));
+    await c.services.orgs.addMember(strict.json().id, u.id, "MEMBER");
 
     const cl = newClient();
     const s = await cl.req("POST", "/admin/session", { json: { email, password: PW } });
@@ -134,11 +173,12 @@ describe("people with access to Aegis need a second factor", () => {
     expect((await pk.req("DELETE", `/me/passkeys/${only}`)).statusCode).toBe(409);
   });
 
-  test("staff session from the test helper went through the passkey path", async () => {
-    const s = await owner.req("GET", "/admin/session");
+  test("the test helper confirms with the passkey of who has one", async () => {
+    await (await newClient().login("free@pk.test", PW)).enroll("free@pk.test");
+    const s = await (await newClient().login("free@pk.test", PW)).req("GET", "/admin/session");
     ok(s);
     expect(s.json().mfa).toMatchObject({ required: true, satisfied: true });
-    expect(authenticators.has(OWNER[0])).toBe(true);
+    expect(authenticators.has("free@pk.test")).toBe(true);
   });
 });
 

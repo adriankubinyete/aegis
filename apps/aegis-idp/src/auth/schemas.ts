@@ -50,7 +50,9 @@ export const sessionDto = z.object({
     .nullable()
     .describe("not null: someone with access to Aegis, outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed`"),
   mfa: z.object({
-    required: z.boolean().describe("a password-only session is restricted: the user has access to Aegis or has enrolled a second factor"),
+    required: z
+      .boolean()
+      .describe("a password-only session is restricted: the user has enrolled a second factor, or an organization of theirs demands one"),
     satisfied: z.boolean().describe("this session proved a second factor (level mfa or phr: amr contains otp or hwk)"),
     passkeys: z.number().int().describe("number of registered passkeys"),
     totp: z.boolean().describe("an authenticator app (TOTP) is enrolled"),

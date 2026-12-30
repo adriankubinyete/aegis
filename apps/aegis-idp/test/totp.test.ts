@@ -206,7 +206,7 @@ describe("authenticator app (TOTP)", () => {
     expect(row.lockedUntil!.getTime()).toBeGreaterThan(Date.now() + 14 * 60_000);
   });
 
-  test("level mfa satisfies requireMfa (app) and access to Aegis; acr_values=phr still asks for a passkey", async () => {
+  test("level mfa satisfies requireMfa (app); acr_values=phr still asks for a passkey", async () => {
     const strict = await owner.req("POST", "/admin/apps", {
       json: { slug: "otpstrict", name: "Strict", redirectUris: [CB], requireMfa: true },
     });
@@ -236,14 +236,15 @@ describe("authenticator app (TOTP)", () => {
     await c.services.credentials.setPassword(staff.id, PW);
     await giveAegis(c, staff.id);
     const sc = await pwSession("staff@otp.test");
-    expect(errCode(await sc.req("GET", "/admin/users"))).toBe("mfa_required");
+    ok(await sc.req("GET", "/admin/users")); // no factor yet, and nothing demands one
     const page2 = await sc.req("GET", "/login/stepup");
-    expect(page2.body).toContain("data-totp-setup"); // restricted staff session may enroll either factor
-    const staffSecret = await enroll(sc);
+    expect(page2.body).toContain("data-totp-setup"); // may enroll either factor
+    await enroll(sc);
     ok(await sc.req("GET", "/admin/users"));
-    // the only factor of who has access to Aegis cannot be removed
-    expect((await sc.req("DELETE", "/me/totp")).statusCode).toBe(409);
-    void staffSecret;
+    // from now on the password alone is not enough, until the factor is removed
+    expect(errCode(await (await pwSession("staff@otp.test")).req("GET", "/admin/users"))).toBe("mfa_required");
+    ok(await sc.req("DELETE", "/me/totp"), 204);
+    ok(await (await pwSession("staff@otp.test")).req("GET", "/admin/users"));
   });
 
   test("enrolling a factor stops password refresh tokens; removing it frees the password session again", async () => {

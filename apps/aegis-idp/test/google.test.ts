@@ -52,7 +52,7 @@ beforeAll(async () => {
       endpoints: { authorize: `${base}/auth`, token: `${base}/token`, jwks: `${base}/certs`, issuer: base },
     }),
   });
-  owner = await new Client(c.app).login("owner@example.com", "owner-password-123");
+  owner = await (await new Client(c.app).login("owner@example.com", "owner-password-123")).enroll("owner@example.com");
   const a = (await owner.req("POST", "/admin/apps", { json: { slug: "goo", name: "Goo", redirectUris: ["http://x.test/cb"] } })).json();
   Object.assign(f, { app: a.id, clientId: a.clientId });
 });

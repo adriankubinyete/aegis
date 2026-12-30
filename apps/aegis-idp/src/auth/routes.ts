@@ -28,7 +28,7 @@ import {
   stepupQuery,
 } from "./schemas";
 
-/** `required`: the user may not use a password-only session (has access to Aegis, or has a factor); `satisfied`: this session is at level mfa or above. */
+/** `required`: the user may not use a password-only session (has a factor, or is in an org that demands one); `satisfied`: this session is at level mfa or above. */
 export type MfaState = { required: boolean; satisfied: boolean; passkeys: number; totp: boolean; recoveryCodes: number };
 
 /** What the step-up page offers. A passkey: confirm one, or register one if this session may add factors (first one, or a
@@ -281,7 +281,7 @@ export const authRoutes =
             tag: "Session",
             summary: "Sign in (email + password)",
             description:
-              "Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when a person with access to Aegis has none; every other route answers `401 mfa_required`. This applies to person with access to Aegiss and to every user who has enrolled a second factor.",
+              "Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when an organization of theirs demands one and they have none; every other route answers `401 mfa_required`. This applies to every user who has enrolled a second factor and to the members of an organization with `requireMfa`.",
             who: "Anyone with valid credentials. Rate limited by address. After 10 wrong passwords for one email there is also a growing wait, up to 5 minutes (`429 login_wait`), except in a browser where the person signed in before. The response is identical for unknown accounts and wrong passwords. JSON only (`415`).",
             audit: "auth.login / auth.login_failed",
             auth: "none",
