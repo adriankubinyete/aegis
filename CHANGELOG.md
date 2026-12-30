@@ -2,6 +2,23 @@
 
 Gerado por `bun run release` a partir dos commits (Conventional Commits).
 
+## [0.5.3](https://github.com/adriankubinyete/aegis/compare/v0.5.2...v0.5.3) (2026-12-30)
+
+### Funcionalidades
+
+- melhora os codigos de recuperacao e as telas de aviso ([6ac00fa](https://github.com/adriankubinyete/aegis/commit/6ac00fac0701fd781a1d50df16d9b2d5ebc257da))
+- mostra a empresa no convite e na escolha de organizacao ([c2ae54c](https://github.com/adriankubinyete/aegis/commit/c2ae54c31fa5f03926f99ee372481a9097c0a761))
+- redesenha a confirmacao em duas etapas ([57b2cf8](https://github.com/adriankubinyete/aegis/commit/57b2cf80fc0ba14abd2164aa20571bd2a9fbbccf))
+- torna o segundo fator opcional para quem acessa o aegis ([97c0d1b](https://github.com/adriankubinyete/aegis/commit/97c0d1b8c7d0101d14f4841ec99eb5415a14f435))
+
+### Correções
+
+- corrige a troca de conta e os codigos de recuperacao antigos ([fdf846c](https://github.com/adriankubinyete/aegis/commit/fdf846c1abaea2ef5b67c2cc5d0b184fe668bf2b))
+
+### Documentação
+
+- adiciona o desenho e o plano das telas de login ([8a3e2e3](https://github.com/adriankubinyete/aegis/commit/8a3e2e301c66f26b1a804a8bb41172a605b9c83b))
+
 ## [0.5.2](https://github.com/adriankubinyete/aegis/compare/v0.5.1...v0.5.2) (2026-12-29)
 
 ### Funcionalidades
