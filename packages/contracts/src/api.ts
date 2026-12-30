@@ -9339,6 +9339,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             orgName: string;
+                            /** @description the icon of the organization as a `data:` URL, if it has one */
+                            orgIcon: string | null;
                             email: string;
                             /** @enum {string} */
                             orgRole: "OWNER" | "ADMIN" | "MEMBER";

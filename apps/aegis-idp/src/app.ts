@@ -433,7 +433,12 @@ export async function buildApp(
   );
   await app.register(totpPlugin(totp, auth, users, audit, guards, env, factors, (id) => orgs.needsSecondFactor(id)));
   await app.register(recoveryPlugin(recovery, auth, audit, guards, env, factors));
-  await app.register(oidcPlugin(oidc, apps, auth, audit, env, endSession));
+  await app.register(
+    oidcPlugin(oidc, apps, auth, audit, env, endSession, {
+      emailOf: async (id) => (await users.mustGet(id)).email,
+      orgIcon: (id) => orgs.icon(id),
+    }),
+  );
   await app.register(usersPlugin(users, aegisPerms, guards));
   await app.register(
     applicationsPlugin(apps, audit, guards, (applicationId) => oidc.revoke({ applicationId }), env.NODE_ENV === "production"),

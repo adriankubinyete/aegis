@@ -15495,6 +15495,11 @@
                     "orgName": {
                       "type": "string"
                     },
+                    "orgIcon": {
+                      "nullable": true,
+                      "description": "the icon of the organization as a `data:` URL, if it has one",
+                      "type": "string"
+                    },
                     "email": {
                       "type": "string"
                     },
@@ -15526,6 +15531,7 @@
                   },
                   "required": [
                     "orgName",
+                    "orgIcon",
                     "email",
                     "orgRole",
                     "hasAccount",

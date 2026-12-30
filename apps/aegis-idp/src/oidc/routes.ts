@@ -7,6 +7,7 @@ import type { AuditService } from "../audit";
 import { type AuthService, type ResolvedSession, SID_COOKIE } from "../auth";
 import { atLeast, type Level, maxLevel, onlyGoogle, requestedLevel } from "../common/acr";
 import { uniformErrorHandler } from "../common/errors";
+import { appIconUrl, imageDataUrl, type StoredImage } from "../common/images";
 import { op, type Parts } from "../common/openapi";
 import type { Env } from "../env";
 import { type OidcService, SCOPES } from "./contract";
@@ -85,7 +86,16 @@ function loginUrl(q: AuthorizeQuery): string {
 const wwwAuthenticate = (url: string, err: OAuthError) =>
   url.startsWith("/userinfo") ? `Bearer error="${err.error}"` : 'Basic realm="aegis"';
 
-type AuthorizeDeps = { oidc: OidcService; auth: AuthService; audit: AuditService };
+type AuthorizeDeps = {
+  oidc: OidcService;
+  auth: AuthService;
+  audit: AuditService;
+  /** what the choice of organization shows */
+  emailOf: (userId: string) => Promise<string>;
+  orgIcon: (orgId: string) => Promise<StoredImage | null>;
+};
+/** Icons travel inside the page (256 KiB each at most): the first ones only, the others show their initial. */
+const PICKER_ICONS = 12;
 type Grant = { client: Client; session: ResolvedSession; orgId: string; scope: string };
 /** Issues the code for a fully resolved sign-in and redirects back to the application. */
 const issue = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyRequest, reply: FastifyReply, g: Grant) => {
@@ -150,8 +160,18 @@ const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyReques
   if ("error" in picked) return fail(picked);
   if (!picked.org) {
     if (silent) return fail({ error: "interaction_required", description: "Organization selection required" });
-    const choices = orgs.map((o) => ({ name: o.orgName, orgRole: o.orgRole, href: selfUrl(q, { org: o.orgSlug }) }));
-    return reply.view("picker.eta", { appName: client.name, orgs: choices });
+    const icons = orgs.filter((o) => o.orgIconUpdatedAt).slice(0, PICKER_ICONS);
+    const iconOf = new Map(await Promise.all(icons.map(async (o) => [o.orgId, imageDataUrl(await d.orgIcon(o.orgId))] as const)));
+    return reply.view("picker.eta", {
+      app: { name: client.name, iconUrl: appIconUrl(client) },
+      orgs: orgs.map((o) => ({
+        name: o.orgName,
+        orgRole: o.orgRole,
+        icon: iconOf.get(o.orgId),
+        href: selfUrl(q, { org: o.orgSlug }),
+      })),
+      account: { email: await d.emailOf(session.userId), switchUrl: loginUrl(q) },
+    });
   }
   req.logOrgId = picked.org.orgId;
 
@@ -172,6 +192,7 @@ export const oidcRoutes =
     audit: AuditService,
     env: Pick<Env, "RATE_LIMIT_MAX">,
     endSession: (sid: string) => Promise<void>,
+    picker: Pick<AuthorizeDeps, "emailOf" | "orgIcon">,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     // OAuth endpoints use RFC 6749 errors instead of the uniform JSON error shape.
@@ -248,7 +269,7 @@ export const oidcRoutes =
           },
         ),
       },
-      (req, reply) => authorize({ oidc, auth, audit }, req.query, req, reply),
+      (req, reply) => authorize({ oidc, auth, audit, ...picker }, req.query, req, reply),
     );
     app.post(
       "/authorize",
@@ -271,7 +292,7 @@ export const oidcRoutes =
           },
         ),
       },
-      (req, reply) => authorize({ oidc, auth, audit }, req.body, req, reply),
+      (req, reply) => authorize({ oidc, auth, audit, ...picker }, req.body, req, reply),
     );
 
     // ---- /token

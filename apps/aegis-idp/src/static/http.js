@@ -1,4 +1,4 @@
-// JSON POST with the CSRF header. On failure throws an Error whose message is the Portuguese text for the
+// JSON POST with the CSRF header. On failure throws an Error (with the `code`) whose message is the Portuguese text for the
 // API error code: the API answers in English (code + message), the pages speak pt-BR.
 const MESSAGES = {
   passkey_failed: "Não foi possível confirmar a chave de acesso.",
@@ -33,6 +33,6 @@ export async function post(url, csrf, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(errorText(r.status, data?.error), { cause: data?.error?.message });
+  if (!r.ok) throw Object.assign(new Error(errorText(r.status, data?.error), { cause: data?.error?.message }), { code: data?.error?.code });
   return data;
 }

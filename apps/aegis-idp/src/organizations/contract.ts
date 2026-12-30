@@ -19,6 +19,7 @@ export type Membership = {
   orgId: string;
   orgSlug: string;
   orgName: string;
+  orgIconUpdatedAt: Date | null;
   orgRole: OrgRole;
   requireMfa: boolean;
 };

@@ -53,6 +53,11 @@ button.eye:hover{filter:none;background:var(--soft);color:var(--text)}
 .lead > :is(.head-icon,.app-icon){grid-row:1/3;width:48px;height:48px;margin:0;border:1px solid var(--line);border-radius:13px;font-size:20px}.lead > img.app-icon{border:0}
 .lead .head-icon svg{width:21px;height:21px}.lead h1{grid-column:2;align-self:end;font-size:18px;text-wrap:wrap}.lead .sub{grid-column:2;align-self:start;margin:3px 0 0;text-wrap:pretty;overflow-wrap:anywhere}.lead + button{margin-top:0}
 .head-icon svg,.card-row svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* the end of the way: nothing to fill in or choose, so no card */
+.end{text-align:center}.end::before{content:"";display:block;width:32px;height:2px;margin:10px auto 22px;border-radius:1px;background:var(--line)}.end h1{font-size:24px}.end p{margin:7px 0 0;color:var(--muted);font-size:14.5px}.end strong{color:var(--text);font-weight:600}
+.end a{display:inline-block;margin-top:18px;padding:4px 0;color:var(--link);font-size:13px;text-decoration:none}.end a:hover{text-decoration:underline;text-underline-offset:3px}
+/* a page on the way to an application may end here too: then the logo goes above, and the signature goes away */
+.brand.late{display:none}.wrap:has(.end:not([hidden])) .brand.late{display:flex}.wrap:has(.end:not([hidden])) .by{display:none}
 /* choices, one card each */
 .cards{display:grid;gap:8px}
 .card-row{display:flex;align-items:center;gap:13px;width:100%;min-height:46px;margin:0;padding:10px 12px;border:1px solid transparent;border-radius:12px;background:var(--soft);color:var(--text);font:500 15px/1.35 system-ui,sans-serif;text-align:left;text-decoration:none;transition:border-color .15s}
@@ -84,7 +89,7 @@ input.recovery{height:52px;text-align:center;font:400 19px Consolas,Menlo,ui-mon
 @media (prefers-reduced-motion:reduce){.code.bad,.code i.at:empty::after,.head-icon.wait::after{animation:none}.head-icon.wait::after{opacity:.3}}
 .legal{display:flex;justify-content:center;gap:16px;margin:14px 0 0;font-size:13px}.legal a{padding:4px 0;color:var(--muted);text-decoration:none}.legal a:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
 @media (max-width:480px){main:not(.bare),.card{padding:30px 22px 24px}input{font-size:16px}}
-@media (max-width:430px){body:has(.bare){padding-inline:12px}.card:has(> .lead){padding:20px 18px}.lead{column-gap:12px}.lead > :is(.head-icon,.app-icon){width:44px;height:44px}.lead h1{font-size:16.5px}.lead .sub{font-size:13px}.card-row small{font-size:12.5px}}
+@media (max-width:430px){body:has(.bare){padding-inline:12px}.card:has(> .lead){padding:20px 18px}.lead{column-gap:12px}.lead > :is(.head-icon,.app-icon){width:44px;height:44px}.end h1{font-size:21px}.lead h1{font-size:16.5px}.lead .sub{font-size:13px}.card-row small{font-size:12.5px}}
 .hint{margin:8px 0 0;color:var(--muted);font-size:12.5px}
 .foot{margin:14px 0 0;text-align:center;font-size:13px}.foot a{color:var(--muted);text-underline-offset:3px;text-decoration:none}.foot a:hover{color:var(--text);text-decoration:underline}
 .or{display:flex;align-items:center;gap:12px;margin:14px 0 0;color:var(--muted);font-size:13px}
@@ -170,7 +175,7 @@ button.t-close:hover{filter:none;background:color-mix(in srgb,var(--tone,var(--m
 <% if (own) { %>:root:root{--link:var(--text);--accent:<%= own.color %>;--accent-text:<%= own.ink %>;--ring:<%= own.color %>55}.head-icon,.tile{color:var(--text)}.brand{font-size:20px;gap:10px}.brand img{width:36px;height:36px;border-radius:9px;object-fit:cover}<% } %>
 </style></head><body<% if (it.split || it.account) { %> class="<%= it.split ? "split" : "with-account" %>"<% } %>><% if (it.split) { %><%~ include("./side") %><% } %><div class="wrap">
 <% if (own) { %><div class="brand"><% if (own.iconUrl) { %><img src="<%= own.iconUrl %>" alt="" width="36" height="36"><% } %><span><%= own.name %></span></div>
-<% } else if (!via) { %><div class="brand"><picture><source srcset="/static/brand/logo-horizontal-escuro.svg" media="(prefers-color-scheme: dark)"><img src="/static/brand/logo-horizontal-claro.svg" alt="Aegis" height="32"></picture></div><% } %>
+<% } else if (!via || it.ends) { %><div class="brand<%= via ? " late" : "" %>"><picture><source srcset="/static/brand/logo-horizontal-escuro.svg" media="(prefers-color-scheme: dark)"><img src="/static/brand/logo-horizontal-claro.svg" alt="Aegis" height="32"></picture></div><% } %>
 <main<% if (it.bare) { %> class="bare"<% } %>><%~ it.body %></main>
 <% if (via) { %><p class="by">Login pelo <picture><source srcset="/static/brand/logo-horizontal-escuro.svg" media="(prefers-color-scheme: dark)"><img src="/static/brand/logo-horizontal-claro.svg" alt="Aegis" height="20"></picture></p><% } %>
 <% if (it.helpUrl || it.privacyUrl) { %><p class="legal"><% if (it.helpUrl) { %><a href="<%= it.helpUrl %>">Ajuda</a><% } %><% if (it.privacyUrl) { %><a href="<%= it.privacyUrl %>">Privacidade</a><% } %></p><% } %>

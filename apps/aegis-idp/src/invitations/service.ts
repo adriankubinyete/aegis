@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { AuthorizationService, OrgGroupsService, OrgRole, PolicyService } from "../authorization";
 import { AppError, badRequest, conflict, forbidden, notFound } from "../common/errors";
+import { imageDataUrl } from "../common/images";
 import { INVITE_TTL_MS } from "../common/invite-ttl";
 import { afterCursor, cursorOf, orderOf, type PageQuery, toPage } from "../common/paging";
 import type { CredentialsService } from "../credentials";
@@ -212,6 +213,7 @@ export class PrismaInvitationsService implements InvitationsService {
     const user = await this.d.users.byEmail(inv.email);
     return {
       orgName: org.name,
+      orgIcon: org.iconUpdatedAt ? imageDataUrl(await this.d.orgs.icon(org.id)) : null,
       email: inv.email,
       orgRole: inv.orgRole as OrgRole,
       hasAccount: user !== null,

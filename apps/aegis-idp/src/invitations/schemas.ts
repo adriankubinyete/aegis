@@ -43,6 +43,7 @@ export const acceptResponse = z.object({ orgId: uuid, userId: uuid });
 export const previewBody = z.object({ token: z.string().min(20).max(200) });
 export const previewResponse = z.object({
   orgName: z.string(),
+  orgIcon: z.string().nullable().describe("the icon of the organization as a `data:` URL, if it has one"),
   email: z.string(),
   orgRole: z.enum(["OWNER", "ADMIN", "MEMBER"]),
   hasAccount: z.boolean().describe("the invited email already has an Aegis account: sign in as it to accept"),

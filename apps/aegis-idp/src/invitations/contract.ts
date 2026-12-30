@@ -51,6 +51,8 @@ export interface InvitationsService {
     sessionUserId: string | null,
   ): Promise<{
     orgName: string;
+    /** `data:` URL */
+    orgIcon: string | null;
     email: string;
     orgRole: OrgRole;
     hasAccount: boolean;
