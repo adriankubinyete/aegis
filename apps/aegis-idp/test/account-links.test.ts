@@ -44,7 +44,7 @@ beforeAll(async () => {
   await c.services.credentials.setPassword(s.id, PASS);
   await giveAegis(c, s.id);
   f.staffId = s.id;
-  staff = await new Client(c.app).login("staff@links.test", PASS);
+  staff = await (await new Client(c.app).login("staff@links.test", PASS)).enroll("staff@links.test");
 });
 afterAll(async () => {
   await c.app.close();
@@ -121,7 +121,7 @@ describe("links made later", () => {
     ok(await redeem(tokenOf(l.link), "brand-new-password"));
     ok(await me.req("GET", "/admin/session"), 401);
     await new Client(c.app).login("reset@links.test", "brand-new-password");
-    // a staff account: a new password alone is not a way past its second factor
+    // an account with a factor: a new password alone is not a way past its second factor
     const s = (await linkFor(f.staffId)).json();
     const r = await redeem(tokenOf(s.link), "staff-new-password");
     ok(r);

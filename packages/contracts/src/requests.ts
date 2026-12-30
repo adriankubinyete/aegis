@@ -375,6 +375,10 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
     "org": {
      "type": "string",
      "maxLength": 2048
+    },
+    "picked": {
+     "type": "string",
+     "maxLength": 2048
     }
    },
    "required": []
@@ -433,6 +437,10 @@ export const requests: Record<string, { body?: unknown; query?: unknown }> = {
      "maxLength": 2048
     },
     "org": {
+     "type": "string",
+     "maxLength": 2048
+    },
+    "picked": {
      "type": "string",
      "maxLength": 2048
     }

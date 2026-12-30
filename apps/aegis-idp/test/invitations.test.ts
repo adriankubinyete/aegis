@@ -53,6 +53,7 @@ describe("invitations", () => {
     ok(p);
     expect(p.json()).toEqual({
       orgName: "Inv Corp",
+      orgIcon: null,
       email: "fresh@inv.test",
       orgRole: "MEMBER",
       hasAccount: false,
@@ -78,8 +79,18 @@ describe("invitations", () => {
     ok(await fresh.req("POST", "/invitations/accept", { json: { token: again.token } }));
   });
 
+  test("the preview carries the icon of the company, whose address stays private", async () => {
+    const image = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]).toString("base64");
+    ok(await owner.req("PUT", `/admin/orgs/${orgId}/icon`, { json: { image } }));
+    const i = await invite("icon@inv.test");
+    const anon = new Client(c.app);
+    const p = await anon.req("POST", "/invitations/preview", { json: { token: i.token } });
+    expect(p.json().orgIcon).toBe(`data:image/png;base64,${image}`);
+    ok(await anon.req("GET", `/orgs/${orgId}/icon`), 401);
+  });
+
   test("a session still waiting for its second factor cannot accept", async () => {
-    // owner is a platform member: a password-only session is restricted
+    await owner.enroll("owner@example.com"); // from now on a password-only session of theirs is restricted
     const i = await invite("owner@example.com");
     const half = new Client(c.app);
     const s = await half.req("POST", "/admin/session", { json: { email: "owner@example.com", password: "owner-password-123" } });

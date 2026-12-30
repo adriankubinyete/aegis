@@ -7,6 +7,7 @@ import type { AuditService } from "../audit";
 import { type AuthService, type ResolvedSession, SID_COOKIE } from "../auth";
 import { atLeast, type Level, maxLevel, onlyGoogle, requestedLevel } from "../common/acr";
 import { uniformErrorHandler } from "../common/errors";
+import { appIconUrl, imageDataUrl, type StoredImage } from "../common/images";
 import { op, type Parts } from "../common/openapi";
 import type { Env } from "../env";
 import { type OidcService, SCOPES } from "./contract";
@@ -63,6 +64,8 @@ type Client = NonNullable<Awaited<ReturnType<OidcService["clientForAuthorize"]>>
 /** The same request as a GET URL: for the login round-trip (a POST body can't be replayed through a redirect) and the org picker. */
 const selfUrl = (q: AuthorizeQuery, extra: Record<string, string> = {}) =>
   `/authorize?${new URLSearchParams(Object.entries({ ...q, ...extra }).filter(([, v]) => v !== undefined) as [string, string][])}`;
+/** The same request in this organization; `picked` tells that Aegis put it there, not the application. */
+const inOrg = (q: AuthorizeQuery, org: string) => selfUrl(q, q.org ? {} : { org, picked: "1" });
 
 const forced = (q: AuthorizeQuery) => q.prompt === "login" || q.max_age !== undefined || q.auth_after !== undefined;
 /**
@@ -85,7 +88,16 @@ function loginUrl(q: AuthorizeQuery): string {
 const wwwAuthenticate = (url: string, err: OAuthError) =>
   url.startsWith("/userinfo") ? `Bearer error="${err.error}"` : 'Basic realm="aegis"';
 
-type AuthorizeDeps = { oidc: OidcService; auth: AuthService; audit: AuditService };
+type AuthorizeDeps = {
+  oidc: OidcService;
+  auth: AuthService;
+  audit: AuditService;
+  /** what the choice of organization shows */
+  emailOf: (userId: string) => Promise<string>;
+  orgIcon: (orgId: string) => Promise<StoredImage | null>;
+};
+/** Icons travel inside the page (256 KiB each at most): the first ones only, the others show their initial. */
+const PICKER_ICONS = 12;
 type Grant = { client: Client; session: ResolvedSession; orgId: string; scope: string };
 /** Issues the code for a fully resolved sign-in and redirects back to the application. */
 const issue = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyRequest, reply: FastifyReply, g: Grant) => {
@@ -123,9 +135,7 @@ const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyReques
   const client = await d.oidc.clientForAuthorize(q.client_id, q.redirect_uri);
   if (!client) {
     req.logError = { error: "unknown_client", reason: "Unknown client_id, or redirect_uri not registered" };
-    return reply
-      .status(400)
-      .view("message.eta", { title: "Requisição inválida", message: "Aplicativo ou endereço de retorno desconhecido." });
+    return reply.status(400).view("message.eta", { title: "Requisição inválida", message: "Não foi possível identificar o aplicativo." });
   }
   const fail = (f: Fail) => {
     req.logError = { error: f.error, reason: f.description }; // the answer is a 303: without this it looks like a success
@@ -150,8 +160,18 @@ const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyReques
   if ("error" in picked) return fail(picked);
   if (!picked.org) {
     if (silent) return fail({ error: "interaction_required", description: "Organization selection required" });
-    const choices = orgs.map((o) => ({ name: o.orgName, orgRole: o.orgRole, href: selfUrl(q, { org: o.orgSlug }) }));
-    return reply.view("picker.eta", { appName: client.name, orgs: choices });
+    const icons = orgs.filter((o) => o.orgIconUpdatedAt).slice(0, PICKER_ICONS);
+    const iconOf = new Map(await Promise.all(icons.map(async (o) => [o.orgId, imageDataUrl(await d.orgIcon(o.orgId))] as const)));
+    return reply.view("picker.eta", {
+      app: { name: client.name, iconUrl: appIconUrl(client) },
+      orgs: orgs.map((o) => ({
+        name: o.orgName,
+        orgRole: o.orgRole,
+        icon: iconOf.get(o.orgId),
+        href: inOrg(q, o.orgSlug),
+      })),
+      account: { email: await d.emailOf(session.userId), switchUrl: loginUrl(q) },
+    });
   }
   req.logOrgId = picked.org.orgId;
 
@@ -160,7 +180,7 @@ const authorize = async (d: AuthorizeDeps, q: AuthorizeQuery, req: FastifyReques
   if (need)
     return silent
       ? fail({ error: "interaction_required", description: "A stronger sign-in is required" })
-      : reply.redirect(`/login/stepup?level=${need}&return_to=${encodeURIComponent(selfUrl(q, { org: picked.org.orgSlug }))}`, 303);
+      : reply.redirect(`/login/stepup?level=${need}&return_to=${encodeURIComponent(inOrg(q, picked.org.orgSlug))}`, 303);
   return issue(d, q, req, reply, grant);
 };
 
@@ -172,6 +192,7 @@ export const oidcRoutes =
     audit: AuditService,
     env: Pick<Env, "RATE_LIMIT_MAX">,
     endSession: (sid: string) => Promise<void>,
+    picker: Pick<AuthorizeDeps, "emailOf" | "orgIcon">,
   ): FastifyPluginAsyncZod =>
   async (app) => {
     // OAuth endpoints use RFC 6749 errors instead of the uniform JSON error shape.
@@ -248,7 +269,7 @@ export const oidcRoutes =
           },
         ),
       },
-      (req, reply) => authorize({ oidc, auth, audit }, req.query, req, reply),
+      (req, reply) => authorize({ oidc, auth, audit, ...picker }, req.query, req, reply),
     );
     app.post(
       "/authorize",
@@ -271,7 +292,7 @@ export const oidcRoutes =
           },
         ),
       },
-      (req, reply) => authorize({ oidc, auth, audit }, req.body, req, reply),
+      (req, reply) => authorize({ oidc, auth, audit, ...picker }, req.body, req, reply),
     );
 
     // ---- /token
@@ -371,12 +392,19 @@ export const oidcRoutes =
       if (by) await audit.record({ action: "oidc.logout", actorId: by.userId, applicationId: client?.id, requestId: reqId });
       const uri = q.post_logout_redirect_uri; // only an exactly registered one
       if (uri && client?.postLogoutRedirectUris.includes(uri)) return reply.redirect(withParams(uri, { state: q.state }), 303);
-      return onlyIt
-        ? reply.view("message.eta", {
-            title: `Você saiu: ${client!.name}`,
-            message: "Sua conta do Aegis continua conectada neste navegador.",
-          })
-        : reply.view("message.eta", { title: "Você saiu", message: "Você já pode fechar esta página." });
+      if (!onlyIt)
+        return reply.view("message.eta", {
+          title: "Sessão encerrada",
+          message: "Você saiu da sua conta com segurança.",
+          action: { href: "/login", label: "Entrar novamente" },
+        });
+      const home = client!.redirectUris[0]; // http(s) only (redirectUri in applications/schemas.ts)
+      return reply.view("message.eta", {
+        title: "Sessão encerrada",
+        message: "Você saiu de",
+        app: client!.name,
+        action: home && { href: new URL(home).origin, label: "Entrar novamente" },
+      });
     };
     const lo = <P extends Parts>(summary: string, parts: P) =>
       op(

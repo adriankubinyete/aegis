@@ -100,9 +100,10 @@ describe("recovery codes", () => {
     ok(page);
     expect(page.body).toContain("/static/recovery.js");
     expect(page.body).toContain('href="/x"');
-    // design A: copy all, download, and "Continuar" locked until "Salvei estes códigos" is ticked
-    for (const t of ["Códigos de recuperação", "Copiar tudo", "Baixar", "Salvei estes códigos"]) expect(page.body).toContain(t);
-    expect(page.body).toMatch(/data-recovery-continue aria-disabled="true">Continuar/);
+    // copy all, download, and a warning for who leaves with neither; the way on is locked until the codes are there
+    for (const t of ["Códigos de Recuperação", "Copiar", "Baixar", "Você ainda não copiou nem baixou os códigos."])
+      expect(page.body).toContain(t);
+    expect(page.body).toMatch(/data-recovery-continue aria-disabled="true">Já salvei os códigos/);
 
     const g1 = await cl.req("POST", "/me/recovery-codes");
     ok(g1);
@@ -141,10 +142,10 @@ describe("recovery codes", () => {
     expect(page.body).toContain('data-view="recovery" hidden');
     expect(page.body).toContain('data-show-view="recovery"');
     expect(page.body).not.toContain("<details");
-    // the three ways are one list; the app code has its own view, which leads back to the list
+    // two cards and a link; the app code has its own view, which leads back to the choice
     expect(page.body).toContain('data-view="totp" hidden');
-    expect(page.body.match(/class="row"/g)).toHaveLength(3);
-    expect(page.body.match(/Usar outra forma/g)).toHaveLength(3); // app, recovery code, passkey
+    expect(page.body.match(/class="card-row"/g)).toHaveLength(2);
+    expect(page.body.match(/Usar outro método/g)).toHaveLength(3); // app, recovery code, passkey
     expect(errCode(await useCode(cl, "0000-0000-0000"))).toBe("recovery_failed");
     // typed carelessly: lower case, spaces, and the look-alike letters O / I / L for 0 / 1
     const typed = codes[3]!.toLowerCase().replaceAll("-", " ").replaceAll("0", "o").replaceAll("1", "l");

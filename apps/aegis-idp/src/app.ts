@@ -161,7 +161,7 @@ export async function buildApp(
   });
   const hasAegisAccess = (userId: string) => aegisPerms.hasAccess(userId);
   const hasSecondFactor = async (userId: string) => hasFactor(await factors(userId));
-  const oidc: OidcService = new PrismaOidcService(db, { env, users, orgs, apps, authz, auth, metrics, hasSecondFactor, hasAegisAccess });
+  const oidc: OidcService = new PrismaOidcService(db, { env, users, orgs, apps, authz, auth, metrics, hasSecondFactor });
   const invitations: InvitationsService = new PrismaInvitationsService(db, { orgs, authz, groups, users, credentials, policy });
   const provisioning: ProvisioningService = new PrismaProvisioningService(db, { invitations, issuer: env.ISSUER });
   const webhooks: WebhooksService = new PrismaWebhooksService(db, {
@@ -316,7 +316,7 @@ export async function buildApp(
     if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return Promise.resolve();
     return new Promise<void>((ok, fail) => app.csrfProtection(req, reply, ((e?: Error) => (e ? fail(e) : ok())) as never));
   };
-  // who has access to Aegis, members of an org that demands it and users with a second factor need a session at level mfa or above, except for their own session and step-up
+  // members of an org that demands it and users with a second factor need a session at level mfa or above, except for their own session and step-up
   const staffIps = env.STAFF_ALLOWED_IPS ? ipList(env.STAFF_ALLOWED_IPS) : null;
   /** STAFF_ALLOWED_IPS: the address it refuses, or null. Only who has access to Aegis: the owners of companies come from anywhere. */
   const refusedIp = async (userId: string, ip: string) => (staffIps && !staffIps(ip) && (await hasAegisAccess(userId)) ? ip : null);
@@ -433,7 +433,12 @@ export async function buildApp(
   );
   await app.register(totpPlugin(totp, auth, users, audit, guards, env, factors, (id) => orgs.needsSecondFactor(id)));
   await app.register(recoveryPlugin(recovery, auth, audit, guards, env, factors));
-  await app.register(oidcPlugin(oidc, apps, auth, audit, env, endSession));
+  await app.register(
+    oidcPlugin(oidc, apps, auth, audit, env, endSession, {
+      emailOf: async (id) => (await users.mustGet(id)).email,
+      orgIcon: (id) => orgs.icon(id),
+    }),
+  );
   await app.register(usersPlugin(users, aegisPerms, guards));
   await app.register(
     applicationsPlugin(apps, audit, guards, (applicationId) => oidc.revoke({ applicationId }), env.NODE_ENV === "production"),

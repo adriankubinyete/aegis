@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<% const own = it.brand?.color ? it.brand : null /* the application's look instead of the Aegis one */; const via = it.brand && !own /* on the way to an application: it leads, and Aegis signs below the card */ %>
+<% const own = it.brand?.color ? it.brand : null /* the application's look instead of the Aegis one */; const via = it.brand && !own && !it.account /* on the way to an application: it leads, and Aegis signs below the card, unless the account is there: one footer only */ %>
 <% if (own) { %><title><%= own.name %></title>
 <% if (own.iconUrl) { %><link rel="icon" href="<%= own.iconUrl %>"><% } else { %><link rel="icon" href="data:,"><% } %>
 <meta name="theme-color" content="<%= own.color %>"><% } else { %><title>Aegis</title>
@@ -14,19 +14,22 @@
 /* colors: DESIGN.md (brand #1E3A8A, accent #22D3EE, ink #090F22, paper #EEF3FB, graphite #0B0B0D for the dark scheme). Cyan only on dark. Dark mode follows the system. */
 :root{--bg:#eef3fb;--card:#fff;--text:#090f22;--muted:#4a5160;--label:#2a3142;--line:#d5dbe7;--field:#c3cbdb;--accent:#1e3a8a;--accent-text:#fff;--ring:#1e3a8a33;--err:#b4231a;--err-bg:#fdecea;--ok:#166534;--ok-bg:#ecfdf3;--soft:#e3eaf6;--link:#1e3a8a}
 @media (prefers-color-scheme:dark){:root{--bg:#0b0b0d;--card:#18181b;--text:#ededf0;--muted:#9a9aa5;--label:#d4d4da;--line:#35353d;--field:#3f3f48;--accent:#1e3a8a;--ring:#22d3ee55;--err:#ff7a6e;--err-bg:#3a1414;--ok:#86efac;--ok-bg:#12301d;--soft:#232328;--link:#8fb0ff}}
+/* focus of a text field: softer than the ring of a button */
+:root{--focus:color-mix(in srgb,var(--link) 70%,var(--card));--halo:color-mix(in srgb,var(--link) 10%,transparent)}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px 16px;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 .wrap{width:min(100%,400px)}
 .brand{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:16px;font-weight:600;font-size:16px}
 .brand img{display:block;height:32px;width:auto}
-main{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:36px 32px 32px;box-shadow:0 1px 2px #0000000d}
+main:not(.bare),.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:36px 32px 32px;box-shadow:0 1px 2px #0000000d}.card:has(> .lead){padding:26px 24px 24px}
 h1{margin:0;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.01em}
 .sub{margin:4px 0 20px;color:var(--muted);font-size:14px}.sub strong{color:var(--text);font-weight:600}
 label{display:block;margin:18px 0 7px;font-size:13px;font-weight:500;color:var(--label)}
 input{width:100%;height:46px;padding:0 13px;border:1px solid var(--field);border-radius:10px;background:var(--card);color:var(--text);font:inherit}
 input[aria-invalid=true]{border-color:var(--err)}
-input:focus{outline:none;border-color:var(--link);box-shadow:0 0 0 3px var(--ring)}
-button,a.btn{display:block;width:100%;min-height:46px;margin-top:22px;padding:8px 12px;border:1px solid var(--accent);border-radius:10px;background:var(--accent);color:var(--accent-text);font:500 15px system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
+input:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 3px var(--halo)}
+a.btn{display:flex;align-items:center;justify-content:center}
+button,a.btn{width:100%;min-height:46px;margin-top:22px;padding:8px 12px;border:1px solid var(--accent);border-radius:10px;background:var(--accent);color:var(--accent-text);font:500 15px system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
 button:hover,a.btn:hover{filter:brightness(1.08)}
 button:focus-visible,a.btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ring)}
 button.secondary,a.btn.secondary{background:transparent;color:var(--text);border-color:var(--field)}
@@ -42,39 +45,52 @@ button.link:hover{filter:none;text-decoration:underline;text-underline-offset:3p
 .in{position:relative;display:block}.in.has-eye input{padding-right:44px}
 button.eye{position:absolute;top:50%;right:4px;display:grid;place-items:center;width:34px;height:34px;min-height:0;margin:-17px 0 0;padding:0;border:0;border-radius:6px;background:none;color:var(--muted)}
 button.eye:hover{filter:none;background:var(--soft);color:var(--text)}
-.eye svg,.row svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.eye svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .msg{margin:6px 0 0;font-size:13px}.msg.bad{color:var(--err)}.msg.caps{color:light-dark(#854d0e,#fbbf24)}
 .note{margin:0 0 14px;padding:9px 11px;border-radius:8px;background:var(--soft);font-size:14px}.note.ok{background:var(--ok-bg);color:var(--ok)}.note.bad{background:var(--err-bg);color:var(--err)}
-/* the ways to confirm, one per row */
-.rows{border:1px solid var(--line);border-radius:9px;overflow:hidden}
-button.row{display:flex;align-items:center;gap:11px;min-height:52px;margin:0;padding:7px 12px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--text);font-size:14.5px;line-height:1.3;text-align:left}
-button.row:first-child{border-top:0}button.row:hover{filter:none;background:var(--soft)}button.row:focus-visible{box-shadow:inset 0 0 0 2px var(--link)}
-.row span{flex:1}.row small{display:block;color:var(--muted);font-size:13px;font-weight:400}.row svg:last-child{width:15px;color:var(--muted)}
+.head{text-align:center;margin-bottom:28px}.head h1{text-wrap:balance}.head .sub{margin:6px 0 0;text-wrap:balance}
+/* the header of a card: a tile with an icon, a picture or a letter, and beside it the title and one line */
+.lead{display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center;margin-bottom:22px;text-align:left}
+.lead > :is(.head-icon,.app-icon){grid-row:1/3;width:48px;height:48px;margin:0;border:1px solid var(--line);border-radius:13px;font-size:20px}.lead > img.app-icon{border:0}
+.lead .head-icon svg{width:21px;height:21px}.lead h1{grid-column:2;align-self:end;font-size:18px;text-wrap:wrap}.lead .sub{grid-column:2;align-self:start;margin:3px 0 0;text-wrap:pretty;overflow-wrap:anywhere}.lead + button{margin-top:0}
+.head-icon svg,.card-row svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* the end of the way: nothing to fill in or choose, so no card */
+.end{text-align:center}.end::before{content:"";display:block;width:32px;height:2px;margin:10px auto 22px;border-radius:1px;background:var(--line)}.end h1{font-size:24px}.end p{margin:7px 0 0;color:var(--muted);font-size:14.5px}.end strong{color:var(--text);font-weight:600}
+.end a{display:inline-block;margin-top:18px;padding:4px 0;color:var(--link);font-size:13px;text-decoration:none}.end a:hover{text-decoration:underline;text-underline-offset:3px}
+/* a page on the way to an application may end here too: then the logo goes above, and the signature goes away */
+.brand.late{display:none}.wrap:has(.end:not([hidden])) .brand.late{display:flex}.wrap:has(.end:not([hidden])) .by{display:none}
+/* choices, one card each */
+.cards{display:grid;gap:8px}
+.card-row{display:flex;align-items:center;gap:13px;width:100%;min-height:46px;margin:0;padding:10px 12px;border:1px solid transparent;border-radius:12px;background:var(--soft);color:var(--text);font:500 15px/1.35 system-ui,sans-serif;text-align:left;text-decoration:none;transition:border-color .15s}
+.card-row:hover{filter:none;border-color:var(--field)}.card-row:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ring)}
+.card-row > span:not(.tile){flex:1;min-width:0;overflow-wrap:anywhere}.card-row small{display:block;color:var(--muted);font-size:13px;font-weight:400}
+.card-row svg{width:19px;height:19px;flex:none}.card-row > svg{width:15px;color:var(--muted)}
+.tile{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:9px;background:var(--card);color:light-dark(#1e3a8a,#22d3ee);object-fit:cover}.tile.letter{color:var(--text);font-size:16px;font-weight:600}
+.bare .alt{margin-top:20px}
+/* the account of the session, at the bottom of the window; after the content when the window is short */
+.with-account{padding-block:28px}.with-account .wrap{display:flex;flex-direction:column;min-height:calc(100vh - 56px);min-height:calc(100svh - 56px)}.with-account .brand{margin-top:auto}.with-account main{margin-bottom:auto}
+.who{margin:0;padding-top:28px;text-align:center;color:var(--muted);font-size:13px;line-height:1.75;overflow-wrap:anywhere}.who a{color:var(--text);text-decoration:underline;text-decoration-color:var(--muted);text-underline-offset:4px}.who a:hover{text-decoration-color:currentColor}
+input.recovery{height:52px;text-align:center;font:400 19px Consolas,Menlo,ui-monospace,monospace;letter-spacing:.08em}input.recovery::placeholder{color:var(--muted);opacity:.4}
 /* one real input over drawn slots (static/page.js): typing, paste, copy, select all and one-time-code autofill stay native */
-.code.on{position:relative;display:grid;grid-template-columns:repeat(3,1fr) 0 repeat(3,1fr);gap:8px}
+.code.on{position:relative;display:grid;grid-template-columns:repeat(3,1fr) 12px repeat(3,1fr);gap:6px}
 .code.on input{position:absolute;inset:0;z-index:1;height:100%;padding:0;border:0;box-shadow:none;background:none;color:transparent;caret-color:transparent;font-family:ui-monospace,Consolas,monospace;letter-spacing:1.4em;cursor:text}
 .msg[data-code-error]{text-align:center}
 .code.on input::selection{background:transparent;color:transparent}
 .code i{display:grid;place-items:center;height:50px;border:1px solid var(--field);border-radius:9px;font:600 22px ui-monospace,Menlo,Consolas,monospace}
 .code i:nth-of-type(4){grid-column:5}
-.code i.at{border-color:var(--link);box-shadow:0 0 0 3px var(--ring)}
-.code i.at:empty::after{content:"";width:2px;height:22px;background:var(--text);animation:blink 1.1s step-end infinite}
+.code i.at{border-color:var(--focus);box-shadow:0 0 0 3px var(--halo)}
+.code i.at:empty::after{content:"";width:1.5px;height:20px;background:var(--text);opacity:.8;animation:blink 1.1s step-end infinite}
 .code i.sel{border-color:var(--link);background:var(--ring)}
 .code.bad i{border-color:var(--err)}.code.bad{animation:shake .3s}
-.code.long{grid-template-columns:repeat(4,1fr) 18px repeat(4,1fr) 18px repeat(4,1fr);gap:0}
-.code.long i{grid-row:1;height:44px;margin-left:-1px;border-radius:0;font-size:17px}
-.code.long i:nth-of-type(4n+1){margin-left:0;border-radius:8px 0 0 8px}.code.long i:nth-of-type(4n){border-radius:0 8px 8px 0}
-.code.long i:nth-of-type(4){grid-column:4}.code.long i:nth-of-type(5){grid-column:6}.code.long i:nth-of-type(9){grid-column:11}
-.code.long i.at{position:relative;box-shadow:0 0 0 2px var(--ring)}.code.long i.at:empty::after{height:18px}
-.code.long::before,.code.long::after{content:"";grid-row:1;grid-column:5;place-self:center;width:8px;height:2px;background:var(--field)}.code.long::after{grid-column:10}
 @keyframes blink{50%{opacity:0}}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 /* waiting for the passkey: the ring grows out of the icon and has its own room */
-.head-icon.big{position:relative;width:72px;height:72px;margin:6px auto 28px}
-.head-icon.wait::after{content:"";position:absolute;inset:0;border:2px solid;border-radius:50%;animation:wait 1.8s ease-out infinite}@keyframes wait{from{opacity:.55}to{opacity:0;transform:scale(1.28)}}
+.head-icon.big{width:72px;height:72px;margin:6px auto 28px}
+.head-icon{position:relative}.head-icon.wait::after{content:"";position:absolute;inset:0;border:1.5px solid;border-radius:inherit;animation:wait 1.8s ease-out infinite}@keyframes wait{from{opacity:.55}to{opacity:0;transform:scale(1.28)}}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:32px}.pair button{margin:0;padding-inline:6px;font-size:14.5px}
 @media (prefers-reduced-motion:reduce){.code.bad,.code i.at:empty::after,.head-icon.wait::after{animation:none}.head-icon.wait::after{opacity:.3}}
 .legal{display:flex;justify-content:center;gap:16px;margin:14px 0 0;font-size:13px}.legal a{padding:4px 0;color:var(--muted);text-decoration:none}.legal a:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
-@media (max-width:480px){main{padding:30px 22px 24px}input{font-size:16px}}
+@media (max-width:480px){main:not(.bare),.card{padding:30px 22px 24px}input{font-size:16px}}
+@media (max-width:430px){body:has(.bare){padding-inline:12px}.card:has(> .lead){padding:20px 18px}.lead{column-gap:12px}.lead > :is(.head-icon,.app-icon){width:44px;height:44px}.end h1{font-size:21px}.lead h1{font-size:16.5px}.lead .sub{font-size:13px}.card-row small{font-size:12.5px}}
 .hint{margin:8px 0 0;color:var(--muted);font-size:12.5px}
 .foot{margin:14px 0 0;text-align:center;font-size:13px}.foot a{color:var(--muted);text-underline-offset:3px;text-decoration:none}.foot a:hover{color:var(--text);text-decoration:underline}
 .or{display:flex;align-items:center;gap:12px;margin:14px 0 0;color:var(--muted);font-size:13px}
@@ -85,8 +101,7 @@ button.row:first-child{border-top:0}button.row:hover{filter:none;background:var(
 .muted{color:var(--muted);font-size:14px}
 details{margin-top:20px}summary{cursor:pointer}
 .qr{display:block;width:12rem;height:12rem;margin:1rem auto;background:#fff;border-radius:8px}
-code.secret{display:block;word-break:break-all;text-align:center;font-size:.9rem}
-.head{text-align:center;margin-bottom:28px}.head h1{text-wrap:balance}.head .sub{margin:6px 0 0;text-wrap:balance}
+code.secret{display:block;margin-bottom:22px;word-break:break-all;text-align:center;font-size:.9rem}
 /* the application the person is going to: its icon, or the first letter of its name */
 .app-icon{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 18px;border:1px solid var(--line);border-radius:14px;background:var(--soft);font-size:24px;font-weight:600;object-fit:cover}img.app-icon{border:0;background:none}
 h1 small{display:block;margin-bottom:2px;color:var(--muted);font-size:14px;font-weight:400;letter-spacing:0}h1{overflow-wrap:anywhere}
@@ -97,25 +112,11 @@ h1 small{display:block;margin-bottom:2px;color:var(--muted);font-size:14px;font-
 /* the background picker (static/hero.js): its button only shows with the pointer over the panel, or with focus */
 button.bg-open{position:absolute;right:14px;bottom:14px;z-index:2;display:grid;place-items:center;width:40px;height:40px;min-height:0;margin:0;padding:0;border:0;border-radius:10px;background:#0b0b0d80;color:#ededf0;opacity:0;transition:opacity .2s}.side:hover .bg-open{opacity:.35}@media (hover:none){button.bg-open{opacity:.35}}.side .bg-open:is(:hover,:focus-visible),.bg-open:has(+ :popover-open){opacity:1}
 .bg-list{position:fixed;inset:auto calc(max(25%,360px) + 14px) 62px auto;width:210px;max-height:calc(100vh - 90px);margin:0;padding:6px;overflow:auto;border:1px solid #35353d;border-radius:12px;background:#18181bf2;color:#ededf0}.bg-list label{display:flex;align-items:center;gap:9px;margin:0;padding:6px 9px;border-radius:7px;color:inherit;font-weight:400;cursor:pointer}.bg-list label:is(:hover,:focus-within){background:#ffffff14}.bg-list input{width:15px;height:15px;margin:0;box-shadow:none;accent-color:#22d3ee}
-[data-style="cgit"] .app-icon{border-radius:0}
 /* recovery codes */
-.codes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0;padding:0;list-style:none}
-.codes button{margin:0;padding:8px 0;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font:13.5px ui-monospace,Consolas,monospace;letter-spacing:.03em;text-align:center}
-.codes button:hover{filter:none;border-color:var(--accent);background:var(--ring)}
-.codes button.ok,.actions button.ok{border-color:var(--ok);color:var(--ok);background:var(--ok-bg)}
-.actions{display:flex;gap:8px;margin-top:14px}
-.actions button{display:flex;align-items:center;justify-content:center;gap:7px;margin:0;padding:9px 10px;background:var(--soft);border-color:var(--field);color:var(--text);font-size:14px}
-.actions button:hover{filter:none;border-color:var(--muted)}
-.actions svg{width:15px;height:15px;flex:none}
-.check{display:flex;align-items:center;gap:12px;margin:18px 0 0;padding:11px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-weight:400;color:var(--text);cursor:pointer;user-select:none}
-.check:hover{border-color:var(--field)}
-.check input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
-.check .box{width:18px;height:18px;flex:none;border:1.5px solid var(--muted);border-radius:5px;display:grid;place-items:center}
-.check .box svg{width:12px;height:12px;opacity:0}
-.check input:checked + .box{background:var(--accent);border-color:var(--accent)}
-.check input:checked + .box svg{opacity:1}
-.check input:focus-visible + .box{box-shadow:0 0 0 3px var(--ring)}
-.check:has(input:checked){border-color:var(--accent);background:var(--ring)}
+.codes{display:grid;grid-template-columns:1fr 1fr;gap:6px 0;margin:0;padding:16px 6px;border-radius:12px;background:var(--bg);list-style:none;text-align:center}
+.codes button{width:auto;min-height:0;margin:0 auto;padding:3px 6px;border:0;border-radius:6px;background:none;color:var(--text);font:400 14.5px Consolas,Menlo,ui-monospace,monospace;letter-spacing:.03em}.codes button:hover{filter:none;background:var(--soft)}.codes button span{margin:0 2px;color:var(--muted);opacity:.6}
+.codes + .err + .pair{margin-top:20px}.pair .with-icon{gap:9px}.with-icon > svg:not([width]){width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.codes button.ok,.pair button.ok{color:var(--ok)}[data-recovery-unsaved]{margin-top:14px;text-align:center}[data-recovery-continue]{margin-top:12px}
 a.btn[aria-disabled="true"]{opacity:.4;pointer-events:none}
 /* toasts (static/toast.js), in the console's look */
 .toasts{position:fixed;right:16px;bottom:16px;z-index:50;display:grid;gap:8px;width:min(92vw,360px)}
@@ -158,11 +159,12 @@ button.t-close:hover{filter:none;background:color-mix(in srgb,var(--tone,var(--m
 [data-style="cgit"] .toast{border-left:3px solid var(--muted);animation:none}[data-style="cgit"] .t-bar{opacity:0}
 [data-style="cgit"] .toast.success{border-left-color:var(--ok)}
 [data-style="cgit"] .toast.error{border-left-color:var(--err)}
-<% if (own) { %>:root:root{--link:var(--text);--accent:<%= own.color %>;--accent-text:<%= own.ink %>;--ring:<%= own.color %>55}.head-icon{color:var(--text)}.brand{font-size:20px;gap:10px}.brand img{width:36px;height:36px;border-radius:9px;object-fit:cover}<% } %>
-</style></head><body<% if (it.split) { %> class="split"<% } %>><% if (it.split) { %><%~ include("./side") %><% } %><div class="wrap">
+<% if (own) { %>:root:root{--link:var(--text);--accent:<%= own.color %>;--accent-text:<%= own.ink %>;--ring:<%= own.color %>55}.head-icon,.tile{color:var(--text)}.brand{font-size:20px;gap:10px}.brand img{width:36px;height:36px;border-radius:9px;object-fit:cover}<% } %>
+</style></head><body<% if (it.split || it.account) { %> class="<%= it.split ? "split" : "with-account" %>"<% } %>><% if (it.split) { %><%~ include("./side") %><% } %><div class="wrap">
 <% if (own) { %><div class="brand"><% if (own.iconUrl) { %><img src="<%= own.iconUrl %>" alt="" width="36" height="36"><% } %><span><%= own.name %></span></div>
-<% } else if (!via) { %><div class="brand"><picture><source srcset="/static/brand/logo-horizontal-escuro.svg" media="(prefers-color-scheme: dark)"><img src="/static/brand/logo-horizontal-claro.svg" alt="Aegis" height="32"></picture></div><% } %>
-<main><%~ it.body %></main>
+<% } else if (!via || it.ends) { %><div class="brand<%= via ? " late" : "" %>"><picture><source srcset="/static/brand/logo-horizontal-escuro.svg" media="(prefers-color-scheme: dark)"><img src="/static/brand/logo-horizontal-claro.svg" alt="Aegis" height="32"></picture></div><% } %>
+<main<% if (it.bare) { %> class="bare"<% } %>><%~ it.body %></main>
 <% if (via) { %><p class="by">Login pelo <picture><source srcset="/static/brand/logo-horizontal-escuro.svg" media="(prefers-color-scheme: dark)"><img src="/static/brand/logo-horizontal-claro.svg" alt="Aegis" height="20"></picture></p><% } %>
 <% if (it.helpUrl || it.privacyUrl) { %><p class="legal"><% if (it.helpUrl) { %><a href="<%= it.helpUrl %>">Ajuda</a><% } %><% if (it.privacyUrl) { %><a href="<%= it.privacyUrl %>">Privacidade</a><% } %></p><% } %>
+<% if (it.account) { %><%~ include("./account", it) %><% } %>
 </div></body></html>

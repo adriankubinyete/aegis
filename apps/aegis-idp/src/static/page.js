@@ -1,5 +1,6 @@
 // What the sign-in pages share: show the password, the Caps Lock warning, one box per character of a code, and the views
 // of a card. Imported by the script of each page, always by this same address: it must run once.
+import { formatRecoveryCode, isWholeRecoveryCode } from "./recovery-code.js";
 
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const EYE = svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>');
@@ -33,6 +34,20 @@ for (const input of document.querySelectorAll(".in > input[type=password]")) {
     caps.hidden = true;
   });
 }
+
+// a recovery code: one field, the dashes come by themselves. A full code is sent by itself
+for (const input of document.querySelectorAll("input.recovery"))
+  input.addEventListener("input", (e) => {
+    const v = formatRecoveryCode(input.value);
+    if (v !== input.value) {
+      // the caret stays after the same character, not after the same position
+      const before = formatRecoveryCode(input.value.slice(0, input.selectionStart)).length;
+      input.value = v;
+      input.setSelectionRange(before, before);
+    }
+    if (v) codeError(input.form, "");
+    if (isWholeRecoveryCode(v) && !e.inputType?.startsWith("delete")) input.form.requestSubmit();
+  });
 
 // a code: the real input is over the boxes, transparent; they only draw what it holds. A full code is sent by itself
 for (const box of document.querySelectorAll("[data-code]")) {
@@ -77,7 +92,7 @@ export function codeError(form, message) {
   const text = form.querySelector("[data-code-error]");
   text.textContent = message;
   text.hidden = !message;
-  input.closest(".code").classList.toggle("bad", !!message);
+  input.closest(".code")?.classList.toggle("bad", !!message);
   if (!message) return input.removeAttribute("aria-invalid");
   input.setAttribute("aria-invalid", "true");
   input.value = "";

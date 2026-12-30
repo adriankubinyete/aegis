@@ -1,7 +1,15 @@
-<% layout("./layout", it) %>
-<% const ROLE = { OWNER: "dono", ADMIN: "administrador", MEMBER: "membro" } %>
-<div class="head">
-  <h1>Escolha uma organização</h1>
-  <p class="sub">Continuar em <%= it.appName %> como:</p>
+<% layout("./layout", { ...it, bare: true }) %>
+<% const ROLE = { OWNER: "Dono", ADMIN: "Administrador", MEMBER: "Membro" } %>
+<% const initial = (name) => [...name][0].toUpperCase() %>
+<div class="card">
+<div class="head lead">
+  <% if (it.app.iconUrl) { %><img class="app-icon" src="<%= it.app.iconUrl %>" alt="" width="48" height="48"><% } else { %><span class="app-icon" aria-hidden="true"><%= initial(it.app.name) %></span><% } %>
+  <h1>Selecione uma organização</h1>
+  <p class="sub">para continuar em <strong><%= it.app.name %></strong></p>
 </div>
-<% it.orgs.forEach(function (o) { %><a class="btn" href="<%= o.href %>"><%= o.name %> (<%= ROLE[o.orgRole] ?? o.orgRole.toLowerCase() %>)</a><% }) %>
+<div class="cards">
+<% it.orgs.forEach(function (o) { %>
+<a class="card-row" href="<%= o.href %>"><% if (o.icon) { %><img class="tile" src="<%= o.icon %>" alt="" width="38" height="38"><% } else { %><span class="tile letter" aria-hidden="true"><%= initial(o.name) %></span><% } %><span><%= o.name %><small><%= ROLE[o.orgRole] %></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+<% }) %>
+</div>
+</div>

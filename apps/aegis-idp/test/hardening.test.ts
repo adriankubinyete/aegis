@@ -28,7 +28,7 @@ const accept = (token: string) => browser().req("POST", "/invitations/accept", {
 
 beforeAll(async () => {
   c = await setup({}, undefined, { mailer: mail.mailer });
-  owner = await browser().login("owner@example.com", "owner-password-123");
+  owner = await (await browser().login("owner@example.com", "owner-password-123")).enroll("owner@example.com");
   org = await newOrg("acme");
   await person("keep@h.test", org, "OWNER");
 });

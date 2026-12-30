@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
 import { Client, type Ctx, giveAegis, pkce, setup } from "./helpers";
 
+/** enough of a PNG for the check of the first bytes */
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]).toString("base64");
 let c: Ctx;
 const PW = "correct-horse-battery-1";
 const CB = "http://localhost:4000/cb";
@@ -580,6 +582,15 @@ describe("OIDC", () => {
     expect((await newClient().req("GET", "/jwks.json")).json().keys.length).toBe(1);
   });
 
+  test("an unknown application ends on a page with nowhere to go", async () => {
+    const r = await newClient().req("GET", "/authorize?client_id=nope&redirect_uri=http://evil.test/cb&response_type=code");
+    ok(r, 400);
+    expect(r.body).toContain("Requisição inválida");
+    expect(r.body).toContain("Não foi possível identificar o aplicativo.");
+    expect(r.body).not.toContain("Entrar novamente");
+    expect(r.body).not.toContain("evil.test");
+  });
+
   test("multiple orgs: org picker, then org binds to the token and family", async () => {
     ok(await owner.req("PUT", `/admin/orgs/${f.globex}/apps/${f.appId}`));
     const u = await c.services.users.create({ email: "eve@multi.test", name: "Eve" });
@@ -592,8 +603,26 @@ describe("OIDC", () => {
     const { challenge } = pkce();
     const picker = await authorize(eve, { challenge });
     ok(picker.r);
-    expect(picker.r.body).toContain("Escolha uma organização");
-    expect(picker.r.body).toContain("org=globex");
+    const page = picker.r.body;
+    expect(page).toContain("Selecione uma organização");
+    expect(page).toContain("org=globex");
+    expect(page.match(/class="card-row"/g)).toHaveLength(2);
+    expect(page).toContain("<small>Membro</small>");
+    expect(page).toContain("Conectado como eve@multi.test");
+    // another account comes back to the same request
+    const back = /href="\/login\?return_to=([^"]+)">Trocar de conta/.exec(page)![1]!;
+    expect(decodeURIComponent(back)).toStartWith("/authorize?");
+    expect(decodeURIComponent(back)).toContain(`code_challenge=${challenge}`);
+    // no icon: the initial. An icon goes inside the page, its address stays private. A name is text
+    expect(page).not.toContain('src="data:image');
+    const was = await c.services.orgs.mustGet(f.globex!);
+    ok(await owner.req("PATCH", `/admin/orgs/${f.globex}`, { json: { name: "<b>Globex" } }));
+    ok(await owner.req("PUT", `/admin/orgs/${f.globex}/icon`, { json: { image: PNG } }));
+    const with1 = (await authorize(eve, { challenge })).r.body;
+    expect(with1.match(/src="data:image\/png;base64,/g)).toHaveLength(1);
+    expect(with1).toContain("&lt;b&gt;Globex");
+    expect(with1).not.toContain("<b>Globex");
+    ok(await owner.req("PATCH", `/admin/orgs/${f.globex}`, { json: { name: was.name } }));
     expect((await authorize(eve, { challenge, prompt: "none" })).url!.searchParams.get("error")).toBe("interaction_required");
     expect((await authorize(eve, { challenge, org: "nope" })).url!.searchParams.get("error")).toBe("access_denied");
     const t = await getTokens(eve, "globex");

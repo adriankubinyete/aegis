@@ -374,7 +374,7 @@
         "tags": [
           "Session"
         ],
-        "description": "Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when a person with access to Aegis has none; every other route answers `401 mfa_required`. This applies to person with access to Aegiss and to every user who has enrolled a second factor.\n\n**Who may call:** Anyone with valid credentials. Rate limited by address. After 10 wrong passwords for one email there is also a growing wait, up to 5 minutes (`429 login_wait`), except in a browser where the person signed in before. The response is identical for unknown accounts and wrong passwords. JSON only (`415`).\n\n**Audit event:** `auth.login / auth.login_failed`\n\n**Errors:** `400`, `401`, `429`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when an organization of theirs demands one and they have none; every other route answers `401 mfa_required`. This applies to every user who has enrolled a second factor and to the members of an organization with `requireMfa`.\n\n**Who may call:** Anyone with valid credentials. Rate limited by address. After 10 wrong passwords for one email there is also a growing wait, up to 5 minutes (`429 login_wait`), except in a browser where the person signed in before. The response is identical for unknown accounts and wrong passwords. JSON only (`415`).\n\n**Audit event:** `auth.login / auth.login_failed`\n\n**Errors:** `400`, `401`, `429`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -457,7 +457,7 @@
                       "properties": {
                         "required": {
                           "type": "boolean",
-                          "description": "a password-only session is restricted: the user has access to Aegis or has enrolled a second factor"
+                          "description": "a password-only session is restricted: the user has enrolled a second factor, or an organization of theirs demands one"
                         },
                         "satisfied": {
                           "type": "boolean",
@@ -624,7 +624,7 @@
                       "properties": {
                         "required": {
                           "type": "boolean",
-                          "description": "a password-only session is restricted: the user has access to Aegis or has enrolled a second factor"
+                          "description": "a password-only session is restricted: the user has enrolled a second factor, or an organization of theirs demands one"
                         },
                         "satisfied": {
                           "type": "boolean",
@@ -2300,7 +2300,7 @@
         "tags": [
           "Account security"
         ],
-        "description": "Deletes one of the user's passkeys. Requires a session authenticated with a passkey.\n\n**Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). People with access to Aegis, and members of an org that requires it, cannot remove their last second factor (`409`).\n\n**Audit event:** `passkey.delete`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Deletes one of the user's passkeys. Requires a session authenticated with a passkey.\n\n**Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Members of an org that requires it cannot remove their last second factor (`409`).\n\n**Audit event:** `passkey.delete`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
         "parameters": [
           {
             "schema": {
@@ -2634,7 +2634,7 @@
         "tags": [
           "Account security"
         ],
-        "description": "Deletes the user's authenticator app.\n\n**Who may call:** The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). People with access to Aegis, and members of an org that requires it, cannot remove their last second factor (`409`).\n\n**Audit event:** `totp.delete`\n\n**Errors:** `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Deletes the user's authenticator app.\n\n**Who may call:** The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). Members of an org that requires it cannot remove their last second factor (`409`).\n\n**Audit event:** `totp.delete`\n\n**Errors:** `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
         "security": [
           {
             "cookieAuth": [],
@@ -3189,6 +3189,16 @@
             "name": "org",
             "required": false,
             "description": "Aegis extension: slug of the organization to sign in to"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "in": "query",
+            "name": "picked",
+            "required": false,
+            "description": "internal: `org` was chosen in Aegis, not by the application"
           }
         ],
         "responses": {
@@ -3287,6 +3297,11 @@
                   },
                   "org": {
                     "description": "Aegis extension: slug of the organization to sign in to",
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "picked": {
+                    "description": "internal: `org` was chosen in Aegis, not by the application",
                     "type": "string",
                     "maxLength": 2048
                   }
@@ -15495,6 +15510,11 @@
                     "orgName": {
                       "type": "string"
                     },
+                    "orgIcon": {
+                      "nullable": true,
+                      "description": "the icon of the organization as a `data:` URL, if it has one",
+                      "type": "string"
+                    },
                     "email": {
                       "type": "string"
                     },
@@ -15526,6 +15546,7 @@
                   },
                   "required": [
                     "orgName",
+                    "orgIcon",
                     "email",
                     "orgRole",
                     "hasAccount",
@@ -20043,7 +20064,7 @@
         "tags": [
           "Users"
         ],
-        "description": "Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`, `google`), or all of them when the body is empty: the user's passkeys, authenticator app, recovery codes and the connection to a Google account. The user then signs in with the password and enrolls a new factor at `/login/stepup` (who has access to Aegis must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.\n\n**Who may call:** users.factors:reset. People with access to Aegis can only be reset by someone with full access. Not yourself: use the Security page.\n\n**Side effects:** Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.\n\n**Audit event:** `user.factors_reset (which factors)`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
+        "description": "Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`, `google`), or all of them when the body is empty: the user's passkeys, authenticator app, recovery codes and the connection to a Google account. The user then signs in with the password and enrolls a new factor at `/login/stepup` (only when something demands one; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.\n\n**Who may call:** users.factors:reset. People with access to Aegis can only be reset by someone with full access. Not yourself: use the Security page.\n\n**Side effects:** Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.\n\n**Audit event:** `user.factors_reset (which factors)`\n\n**Errors:** `400`, `401`, `403`, `404`, `409`; all use the uniform error body (`ErrorResponse`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -24510,7 +24531,7 @@
   "tags": [
     {
       "name": "Session",
-      "description": "Create, inspect and end a management session (cookie + CSRF token). People with access to Aegis need a second factor."
+      "description": "Create, inspect and end a management session (cookie + CSRF token). People who enrolled a second factor confirm with it."
     },
     {
       "name": "Aegis access",

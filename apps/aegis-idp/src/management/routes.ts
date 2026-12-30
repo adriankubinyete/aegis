@@ -104,7 +104,7 @@ function factorReset(app: App, d: Deps, g: Guards) {
           tag: "Users",
           summary: "Reset a user's second factors",
           description:
-            "Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`, `google`), or all of them when the body is empty: the user's passkeys, authenticator app, recovery codes and the connection to a Google account. The user then signs in with the password and enrolls a new factor at `/login/stepup` (who has access to Aegis must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.",
+            "Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`, `google`), or all of them when the body is empty: the user's passkeys, authenticator app, recovery codes and the connection to a Google account. The user then signs in with the password and enrolls a new factor at `/login/stepup` (only when something demands one; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.",
           who: "users.factors:reset. People with access to Aegis can only be reset by someone with full access. Not yourself: use the Security page.",
           effects: "Revokes all browser sessions and all refresh-token families of the user; access tokens die by TTL.",
           audit: "user.factors_reset (which factors)",

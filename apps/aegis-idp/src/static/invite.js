@@ -19,10 +19,23 @@ const fail = (msg) => {
   $("error").textContent = msg;
   $("error").hidden = false;
 };
+/** Nothing left to do here: the page without its card. */
+const end = (title, text) => {
+  root.hidden = true;
+  const page = $("end");
+  page.querySelector("h1").textContent = title;
+  page.querySelector("p").textContent = text;
+  page.hidden = false;
+};
+const gone = () => end("Convite inválido ou expirado", "Solicite um novo convite à sua empresa.");
+const note = (text) => {
+  $("note").textContent = text;
+  $("note").hidden = false;
+};
 /** The end: says what happened and, with `next`, goes there by itself after a moment (the link is there too). */
 const done = (text, next) => {
   sessionStorage.removeItem(KEY);
-  for (const s of ["new", "accept", "signin", "switch"]) $(s).hidden = true;
+  for (const s of ["new", "accept", "signin", "switch", "note"]) $(s).hidden = true;
   $("title").textContent = "Pronto";
   status(text);
   if (!next) return;
@@ -47,20 +60,24 @@ const accept = async (body, button) => {
 };
 
 async function main() {
-  if (!token) return status("Este link está incompleto. Abra o link do convite de novo, exatamente como você recebeu.");
+  if (!token) return gone();
   let p;
   try {
     p = await post("/invitations/preview", csrf, { token });
   } catch (e) {
+    // anything else (too many tries, no network) may pass: the token stays for a reload
+    if (!["invitation_invalid", "validation_error"].includes(e.code)) return end("Não foi possível abrir o convite", e.message);
     sessionStorage.removeItem(KEY);
-    return status(e.message);
+    return gone();
   }
-  $("title").textContent = `Entrar em ${p.orgName}`;
+  $("title").textContent = `Convite para ${p.orgName}`;
   const ROLE = { OWNER: "dono", ADMIN: "administrador", MEMBER: "membro" };
-  const as = `${p.email} foi convidado para ${p.orgName} como ${ROLE[p.orgRole] ?? p.orgRole.toLowerCase()}.`;
+  status(`${p.email}, como ${ROLE[p.orgRole] ?? p.orgRole.toLowerCase()}`);
+  if (p.orgIcon) $("icon").src = p.orgIcon;
+  else $("initial").textContent = [...p.orgName][0].toUpperCase();
+  $(p.orgIcon ? "icon" : "initial").hidden = false;
 
   if (!p.hasAccount) {
-    status(`${as} Crie sua conta.`);
     const form = $("new");
     form.hidden = false;
     form.addEventListener("submit", async (ev) => {
@@ -68,28 +85,22 @@ async function main() {
       const f = new FormData(form);
       if (f.get("password") !== f.get("password2")) return fail("As senhas não são iguais.");
       const ok = await accept({ name: String(f.get("name")).trim(), password: f.get("password") }, form.querySelector("button"));
-      if (ok)
-        p.fromApp
-          ? done(`Conta criada para ${p.email}. Entre pelo aplicativo para o qual você foi convidado.`)
-          : done(`Conta criada para ${p.email}. Abrindo a entrada do console…`, SIGN_IN);
+      if (ok) p.fromApp ? done("Conta criada. Entre pelo aplicativo.") : done("Conta criada. Abrindo o console…", SIGN_IN);
     });
   } else if (p.needsActivation) {
-    status(
-      `${as} Sua conta ainda não foi ativada. Abra primeiro o link de ativação que você recebeu, ou peça um em "Esqueci minha senha", e depois volte a este convite.`,
+    note(
+      'Sua conta ainda não foi ativada. Abra o link de ativação que você recebeu, ou solicite um em "Esqueci minha senha", e volte a este convite.',
     );
     $("forgot").hidden = false;
   } else if (p.signedInAs === p.email) {
-    status(as);
     const b = $("accept");
     b.hidden = false;
     b.addEventListener("click", async () => {
       if (await accept({}, b))
-        p.fromApp
-          ? done(`${p.email} agora faz parte de ${p.orgName}. Continue pelo aplicativo.`)
-          : done(`${p.email} agora faz parte de ${p.orgName}. Abrindo o console…`, CONSOLE);
+        p.fromApp ? done("Convite aceito. Continue pelo aplicativo.") : done("Convite aceito. Abrindo o console…", CONSOLE);
     });
   } else if (p.signedInAs) {
-    status(`${as} Este navegador está conectado como ${p.signedInAs}. Saia e entre como ${p.email}.`);
+    note(`Este navegador está conectado como ${p.signedInAs}. Saia e entre com a conta convidada.`);
     const b = $("switch");
     b.hidden = false;
     b.addEventListener("click", async () => {
@@ -98,7 +109,6 @@ async function main() {
       location.assign($("signin").href);
     });
   } else {
-    status(`${as} Entre como ${p.email} para aceitar.`);
     $("signin").hidden = false;
   }
 }

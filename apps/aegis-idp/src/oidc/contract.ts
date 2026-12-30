@@ -39,7 +39,7 @@ export interface OidcService {
   jwks(): Promise<{ keys: JWK[] }>;
   discovery(): { issuer: string } & Record<string, unknown>;
   /** A second factor (level mfa) is required: the application or the organization requires it, the user belongs to the
-   *  organization or access to Aegis, or the user has enrolled one (a password alone never signs in a user who has a factor). */
+   *  organization, or the user has enrolled one (a password alone never signs in a user who has a factor). */
   mfaRequired(userId: string, app: Application, orgId: string): Promise<boolean>;
   /** The client, only when the redirect URI matches one registered exactly. */
   clientForAuthorize(clientId: string | undefined, redirectUri: string | undefined): Promise<Application | null>;

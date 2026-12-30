@@ -36,8 +36,6 @@ export class PrismaOidcService implements OidcService {
       authz: AuthorizationService;
       auth: AuthService;
       metrics: Metrics;
-      /** the user has access to Aegis itself: a password alone never signs them in */
-      hasAegisAccess: (userId: string) => Promise<boolean>;
       /** the user has enrolled a second factor (passkey or TOTP) */
       hasSecondFactor: (userId: string) => Promise<boolean>;
     },
@@ -116,7 +114,7 @@ export class PrismaOidcService implements OidcService {
     return this.mfaPolicy(userId, app, orgId, await this.d.orgs.activeMemberships(userId));
   }
   private async mfaPolicy(userId: string, app: App, orgId: string, ms: Membership[]) {
-    const policy = app.requireMfa || !!ms.find((m) => m.orgId === orgId)?.requireMfa || (await this.d.hasAegisAccess(userId));
+    const policy = app.requireMfa || !!ms.find((m) => m.orgId === orgId)?.requireMfa;
     return policy || (await this.d.hasSecondFactor(userId));
   }
 

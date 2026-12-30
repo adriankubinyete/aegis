@@ -155,7 +155,7 @@ export interface paths {
                             /** @description not null: someone with access to Aegis, outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed` */
                             refusedIp: string | null;
                             mfa: {
-                                /** @description a password-only session is restricted: the user has access to Aegis or has enrolled a second factor */
+                                /** @description a password-only session is restricted: the user has enrolled a second factor, or an organization of theirs demands one */
                                 required: boolean;
                                 /** @description this session proved a second factor (level mfa or phr: amr contains otp or hwk) */
                                 satisfied: boolean;
@@ -192,7 +192,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in (email + password)
-         * @description Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when a person with access to Aegis has none; every other route answers `401 mfa_required`. This applies to person with access to Aegiss and to every user who has enrolled a second factor.
+         * @description Creates a management session. Sets `__Host-aegis_sid` and returns the `csrfToken` to send as `x-csrf-token` on unsafe requests. When `mfa.required` and not `mfa.satisfied` the session is restricted: the user must step up at `/login/stepup` (passkey or authenticator code), or enroll a first factor there when an organization of theirs demands one and they have none; every other route answers `401 mfa_required`. This applies to every user who has enrolled a second factor and to the members of an organization with `requireMfa`.
          *
          *     **Who may call:** Anyone with valid credentials. Rate limited by address. After 10 wrong passwords for one email there is also a growing wait, up to 5 minutes (`429 login_wait`), except in a browser where the person signed in before. The response is identical for unknown accounts and wrong passwords. JSON only (`415`).
          *
@@ -250,7 +250,7 @@ export interface paths {
                             /** @description not null: someone with access to Aegis, outside STAFF_ALLOWED_IPS; every management route answers `403 ip_not_allowed` */
                             refusedIp: string | null;
                             mfa: {
-                                /** @description a password-only session is restricted: the user has access to Aegis or has enrolled a second factor */
+                                /** @description a password-only session is restricted: the user has enrolled a second factor, or an organization of theirs demands one */
                                 required: boolean;
                                 /** @description this session proved a second factor (level mfa or phr: amr contains otp or hwk) */
                                 satisfied: boolean;
@@ -1397,7 +1397,7 @@ export interface paths {
          * Remove a passkey
          * @description Deletes one of the user's passkeys. Requires a session authenticated with a passkey.
          *
-         *     **Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). People with access to Aegis, and members of an org that requires it, cannot remove their last second factor (`409`).
+         *     **Who may call:** The passkey's owner, signed in with a passkey (`401 mfa_required` otherwise). Members of an org that requires it cannot remove their last second factor (`409`).
          *
          *     **Audit event:** `passkey.delete`
          *
@@ -1741,7 +1741,7 @@ export interface paths {
          * Remove the authenticator app
          * @description Deletes the user's authenticator app.
          *
-         *     **Who may call:** The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). People with access to Aegis, and members of an org that requires it, cannot remove their last second factor (`409`).
+         *     **Who may call:** The user, with a session that proved the strongest factor they have (`401 mfa_required` otherwise). Members of an org that requires it cannot remove their last second factor (`409`).
          *
          *     **Audit event:** `totp.delete`
          *
@@ -2153,6 +2153,8 @@ export interface paths {
                     acr_values?: string;
                     /** @description Aegis extension: slug of the organization to sign in to */
                     org?: string;
+                    /** @description internal: `org` was chosen in Aegis, not by the application */
+                    picked?: string;
                 };
                 header?: never;
                 path?: never;
@@ -2217,6 +2219,8 @@ export interface paths {
                         acr_values?: string;
                         /** @description Aegis extension: slug of the organization to sign in to */
                         org?: string;
+                        /** @description internal: `org` was chosen in Aegis, not by the application */
+                        picked?: string;
                     };
                 };
             };
@@ -9339,6 +9343,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             orgName: string;
+                            /** @description the icon of the organization as a `data:` URL, if it has one */
+                            orgIcon: string | null;
                             email: string;
                             /** @enum {string} */
                             orgRole: "OWNER" | "ADMIN" | "MEMBER";
@@ -12137,7 +12143,7 @@ export interface paths {
         put?: never;
         /**
          * Reset a user's second factors
-         * @description Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`, `google`), or all of them when the body is empty: the user's passkeys, authenticator app, recovery codes and the connection to a Google account. The user then signs in with the password and enrolls a new factor at `/login/stepup` (who has access to Aegis must; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.
+         * @description Deletes the chosen factors (`factors`: `passkeys`, `totp`, `recovery`, `google`), or all of them when the body is empty: the user's passkeys, authenticator app, recovery codes and the connection to a Google account. The user then signs in with the password and enrolls a new factor at `/login/stepup` (only when something demands one; trust on first use). Confirm the person's identity out of band first: whoever holds the password enrolls next.
          *
          *     **Who may call:** users.factors:reset. People with access to Aegis can only be reset by someone with full access. Not yourself: use the Security page.
          *

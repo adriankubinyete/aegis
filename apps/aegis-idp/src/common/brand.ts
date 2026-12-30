@@ -23,6 +23,16 @@ export function inkOn(hex: string): string {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000000" : "#ffffff";
 }
 
+/** The way back for another account: without the organization that was chosen in Aegis for this one. */
+export function withoutPickedOrg(path: string): string {
+  const [route, query = ""] = path.split("?", 2);
+  const q = new URLSearchParams(query);
+  if (route !== "/authorize" || !q.has("picked")) return path;
+  q.delete("picked");
+  q.delete("org");
+  return `${route}?${q}`;
+}
+
 const WITH_APP = ["/invite", "/password", "/forgot"];
 /**
  * The application a page is for, from its own address: `/authorize?client_id=`, `?app=` on the link pages, or whatever

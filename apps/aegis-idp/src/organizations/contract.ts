@@ -19,6 +19,7 @@ export type Membership = {
   orgId: string;
   orgSlug: string;
   orgName: string;
+  orgIconUpdatedAt: Date | null;
   orgRole: OrgRole;
   requireMfa: boolean;
 };
@@ -45,7 +46,7 @@ export interface OrganizationsService {
   actorFacts(userId: string, orgId: string): Promise<PolicyActor>;
   /** Facts about Aegis as a whole (no target org). */
   platformFacts(userId: string): Promise<PolicyActor>;
-  /** Has access to Aegis, or is an active member of an org with `requireMfa`. */
+  /** Is an active member of an org with `requireMfa`. */
   needsSecondFactor(userId: string): Promise<boolean>;
   /** Who sees every org through Aegis, or an active member, else 404 (don't reveal other tenants). */
   assertCanRead(userId: string, orgId: string): Promise<PolicyActor>;

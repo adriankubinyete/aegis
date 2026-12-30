@@ -32,6 +32,6 @@
 <% if (it.connect) { %>
 <p class="alt"><a href="/login?return_to=<%= encodeURIComponent(it.returnTo) %>">Usar outra forma</a></p><% } %>
 </div>
-<%~ include("./passkey-wait", { back: "main" }) %>
+<%~ include("./passkey-wait", { back: "main", split: true }) %>
 <script type="module" src="/static/passkey.js?v=<%= it.v %>"></script>
 <script type="module" src="/static/login.js?v=<%= it.v %>"></script>

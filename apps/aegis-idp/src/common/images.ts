@@ -44,6 +44,10 @@ export function sendImage(reply: FastifyReply, img: StoredImage, versioned: bool
     .send(Buffer.from(img.data));
 }
 
+/** The image inside the page itself, for one whose address needs a session the reader may not have. */
+export const imageDataUrl = (img: StoredImage | null): string | null =>
+  img && `data:${img.type};base64,${Buffer.from(img.data).toString("base64")}`;
+
 /** a person's picture as the applications get it: opens without a session, so the address is the secret */
 export const pictureUrl = (issuer: string, key: string) => `${issuer.replace(/\/$/, "")}/pictures/${key}`;
 

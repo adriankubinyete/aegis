@@ -37,7 +37,7 @@ const browserError = {
   InvalidStateError: "Esta chave de acesso já está cadastrada neste dispositivo.",
   SecurityError: "Este endereço não pode usar chaves de acesso.",
 };
-const NOT_ALLOWED = "O pedido foi cancelado ou o tempo acabou.";
+const NOT_ALLOWED = "O pedido foi cancelado ou o tempo expirou.";
 const messageOf = (e) => browserError[e.name] ?? (e instanceof DOMException ? "Não foi possível usar a chave de acesso." : e.message);
 
 /** Creating a passkey: the page stays, the result is a toast. */
@@ -60,7 +60,7 @@ const paint = (waiting, title, text) => {
   part("title").textContent = title;
   part("text").textContent = text;
   part("icon").classList.toggle("wait", waiting);
-  part("again").textContent = waiting ? "Pedir de novo" : "Tentar novamente";
+  part("again").textContent = waiting ? "Solicitar novamente" : "Tentar novamente";
   part("again").classList.toggle("secondary", waiting);
 };
 /** the request on screen: another one, or leaving the view, cancels it */
@@ -70,7 +70,7 @@ async function useWith(b) {
   current?.abort();
   const mine = new AbortController();
   current = mine;
-  paint(true, "Confirme no seu dispositivo", "Digital, rosto, PIN ou chave física.");
+  paint(true, "Confirme no seu dispositivo", "Biometria, PIN ou chave física.");
   showView("passkey");
   try {
     const { redirect } = await flows[b.dataset.passkey](b, mine.signal);

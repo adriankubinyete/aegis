@@ -2,7 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { Prisma } from "../database/generated/client";
 
 export type Hook = (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
-/** `session`: CSRF (unsafe methods) + authenticated + MFA gate (people with access to Aegis and users with a second factor need a
+/** `session`: CSRF (unsafe methods) + authenticated + MFA gate (users with a second factor and members of an org that demands one need a
  *  session at level mfa or above, else 401 mfa_required).
  *  `account`: like session without the MFA gate; only for routes a restricted session needs (own session, step-up).
  *  `factors`: account + the session proved the strongest factor the user has; for adding or removing factors.

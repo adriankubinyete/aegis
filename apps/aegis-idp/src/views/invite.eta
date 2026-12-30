@@ -1,9 +1,11 @@
-<% layout("./layout", it) %>
-<div data-invite data-csrf="<%= it.csrf %>">
-  <div class="head">
+<% layout("./layout", { ...it, bare: true, ends: true }) %>
+<div class="card" data-invite data-csrf="<%= it.csrf %>">
+  <div class="head lead">
+    <img class="app-icon" data-invite-icon alt="" width="48" height="48" hidden><span class="app-icon" data-invite-initial aria-hidden="true" hidden></span>
     <h1 data-invite-title>Convite</h1>
     <p class="sub" data-invite-status role="status">Carregando o convite…</p>
   </div>
+  <p class="note" data-invite-note hidden></p>
 
   <form data-invite-new hidden>
     <label for="name">Seu nome</label><input id="name" name="name" autocomplete="name" maxlength="120" required>
@@ -22,4 +24,5 @@
 
   <p class="err" role="alert" data-invite-error hidden></p>
 </div>
+<div class="end" data-invite-end role="alert" hidden><h1></h1><p></p></div>
 <script type="module" src="/static/invite.js?v=<%= it.v %>"></script>

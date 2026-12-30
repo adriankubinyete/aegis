@@ -1,9 +1,12 @@
-<%/* while the browser asks for the passkey, and when it was not confirmed. static/passkey.js fills it; `back`: the view "Usar outra forma" shows */%>
+<%/* while the browser asks for the passkey, and when it was not confirmed. static/passkey.js fills it; `back`: the view "Usar outro método" shows; `split`: the sign-in, which keeps its centered look */%>
 <div data-view="passkey" hidden>
-  <div class="head">
-    <span class="head-icon big" data-passkey-icon><svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M17 6l2.5 2.5M14.5 8.5 17 11"/></svg></span>
+  <% if (!it.split) { %><div class="card"><% } %>
+  <div class="head<%= it.split ? "" : " lead" %>">
+    <span class="head-icon<%= it.split ? " big" : "" %>" data-passkey-icon><svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M17 6l2.5 2.5M14.5 8.5 17 11"/></svg></span>
     <h1 data-passkey-title></h1>
     <p class="sub" data-passkey-text role="status"></p>
   </div>
-  <div class="pair"><button type="button" data-passkey-again></button><button type="button" class="secondary" data-show-view="<%= it.back %>">Usar outra forma</button></div>
+  <% if (it.split) { %><div class="pair"><button type="button" data-passkey-again></button><button type="button" class="secondary" data-show-view="<%= it.back %>">Usar outro método</button></div>
+  <% } else { %><button type="button" data-passkey-again></button></div>
+  <p class="alt"><button type="button" class="link" data-show-view="<%= it.back %>">Usar outro método</button></p><% } %>
 </div>

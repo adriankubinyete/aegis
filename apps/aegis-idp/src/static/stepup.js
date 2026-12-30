@@ -1,6 +1,6 @@
 // /login/stepup: authenticator app (TOTP) enrollment and codes, and recovery codes. Passkeys are in passkey.js.
 import { post } from "./http.js";
-import { codeError } from "./page.js";
+import { codeError, showView } from "./page.js";
 import { flashSignedIn, toast } from "./toast.js";
 
 /** Errors outside the code forms (authenticator setup) are toasts; an empty message is ignored. */
@@ -16,10 +16,15 @@ setup?.addEventListener("click", async () => {
     const { qrSvg, secret } = await post("/me/totp/setup", setup.dataset.csrf);
     document.querySelector("[data-totp-qr]").src = `data:image/svg+xml;base64,${btoa(qrSvg)}`;
     document.querySelector("[data-totp-secret]").textContent = secret.replace(/(.{4})/g, "$1 ").trim();
+    // on the sign-in step it is a view of its own, with a way back; the page that only adds the app shows it in place
+    if (setup.closest("[data-view]")) {
+      showView("enroll");
+      setup.disabled = false;
+      return;
+    }
     document.querySelector("[data-totp-enroll]").hidden = false;
     document.querySelector("[data-totp-form]").hidden = false;
-    // on the sign-in step the choices go away with it; on the Security page only the button
-    (setup.closest("[data-enroll-ways]") ?? setup).hidden = true;
+    setup.hidden = true;
     document.getElementById("code").focus();
   } catch (e) {
     show(e.message);

@@ -95,8 +95,8 @@ export class Client {
     }
     return res;
   }
-  /** Password sign-in. A restricted session (access to Aegis, or a user with a passkey) steps up like a browser would:
-   *  with the user's software passkey, enrolled on first use. */
+  /** Password sign-in. A restricted session (a user with a passkey, or in an org that demands one) steps up like a
+   *  browser would: with the user's software passkey, enrolled on first use. */
   async login(email: string, password: string) {
     const r = await this.req("POST", "/admin/session", { json: { email, password } });
     if (r.statusCode !== 200) throw new Error(`login failed ${r.body}`);
@@ -107,6 +107,12 @@ export class Client {
       await this.stepUp(authenticators.get(email)!);
     }
     return this;
+  }
+  /** Gives the signed-in person a software passkey, which the next `login` with this email uses. */
+  async enroll(email: string) {
+    const a = newAuthenticator();
+    authenticators.set(email, a);
+    return this.stepUp(a);
   }
   /** CSRF token for a browser that has no session yet (the login page carries one). */
   async pageCsrf() {

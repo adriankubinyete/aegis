@@ -147,7 +147,7 @@ Tokens live in the front matter above. The prose below explains them and holds t
 
 - **Mood**: calm, technical, exact. A security product with an engineer's voice, not a bank and not a toy.
 - **Two surfaces**: the IdP pages (`apps/aegis-idp/src/views/*.eta`: login, step-up, recovery, invitations) and the console (`apps/aegis-console`). They share the palette and the mark; the console also has the `cgit` style (below).
-- **Sign-in**: on the way to an application, the application leads (its icon and name) and "Login pelo aegis" signs below the card. The sign-in to Aegis itself is split on wide screens, with the form in a column of 25% (360 px at least): the logo over a moving background (`static/hero.js`: ready-made components of React Bits and `@paper-design/shaders`, in the brand blues, with a hidden picker in the corner) and the form; below 900 px it is the card with the logo above.
+- **Sign-in**: on the way to an application, the application leads (its icon and name) and "Login pelo aegis" signs below the card. **One footer only**: a page that shows the account of the session at the bottom (step-up, choice of organization) has the Aegis logo above and no signature. The sign-in to Aegis itself is split on wide screens, with the form in a column of 25% (360 px at least): the logo over a moving background (`static/hero.js`: ready-made components of React Bits and `@paper-design/shaders`, in the brand blues, with a hidden picker in the corner) and the form; below 900 px it is the card with the logo above.
 - **Cyan is rare**: it appears in small points (the Δ, the dot in "aegis.", a status dot, the focus ring on dark). When cyan starts to cover large areas, the design loses the sobriety of the night blue.
 
 ## The mark
@@ -225,8 +225,9 @@ Keep the preset id `aegis`: ids are stored in each browser. The CSS defaults in 
 ## Layout
 
 - 4 px base unit; spacing steps in the front matter.
-- IdP pages: one centered card, `min(100%, 360px)` wide, the light or dark logo above it. Each way to sign in has one main action and one link, "Usar outra forma", which leads back to the list of ways. An error shows by its field, not in a toast.
+- IdP pages: one centered card, `min(100%, 400px)` wide, the light or dark logo above it. After the sign-in, a card starts with a 48 px tile (icon, picture or letter) and, beside it, a title and a text of one line each. Choices are one small card each (tile, name, one line). Each way to confirm has one main action, and one link below the card, "Usar outro método", which leads back to the choice. The account ("Conectado como") sits at the bottom of the window. **End screens** (signed out, a link or an invitation that is not valid, an unknown application) have nothing to fill in or choose, so they have no card and no icon: the logo, a short line, a title, one sentence and at most one plain link. An error shows by its field, not in a toast.
 - Console: a sidebar plus content (see `docs/superpowers/specs/2026-12-14-console-layout-design.md`); content uses the full width (settings pages: see "Settings group"); tables scroll horizontally inside their own box on narrow screens.
+- Gaps in a group are equal, or the gap between groups is at least 4 times the gap inside them (the 6-digit code: 6 px and 24 px). A small difference looks like a mistake.
 - Spacing is semantic: things that belong together sit closer. A title and its description: 4 px. A section header and its content: 16 px. Sections: 40 px. A create or edit action sits on its section title row, never on its own line above the content.
 - Touch targets are at least 40 px tall (44 px on the IdP pages at phone width).
 
